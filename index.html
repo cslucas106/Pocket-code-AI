@@ -145,17 +145,19 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
  for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
 })();
 
+let pw=L('pw',''),askedPw=0;const H=()=>pw?{'X-App-Password':encodeURIComponent(pw)}:{};
 /* Proxy (as chaves ficam no Cloudflare) */
 async function gh(path,o={}){
- if(SRV.ok===false)throw Error(offMsg());
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  if(!SRV.github)throw Error('Configure GITHUB_TOKEN no Cloudflare (aba APIs).');
- const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...(o.headers||{})}});
+ const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...H(),...(o.headers||{})}});
  if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
  return r;
 }
-const offMsg=()=>SRV.err===403?'Acesso negado (403): ALLOWED_EMAIL está ativo, mas o Cloudflare Access não. Ative o Access ou remova ALLOWED_EMAIL.':'Proxy /api não respondeu (código '+(SRV.err||'?')+'). Confira a pasta functions/ e o deploy.';
+const offMsg=()=>SRV.locked?(SRV.setup?'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.':'App bloqueado: toque em Definir senha na aba APIs.'):'Proxy /api não respondeu (código '+(SRV.err||'?')+'). Confira a pasta functions/ e o deploy.';
 async function loadCfg(){
- try{const r=await fetch('/api/config');if(!r.ok){SRV.err=r.status;throw 0}SRV={...(await r.json()),ok:true}}catch{SRV.ok=false}
+ try{const r=await fetch('/api/config',{headers:H()});if(!r.ok){SRV.err=r.status;throw 0}SRV={ai:{},...(await r.json()),ok:true}}catch{SRV.ok=false}
+ if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;const v=prompt('Senha do app:');if(v){pw=v.trim();Sv('pw',pw);return loadCfg()}}
  if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
  hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();
 }
@@ -234,18 +236,18 @@ $('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.check
 /* APIs */
 function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
- $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false?no:ok}</h3><div class="hint">${SRV.ok===false?esc(offMsg()):SRV.protected?'Acesso restrito ao seu e-mail (ALLOWED_EMAIL ativo).':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div></div>
+ $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
  <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div>`+
  Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
- `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>ALLOWED_EMAIL</code> com o seu e-mail.</div></div>`;
+ `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 /* IA */
 async function ai(msgs,sys){
- if(SRV.ok===false)throw Error(offMsg());
- const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
  if(!r.ok)throw Error(j.error||r.status);return j.text;
 }
@@ -321,6 +323,7 @@ document.addEventListener('click',async e=>{
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
+ else if(a==='pw'){const v=prompt('Senha do app (a mesma de APP_PASSWORD):');if(v!==null){pw=v.trim();Sv('pw',pw);askedPw=1;loadCfg()}}
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });
 
@@ -328,3 +331,4 @@ hdr();rFiles();rSet();rChat();loadCfg();
 </script>
 </body>
 </html>
+
