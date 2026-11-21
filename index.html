@@ -56,6 +56,8 @@ a{color:#58a6ff}
 .btn.gh2{border:1px solid var(--g2);color:var(--g2)}
 .btn.ai{background:var(--i);color:#fff}
 .btn:disabled{opacity:.5}
+.dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
+details pre{border-bottom:1px solid var(--b)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg)}
 .chips button{flex:none;border:1px solid var(--b);border-radius:10px;padding:9px 12px;font-size:14px;background:var(--c);white-space:nowrap}
 .comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
@@ -105,7 +107,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
     <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
   </section>
   <section class="view" id="v-files">
-    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">Recarregar</button><button class="lk" id="clrSel">Limpar</button></div>
+    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
     <div class="scroll" id="fl"></div>
   </section>
   <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
@@ -185,11 +187,62 @@ async function openRepos(){
   sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();openBranches()},'manual')
  }catch(e){closeSh();toast(e.message)}
 }
+const pagesBase=()=>{const [o,n]=repo.split('/'),u=o.toLowerCase();return n.toLowerCase()===u+'.github.io'?`https://${u}.github.io/`:`https://${u}.github.io/${n}/`};
+function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.includes('/')?p.split('/')[0]:''))];
+ if(d.length===1&&d[0])return b+d[0]+'/';
+ const r=paths.find(p=>/(^|\/)index\.html$/.test(p));return r?b+r.replace(/index\.html$/,''):b+paths[0]}
+const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
+function projCard(files,mi){
+ const key=mi+'_p';CH[key]={files};
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+}
+async function applyProject(k,mode){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const msg=prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
+ try{
+  setSt(k,'Lendo branch…');
+  const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+  const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
+  setSt(k,'Montando commit…');
+  const tr=await(await gh(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:base.tree.sha,tree:c.files.map(f=>({path:f.path,mode:'100644',type:'blob',content:f.code}))})})).json();
+  const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:msg,tree:tr.sha,parents:[ref.object.sha]})})).json();
+  const paths=c.files.map(f=>f.path);
+  if(mode==='pr'){
+   const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
+   await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
+   const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
+  }else{
+   await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+   setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`);
+  }
+  paths.forEach(p=>{if(!tree.some(t=>t.path===p))tree.push({path:p,type:'blob'})});rFiles();
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ btns.forEach(b=>b.disabled=false);
+}
+async function enablePages(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ try{
+  await gh(`/repos/${repo}/pages`,{method:'POST',body:JSON.stringify({source:{branch,path:'/'}})});
+  toast('GitHub Pages ativado. O site entra no ar em cerca de 1 minuto.',7000);
+ }catch(e){toast(/already|enabled/i.test(e.message)?'O Pages já está ativo neste repositório.':e.message,8000)}
+}
+async function statusPages(){
+ try{const j=await(await gh(`/repos/${repo}/pages`)).json();toast('Pages ativo ('+(j.status||'?')+'): '+j.html_url,8000)}
+ catch(e){toast(/not found/i.test(e.message)?'Pages desativado neste repositório.':e.message,8000)}
+}
+function siteSheet(){
+ if(!repo)return toast('Escolha um repositório.');
+ const b=pagesBase(),dirs=[...new Set(tree.filter(f=>f.path.includes('/')).map(f=>f.path.split('/')[0]))];
+ sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_on')enablePages();else statusPages()});
+}
 async function newRepo(){
- const n=prompt('Nome do novo repositório:');if(!n)return;
- const priv=confirm('Criar como PRIVADO? OK = privado, Cancelar = público');
+ const n=prompt('Nome do novo repositório:','meus-apps');if(!n)return;
+ const priv=confirm('Repositório PRIVADO? OK = privado. Cancelar = público (necessário para GitHub Pages grátis).');
  try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
-  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();toast('Repositório criado: '+repo)}catch(e){toast(e.message)}
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
 }
 async function openBranches(){
  if(!repo)return openRepos();
@@ -253,7 +306,7 @@ function rFiles(){
  a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
  hdr();
 }
-$('#q').oninput=rFiles;$('#reload').onclick=loadTree;
+$('#q').oninput=rFiles;$('#reload').onclick=loadTree;$('#siteBtn').onclick=()=>siteSheet();
 $('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
 $('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
 
@@ -284,17 +337,17 @@ async function ai(msgs,sys,mdl){
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
 function md(t,mi){
- let out='',last=0,n=0,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ let out='',last=0,n=0,files=[],grp=(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
   if(/^file:/i.test(info)){
-   const key=mi+'_'+(n++),path=info.slice(5).trim().replace(/^\/+/,'');CH[key]={path,code};
+   const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
    out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
   }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
  }
- return out+txt(t.slice(last));
+ return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves ficam no Cloudflare, nada fica salvo no celular.';
@@ -309,7 +362,7 @@ async function send(){
  try{
   let files='';
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,40000)}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
-  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos.'+(files?'\n\nArquivos em contexto:'+files:'');
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(files?'\n\nArquivos em contexto:'+files:'');
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   chat.push({role:'assistant',content:await ai(hist,sys)});
  }catch(e){chat.push({role:'err',content:e.message})}
@@ -342,13 +395,14 @@ async function apply(k,mode){
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
-  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>`);
+  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
+ else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
