@@ -21,6 +21,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Conversa com a IA em português, com **histórico separado por repositório**: ao trocar de repositório, os chats daquele projeto são carregados (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho por chat). A troca fica bloqueada enquanto a IA está respondendo, e **Limpar** apaga só o chat aberto.
 - **Chats** (aba ao lado de Agente): cada repositório pode ter vários chats, por exemplo um para cada app. Na aba você pode **criar um chat novo**, **abrir** um existente e, pelo **⋯**, **renomear** ou **apagar**. Um chat novo (com nome padrão "Chat 2", "Chat 3"…) ganha automaticamente o nome do primeiro pedido que você enviar; chats que você renomeou não mudam. O histórico que já existia vira o **Chat 1**. Sempre existe pelo menos um chat. Os arquivos marcados no contexto são os mesmos em todos os chats do repositório.
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
+- **🧭 Planejar antes** (botão ao lado dos atalhos, desligado por padrão): com ele ligado, a IA descreve em poucas linhas o que vai fazer, sem gerar código, e aparecem os botões **✅ OK, pode gerar o código** e **✏️ Quero ajustar o plano**. Só depois do OK ela gera os arquivos. Digitar "ok" ou "pode" logo depois do plano também vale como aprovação. Vale só para mensagens digitadas por você (não para **Pedir à IA para corrigir** nem **Continuar resposta**). A preferência fica salva no aparelho.
 - Botão de anexo (clipe):
   - **Imagem para a IA ver**: até 4 por mensagem, reduzidas automaticamente para 1280 px. Funciona com modelos que aceitam imagem (Gemini).
   - **Arquivos do repositório**: abre a aba Arquivos.
@@ -48,12 +49,15 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ### Arquivos
 - Lista os arquivos da branch, com busca.
 - Marque os arquivos que devem entrar no contexto da IA (até 120.000 caracteres por arquivo no Gemini e 40.000 nos demais provedores).
-- Botão **⋯** em cada arquivo: **renomear / mover**, **apagar arquivo** e **apagar pasta**. Cada ação cria um commit na branch ativa e pode ser desfeita pelo histórico do GitHub.
+- Botão **⋯** em cada arquivo: **renomear / mover**, **editar na mão**, **apagar arquivo** e **apagar pasta**. Cada ação cria um commit na branch ativa e pode ser desfeita pelo histórico do GitHub.
+- **📝 Editar na mão**: abre o arquivo num editor de texto, sem usar a IA, para ajustes pequenos (um texto, uma cor). Tem **🔍 Ver mudanças**, **💾 Commit na branch** e **Branch + PR**. Funciona com arquivos de texto de até 200 KB.
+- **Aviso de tamanho do contexto**: no topo da aba, mostra quantos caracteres (e tokens, de forma aproximada) os arquivos marcados somam, em verde, amarelo ou vermelho, e avisa quais passam do limite e serão cortados. Os arquivos marcados são enviados de novo a cada mensagem. O amarelo começa em cerca de 30 mil tokens no Gemini e 6 mil nos demais provedores; o vermelho, em cerca de 100 mil e 12 mil (valores aproximados).
 
 ### Site (GitHub Pages)
 - Botão **Site**: abrir o site na raiz ou em cada pasta, **📋 Gerar página inicial** (um `index.html` na raiz que lista como links as pastas que têm `index.html`, usando o título de cada app), **ativar o GitHub Pages** e ver o status.
 - Quando um commit direto cria uma pasta de app nova (com `index.html`), o card oferece **📋 Adicionar à página inicial**, que refaz a lista com todos os apps da branch ativa. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir. A página também se atualiza sozinha quando você apaga ou move o `index.html` de um app (ou apaga a pasta dele) pela aba Arquivos; nesse caso o app só mexe numa página inicial criada pelo PocketCode e nunca troca um `index.html` de outra origem.
 - Depois de um commit direto, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
+- **📲 Tornar um app instalável…** (em **Site** e nos cards de app novo): cria na pasta do app o `manifest.webmanifest`, os ícones `icon-192.png` e `icon-512.png` (a inicial do título sobre um fundo colorido, gerados no próprio celular) e um `sw.js` mínimo, e acrescenta as linhas no `<head>` do `index.html`, tudo em um commit na branch ativa. Depois de cerca de 1 minuto, abra o app no navegador e use **⋮ → Instalar app** (ou **Adicionar à tela inicial**) para ganhar o ícone e abrir em tela cheia. Se o app já tiver um manifest, nada é alterado.
 - O GitHub Pages grátis exige repositório público.
 
 ### IA e modelos
@@ -68,6 +72,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Status do Cloudflare, do GitHub e de cada provedor de IA.
 - **Definir senha do app** e **Testar conexão** do GitHub.
 - **Validade do token**: se o `GITHUB_TOKEN` tem data de expiração (tokens fine-grained), o quadro do GitHub mostra a data e quantos dias faltam (amarelo com 30 dias ou menos, vermelho com 14 ou menos) e o app avisa ao abrir quando faltam menos de 14 dias. Aparece depois da primeira chamada ao GitHub (por exemplo, **Testar conexão**). Tokens sem validade não mostram nada.
+
+- **Backup dos chats**: **Exportar backup** gera um arquivo `.json` (pasta Downloads) com todos os chats e repositórios deste aparelho; **Importar backup** lê esse arquivo e junta com o que já existe (chats com o mesmo código são substituídos). O backup não inclui senha nem chaves. Faça um de vez em quando: se você limpar os dados do Brave, os chats somem.
 
 ### PWA
 - Pode ser instalado na tela inicial do celular, em modo tela cheia.
@@ -133,4 +139,6 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - Só arquivos de texto são lidos e enviados à IA.
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
+- Os apps instalados não funcionam offline, e o ícone é gerado automaticamente. Para um ícone próprio, envie um PNG para a pasta do app e ajuste o `manifest.webmanifest`.
+- A contagem de tokens do aviso de contexto é uma estimativa (cerca de 4 caracteres por token).
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
