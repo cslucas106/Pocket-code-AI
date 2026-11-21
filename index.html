@@ -123,6 +123,10 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
     <div class="prev" id="prev"></div>
     <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
   </section>
+  <section class="view" id="v-chats">
+    <div class="bar"><span>Chats de <b id="cr"></b></span><button class="lk" data-a="newchat">+ Novo chat</button></div>
+    <div class="scroll" id="cl"></div>
+  </section>
   <section class="view" id="v-files">
     <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
     <div class="scroll" id="fl"></div>
@@ -131,6 +135,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 </main>
 <nav>
   <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
+  <button data-tab="chats"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Chats</button>
   <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
   <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
 </nav>
@@ -152,10 +157,14 @@ const PROV={
 };
 const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
 let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
-const ck=r=>'chat:'+(r||'');
-let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(L('repo','')),null);
-let chatKey=ck(repo);
-if(chat===null){chat=L('chat',[]);Sv(chatKey,chat);try{localStorage.removeItem('chat')}catch{}}
+const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
+const ik=r=>'chats:'+(r||'');
+const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length){x={list:[{id:'c1',name:'Chat 1'}],cur:'c1'};Sv(ik(r),x)}if(!x.list.some(c=>c.id===x.cur)){x.cur=x.list[0].id;Sv(ik(r),x)}return x};
+let CI=cidx(L('repo',''));
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(L('repo',''),CI.cur),null);
+let chatKey=ck(repo,CI.cur);
+if(chat===null){const first=chatKey===ck(repo);chat=first?L('chat',[]):[];Sv(chatKey,chat);if(first){try{localStorage.removeItem('chat')}catch{}}}
+const chatName=()=>(CI.list.find(c=>c.id===CI.cur)||{}).name||'';
 let tree=[],CH={},CB=[],CS={},busy=false;
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
@@ -355,6 +364,7 @@ function tab(n){
  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===n));
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+n));
  if(n==='chat')scrollEnd();
+ if(n==='chats')rChats();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('#chips').innerHTML=CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
@@ -624,7 +634,7 @@ function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
 function rChat(){
  CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
- $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
 async function buildSys(){
@@ -656,9 +666,46 @@ async function send(v0,show){
 $('#snd').onclick=()=>send();
 function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 $('#ta').oninput=grow;
-$('#clr').onclick=()=>{if(confirm('Limpar o histórico do chat deste repositório?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico deste chat?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
 /* ao trocar de repositório, carrega a conversa daquele projeto */
-function swChat(){if(chatKey===ck(repo))return;chatKey=ck(repo);chat=L(chatKey,[]);CS={};live='';rChat()}
+function swChat(){CI=cidx(repo);const k=ck(repo,CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
+/* Chats (vários por repositório) */
+function rChats(){
+ const el=$('#cl');$('#cr').textContent=repo?repo.split('/')[1]||repo:'';
+ if(!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
+ CI=cidx(repo);
+ el.innerHTML=CI.list.map(c=>{const m=L(ck(repo,c.id),[]).filter(x=>x.role!=='err'),u=m.filter(x=>x.role==='user').pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
+  return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
+}
+function useChat(id){
+ if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
+ CI=cidx(repo);if(!CI.list.some(c=>c.id===id))return;
+ CI.cur=id;Sv(ik(repo),CI);chatKey=ck(repo,id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
+}
+function newChat(){
+ if(!repo)return toast('Escolha um repositório antes.');
+ if(busy)return toast('Espere a IA terminar antes de criar outro chat.');
+ CI=cidx(repo);
+ const nm=(prompt('Nome do novo chat:','Chat '+(CI.list.length+1))||'').trim();if(!nm)return;
+ const id='c'+Date.now().toString(36);
+ CI.list.push({id,name:nm});CI.cur=id;Sv(ik(repo),CI);Sv(ck(repo,id),[]);
+ chatKey=ck(repo,id);chat=[];CS={};live='';rChat();tab('chat');
+}
+function chatMenu(id){
+ CI=cidx(repo);const c=CI.list.find(x=>x.id===id);if(!c)return;
+ sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'}],i=>{
+  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(repo),CI);rChats();rChat()}
+  else{
+   if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
+   if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
+   if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
+   try{localStorage.removeItem(ck(repo,id))}catch{}
+   CI.list=CI.list.filter(x=>x.id!==id);
+   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live=''}
+   Sv(ik(repo),CI);rChats();rChat();
+  }
+ });
+}
 
 /* Commit / PR */
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
@@ -699,6 +746,9 @@ document.addEventListener('click',async e=>{
  else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
+ else if(a==='newchat')newChat()
+ else if(a==='openchat')useChat(b.dataset.id)
+ else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
