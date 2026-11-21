@@ -696,6 +696,7 @@ function md(t,mi){
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
   if(/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
   if(/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
@@ -712,8 +713,8 @@ function rChat(){
  $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
-const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.';
-const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file: nem ```patch: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo. Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
+const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch: nem ```repo: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
 async function buildSys(plan){
   let files='';const lim=pf.prov==='gemini'?120000:40000;
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
@@ -739,7 +740,7 @@ async function send(v0,show){
   const sys=await buildSys(planOn);
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch):/i.test(txt)?{plan:1}:{})});
+  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):/i.test(txt)?{plan:1}:{})});
  }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
@@ -785,6 +786,34 @@ function chatMenu(id){
    Sv(ik(repo),CI);rChats();rChat();
   }
  });
+}
+
+/* Criar repositório pedindo à IA */
+function repoCard(key,name,desc){
+ const nm=String(name).replace(/[^\w.-]/g,'-').replace(/^[-.]+/,'').replace(/[-.]+$/,'').slice(0,100);
+ if(!nm){CH[key]={};return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>'}
+ CH[key]={rn:nm,rd:String(desc||'').trim().slice(0,300)};
+ return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${CH[key].rd?`<div class="st">${esc(CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button></div>`;
+}
+async function mkRepo(k,priv){
+ const c=CH[k];if(!c||!c.rn)return;
+ if(busy)return toast('Espere a IA terminar antes de criar o repositório.');
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);let ok=false;
+ try{
+  setSt(k,'Criando…');
+  const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:c.rn,private:!!priv,auto_init:true,...(c.rd?{description:c.rd}:{})})})).json();
+  ok=true;
+  setSt(k,`<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private?'privado':'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch||'main')}">Abrir este repositório</button>`);
+ }catch(e){
+  const m=/not accessible|forbidden|403/i.test(e.message)?'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).':/creation failed|already|422/i.test(e.message)?'Não deu para criar: talvez já exista um repositório com esse nome.':e.message;
+  setSt(k,`<span style="color:var(--r)">${esc(m)}</span>`);
+ }
+ if(!ok)btns.forEach(b=>b.disabled=false);
+}
+function openRepo(r,b){
+ if(!r)return;
+ if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');
+ repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
 }
 
 /* Alterações em trechos (patch): a IA manda só o que muda */
@@ -1001,6 +1030,8 @@ document.addEventListener('click',async e=>{
  else if(a==='newchat')newChat()
  else if(a==='bkexp')exportBackup()
  else if(a==='patch')preparePatch(b.dataset.k,b)
+ else if(a==='mkrepo')mkRepo(b.dataset.k,b.dataset.v==='priv')
+ else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)
  else if(a==='patchfix'){if(busy)return toast('Espere a IA terminar a resposta atual.');const c=CH[b.dataset.k];if(c)send('Não consegui aplicar a alteração (patch) em '+c.path+': '+(b.dataset.e||'o trecho não bate com o arquivo')+'. Entregue o arquivo completo e atualizado em um bloco ```file:'+c.path+'.','Pedir o arquivo completo de '+c.path)}
  else if(a==='bkimp')importBackup()
  else if(a==='pwa')pwaApp(b.dataset.d,b)
