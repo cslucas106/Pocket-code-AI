@@ -8,6 +8,84 @@ const AI = {
 };
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 
+// Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
+// {t:"texto"} várias vezes, e no fim {done:true,cut:bool} (ou {error:"..."} se algo falhar).
+async function streamChat(provider, p, key, model, system, messages) {
+  const ac = new AbortController();
+  let idle;
+  const arm = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 55000); };
+  const TMO = 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.';
+  arm();
+  let r;
+  try {
+    r = provider === 'gemini'
+      ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system || '' }] },
+          contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }, ...(m.images || []).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }))
+        })
+      })
+      : await fetch(p.u, {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
+      });
+  } catch (e) {
+    clearTimeout(idle);
+    return J({ error: e.name === 'AbortError' ? TMO : String(e.message || e) }, 502);
+  }
+  if (!r.ok) {
+    clearTimeout(idle);
+    let j = {};
+    try { j = await r.json(); } catch {}
+    if (Array.isArray(j)) j = j[0] || {};
+    return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+  }
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const { readable, writable } = new TransformStream();
+  const w = writable.getWriter();
+  const out = async o => { try { await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch {} };
+  (async () => {
+    let buf = '', cut = false;
+    try {
+      const rd = r.body.getReader();
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        arm();
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).replace(/\r$/, '');
+          buf = buf.slice(i + 1);
+          if (!line.startsWith('data:')) continue;
+          const d = line.slice(5).trim();
+          if (!d || d === '[DONE]') continue;
+          let j;
+          try { j = JSON.parse(d); } catch { continue; }
+          if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
+          const t = provider === 'gemini' ? (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('') : (j.choices?.[0]?.delta?.content || '');
+          const fr = provider === 'gemini' ? j.candidates?.[0]?.finishReason : j.choices?.[0]?.finish_reason;
+          if (t) await out({ t });
+          if (fr === 'MAX_TOKENS' || fr === 'length') cut = true;
+        }
+      }
+      await out({ done: true, cut });
+    } catch (e) {
+      await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
+    } finally {
+      clearTimeout(idle);
+      ac.abort();
+      try { await w.close(); } catch {}
+    }
+  })();
+  return new Response(readable, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
+}
+
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): senha do app (APP_PASSWORD) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
   const allow = (env.ALLOWED_EMAIL || '').trim().toLowerCase();
@@ -63,11 +141,12 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (path === 'chat' && request.method === 'POST') {
-    const { provider, model, system, messages } = await request.json();
+    const { provider, model, system, messages, stream } = await request.json();
     const p = AI[provider];
     if (!p) return J({ error: 'Provedor inválido' }, 400);
     const key = env[p.k];
     if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+    if (stream) return streamChat(provider, p, key, model, system, messages);
     try {
       if (provider === 'gemini') {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
