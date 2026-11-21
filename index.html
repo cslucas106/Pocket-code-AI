@@ -178,11 +178,26 @@ function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='b
 })();
 
 let pw=L('pw',''),askedPw=0;const H=()=>pw?{'X-App-Password':encodeURIComponent(pw)}:{};
+let TEXP=L('texp','');
+function tokTime(){
+ const m=String(TEXP).match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ?(UTC|[+-]\d{4})?/);
+ if(!m)return NaN;const z=m[3];
+ return Date.parse(m[1]+'T'+m[2]+(!z||z==='UTC'?'Z':z.slice(0,3)+':'+z.slice(3)));
+}
+function tokExp(){
+ if(!TEXP)return '';
+ const t=tokTime();
+ if(isNaN(t))return '<div class="hint">Validade do token: '+esc(TEXP)+'</div>';
+ const d=Math.ceil((t-Date.now())/864e5),c=d<=14?'var(--r)':d<=30?'#f0b429':'var(--g2)';
+ return '<div class="hint" style="color:'+c+'">Token expira em '+new Date(t).toLocaleDateString('pt-BR')+(d>=0?' ('+d+' dia'+(d===1?'':'s')+')':' (já expirou)')+'</div>';
+}
 /* Proxy (as chaves ficam no Cloudflare) */
 async function gh(path,o={}){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  if(!SRV.github)throw Error('Configure GITHUB_TOKEN no Cloudflare (aba APIs).');
  const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...H(),...(o.headers||{})}});
+ const ex=r.headers.get('X-Token-Expiry');
+ if(ex){if(ex!==TEXP){TEXP=ex;Sv('texp',ex);rSet()}const t=tokTime();if(t&&t-Date.now()<14*864e5&&!gh.w){gh.w=1;toast('O token do GitHub expira em breve. Veja a aba APIs.',8000)}}
  if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
  return r;
 }
@@ -224,7 +239,7 @@ function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.include
 const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
 function projCard(files,mi){
  const key=mi+'_p';CH[key]={files};
- return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
 }
 async function applyProject(k,mode){
  const c=CH[k];if(!c)return;
@@ -436,6 +451,53 @@ function showPreview(files,pr){
  pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
  $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
 }
+/* Ver mudanças (diff) antes do commit */
+const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};
+function diffLines(a,b){
+ let s=0;while(s<a.length&&s<b.length&&a[s]===b[s])s++;
+ let ea=a.length,eb=b.length;while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--}
+ const A=a.slice(s,ea),B=b.slice(s,eb),n=A.length,m=B.length,out=[];
+ for(let i=0;i<s;i++)out.push([' ',a[i]]);
+ if(n*m>4e6){A.forEach(x=>out.push(['-',x]));B.forEach(x=>out.push(['+',x]))}
+ else{
+  const w=m+1,t=new Uint16Array((n+1)*w);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i*w+j]=A[i]===B[j]?t[(i+1)*w+j+1]+1:Math.max(t[(i+1)*w+j],t[i*w+j+1]);
+  let i=0,j=0;
+  while(i<n&&j<m){if(A[i]===B[j]){out.push([' ',A[i]]);i++;j++}else if(t[(i+1)*w+j]>=t[i*w+j+1])out.push(['-',A[i++]]);else out.push(['+',B[j++]])}
+  while(i<n)out.push(['-',A[i++]]);while(j<m)out.push(['+',B[j++]]);
+ }
+ for(let i=ea;i<a.length;i++)out.push([' ',a[i]]);
+ return out;
+}
+function diffHtml(path,old,code){
+ const nw=spl(code);
+ if(old===null)return '<h3>'+esc(path)+' <span style="color:#3fb950">· arquivo novo · '+nw.length+' linhas</span></h3>'+nw.slice(0,60).map(x=>'<div class="l a">+ '+esc(x)+'</div>').join('')+(nw.length>60?'<div class="g">… mais '+(nw.length-60)+' linhas</div>':'');
+ const d=diffLines(spl(old),nw),ad=d.filter(x=>x[0]==='+').length,rm=d.filter(x=>x[0]==='-').length;
+ if(!ad&&!rm)return '<h3>'+esc(path)+' <span style="color:#8b949e">· sem mudanças</span></h3>';
+ const keep=new Array(d.length).fill(false),rows=[];let gap=false;
+ d.forEach((x,i)=>{if(x[0]!==' ')for(let k=Math.max(0,i-3);k<=Math.min(d.length-1,i+3);k++)keep[k]=true});
+ d.forEach((x,i)=>{if(!keep[i]){gap=true;return}if(gap){rows.push('<div class="g">…</div>');gap=false}rows.push('<div class="l '+(x[0]==='+'?'a':x[0]==='-'?'d':'')+'">'+x[0]+' '+esc(x[1])+'</div>')});
+ return '<h3>'+esc(path)+' <span style="color:#3fb950">+'+ad+'</span> <span style="color:#f85149">−'+rm+'</span></h3>'+rows.slice(0,800).join('')+(rows.length>800?'<div class="g">… mostrando as primeiras 800 linhas</div>':'');
+}
+async function showDiff(k){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const fl=c.files||[{path:c.path,code:c.code}];
+ toast('Comparando com a branch '+branch+'…',60000);
+ try{
+  let body='';
+  for(const f of fl){
+   let old=null;
+   try{old=await readFile(f.path)}catch(e){if(!/not found/i.test(e.message))throw e}
+   body+=diffHtml(f.path,old,f.code);
+  }
+  $('#toast').style.display='none';
+  pvErrs=[];pvFiles=[];pvPR=null;$('#pve').classList.remove('on');
+  $('#pvt').textContent='Mudanças · '+(fl.length>1?fl.length+' arquivos':fl[0].path);
+  $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}</style></head><body>'+body+'</body></html>';
+  $('#pvw').classList.add('on');
+ }catch(e){toast(e.message,8000)}
+}
 function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
 $('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc='';pvErrs=[];$('#pve').classList.remove('on')};
 window.addEventListener('message',e=>{
@@ -573,7 +635,7 @@ async function removeFiles(paths,what){
 function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
  $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
- <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
  Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
  `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
@@ -625,7 +687,7 @@ function md(t,mi){
   if(/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
-   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
   }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
  }
  return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
@@ -654,7 +716,9 @@ function paintLive(){
 function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
 async function send(v0,show){
  const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
- const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});busy=true;$('#snd').disabled=true;rChat();
+ const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});
+ if(fromTa&&repo&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(repo),CI)}}
+ busy=true;$('#snd').disabled=true;rChat();
  try{
   const sys=await buildSys();
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
@@ -749,6 +813,7 @@ document.addEventListener('click',async e=>{
  else if(a==='newchat')newChat()
  else if(a==='openchat')useChat(b.dataset.id)
  else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
+ else if(a==='diff')showDiff(b.dataset.k)
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
