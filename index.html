@@ -103,6 +103,10 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 .pvb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--b)}
 .pvb span{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pvf{flex:1;border:0;background:#fff;width:100%}
+#pve{display:none;padding:8px 12px;border-bottom:1px solid var(--r);background:#f8514922;font:12px var(--mono);overflow-wrap:anywhere;max-height:35%;overflow-y:auto}
+#pve.on{display:block}
+#pvet{white-space:pre-wrap}
+#pve .btn{width:100%;margin:8px 0 0}
 </style>
 </head>
 <body>
@@ -132,7 +136,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 </nav>
 </div>
 <div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
-<div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
+<div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
 <div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -148,7 +152,10 @@ const PROV={
 };
 const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
 let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
-let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L('chat',[]);
+const ck=r=>'chat:'+(r||'');
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(L('repo','')),null);
+let chatKey=ck(repo);
+if(chat===null){chat=L('chat',[]);Sv(chatKey,chat);try{localStorage.removeItem('chat')}catch{}}
 let tree=[],CH={},CB=[],CS={},busy=false;
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
@@ -198,7 +205,7 @@ $('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
 async function openRepos(){
  sheet('Repositórios',[{t:'Carregando…',nop:1}],()=>{});
  try{const a=await(await gh('/user/repos?per_page=100&sort=updated')).json();
-  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();openBranches()},'manual')
+  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();openBranches()},'manual')
  }catch(e){closeSh();toast(e.message)}
 }
 const pagesBase=()=>{const [o,n]=repo.split('/'),u=o.toLowerCase();return n.toLowerCase()===u+'.github.io'?`https://${u}.github.io/`:`https://${u}.github.io/${n}/`};
@@ -277,10 +284,11 @@ function siteSheet(){
  sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'📋 Gerar página inicial',s:'index.html na raiz com links dos apps',k:'_home'},{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_home')genHome();else if(i.k==='_on')enablePages();else statusPages()});
 }
 async function newRepo(){
+ if(busy)return toast('Espere a IA terminar antes de criar outro repositório.');
  const n=prompt('Nome do novo repositório:','meus-apps');if(!n)return;
  const priv=confirm('Repositório PRIVADO? OK = privado. Cancelar = público (necessário para GitHub Pages grátis).');
  try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
-  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
 }
 async function openBranches(){
  if(!repo)return openRepos();
@@ -373,7 +381,7 @@ async function cont(){
   const meta={};const t=await ai(hist,sys,undefined,meta);
   last.content+=t;if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
  }catch(e){chat.push({role:'err',content:e.message})}
- busy=false;$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
+ busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
 async function undoCommit(sha,br,done,btn){
  if(!repo)return;
@@ -399,7 +407,7 @@ async function undoLast(){
  try{const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();undoCommit(ref.object.sha,branch)}catch(e){toast(e.message)}
 }
 /* Prévia e Pull Requests */
-const PVSHIM='<script>try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}<\/script>';
+const PVSHIM='<script>try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
 function previewDoc(files,main){
  const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
  const get=u=>{if(/^(https?:)?\/\/|^\//.test(u))return null;const f=files.find(x=>x.path===dir+u.replace(/^\.\//,''));return f?f.code.replace(/<\/script/gi,'<\\/script'):null};
@@ -408,20 +416,35 @@ function previewDoc(files,main){
  h=h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const c=get(u);return c==null?m:'<script'+a+b+'>'+c+'<\/script>'});
  return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+PVSHIM):PVSHIM+h;
 }
-function showPreview(files){
+let pvErrs=[],pvFiles=[],pvPR=null;
+function showPreview(files,pr){
  const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
  if(!f)return toast('Nenhum HTML para pré-visualizar.');
+ pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
  $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
 }
 function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
-$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc=''};
+$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc='';pvErrs=[];$('#pve').classList.remove('on')};
+window.addEventListener('message',e=>{
+ const d=e.data;if(!d||!d.pc||e.source!==$('#pvf').contentWindow||pvErrs.length>=3)return;
+ const m=String(d.m).slice(0,300);if(pvErrs.some(x=>x.m===m))return;
+ pvErrs.push({m,l:d.l|0});$('#pvet').textContent='⚠️ O app deu erro:\n'+pvErrs.map(x=>x.m+(x.l?' (linha '+x.l+')':'')).join('\n');$('#pve').classList.add('on');
+});
+$('#pvfix').onclick=()=>{
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(!pvErrs.length)return;
+ const er=pvErrs.map(x=>'- '+x.m+(x.l?' (linha '+x.l+')':'')).join('\n'),msg='A prévia do app deu erro de JavaScript:\n'+er+'\n\nCorrija o problema e entregue de novo os arquivos completos e corrigidos.';
+ let full=msg,show=null;
+ if(pvPR){let cod='',n=0;for(const f of pvFiles){const c='\n\n### '+f.path+'\n```\n'+f.code+'\n```';if(n+c.length>30000)break;cod+=c;n+=c.length}full=msg+'\n\nCódigo atual do PR #'+pvPR.number+':'+cod;show=msg+'\n(código do PR #'+pvPR.number+' enviado junto)'}
+ $('#pvx').click();tab('chat');send(full,show);
+};
 async function previewPR(p){
  try{
   toast('Carregando prévia…',60000);
   const fl=await(await gh(`/repos/${repo}/pulls/${p.number}/files?per_page=100`)).json(),files=[];
   for(const f of fl.filter(x=>x.status!=='removed'&&/\.(html?|css|js)$/i.test(x.filename)))
    files.push({path:f.filename,code:await(await gh(`/repos/${repo}/contents/${encodeURI(f.filename)}?ref=${encodeURIComponent(p.head.ref)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text()});
-  $('#toast').style.display='none';showPreview(files);
+  $('#toast').style.display='none';showPreview(files,p);
  }catch(e){toast(e.message,8000)}
 }
 async function mergePR(n,done,btn){
@@ -596,7 +619,7 @@ function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
 function rChat(){
  CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
- $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
 async function buildSys(){
@@ -614,21 +637,23 @@ function paintLive(){
  e.innerHTML=md(live+(openFence(live)?'\n```':''),'live');if(near)scrollEnd();
 }
 function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
-async function send(){
- const v=$('#ta').value.trim();if(!v||busy)return;
- const im=imgs;imgs=[];rPrev();$('#ta').value='';grow();chat.push({role:'user',content:v,...(im.length?{img:im.length}:{})});busy=true;$('#snd').disabled=true;rChat();
+async function send(v0,show){
+ const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
+ const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});busy=true;$('#snd').disabled=true;rChat();
  try{
   const sys=await buildSys();
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
   const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
- }catch(e){chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
- busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
+ }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
+ busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
-$('#snd').onclick=send;
+$('#snd').onclick=()=>send();
 function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 $('#ta').oninput=grow;
-$('#clr').onclick=()=>{if(confirm('Limpar o histórico do chat?')){chat=[];CS={};Sv('chat',chat);rChat()}};
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico do chat deste repositório?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+/* ao trocar de repositório, carrega a conversa daquele projeto */
+function swChat(){if(chatKey===ck(repo))return;chatKey=ck(repo);chat=L(chatKey,[]);CS={};live='';rChat()}
 
 /* Commit / PR */
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
