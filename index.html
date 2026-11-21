@@ -73,6 +73,11 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .fi input{flex:none;width:24px;height:24px;accent-color:var(--g)}
 .fi .fn{flex:1;font:13px var(--mono);overflow-wrap:anywhere}
 .mn{flex:none;width:38px;height:38px;border:1px solid var(--b);border-radius:8px;color:var(--m);font-size:20px;line-height:1}
+.prev{display:none;gap:10px;overflow-x:auto;padding:10px 10px 2px;background:var(--bg)}
+.prev.on{display:flex}
+.th{position:relative;flex:none}
+.th img{display:block;width:58px;height:58px;object-fit:cover;border-radius:8px;border:1px solid var(--b)}
+.th button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--r);color:#fff;font-size:14px;line-height:1}
 .fi small{color:var(--m);font-family:var(--mono)}
 .em{color:var(--m);text-align:center;padding:30px 10px}
 .sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -105,6 +110,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
     <div class="bar"><span class="s"><i class="dot ok"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
     <div class="scroll" id="msgs"></div>
     <div class="chips" id="chips"></div>
+    <div class="prev" id="prev"></div>
     <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
   </section>
   <section class="view" id="v-files">
@@ -300,7 +306,7 @@ function hdr(){
  $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
 }
 $('#brT').onclick=e=>{e.stopPropagation();openBranches()};
-$('#cn').onclick=()=>tab('files');$('#att').onclick=()=>tab('files');
+$('#cn').onclick=()=>tab('files');
 
 /* Abas */
 function tab(n){
@@ -322,6 +328,39 @@ function rFiles(){
 $('#q').oninput=rFiles;$('#reload').onclick=loadTree;$('#siteBtn').onclick=()=>siteSheet();
 $('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
 $('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
+
+/* Anexos: imagens para a IA e upload para o repositório */
+let imgs=[];
+function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem">×</button></div>`).join('')}
+function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.85);res({mime:'image/jpeg',data:d.split(',')[1],url:d,name:file.name})};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('Não consegui abrir a imagem '+file.name))};im.src=u})}
+async function addImgs(files){
+ for(const f of files){if(imgs.length>=4){toast('Máximo de 4 imagens por mensagem.');break}try{imgs.push(await shrink(f))}catch(e){toast(e.message)}}
+ rPrev();
+}
+function uploadFile(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ pickFile('*/*',false,async([f])=>{
+  if(!f)return;
+  if(f.size>10*1024*1024)return toast('Arquivo grande demais (máx. 10 MB).');
+  const path=(prompt('Caminho no repositório (ex.: todo-list/icone.png):',f.name)||'').trim().replace(/^\/+/,'');
+  if(!path)return;
+  try{
+   toast('Enviando…',60000);
+   const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+   let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+   if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){$('#toast').style.display='none';return}
+   await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: enviar '+path,content:btoa(bin),branch,...(sha?{sha}:{})})});
+   if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
+   toast('Enviado: '+path+' (commit em '+branch+')',6000);
+  }catch(e){toast(e.message,8000)}
+ });
+}
+$('#att').onclick=()=>sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
+ if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
+});
 
 /* Arquivos: renomear e apagar */
 async function commitTree(entries,msg){
@@ -406,19 +445,20 @@ function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves ficam no Cloudflare, nada fica salvo no celular.';
 function rChat(){
  CH={};CB=[];
- $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>':esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
  scrollEnd();
 }
 async function send(){
  const v=$('#ta').value.trim();if(!v||busy)return;
- $('#ta').value='';grow();chat.push({role:'user',content:v});busy=true;$('#snd').disabled=true;rChat();
+ const im=imgs;imgs=[];rPrev();$('#ta').value='';grow();chat.push({role:'user',content:v,...(im.length?{img:im.length}:{})});busy=true;$('#snd').disabled=true;rChat();
  try{
   let files='';const lim=pf.prov==='gemini'?120000:40000;
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(files?'\n\nArquivos em contexto:'+files:'');
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
   chat.push({role:'assistant',content:await ai(hist,sys)});
- }catch(e){chat.push({role:'err',content:e.message})}
+ }catch(e){chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
 }
 $('#snd').onclick=send;
@@ -456,6 +496,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
+ else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
