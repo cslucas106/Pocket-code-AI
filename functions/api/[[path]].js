@@ -81,7 +81,7 @@ export async function onRequest({ request, env, params }) {
         });
         const j = await r.json();
         if (!r.ok) return J({ error: j.error?.message || 'Erro ' + r.status }, r.status);
-        return J({ text: j.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '(sem resposta)' });
+        return J({ text: j.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '(sem resposta)', cut: j.candidates?.[0]?.finishReason === 'MAX_TOKENS' });
       }
       const r = await fetch(p.u, {
         method: 'POST',
@@ -91,7 +91,7 @@ export async function onRequest({ request, env, params }) {
       });
       const j = await r.json();
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
-      return J({ text: j.choices?.[0]?.message?.content || '(sem resposta)' });
+      return J({ text: j.choices?.[0]?.message?.content || '(sem resposta)', cut: j.choices?.[0]?.finish_reason === 'length' });
     } catch (e) {
       return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
     }
