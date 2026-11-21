@@ -248,7 +248,19 @@ async function openBranches(){
  if(!repo)return openRepos();
  sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
  try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
-  sheet('Branches de '+repo,a.map(b=>({t:b.name,s:b.name===branch?'ativa':''})),b=>{branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+  sheet('Branches de '+repo,[{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===branch?'ativa':''}))],b=>{if(b.del)return delBranches();branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+ }catch(e){closeSh();toast(e.message)}
+}
+async function delBranches(){
+ sheet('Apagar branch',[{t:'Carregando…',nop:1}],()=>{});
+ try{
+  const d=(await(await gh(`/repos/${repo}`)).json()).default_branch;
+  const a=(await(await gh(`/repos/${repo}/branches?per_page=100`)).json()).filter(b=>b.name!==d&&b.name!==branch);
+  if(!a.length){closeSh();return toast('Nenhuma branch para apagar.')}
+  sheet('Apagar qual branch?',a.map(b=>({t:b.name,s:'toque para apagar'})),async b=>{
+   if(!confirm('Apagar a branch '+b.t+'? Se ela tiver um PR aberto, o PR será fechado. A '+d+' não é afetada.'))return;
+   try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(b.t)}`,{method:'DELETE'});toast('Branch apagada: '+b.t)}catch(e){toast(e.message)}
+  },true)
  }catch(e){closeSh();toast(e.message)}
 }
 $('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
