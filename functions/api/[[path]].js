@@ -9,16 +9,21 @@ const AI = {
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 export async function onRequest({ request, env, params }) {
-  // Trava de segurança: só o seu e-mail (via Cloudflare Access) usa o proxy.
+  // Trava de segurança (fecha por padrão): senha do app (APP_PASSWORD) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
   const allow = (env.ALLOWED_EMAIL || '').trim().toLowerCase();
-  if (allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() !== allow)
-    return J({ error: 'Acesso negado. Ative o Cloudflare Access para este domínio.' }, 403);
+  const pw = (env.APP_PASSWORD || '').trim();
+  let sent = '';
+  try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
+  const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+  const authed = (!!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow) || (!!pw && eq(sent, pw));
 
   const path = [].concat(params.path || []).join('/');
   const url = new URL(request.url);
 
+  if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
+  if (!authed) return J({ error: 'Não autorizado' }, 401);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: !!allow, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])) });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])) });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
