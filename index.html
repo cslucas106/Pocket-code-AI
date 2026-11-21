@@ -95,7 +95,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #sh-l{overflow-y:auto;margin-top:8px}
 .it{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--b);font:13px var(--mono)}
 .it small{color:var(--m)}.it.off{opacity:.45}
-#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:10;display:none;max-width:90%}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:30;display:none;max-width:90%}
 .typing{color:var(--m);font:13px var(--mono)}
 #live .btn{display:none}
 #pvw{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}
@@ -107,6 +107,12 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #pve.on{display:block}
 #pvet{white-space:pre-wrap}
 #pve .btn{width:100%;margin:8px 0 0}
+.chips button.on{border-color:var(--g2);color:var(--g2)}
+#cx{display:none;padding:8px 12px;border-bottom:1px solid var(--b);font-size:12px;line-height:1.4}
+#edw{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);flex-direction:column}
+#edw.on{display:flex}
+#edta{flex:1;max-height:none;border:0;border-radius:0;padding:10px 12px;font:12.5px/1.45 var(--mono);white-space:pre;overflow:auto;tab-size:2}
+#edw .chips{padding:8px 10px}
 </style>
 </head>
 <body>
@@ -129,6 +135,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
   </section>
   <section class="view" id="v-files">
     <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
+    <div id="cx"></div>
     <div class="scroll" id="fl"></div>
   </section>
   <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
@@ -142,6 +149,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 </div>
 <div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
 <div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
+<div id="edw"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
 <div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -261,7 +269,7 @@ async function applyProject(k,mode){
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
   }else{
    await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
-   setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div><button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}`);
+   setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div><button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
   }
   paths.forEach(p=>{if(!tree.some(t=>t.path===p))tree.push({path:p,type:'blob'})});rFiles();
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
@@ -270,6 +278,7 @@ async function applyProject(k,mode){
 /* Página inicial (lista de apps) */
 const HOMEMARK='pocketcode-home',APPIDX=/^[^/.][^/]*\/index\.html$/i;
 const newAppDir=paths=>paths.filter(p=>APPIDX.test(p)).map(p=>p.split('/')[0]).find(d=>!tree.some(f=>f.path.startsWith(d+'/')))||'';
+const pwaBtn=d=>d?'<button class="btn gh2" data-a="pwa" data-d="'+esc(d)+'">📲 Tornar instalável no celular</button>':'';
 const homeBtn=d=>d?'<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>':'';
 async function genHome(btn,auto,pre){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
@@ -308,7 +317,7 @@ async function statusPages(){
 function siteSheet(){
  if(!repo)return toast('Escolha um repositório.');
  const b=pagesBase(),dirs=[...new Set(tree.filter(f=>f.path.includes('/')).map(f=>f.path.split('/')[0]))];
- sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'📋 Gerar página inicial',s:'index.html na raiz com links dos apps',k:'_home'},{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_home')genHome();else if(i.k==='_on')enablePages();else statusPages()});
+ sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'📋 Gerar página inicial',s:'index.html na raiz com links dos apps',k:'_home'},{t:'📲 Tornar um app instalável…',s:'ícone e tela cheia no celular',k:'_pwa'},{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_home')genHome();else if(i.k==='_pwa')pwaPick();else if(i.k==='_on')enablePages();else statusPages()});
 }
 async function newRepo(){
  if(busy)return toast('Espere a IA terminar antes de criar outro repositório.');
@@ -370,6 +379,7 @@ function hdr(){
  $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
  const n=ctx.length;$('#cn').textContent='• '+n+' arq. no contexto';
  $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+ ctxInfo();
 }
 $('#brT').onclick=e=>{e.stopPropagation();openBranches()};
 $('#cn').onclick=()=>tab('files');
@@ -382,8 +392,10 @@ function tab(n){
  if(n==='chats')rChats();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$('#chips').innerHTML=CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').innerHTML='<button id="planb" data-a="plan"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
+function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado')}
+rPlan();
 
 /* Arquivos */
 function rFiles(){
@@ -599,8 +611,8 @@ async function commitTree(entries,msg){
 }
 function fileMenu(p){
  const dir=p.includes('/')?p.slice(0,p.lastIndexOf('/')):'',inDir=dir?tree.filter(x=>x.path.startsWith(dir+'/')).map(x=>x.path):[];
- sheet(p,[{t:'✏️ Renomear / mover',s:'muda o nome ou a pasta',k:'ren'},{t:'🗑 Apagar este arquivo',s:'cria um commit na branch '+branch,k:'del'},...(dir?[{t:'🗑 Apagar a pasta '+dir+'/',s:inDir.length+' arquivo(s), inclui subpastas',k:'deld'}]:[])],i=>{
-  if(i.k==='ren')renameFile(p);else if(i.k==='del')removeFiles([p],p);else removeFiles(inDir,'a pasta '+dir+'/');
+ sheet(p,[{t:'✏️ Renomear / mover',s:'muda o nome ou a pasta',k:'ren'},{t:'📝 Editar na mão',s:'sem usar a IA, cria um commit na branch '+branch,k:'edit'},{t:'🗑 Apagar este arquivo',s:'cria um commit na branch '+branch,k:'del'},...(dir?[{t:'🗑 Apagar a pasta '+dir+'/',s:inDir.length+' arquivo(s), inclui subpastas',k:'deld'}]:[])],i=>{
+  if(i.k==='ren')renameFile(p);else if(i.k==='edit')editFile(p);else if(i.k==='del')removeFiles([p],p);else removeFiles(inDir,'a pasta '+dir+'/');
  });
 }
 async function renameFile(p){
@@ -637,7 +649,7 @@ function rSet(){
  $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
  <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
  Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
- `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
+ `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
@@ -696,13 +708,14 @@ function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
 function rChat(){
  CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
- $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
-async function buildSys(){
+const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+async function buildSys(plan){
   let files='';const lim=pf.prov==='gemini'?120000:40000;
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
-  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(files?'\n\nArquivos em contexto:'+files:'');
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
   return sys;
 }
 let live='',liveT=0;
@@ -716,14 +729,15 @@ function paintLive(){
 function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
 async function send(v0,show){
  const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
+ const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
  const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});
  if(fromTa&&repo&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(repo),CI)}}
  busy=true;$('#snd').disabled=true;rChat();
  try{
-  const sys=await buildSys();
+  const sys=await buildSys(planOn);
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
+  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```file:/i.test(txt)?{plan:1}:{})});
  }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
@@ -771,12 +785,123 @@ function chatMenu(id){
  });
 }
 
+/* Backup dos chats */
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function exportBackup(){
+ const data={};
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chats?:/.test(k))data[k]=L(k,null)}}catch{}
+ const n=Object.keys(data).filter(k=>k.startsWith('chat:')).length;
+ if(!n)return toast('Ainda não há chats para exportar.');
+ dl('pocketcode-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-chats',v:1,date:new Date().toISOString(),data}));
+ toast('Backup com '+n+' chat(s) gerado. Procure na pasta Downloads.',7000);
+}
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{})}));
+function importBackup(){
+ if(busy)return toast('Espere a IA terminar antes de importar.');
+ pickFile('.json,application/json',false,async([f])=>{
+  if(!f)return;
+  try{
+   const j=JSON.parse(await f.text()),d=j&&j.app==='pocketcode-chats'&&j.data;
+   if(!d||typeof d!=='object')throw Error('Esse arquivo não é um backup do PocketCode.');
+   const ks=Object.keys(d).filter(k=>/^chats?:/.test(k)),n=ks.filter(k=>k.startsWith('chat:')).length;
+   if(!n)throw Error('O backup não tem nenhum chat.');
+   if(!confirm('Importar '+n+' chat(s) deste backup? Chats com o mesmo código serão substituídos pelos do backup; os outros continuam como estão.'))return;
+   for(const k of ks){
+    if(k.startsWith('chat:'))Sv(k,cleanMsgs(d[k]));
+    else{
+     const o=d[k],ol=o&&Array.isArray(o.list)?o.list.filter(x=>x&&/^c[a-z0-9]*$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name.slice(0,60)})):[];
+     if(!ol.length)continue;
+     const c=L(k,null);
+     if(c&&Array.isArray(c.list)){ol.forEach(x=>{if(!c.list.some(y=>y.id===x.id))c.list.push(x)});Sv(k,c)}
+     else Sv(k,{list:ol,cur:ol.some(x=>x.id===o.cur)?o.cur:ol[0].id});
+    }
+   }
+   CI=cidx(repo);chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live='';rChat();rChats();
+   toast(n+' chat(s) importado(s).',6000);
+  }catch(e){toast(e instanceof SyntaxError?'Esse arquivo não é um backup válido.':e.message,8000)}
+ });
+}
+
+/* Editar arquivo na mão (sem IA) */
+let edP='',edO='';
+async function editFile(p){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const f=tree.find(x=>x.path===p)||{};
+ if(f.size>200000)return toast('Arquivo grande demais para editar aqui (máx. 200 KB).',6000);
+ try{
+  toast('Abrindo '+p+'…',60000);
+  const c=await readFile(p);
+  $('#toast').style.display='none';
+  if(c.includes('\u0000'))return toast('Esse arquivo não é de texto e não dá para editar aqui.',6000);
+  edP=p;edO=c;CS.ed='';$('#s-ed').innerHTML='';$('#edt').textContent='Editar · '+p;$('#edta').value=c;$('#edw').classList.add('on');
+ }catch(e){toast(e.message,8000)}
+}
+const edGet=()=>{CH.ed={path:edP,code:$('#edta').value,msg:'Editar '+edP};return 'ed'};
+async function edSave(mode){
+ const code=$('#edta').value;
+ if(code===edO)return toast('Nenhuma mudança para salvar.');
+ await apply(edGet(),mode);
+ if(/Commit feito|PR criado/.test(CS.ed||''))edO=code;
+}
+$('#eddf').onclick=()=>showDiff(edGet());
+$('#edsv').onclick=()=>edSave('commit');
+$('#edpr').onclick=()=>edSave('pr');
+$('#edx').onclick=()=>{if($('#edta').value!==edO&&!confirm('Fechar sem salvar? As mudanças serão perdidas.'))return;$('#edw').classList.remove('on');$('#edta').value=''};
+
+/* Tornar um app instalável no celular (PWA) */
+function pwaPick(){
+ const d=[...new Set(tree.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
+ if(!d.length)return toast('Nenhum app encontrado (uma pasta com index.html).',6000);
+ sheet('Qual app tornar instalável?',d.map(x=>({t:x+'/',s:'cria ícone, manifest e tela cheia',d:x})),i=>pwaApp(i.d));
+}
+function pwaIcon(sz,ch){
+ const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,sz,sz);
+ g.addColorStop(0,'#10b981');g.addColorStop(1,'#6366f1');x.fillStyle=g;x.fillRect(0,0,sz,sz);
+ x.fillStyle='#fff';x.font='700 '+Math.round(sz*.5)+'px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,sz/2,sz*.53);
+ return c.toDataURL('image/png').split(',')[1];
+}
+async function pwaApp(d,btn){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ try{
+  toast('Lendo '+d+'/index.html…',60000);
+  const h=await readFile(d+'/index.html');
+  $('#toast').style.display='none';
+  if(/rel=["']manifest["']/i.test(h))return toast('Esse app já tem um manifest. Nada foi alterado.',6000);
+  if(!/<head[^>]*>/i.test(h))return toast('Esse index.html não tem <head>. Peça à IA para corrigir antes.',7000);
+  if(!confirm('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+branch+'.'))return;
+  const m=h.match(/<title[^>]*>([\s\S]*?)<\/title>/i),ti=(m&&m[1].trim().replace(/\s+/g,' '))||d,ch=[...ti][0].toUpperCase();
+  toast('Criando ícone e arquivos…',60000);
+  const bl=async data=>(await(await gh(`/repos/${repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:data,encoding:'base64'})})).json()).sha;
+  const s1=await bl(pwaIcon(192,ch)),s2=await bl(pwaIcon(512,ch));
+  const mf={name:ti,short_name:ti.slice(0,12),display:'standalone',orientation:'portrait',start_url:'./',scope:'./',background_color:'#0d1117',theme_color:'#0d1117',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+  const sw='self.addEventListener("install",()=>self.skipWaiting());\nself.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));\nself.addEventListener("fetch",()=>{});\n';
+  const tags='\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'+(/name=["']theme-color["']/i.test(h)?'':'<meta name="theme-color" content="#0d1117">\n')+'<meta name="mobile-web-app-capable" content="yes">\n<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})<\/script>\n';
+  const nh=h.replace(/<head[^>]*>/i,x=>x+tags);
+  await commitTree([{path:d+'/manifest.webmanifest',mode:'100644',type:'blob',content:JSON.stringify(mf,null,2)+'\n'},{path:d+'/icon-192.png',mode:'100644',type:'blob',sha:s1},{path:d+'/icon-512.png',mode:'100644',type:'blob',sha:s2},{path:d+'/sw.js',mode:'100644',type:'blob',content:sw},{path:d+'/index.html',mode:'100644',type:'blob',content:nh}],'AI: tornar '+d+' instalável');
+  ['manifest.webmanifest','icon-192.png','icon-512.png','sw.js'].forEach(n=>{if(!tree.some(x=>x.path===d+'/'+n))tree.push({path:d+'/'+n,type:'blob'})});rFiles();
+  toast('Pronto! Em cerca de 1 minuto abra o app no navegador e use ⋮ → Instalar app (ou Adicionar à tela inicial).',12000);
+ }catch(e){toast(e.message,8000)}
+ finally{if(btn)btn.disabled=false}
+}
+
+/* Aviso de tamanho do contexto (aba Arquivos) */
+function ctxInfo(){
+ const e=$('#cx');if(!e)return;
+ if(!ctx.length){e.style.display='none';return}
+ const g=pf.prov==='gemini',lim=g?120000:40000;let tot=0,cut=0,unk=0;
+ for(const p of ctx){const f=tree.find(x=>x.path===p);if(!f||f.size==null){unk++;continue}tot+=Math.min(f.size,lim);if(f.size>lim)cut++}
+ const tk=Math.round(tot/4),y=g?[30000,100000]:[6000,12000],k=n=>n>=1000?(Math.round(n/100)/10)+' mil':String(n);
+ e.style.display='block';e.style.color=tk>y[1]?'var(--r)':tk>y[0]?'#f0b429':'var(--g2)';
+ e.innerHTML='📏 '+ctx.length+' arquivo(s) marcado(s): cerca de '+k(tot)+' caracteres (~'+k(tk)+' tokens)'+(tk>y[1]?'. Muito pesado: pode estourar a cota.':tk>y[0]?'. Já está pesado: desmarque o que não precisa.':'')+(cut?'<br>'+cut+' arquivo(s) passam de '+(lim/1000)+' mil caracteres e serão cortados.':'')+(unk?'<br>'+unk+' arquivo(s) sem tamanho conhecido (toque em ↻).':'')+'<br><span style="color:var(--m)">Os marcados são enviados de novo a cada mensagem.</span>';
+}
+
 /* Commit / PR */
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
 async function apply(k,mode){
  const c=CH[k];if(!c)return;
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- const msg=prompt('Mensagem do commit:','AI: atualizar '+c.path);if(msg===null)return;
+ const msg=prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{
   let target=branch;
@@ -794,7 +919,7 @@ async function apply(k,mode){
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
-  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}`);
+  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
 }
@@ -811,6 +936,12 @@ document.addEventListener('click',async e=>{
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='newchat')newChat()
+ else if(a==='bkexp')exportBackup()
+ else if(a==='bkimp')importBackup()
+ else if(a==='pwa')pwaApp(b.dataset.d,b)
+ else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
+ else if(a==='planok'){if(!busy)send('OK, pode gerar o código agora, seguindo o plano.')}
+ else if(a==='planedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie.',5000)}
  else if(a==='openchat')useChat(b.dataset.id)
  else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
  else if(a==='diff')showDiff(b.dataset.k)
