@@ -472,7 +472,7 @@ async function removeFiles(paths,what){
 function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
  $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
- <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div>`+
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
  Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
  `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
@@ -480,15 +480,30 @@ function rSet(){
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 /* IA */
-async function ai(msgs,sys,mdl){
- if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+async function aiOne(prov,msgs,sys,mdl){
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
  try{
-  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:mdl||model(),system:sys,messages:msgs})});
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:prov,model:mdl,system:sys,messages:msgs})});
   const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
-  if(!r.ok)throw Error(j.error||r.status);return j.text;
+  if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}return j.text;
  }catch(e){if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
  finally{clearTimeout(tm)}
+}
+const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
+/* meta: só o chat passa; com ele, erros temporários tentam outro provedor */
+async function ai(msgs,sys,mdl,meta){
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model())}
+ catch(e){
+  if(!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  for(const k of Object.keys(PROV)){
+   if(k===pf.prov||!SRV.ai[k])continue;
+   const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
+   toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
+   try{const t=await aiOne(k,msgs,sys,m2);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch{}
+  }
+  throw e;
+ }
 }
 
 /* Markdown */
@@ -508,10 +523,10 @@ function md(t,mi){
  return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
-const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves ficam no Cloudflare, nada fica salvo no celular.';
+const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
 function rChat(){
  CH={};CB=[];
- $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':''):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
  scrollEnd();
 }
 async function send(){
@@ -523,7 +538,7 @@ async function send(){
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(files?'\n\nArquivos em contexto:'+files:'');
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  chat.push({role:'assistant',content:await ai(hist,sys)});
+  const meta={};const txt=await ai(hist,sys,undefined,meta);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{})});
  }catch(e){chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
 }
@@ -562,6 +577,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
+ else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
  else if(a==='prev')preview(b.dataset.k)
  else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
