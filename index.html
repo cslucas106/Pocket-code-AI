@@ -696,6 +696,7 @@ function md(t,mi){
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
   if(/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
@@ -711,11 +712,12 @@ function rChat(){
  $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
-const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.';
+const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file: nem ```patch: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
 async function buildSys(plan){
   let files='';const lim=pf.prov==='gemini'?120000:40000;
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
-  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. '+PATCHTXT+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
   return sys;
 }
 let live='',liveT=0;
@@ -737,7 +739,7 @@ async function send(v0,show){
   const sys=await buildSys(planOn);
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```file:/i.test(txt)?{plan:1}:{})});
+  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch):/i.test(txt)?{plan:1}:{})});
  }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
@@ -783,6 +785,67 @@ function chatMenu(id){
    Sv(ik(repo),CI);rChats();rChat();
   }
  });
+}
+
+/* Alterações em trechos (patch): a IA manda só o que muda */
+const PA={};
+function parsePatch(b){
+ const pairs=[];let st=0,a=[],n=[];
+ for(const l of b.split(/\r?\n/)){
+  if(st===0){if(/^<{7}\s*BUSCAR/i.test(l)){st=1;a=[];n=[]}}
+  else if(st===1){if(/^={7}\s*$/.test(l))st=2;else a.push(l)}
+  else if(/^>{7}/.test(l)){pairs.push({a:a.join('\n'),n:n.join('\n')});st=0}
+  else n.push(l);
+ }
+ return st===0?pairs:null;
+}
+function findFuzzy(sl,a){
+ const al=a.split('\n').map(x=>x.trim());
+ while(al.length&&al[0]==='')al.shift();while(al.length&&al[al.length-1]==='')al.pop();
+ const hit=[];if(!al.length)return hit;
+ for(let i=0;i+al.length<=sl.length;i++){let ok=true;for(let j=0;j<al.length;j++)if(sl[i+j].trim()!==al[j]){ok=false;break}if(ok)hit.push([i,al.length])}
+ return hit;
+}
+function applyPairs(src,pairs){
+ let out=src;
+ for(let i=0;i<pairs.length;i++){
+  const {a,n}=pairs[i],k='A alteração '+(i+1);
+  if(!a.trim())return {err:k+' veio com o trecho a buscar vazio.'};
+  const c=out.split(a).length-1;
+  if(c>1)return {err:k+': o trecho a buscar aparece '+c+' vezes no arquivo (precisa ser único).'};
+  if(c===1){if(n===''){const p=out.indexOf(a),e=p+a.length,ln=(p===0||out[p-1]==='\n')&&out[e]==='\n';out=out.slice(0,p)+out.slice(ln?e+1:e)}else out=out.replace(a,()=>n);continue}
+  const sl=out.split('\n'),h=findFuzzy(sl,a);
+  if(h.length>1)return {err:k+': o trecho a buscar aparece '+h.length+' vezes no arquivo (precisa ser único).'};
+  if(!h.length)return {err:k+': não achei o trecho a buscar no arquivo (ele precisa ser igual ao que está na branch).'};
+  sl.splice(h[0][0],h[0][1],...(n===''?[]:n.split('\n')));out=sl.join('\n');
+ }
+ return {code:out};
+}
+const psig=(path,pairs)=>repo+'|'+branch+'|'+path+'|'+JSON.stringify(pairs);
+function patchCard(key,path,pairs){
+ if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco.':'Alteração incompleta (a resposta pode ter sido cortada).'}</div></div>`}
+ const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
+ CH[key]=pa?{path,code:pa.code}:{path,pairs};
+ const ln=(t,sg,c)=>t===''?'':t.split('\n').slice(0,8).map(x=>`<span style="color:${c}">${sg} ${esc(x)}</span>`).join('\n')+(t.split('\n').length>8?'\n…':'')+'\n';
+ const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
+ return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
+}
+async function preparePatch(k,btn){
+ const c=CH[k];if(!c||!c.pairs)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ const bad=m=>setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-a="patchfix" data-k="${k}" data-e="${esc(m)}">Pedir o arquivo completo à IA</button>`);
+ try{
+  setSt(k,'Lendo '+c.path+'…');
+  let src;
+  try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
+  const r=applyPairs(src,c.pairs);
+  if(r.err)return bad(r.err);
+  if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
+  PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';
+  const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ finally{if(btn)btn.disabled=false}
 }
 
 /* Backup dos chats */
@@ -937,6 +1000,8 @@ document.addEventListener('click',async e=>{
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='newchat')newChat()
  else if(a==='bkexp')exportBackup()
+ else if(a==='patch')preparePatch(b.dataset.k,b)
+ else if(a==='patchfix'){if(busy)return toast('Espere a IA terminar a resposta atual.');const c=CH[b.dataset.k];if(c)send('Não consegui aplicar a alteração (patch) em '+c.path+': '+(b.dataset.e||'o trecho não bate com o arquivo')+'. Entregue o arquivo completo e atualizado em um bloco ```file:'+c.path+'.','Pedir o arquivo completo de '+c.path)}
  else if(a==='bkimp')importBackup()
  else if(a==='pwa')pwaApp(b.dataset.d,b)
  else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
