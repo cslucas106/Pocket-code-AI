@@ -135,7 +135,7 @@ let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:nu
 let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L('chat',[]);
 let tree=[],CH={},CB=[],CS={},busy=false;
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3200)}
+function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
 /* PWA */
 (function(){
@@ -201,11 +201,16 @@ async function openBranches(){
 $('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
 $('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'}],i=>{
  if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+async function testModel(){
+ toast('Testando '+model()+'…',60000);
+ try{const t=await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.');toast('✅ '+model()+' respondeu: '+String(t).slice(0,30),5000)}
+ catch(e){toast('❌ '+String(e.message).slice(0,200),9000)}
+}
 async function pickModel(){
  const k=pf.prov;let list=[];
  sheet('Modelos de '+PROV[k].n,[{t:'Carregando…',nop:1}],()=>{});
  try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
- sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',list.map(m=>({t:m,s:m===model()?'ativo':''})),m=>{pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();toast('Modelo: '+m.t)},'free');
+ sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',list.map(m=>({t:m,s:m===model()?'ativo':''})),m=>{pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
 }
 function hdr(){
  $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
@@ -253,9 +258,13 @@ $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.tar
 /* IA */
 async function ai(msgs,sys){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
- const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
- const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
- if(!r.ok)throw Error(j.error||r.status);return j.text;
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
+ try{
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
+  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+  if(!r.ok)throw Error(j.error||r.status);return j.text;
+ }catch(e){if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
+ finally{clearTimeout(tm)}
 }
 
 /* Markdown */
