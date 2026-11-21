@@ -17,7 +17,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## Funcionalidades
 
 ### Agente (chat)
-- As respostas aparecem **em tempo real** enquanto a IA escreve (streaming).
+- As respostas aparecem **em tempo real** enquanto a IA escreve (streaming). Os botões dos cards só aparecem quando a IA termina. O **▶ Continuar resposta** e os testes de modelo recebem a resposta inteira de uma vez, sem streaming.
 - Conversa com a IA em português, com histórico (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho).
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
 - Botão de anexo (clipe):
@@ -49,9 +49,9 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Botão **⋯** em cada arquivo: **renomear / mover**, **apagar arquivo** e **apagar pasta**. Cada ação cria um commit na branch ativa e pode ser desfeita pelo histórico do GitHub.
 
 ### Site (GitHub Pages)
-- Botão **Site**: abrir o site na raiz ou em cada pasta, **gerar a página inicial** (um `index.html` na raiz que lista os apps como links, usando o título de cada app), **ativar o GitHub Pages** e ver o status.
-- Quando um commit cria uma pasta de app nova, o card oferece **📋 Adicionar à página inicial**. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir.
-- Depois de um commit, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
+- Botão **Site**: abrir o site na raiz ou em cada pasta, **📋 Gerar página inicial** (um `index.html` na raiz que lista como links as pastas que têm `index.html`, usando o título de cada app), **ativar o GitHub Pages** e ver o status.
+- Quando um commit direto cria uma pasta de app nova (com `index.html`), o card oferece **📋 Adicionar à página inicial**, que refaz a lista com todos os apps da branch ativa. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir.
+- Depois de um commit direto, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
 - O GitHub Pages grátis exige repositório público.
 
 ### IA e modelos
@@ -84,7 +84,7 @@ README.md
 | `GET /api/config` | informa quais chaves estão configuradas |
 | `/api/github/*` | repassa chamadas à API do GitHub |
 | `GET /api/models?provider=` | lista modelos do provedor |
-| `POST /api/chat` | envia a conversa ao provedor de IA |
+| `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`) |
 
 Todas as rotas exigem autenticação (veja abaixo).
 
@@ -130,3 +130,4 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - Só arquivos de texto são lidos e enviados à IA.
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
+- A página inicial só é atualizada quando você toca em **Gerar página inicial** ou em **Adicionar à página inicial**; ela não muda sozinha quando um app é apagado ou renomeado.
