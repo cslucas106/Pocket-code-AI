@@ -97,6 +97,11 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 .it small{color:var(--m)}.it.off{opacity:.45}
 #toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:10;display:none;max-width:90%}
 .typing{color:var(--m);font:13px var(--mono)}
+#pvw{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}
+#pvw.on{display:flex}
+.pvb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--b)}
+.pvb span{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pvf{flex:1;border:0;background:#fff;width:100%}
 </style>
 </head>
 <body>
@@ -126,6 +131,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 </nav>
 </div>
 <div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
+<div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
 <div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -201,7 +207,7 @@ function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.include
 const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
 function projCard(files,mi){
  const key=mi+'_p';CH[key]={files};
- return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
 }
 async function applyProject(k,mode){
  const c=CH[k];if(!c)return;
@@ -220,7 +226,7 @@ async function applyProject(k,mode){
    const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
    await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
   }else{
    await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
    setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`);
@@ -255,7 +261,7 @@ async function openBranches(){
  if(!repo)return openRepos();
  sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
  try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
-  sheet('Branches de '+repo,[{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===branch?'ativa':''}))],b=>{if(b.del)return delBranches();branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+  sheet('Branches de '+repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===branch?'ativa':''}))],b=>{if(b.pr)return openPRs();if(b.del)return delBranches();branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
  }catch(e){closeSh();toast(e.message)}
 }
 async function delBranches(){
@@ -329,6 +335,66 @@ $('#q').oninput=rFiles;$('#reload').onclick=loadTree;$('#siteBtn').onclick=()=>s
 $('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
 $('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
 
+/* Prévia e Pull Requests */
+const PVSHIM='<script>try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}<\/script>';
+function previewDoc(files,main){
+ const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
+ const get=u=>{if(/^(https?:)?\/\/|^\//.test(u))return null;const f=files.find(x=>x.path===dir+u.replace(/^\.\//,''));return f?f.code.replace(/<\/script/gi,'<\\/script'):null};
+ let h=files.find(x=>x.path===main).code;
+ h=h.replace(/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,(m,u)=>{const c=get(u);return c==null?m:'<style>'+c+'</style>'});
+ h=h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const c=get(u);return c==null?m:'<script'+a+b+'>'+c+'<\/script>'});
+ return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+PVSHIM):PVSHIM+h;
+}
+function showPreview(files){
+ const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
+ if(!f)return toast('Nenhum HTML para pré-visualizar.');
+ $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
+}
+function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
+$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc=''};
+async function previewPR(p){
+ try{
+  toast('Carregando prévia…',60000);
+  const fl=await(await gh(`/repos/${repo}/pulls/${p.number}/files?per_page=100`)).json(),files=[];
+  for(const f of fl.filter(x=>x.status!=='removed'&&/\.(html?|css|js)$/i.test(x.filename)))
+   files.push({path:f.filename,code:await(await gh(`/repos/${repo}/contents/${encodeURI(f.filename)}?ref=${encodeURIComponent(p.head.ref)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text()});
+  $('#toast').style.display='none';showPreview(files);
+ }catch(e){toast(e.message,8000)}
+}
+async function mergePR(n,done,btn){
+ if(!repo)return;
+ if(btn)btn.disabled=true;
+ try{
+  toast('Verificando PR #'+n+'…',60000);
+  const pr=await(await gh(`/repos/${repo}/pulls/${n}`)).json();
+  $('#toast').style.display='none';
+  if(!confirm('Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
+  toast('Fazendo merge…',60000);
+  await gh(`/repos/${repo}/pulls/${n}/merge`,{method:'PUT',body:JSON.stringify({merge_method:'squash'})});
+  if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch{}}
+  if(branch===pr.head.ref){branch=pr.base.ref;Sv('branch',branch);hdr()}
+  loadTree();toast('PR #'+n+' aceito e branch apagada. O site atualiza em cerca de 1 minuto.',7000);
+  if(done)done();
+ }catch(e){toast(/not mergeable|405/i.test(e.message)?'Não deu para fazer o merge: há conflito ou o GitHub ainda está verificando. Tente de novo em instantes.':e.message,9000)}
+ finally{if(btn)btn.disabled=false}
+}
+async function closePR(p){
+ if(!confirm('Fechar o PR #'+p.number+' sem aceitar? A branch continua existindo.'))return;
+ try{await gh(`/repos/${repo}/pulls/${p.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})});toast('PR #'+p.number+' fechado.')}catch(e){toast(e.message)}
+}
+function prMenu(p){
+ sheet('PR #'+p.number+' · '+p.head.ref,[{t:'👁 Ver prévia',s:'abre o app desta branch aqui, sem publicar',k:'v'},{t:'✅ Aceitar (merge) e apagar branch',s:'as mudanças entram em '+p.base.ref,k:'m'},{t:'↗ Abrir no GitHub',s:p.html_url,k:'o'},{t:'✖ Fechar sem aceitar',s:'a branch continua existindo',k:'c'}],i=>{
+  if(i.k==='v')previewPR(p);else if(i.k==='m')mergePR(p.number);else if(i.k==='o')window.open(p.html_url,'_blank');else closePR(p);
+ });
+}
+async function openPRs(){
+ sheet('Pull requests',[{t:'Carregando…',nop:1}],()=>{});
+ try{
+  const a=await(await gh(`/repos/${repo}/pulls?state=open&per_page=50`)).json();
+  if(!a.length){closeSh();return toast('Nenhum Pull Request aberto.')}
+  sheet('PRs abertos em '+repo,a.map(p=>({t:'#'+p.number+' '+p.title,s:p.head.ref+' → '+p.base.ref,p})),i=>prMenu(i.p),true);
+ }catch(e){closeSh();toast(e.message)}
+}
 /* Anexos: imagens para a IA e upload para o repositório */
 let imgs=[];
 function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem">×</button></div>`).join('')}
@@ -436,7 +502,7 @@ function md(t,mi){
   if(/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
-   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
   }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
  }
  return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
@@ -487,7 +553,7 @@ async function apply(k,mode){
   if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
   }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
@@ -496,6 +562,8 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
+ else if(a==='prev')preview(b.dataset.k)
+ else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
