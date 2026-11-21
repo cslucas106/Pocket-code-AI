@@ -115,7 +115,10 @@ export async function onRequest({ request, env, params }) {
     if (ct) h['Content-Type'] = ct;
     const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
     const r = await fetch('https://api.github.com/' + path.slice(7) + url.search, { method: request.method, headers: h, body });
-    return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' } });
+    const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
+    const ex = r.headers.get('github-authentication-token-expiration');
+    if (ex) rh['X-Token-Expiry'] = ex;
+    return new Response(r.body, { status: r.status, headers: rh });
   }
 
   if (path === 'models') {
