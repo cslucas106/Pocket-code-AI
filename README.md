@@ -19,6 +19,10 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ### Agente (chat)
 - Conversa com a IA em português, com histórico (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho).
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
+- Botão de anexo (clipe):
+  - **Imagem para a IA ver**: até 4 por mensagem, reduzidas automaticamente para 1280 px. Funciona com modelos que aceitam imagem (Gemini).
+  - **Arquivos do repositório**: abre a aba Arquivos.
+  - **Enviar arquivo para o repositório**: sobe uma foto, ícone ou outro arquivo do celular (até 10 MB) com commit na branch ativa.
 - Quando a IA entrega arquivos, o app mostra **cards** com prévia do código e botões de ação:
   - **Fazer Commit na Branch**: grava o arquivo direto na branch ativa.
   - **Criar Branch + Abrir PR**: cria uma branch `ai/...` e abre um Pull Request para revisão.
@@ -113,7 +117,7 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico do chat.
 
 ## Limitações conhecidas
-- O botão de anexo apenas abre a aba Arquivos; não há envio de imagens.
+- Imagens são enviadas só na mensagem em que foram anexadas; o histórico guarda apenas o texto das anteriores. Modelos sem suporte a imagem retornam erro.
 - Só arquivos de texto são lidos e enviados à IA.
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
