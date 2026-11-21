@@ -1,4 +1,4 @@
-# PocketCode API
+# PocketCode AI
 
 Agente de código **mobile-first** que roda no navegador do celular. Você descreve o que quer, a IA gera os arquivos e o app os envia ao GitHub com commit direto ou Pull Request. Os projetos criados ficam num repositório seu e podem ser publicados com o GitHub Pages.
 
@@ -34,7 +34,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 ### Arquivos
 - Lista os arquivos da branch, com busca.
-- Marque os arquivos que devem entrar no contexto da IA (até 40.000 caracteres por arquivo).
+- Marque os arquivos que devem entrar no contexto da IA (até 120.000 caracteres por arquivo no Gemini e 40.000 nos demais provedores).
+- Botão **⋯** em cada arquivo: **renomear / mover**, **apagar arquivo** e **apagar pasta**. Cada ação cria um commit na branch ativa e pode ser desfeita pelo histórico do GitHub.
 
 ### Site (GitHub Pages)
 - Botão **Site**: abrir o site na raiz ou em cada pasta, **ativar o GitHub Pages** e ver o status.
@@ -114,8 +115,6 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 ## Limitações conhecidas
 - O botão de anexo apenas abre a aba Arquivos; não há envio de imagens.
 - Só arquivos de texto são lidos e enviados à IA.
-- Arquivos acima de 40.000 caracteres são cortados no contexto.
+- Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
-- Não há exclusão ou renomeação de arquivos pelo app (use o GitHub).
 - Respostas não são exibidas em tempo real (sem streaming).
-
