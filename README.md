@@ -17,6 +17,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## Funcionalidades
 
 ### Agente (chat)
+- As respostas aparecem **em tempo real** enquanto a IA escreve (streaming).
 - Conversa com a IA em português, com histórico (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho).
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
 - Botão de anexo (clipe):
@@ -27,6 +28,10 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
   - **Fazer Commit na Branch**: grava o arquivo direto na branch ativa.
   - **Criar Branch + Abrir PR**: cria uma branch `ai/...` e abre um Pull Request para revisão.
   - **Enviar tudo num commit**: para projetos com vários arquivos, envia tudo em um único commit.
+- **▶ Continuar resposta**: se a IA parar no meio (limite de tamanho), aparece o botão que pede que ela continue de onde parou e junta o texto na mesma resposta, fechando o arquivo.
+- **↩ Desfazer este commit**: nos commits diretos, o card tem o botão que volta ao estado anterior com um novo commit (o histórico é mantido). Só funciona se não houver commits mais novos na branch.
+- **👁 Ver prévia**: abre o app gerado dentro do PocketCode, em tela cheia e isolado, antes de qualquer commit. Os dados que o app salvaria ficam só na memória da prévia.
+- Depois de **Criar Branch + Abrir PR**, o card mostra **Aceitar (merge) e apagar branch**, que faz o merge (squash) e apaga a branch sem sair do app.
 - Blocos de código comuns têm botão **Copiar**.
 - A IA tem permissão para criar apps novos em uma pasta própria (com `index.html` autossuficiente e `README.md`) ou reescrever arquivos existentes.
 
@@ -34,6 +39,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Listar e escolher repositórios (ou digitar `dono/nome`).
 - **Criar novo repositório** (público ou privado) já com README.
 - Trocar de branch e filtrar a lista.
+- **🔀 Pull requests abertos** (em *branch*): lista os PRs com **ver prévia**, **aceitar (merge)**, **abrir no GitHub** e **fechar sem aceitar**.
+- **↩ Desfazer último commit** (em *branch*): desfaz o commit mais recente da branch ativa, com confirmação.
 - **Apagar branch**: em *branch → 🗑 Apagar uma branch…*, com confirmação. A branch principal e a branch ativa não aparecem na lista. Se a branch tiver um PR aberto, o PR é fechado.
 
 ### Arquivos
@@ -42,7 +49,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Botão **⋯** em cada arquivo: **renomear / mover**, **apagar arquivo** e **apagar pasta**. Cada ação cria um commit na branch ativa e pode ser desfeita pelo histórico do GitHub.
 
 ### Site (GitHub Pages)
-- Botão **Site**: abrir o site na raiz ou em cada pasta, **ativar o GitHub Pages** e ver o status.
+- Botão **Site**: abrir o site na raiz ou em cada pasta, **gerar a página inicial** (um `index.html` na raiz que lista os apps como links, usando o título de cada app), **ativar o GitHub Pages** e ver o status.
+- Quando um commit cria uma pasta de app nova, o card oferece **📋 Adicionar à página inicial**. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir.
 - Depois de um commit, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
 - O GitHub Pages grátis exige repositório público.
 
@@ -51,7 +59,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Troca de provedor e de modelo pelo topo do app.
 - Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
 - **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API).
-- Tempo limite de 60 s por resposta.
+- Se o provedor ficar 60 s sem enviar nada, a resposta é cancelada.
+- **Troca automática de provedor**: se o provedor ativo falhar por cota, sobrecarga ou tempo esgotado, o chat tenta os outros provedores configurados e avisa quem respondeu. Pode ser desativada na aba APIs. Mensagens com imagem não trocam de provedor.
 
 ### Aba APIs
 - Status do Cloudflare, do GitHub e de cada provedor de IA.
@@ -121,4 +130,3 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - Só arquivos de texto são lidos e enviados à IA.
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
-- Respostas não são exibidas em tempo real (sem streaming).
