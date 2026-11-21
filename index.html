@@ -72,6 +72,7 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .fi{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--b)}
 .fi input{flex:none;width:24px;height:24px;accent-color:var(--g)}
 .fi .fn{flex:1;font:13px var(--mono);overflow-wrap:anywhere}
+.mn{flex:none;width:38px;height:38px;border:1px solid var(--b);border-radius:8px;color:var(--m);font-size:20px;line-height:1}
 .fi small{color:var(--m);font-family:var(--mono)}
 .em{color:var(--m);text-align:center;padding:30px 10px}
 .sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -315,12 +316,52 @@ $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta
 function rFiles(){
  const q=$('#q').value.toLowerCase(),a=tree.filter(f=>f.path.toLowerCase().includes(q));
  $('#fl').innerHTML=!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
- a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
+ a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small><button class="mn" data-a="fmenu" data-p="${esc(f.path)}" aria-label="Opções do arquivo">⋯</button></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
  hdr();
 }
 $('#q').oninput=rFiles;$('#reload').onclick=loadTree;$('#siteBtn').onclick=()=>siteSheet();
 $('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
 $('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
+
+/* Arquivos: renomear e apagar */
+async function commitTree(entries,msg){
+ const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+ const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
+ const tr=await(await gh(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:base.tree.sha,tree:entries})})).json();
+ const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:msg,tree:tr.sha,parents:[ref.object.sha]})})).json();
+ await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+}
+function fileMenu(p){
+ const dir=p.includes('/')?p.slice(0,p.lastIndexOf('/')):'',inDir=dir?tree.filter(x=>x.path.startsWith(dir+'/')).map(x=>x.path):[];
+ sheet(p,[{t:'✏️ Renomear / mover',s:'muda o nome ou a pasta',k:'ren'},{t:'🗑 Apagar este arquivo',s:'cria um commit na branch '+branch,k:'del'},...(dir?[{t:'🗑 Apagar a pasta '+dir+'/',s:inDir.length+' arquivo(s), inclui subpastas',k:'deld'}]:[])],i=>{
+  if(i.k==='ren')renameFile(p);else if(i.k==='del')removeFiles([p],p);else removeFiles(inDir,'a pasta '+dir+'/');
+ });
+}
+async function renameFile(p){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const np=(prompt('Novo nome ou caminho (use / para mudar de pasta):',p)||'').trim().replace(/^\/+/,'');
+ if(!np||np===p)return;
+ if(tree.some(x=>x.path===np))return toast('Já existe um arquivo com esse nome.');
+ try{
+  toast('Renomeando…',60000);
+  const f=tree.find(x=>x.path===p)||{};
+  const sha=f.sha||(await(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`)).json()).sha;
+  const mode=f.mode||'100644';
+  await commitTree([{path:np,mode,type:'blob',sha},{path:p,mode,type:'blob',sha:null}],'AI: renomear '+p+' para '+np);
+  tree=tree.filter(x=>x.path!==p);tree.push({path:np,type:'blob',sha,mode,size:f.size});tree.sort((a,b)=>a.path.localeCompare(b.path));
+  ctx=ctx.map(x=>x===p?np:x);Sv('ctx',ctx);rFiles();toast('Renomeado para '+np);
+ }catch(e){toast(e.message,8000)}
+}
+async function removeFiles(paths,what){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(!paths.length)return;
+ if(!confirm('Apagar '+what+' da branch '+branch+'? Isso cria um commit, e dá para recuperar pelo histórico do GitHub.'))return;
+ try{
+  toast('Apagando…',60000);
+  await commitTree(paths.map(x=>({path:x,mode:'100644',type:'blob',sha:null})),'AI: apagar '+what);
+  tree=tree.filter(x=>!paths.includes(x.path));ctx=ctx.filter(x=>!paths.includes(x));Sv('ctx',ctx);rFiles();toast('Apagado: '+what);
+ }catch(e){toast(e.message,8000)}
+}
 
 /* APIs */
 function rSet(){
@@ -372,8 +413,8 @@ async function send(){
  const v=$('#ta').value.trim();if(!v||busy)return;
  $('#ta').value='';grow();chat.push({role:'user',content:v});busy=true;$('#snd').disabled=true;rChat();
  try{
-  let files='';
-  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,40000)}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  let files='';const lim=pf.prov==='gemini'?120000:40000;
+  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. Para alterar um app existente, reescreva o arquivo completo.'+(files?'\n\nArquivos em contexto:'+files:'');
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   chat.push({role:'assistant',content:await ai(hist,sys)});
@@ -415,6 +456,7 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
+ else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
