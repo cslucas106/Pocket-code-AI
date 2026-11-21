@@ -203,14 +203,27 @@ $('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).
  if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
 async function testModel(){
  toast('Testando '+model()+'…',60000);
- try{const t=await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.');toast('✅ '+model()+' respondeu: '+String(t).slice(0,30),5000)}
- catch(e){toast('❌ '+String(e.message).slice(0,200),9000)}
+ try{const t=await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.');pf.ok=pf.ok||{};pf.ok[pf.prov]=[...new Set([...(pf.ok[pf.prov]||[]),model()])];Sv('pf',pf);toast('✅ '+model()+' respondeu: '+String(t).slice(0,30),5000)}
+ catch(e){pf.ok=pf.ok||{};pf.ok[pf.prov]=(pf.ok[pf.prov]||[]).filter(x=>x!==model());Sv('pf',pf);toast('❌ '+String(e.message).slice(0,200),9000)}
+}
+async function testAll(){
+ const k=pf.prov;let list=[];
+ try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){return toast(e.message)}
+ list=list.filter(m=>!/tts|image|embed|robotic|live|audio|veo|imagen|aqa/i.test(m));
+ const good=[];
+ for(let i=0;i<list.length;i++){
+  toast('Testando '+(i+1)+'/'+list.length+': '+list[i],60000);
+  try{await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.',list[i]);good.push(list[i])}catch{}
+  await new Promise(r=>setTimeout(r,800));
+ }
+ pf.ok=pf.ok||{};pf.ok[k]=good;Sv('pf',pf);hdr();toast('✅ '+good.length+' de '+list.length+' modelos funcionam. Eles aparecem primeiro na lista.',8000);
 }
 async function pickModel(){
  const k=pf.prov;let list=[];
  sheet('Modelos de '+PROV[k].n,[{t:'Carregando…',nop:1}],()=>{});
  try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
- sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',list.map(m=>({t:m,s:m===model()?'ativo':''})),m=>{pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
+ const okl=(pf.ok||{})[k]||[];list.sort((a,b)=>okl.includes(b)-okl.includes(a));
+ sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',[{t:'Testar todos os modelos (usa cota)',s:'marca com ✅ os que respondem',k:'_all'},...list.map(m=>({t:m,s:(m===model()?'ativo · ':'')+(okl.includes(m)?'✅ testado':'')}))],m=>{if(m.k==='_all')return testAll();pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
 }
 function hdr(){
  $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
@@ -256,11 +269,11 @@ function rSet(){
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 /* IA */
-async function ai(msgs,sys){
+async function ai(msgs,sys,mdl){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
  try{
-  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:pf.prov,model:mdl||model(),system:sys,messages:msgs})});
   const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
   if(!r.ok)throw Error(j.error||r.status);return j.text;
  }catch(e){if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
