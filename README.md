@@ -18,7 +18,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 ### Agente (chat)
 - As respostas aparecem **em tempo real** enquanto a IA escreve (streaming). Os botões dos cards só aparecem quando a IA termina. Se a conexão cair no meio, o texto que já chegou é guardado e aparece o botão **▶ Continuar resposta**. O **▶ Continuar resposta** e os testes de modelo recebem a resposta inteira de uma vez, sem streaming.
-- Conversa com a IA em português, com **histórico separado por repositório**: ao trocar de repositório, o chat daquele projeto é carregado (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho por repositório). A troca fica bloqueada enquanto a IA está respondendo, e **Limpar** apaga só o chat do repositório ativo.
+- Conversa com a IA em português, com **histórico separado por repositório**: ao trocar de repositório, os chats daquele projeto são carregados (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho por chat). A troca fica bloqueada enquanto a IA está respondendo, e **Limpar** apaga só o chat aberto.
+- **Chats** (aba ao lado de Agente): cada repositório pode ter vários chats, por exemplo um para cada app. Na aba você pode **criar um chat novo**, **abrir** um existente e, pelo **⋯**, **renomear** ou **apagar**. O histórico que já existia vira o **Chat 1**. Sempre existe pelo menos um chat. Os arquivos marcados no contexto são os mesmos em todos os chats do repositório.
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
 - Botão de anexo (clipe):
   - **Imagem para a IA ver**: até 4 por mensagem, reduzidas automaticamente para 1280 px. Funciona com modelos que aceitam imagem (Gemini).
@@ -123,7 +124,7 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - O app fica bloqueado até existir `APP_PASSWORD` ou `ALLOWED_EMAIL`.
 - A senha é enviada no cabeçalho `X-App-Password` e comparada no servidor.
 - As chaves de API e o token do GitHub ficam só no Cloudflare.
-- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico do chat de cada repositório.
+- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico dos chats de cada repositório.
 
 ## Limitações conhecidas
 - Imagens são enviadas só na mensagem em que foram anexadas; o histórico guarda apenas o texto das anteriores. Modelos sem suporte a imagem retornam erro.
