@@ -76,7 +76,7 @@ export async function onRequest({ request, env, params }) {
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system || '' }] },
-            contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }))
+            contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }, ...(m.images || []).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }))
           })
         });
         const j = await r.json();
@@ -87,7 +87,7 @@ export async function onRequest({ request, env, params }) {
         method: 'POST',
         signal: AbortSignal.timeout(55000),
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: system || '' }, ...messages] })
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
       });
       const j = await r.json();
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
