@@ -17,8 +17,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## Funcionalidades
 
 ### Agente (chat)
-- As respostas aparecem **em tempo real** enquanto a IA escreve (streaming). Os botões dos cards só aparecem quando a IA termina. O **▶ Continuar resposta** e os testes de modelo recebem a resposta inteira de uma vez, sem streaming.
-- Conversa com a IA em português, com histórico (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho).
+- As respostas aparecem **em tempo real** enquanto a IA escreve (streaming). Os botões dos cards só aparecem quando a IA termina. Se a conexão cair no meio, o texto que já chegou é guardado e aparece o botão **▶ Continuar resposta**. O **▶ Continuar resposta** e os testes de modelo recebem a resposta inteira de uma vez, sem streaming.
+- Conversa com a IA em português, com **histórico separado por repositório**: ao trocar de repositório, o chat daquele projeto é carregado (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho por repositório). A troca fica bloqueada enquanto a IA está respondendo, e **Limpar** apaga só o chat do repositório ativo.
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
 - Botão de anexo (clipe):
   - **Imagem para a IA ver**: até 4 por mensagem, reduzidas automaticamente para 1280 px. Funciona com modelos que aceitam imagem (Gemini).
@@ -30,7 +30,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
   - **Enviar tudo num commit**: para projetos com vários arquivos, envia tudo em um único commit.
 - **▶ Continuar resposta**: se a IA parar no meio (limite de tamanho), aparece o botão que pede que ela continue de onde parou e junta o texto na mesma resposta, fechando o arquivo.
 - **↩ Desfazer este commit**: nos commits diretos, o card tem o botão que volta ao estado anterior com um novo commit (o histórico é mantido). Só funciona se não houver commits mais novos na branch.
-- **👁 Ver prévia**: abre o app gerado dentro do PocketCode, em tela cheia e isolado, antes de qualquer commit. Os dados que o app salvaria ficam só na memória da prévia.
+- **👁 Ver prévia**: abre o app gerado dentro do PocketCode, em tela cheia e isolado, antes de qualquer commit. Os dados que o app salvaria ficam só na memória da prévia. Se o JavaScript do app der erro, uma faixa vermelha mostra a mensagem e o botão **Pedir à IA para corrigir** envia o erro ao chat (na prévia de um PR, o código do PR vai junto).
 - Depois de **Criar Branch + Abrir PR**, o card mostra **Aceitar (merge) e apagar branch**, que faz o merge (squash) e apaga a branch sem sair do app.
 - Blocos de código comuns têm botão **Copiar**.
 - A IA tem permissão para criar apps novos em uma pasta própria (com `index.html` autossuficiente e `README.md`) ou reescrever arquivos existentes.
@@ -50,7 +50,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 ### Site (GitHub Pages)
 - Botão **Site**: abrir o site na raiz ou em cada pasta, **📋 Gerar página inicial** (um `index.html` na raiz que lista como links as pastas que têm `index.html`, usando o título de cada app), **ativar o GitHub Pages** e ver o status.
-- Quando um commit direto cria uma pasta de app nova (com `index.html`), o card oferece **📋 Adicionar à página inicial**, que refaz a lista com todos os apps da branch ativa. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir.
+- Quando um commit direto cria uma pasta de app nova (com `index.html`), o card oferece **📋 Adicionar à página inicial**, que refaz a lista com todos os apps da branch ativa. Se já existir um `index.html` na raiz que não foi gerado pelo PocketCode, o app pergunta antes de substituir. A página também se atualiza sozinha quando você apaga ou move o `index.html` de um app (ou apaga a pasta dele) pela aba Arquivos; nesse caso o app só mexe numa página inicial criada pelo PocketCode e nunca troca um `index.html` de outra origem.
 - Depois de um commit direto, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
 - O GitHub Pages grátis exige repositório público.
 
@@ -123,11 +123,11 @@ Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**
 - O app fica bloqueado até existir `APP_PASSWORD` ou `ALLOWED_EMAIL`.
 - A senha é enviada no cabeçalho `X-App-Password` e comparada no servidor.
 - As chaves de API e o token do GitHub ficam só no Cloudflare.
-- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico do chat.
+- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico do chat de cada repositório.
 
 ## Limitações conhecidas
 - Imagens são enviadas só na mensagem em que foram anexadas; o histórico guarda apenas o texto das anteriores. Modelos sem suporte a imagem retornam erro.
 - Só arquivos de texto são lidos e enviados à IA.
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
-- A página inicial só é atualizada quando você toca em **Gerar página inicial** ou em **Adicionar à página inicial**; ela não muda sozinha quando um app é apagado ou renomeado.
+- A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
