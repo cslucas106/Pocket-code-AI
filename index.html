@@ -174,7 +174,7 @@ function closeSh(){$('#sh').classList.remove('on')}
 function sheet(title,items,pick,filter){
  $('#sh-t').textContent=title;const f=$('#sh-q');f.style.display=filter?'':'none';f.value='';
  const draw=()=>{const q=f.value.toLowerCase();$('#sh-l').innerHTML=items.map((i,n)=>[i,n]).filter(([i])=>i.t.toLowerCase().includes(q)).map(([i,n])=>`<button class="it ${i.nop?'off':''}" data-n="${n}"><b>${esc(i.t)}</b><small>${esc(i.s||'')}</small></button>`).join('')||'<div class="em">Nada encontrado</div>'};
- f.oninput=draw;f.onkeydown=e=>{if(e.key==='Enter'&&filter==='manual'&&f.value.includes('/')){closeSh();pick({t:f.value.trim()})}};
+ f.oninput=draw;f.onkeydown=e=>{if(e.key==='Enter'&&(filter==='free'&&f.value.trim()||filter==='manual'&&f.value.includes('/'))){closeSh();pick({t:f.value.trim()})}};
  draw();$('#sh-l').onclick=e=>{const b=e.target.closest('.it');if(b){const it=items[b.dataset.n];if(it.nop)return;closeSh();pick(it)}};
  $('#sh').classList.add('on');
 }
@@ -200,7 +200,13 @@ async function openBranches(){
 }
 $('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
 $('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'}],i=>{
- if(i.k==='_m'){const v=prompt('Nome do modelo para '+PROV[pf.prov].n+':',model());if(v){pf.models[pf.prov]=v.trim();Sv('pf',pf)}}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+ if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+async function pickModel(){
+ const k=pf.prov;let list=[];
+ sheet('Modelos de '+PROV[k].n,[{t:'Carregando…',nop:1}],()=>{});
+ try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
+ sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',list.map(m=>({t:m,s:m===model()?'ativo':''})),m=>{pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();toast('Modelo: '+m.t)},'free');
+}
 function hdr(){
  $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
  $('#brT').textContent='⎇ '+(branch||'sem branch');
@@ -238,7 +244,7 @@ function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
  $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
  <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div>`+
- Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
  `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
@@ -323,6 +329,7 @@ document.addEventListener('click',async e=>{
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
+ else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
  else if(a==='pw'){const v=prompt('Senha do app (a mesma de APP_PASSWORD):');if(v!==null){pw=v.trim();Sv('pw',pw);askedPw=1;loadCfg()}}
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });
@@ -331,4 +338,3 @@ hdr();rFiles();rSet();rChat();loadCfg();
 </script>
 </body>
 </html>
-
