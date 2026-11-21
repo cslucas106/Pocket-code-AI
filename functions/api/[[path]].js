@@ -40,6 +40,28 @@ export async function onRequest({ request, env, params }) {
     return new Response(r.body, { status: r.status, headers: { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' } });
   }
 
+  if (path === 'models') {
+    const provider = url.searchParams.get('provider');
+    const p = AI[provider];
+    if (!p) return J({ error: 'Provedor inválido' }, 400);
+    const key = env[p.k];
+    if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+    try {
+      if (provider === 'gemini') {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+        const j = await r.json();
+        if (!r.ok) return J({ error: j.error?.message || 'Erro ' + r.status }, r.status);
+        return J({ models: (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')) });
+      }
+      const r = await fetch(p.u.replace('/chat/completions', '/models'), { headers: { Authorization: 'Bearer ' + key } });
+      const j = await r.json();
+      if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+      return J({ models: (j.data || []).map(m => m.id).sort() });
+    } catch (e) {
+      return J({ error: String(e.message || e) }, 502);
+    }
+  }
+
   if (path === 'chat' && request.method === 'POST') {
     const { provider, model, system, messages } = await request.json();
     const p = AI[provider];
