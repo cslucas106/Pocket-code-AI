@@ -1,1 +1,121 @@
-Pocket Code API
+# PocketCode API
+
+Agente de código **mobile-first** que roda no navegador do celular. Você descreve o que quer, a IA gera os arquivos e o app os envia ao GitHub com commit direto ou Pull Request. Os projetos criados ficam num repositório seu e podem ser publicados com o GitHub Pages.
+
+As chaves de API ficam como segredos no Cloudflare e nunca chegam ao navegador.
+
+## Como funciona
+
+```
+Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──►  GitHub API
+                                                                 └─►  APIs de IA
+```
+
+- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`) e o proxy seguro (`functions/api/[[path]].js`).
+- **GitHub** guarda os projetos que a IA cria. O **GitHub Pages** publica esses projetos.
+
+## Funcionalidades
+
+### Agente (chat)
+- Conversa com a IA em português, com histórico (últimas 20 mensagens enviadas ao modelo, 60 salvas no aparelho).
+- Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
+- Quando a IA entrega arquivos, o app mostra **cards** com prévia do código e botões de ação:
+  - **Fazer Commit na Branch**: grava o arquivo direto na branch ativa.
+  - **Criar Branch + Abrir PR**: cria uma branch `ai/...` e abre um Pull Request para revisão.
+  - **Enviar tudo num commit**: para projetos com vários arquivos, envia tudo em um único commit.
+- Blocos de código comuns têm botão **Copiar**.
+- A IA tem permissão para criar apps novos em uma pasta própria (com `index.html` autossuficiente e `README.md`) ou reescrever arquivos existentes.
+
+### Repositórios e branches
+- Listar e escolher repositórios (ou digitar `dono/nome`).
+- **Criar novo repositório** (público ou privado) já com README.
+- Trocar de branch e filtrar a lista.
+- **Apagar branch**: em *branch → 🗑 Apagar uma branch…*, com confirmação. A branch principal e a branch ativa não aparecem na lista. Se a branch tiver um PR aberto, o PR é fechado.
+
+### Arquivos
+- Lista os arquivos da branch, com busca.
+- Marque os arquivos que devem entrar no contexto da IA (até 40.000 caracteres por arquivo).
+
+### Site (GitHub Pages)
+- Botão **Site**: abrir o site na raiz ou em cada pasta, **ativar o GitHub Pages** e ver o status.
+- Depois de um commit, os cards mostram o link **Abrir site** (a atualização leva cerca de 1 minuto).
+- O GitHub Pages grátis exige repositório público.
+
+### IA e modelos
+- Provedores: **Gemini**, **Groq**, **OpenRouter**, **Mistral** e **Cerebras**.
+- Troca de provedor e de modelo pelo topo do app.
+- Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
+- **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API).
+- Tempo limite de 60 s por resposta.
+
+### Aba APIs
+- Status do Cloudflare, do GitHub e de cada provedor de IA.
+- **Definir senha do app** e **Testar conexão** do GitHub.
+
+### PWA
+- Pode ser instalado na tela inicial do celular, em modo tela cheia.
+
+## Estrutura do repositório
+
+```
+index.html                  interface do app
+functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
+README.md
+```
+
+## Rotas do proxy
+
+| Rota | Função |
+|---|---|
+| `GET /api/config` | informa quais chaves estão configuradas |
+| `/api/github/*` | repassa chamadas à API do GitHub |
+| `GET /api/models?provider=` | lista modelos do provedor |
+| `POST /api/chat` | envia a conversa ao provedor de IA |
+
+Todas as rotas exigem autenticação (veja abaixo).
+
+## Configuração
+
+### 1. Cloudflare Pages
+1. Conecte este repositório em **Workers e Pages**.
+2. Framework: nenhum. Build command: vazio. Output directory: `/`.
+3. Em **Configurações → Variáveis e segredos**, adicione como **Secret**:
+
+| Variável | Obrigatória | Descrição |
+|---|---|---|
+| `APP_PASSWORD` | sim* | senha do app |
+| `GITHUB_TOKEN` | sim | token do GitHub |
+| `GEMINI_API_KEY` | pelo menos uma IA | chave do Google AI Studio |
+| `GROQ_API_KEY` | opcional | chave do Groq |
+| `OPENROUTER_API_KEY` | opcional | chave do OpenRouter |
+| `MISTRAL_API_KEY` | opcional | chave da Mistral |
+| `CEREBRAS_API_KEY` | opcional | chave da Cerebras |
+| `ALLOWED_EMAIL` | opcional | e-mail liberado via Cloudflare Access |
+
+\* Obrigatória, a menos que você use `ALLOWED_EMAIL` com Cloudflare Access.
+
+4. Faça um **novo deploy** depois de salvar as variáveis.
+
+### 2. Token do GitHub
+Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages** (e **Administration** se quiser criar repositórios pelo app). Para mais segurança, limite o token aos repositórios que vai usar.
+
+### 3. Primeiro uso
+1. Abra o app e, na aba **APIs**, toque em **Definir senha do app**.
+2. Toque em **Testar conexão** no GitHub.
+3. Crie um repositório **público** separado (por exemplo `meus-apps`) para os projetos gerados. Não use este repositório como destino, pois cada commit aqui refaz o deploy do próprio PocketCode.
+4. Peça um app no chat e envie pelo card.
+
+## Segurança
+- O app fica bloqueado até existir `APP_PASSWORD` ou `ALLOWED_EMAIL`.
+- A senha é enviada no cabeçalho `X-App-Password` e comparada no servidor.
+- As chaves de API e o token do GitHub ficam só no Cloudflare.
+- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico do chat.
+
+## Limitações conhecidas
+- O botão de anexo apenas abre a aba Arquivos; não há envio de imagens.
+- Só arquivos de texto são lidos e enviados à IA.
+- Arquivos acima de 40.000 caracteres são cortados no contexto.
+- A lista de arquivos mostra até 400 itens por vez (use a busca).
+- Não há exclusão ou renomeação de arquivos pelo app (use o GitHub).
+- Respostas não são exibidas em tempo real (sem streaming).
+
