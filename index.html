@@ -247,24 +247,27 @@ async function applyProject(k,mode){
 const HOMEMARK='pocketcode-home',APPIDX=/^[^/.][^/]*\/index\.html$/i;
 const newAppDir=paths=>paths.filter(p=>APPIDX.test(p)).map(p=>p.split('/')[0]).find(d=>!tree.some(f=>f.path.startsWith(d+'/')))||'';
 const homeBtn=d=>d?'<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>':'';
-async function genHome(btn){
+async function genHome(btn,auto,pre){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
  try{
-  toast('Lendo os apps…',60000);
+  if(!auto)toast('Lendo os apps…',60000);
   const t=(await(await gh(`/repos/${repo}/git/trees/${encodeURI(branch)}?recursive=1`)).json()).tree.filter(x=>x.type==='blob');
   const dirs=[...new Set(t.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
-  if(!dirs.length){$('#toast').style.display='none';return toast('Nenhum app encontrado (uma pasta com index.html).',6000)}
+  if(!dirs.length&&!auto){$('#toast').style.display='none';return toast('Nenhum app encontrado (uma pasta com index.html).',6000)}
   const old=t.find(x=>x.path==='index.html');
-  if(old&&!(await readFile('index.html')).includes(HOMEMARK)&&!confirm('Já existe um index.html na raiz que não foi criado pelo PocketCode. Substituir?')){$('#toast').style.display='none';return}
+  const cur=old?await readFile('index.html'):'';
+  if(auto&&(!old||!cur.includes(HOMEMARK)))return;
+  if(!auto&&old&&!cur.includes(HOMEMARK)&&!confirm('Já existe um index.html na raiz que não foi criado pelo PocketCode. Substituir?')){$('#toast').style.display='none';return}
   const items=[];
   for(const d of dirs){let ti=d;try{const m=(await readFile(d+'/index.html')).match(/<title[^>]*>([\s\S]*?)<\/title>/i);if(m&&m[1].trim())ti=m[1].trim().replace(/\s+/g,' ')}catch{}items.push({d,ti})}
-  const html='<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="generator" content="'+HOMEMARK+'">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n'+items.map(i=>'<a href="'+encodeURI(i.d)+'/">'+esc(i.ti)+'<small>'+esc(i.d)+'/</small></a>').join('\n')+'\n</main>\n</body>\n</html>\n';
-  toast('Enviando a página inicial…',60000);
+  const html='<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="generator" content="'+HOMEMARK+'">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n'+(items.length?items.map(i=>'<a href="'+encodeURI(i.d)+'/">'+esc(i.ti)+'<small>'+esc(i.d)+'/</small></a>').join('\n'):'<p>Nenhum app ainda.</p>')+'\n</main>\n</body>\n</html>\n';
+  if(auto&&cur===html)return;
+  if(!auto)toast('Enviando a página inicial…',60000);
   await gh(`/repos/${repo}/contents/index.html`,{method:'PUT',body:JSON.stringify({message:'AI: página inicial com '+items.length+' app(s)',content:b64(html),branch,...(old?{sha:old.sha}:{})})});
   if(!tree.some(x=>x.path==='index.html')){tree.push({path:'index.html',type:'blob'});rFiles()}
-  toast('Página inicial pronta com '+items.length+' app(s). O site atualiza em cerca de 1 minuto.',8000);
- }catch(e){toast(e.message,8000)}
+  toast((pre||'')+'Página inicial '+(auto?'atualizada':'pronta')+' com '+items.length+' app(s). O site atualiza em cerca de 1 minuto.',8000);
+ }catch(e){toast(auto?'Não consegui atualizar a página inicial: '+e.message:e.message,8000)}
  finally{if(btn)btn.disabled=false}
 }
 async function enablePages(){
@@ -541,6 +544,7 @@ async function renameFile(p){
   await commitTree([{path:np,mode,type:'blob',sha},{path:p,mode,type:'blob',sha:null}],'AI: renomear '+p+' para '+np);
   tree=tree.filter(x=>x.path!==p);tree.push({path:np,type:'blob',sha,mode,size:f.size});tree.sort((a,b)=>a.path.localeCompare(b.path));
   ctx=ctx.map(x=>x===p?np:x);Sv('ctx',ctx);rFiles();toast('Renomeado para '+np);
+  if(APPIDX.test(p)||APPIDX.test(np))await genHome(null,true,'Renomeado para '+np+'. ');
  }catch(e){toast(e.message,8000)}
 }
 async function removeFiles(paths,what){
@@ -551,6 +555,7 @@ async function removeFiles(paths,what){
   toast('Apagando…',60000);
   await commitTree(paths.map(x=>({path:x,mode:'100644',type:'blob',sha:null})),'AI: apagar '+what);
   tree=tree.filter(x=>!paths.includes(x.path));ctx=ctx.filter(x=>!paths.includes(x));Sv('ctx',ctx);rFiles();toast('Apagado: '+what);
+  if(paths.some(x=>APPIDX.test(x)))await genHome(null,true,'Apagado: '+what+'. ');
  }catch(e){toast(e.message,8000)}
 }
 
