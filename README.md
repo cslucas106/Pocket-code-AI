@@ -22,6 +22,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Chats** (aba ao lado de Agente): cada repositório pode ter vários chats, por exemplo um para cada app. Na aba você pode **criar um chat novo**, **abrir** um existente e, pelo **⋯**, **renomear** ou **apagar**. Um chat novo (com nome padrão "Chat 2", "Chat 3"…) ganha automaticamente o nome do primeiro pedido que você enviar; chats que você renomeou não mudam. O histórico que já existia vira o **Chat 1**. Sempre existe pelo menos um chat. Os arquivos marcados no contexto são os mesmos em todos os chats do repositório.
 - Atalhos prontos: revisar bugs, refatorar arquivo, criar feature e explicar código.
 - **🧭 Planejar antes** (botão ao lado dos atalhos, desligado por padrão): com ele ligado, a IA descreve em poucas linhas o que vai fazer, sem gerar código, e aparecem os botões **✅ OK, pode gerar o código** e **✏️ Quero ajustar o plano**. Só depois do OK ela gera os arquivos. Digitar "ok" ou "pode" logo depois do plano também vale como aprovação. Vale só para mensagens digitadas por você (não para **Pedir à IA para corrigir** nem **Continuar resposta**). A preferência fica salva no aparelho.
+- **📁 Criar repositório pelo chat**: peça "crie um repositório chamado tal" e a IA responde com um card. Você escolhe **Criar público (permite GitHub Pages)** ou **Criar privado**, o app cria o repositório já com README e aparece **Abrir este repositório**, que troca para ele. Exige um token com permissão de criar repositórios (veja *Token do GitHub*). A IA é instruída a não entregar arquivos na mesma resposta, porque eles iriam para o repositório atual.
 - **🩹 Alterações em trechos (patch)**: para mudar um arquivo que já está marcado no contexto, a IA manda só os trechos a trocar, em vez do arquivo inteiro. O card mostra o que sai (vermelho) e o que entra (verde); toque em **🔧 Preparar alteração** e o app busca o arquivo na branch ativa, aplica a troca e libera os botões de sempre (**Ver prévia**, **Ver mudanças**, **Commit** e **PR**). Cada trecho precisa existir uma única vez no arquivo; pequenas diferenças de recuo são toleradas. Se não bater, aparece **Pedir o arquivo completo à IA**. Isso economiza a cota de resposta (o que a IA escreve); os arquivos marcados continuam sendo enviados inteiros. Arquivos novos, fora do contexto ou muito alterados continuam vindo completos.
 - Botão de anexo (clipe):
   - **Imagem para a IA ver**: até 4 por mensagem, reduzidas automaticamente para 1280 px. Funciona com modelos que aceitam imagem (Gemini).
@@ -121,7 +122,11 @@ Todas as rotas exigem autenticação (veja abaixo).
 4. Faça um **novo deploy** depois de salvar as variáveis.
 
 ### 2. Token do GitHub
-Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages** (e **Administration** se quiser criar repositórios pelo app). Para mais segurança, limite o token aos repositórios que vai usar.
+Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**.
+
+Para **criar repositórios** (pelo botão ou pedindo à IA), acrescente **Repository creation** (escrita). Se o formulário do GitHub não oferecer essa opção, use **Administration** (escrita), que também permite apagar repositórios e mudar configurações; use só se precisar. A opção **Ativar GitHub Pages** do app também pode exigir **Administration**; se der erro, ative em *Settings → Pages* do próprio repositório.
+
+Para criar repositórios, o acesso do token precisa ser **All repositories**: um token limitado a repositórios escolhidos não enxerga os que forem criados depois dele. Se você só trabalha em repositórios que já existem, é mais seguro limitar o token a eles.
 
 ### 3. Primeiro uso
 1. Abra o app e, na aba **APIs**, toque em **Definir senha do app**.
