@@ -58,7 +58,7 @@ export async function onRequest({ request, env, params }) {
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
       return J({ models: (j.data || []).map(m => m.id).sort() });
     } catch (e) {
-      return J({ error: String(e.message || e) }, 502);
+      return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
     }
   }
 
@@ -72,6 +72,7 @@ export async function onRequest({ request, env, params }) {
       if (provider === 'gemini') {
         const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
           method: 'POST',
+          signal: AbortSignal.timeout(55000),
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system || '' }] },
@@ -84,6 +85,7 @@ export async function onRequest({ request, env, params }) {
       }
       const r = await fetch(p.u, {
         method: 'POST',
+        signal: AbortSignal.timeout(55000),
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
         body: JSON.stringify({ model, messages: [{ role: 'system', content: system || '' }, ...messages] })
       });
@@ -91,7 +93,7 @@ export async function onRequest({ request, env, params }) {
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
       return J({ text: j.choices?.[0]?.message?.content || '(sem resposta)' });
     } catch (e) {
-      return J({ error: String(e.message || e) }, 502);
+      return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
     }
   }
   return J({ error: 'Rota não encontrada' }, 404);
