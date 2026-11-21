@@ -1,2129 +1,658 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="dark">
+<html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  
-  <!-- Meta tags PWA para experiência de aplicativo nativo no Android e iOS -->
-  <meta name="theme-color" content="#0d1117" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="PocketCode AI" />
-  <meta name="description" content="Agente de programação mobile-first conectado ao GitHub e múltiplas APIs gratuitas de IA." />
-  
-  <title>PocketCode AI • Agente Mobile</title>
-
-  <!-- Fontes: Inter (UI) e JetBrains Mono (Código) -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            ide: {
-              bg: '#0d1117',
-              card: '#161b22',
-              elevated: '#1f242c',
-              border: '#30363d',
-              text: '#e6edf3',
-              muted: '#8b949e',
-            }
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    /* Ajustes essenciais para viewport mobile e aparência nativa */
-    html, body {
-      height: 100%;
-      height: 100dvh;
-      background-color: #0d1117;
-      color: #e6edf3;
-      overscroll-behavior-y: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Barras de rolagem discretas estilo IDE */
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #30363d;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #484f58;
-    }
-
-    /* Suporte a áreas seguras (notch / barra gestual iOS e Android) */
-    .pt-safe {
-      padding-top: env(safe-area-inset-top, 0px);
-    }
-    .pb-safe {
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-
-    /* Animação suave de entrada */
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .animate-msg {
-      animation: fadeSlideUp 0.2s ease-out forwards;
-    }
-
-    /* Indicador pulsante de pensamento da IA */
-    @keyframes pulseDot {
-      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-      40% { transform: scale(1); opacity: 1; }
-    }
-    .dot-1 { animation: pulseDot 1.2s infinite ease-in-out 0s; }
-    .dot-2 { animation: pulseDot 1.2s infinite ease-in-out 0.2s; }
-    .dot-3 { animation: pulseDot 1.2s infinite ease-in-out 0.4s; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketCode AI">
+<title>PocketCode AI</title>
+<style>
+:root{--bg:#0d1117;--c:#161b22;--b:#30363d;--t:#e6edf3;--m:#8b949e;--g:#238636;--g2:#10b981;--i:#6366f1;--r:#f85149;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+header{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));background:var(--c);border-bottom:1px solid var(--b)}
+.rb,.pill{display:flex;align-items:center;gap:8px;min-width:0;border-radius:12px;padding:6px 10px;text-align:left}
+.rb{flex:1.2;background:var(--bg);border:1px solid var(--b)}
+.pill{flex:1;border:1px solid var(--i);background:#6366f122}
+.ic{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#10b981,#6366f1);font:700 13px var(--mono);color:#fff}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.tx b,.tx em,.tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx b{font-size:14px}.tx em{font:italic 0 var(--mono);font-style:normal;font-family:var(--mono);font-size:12px;color:var(--g2)}
+.pill .tx small{font-size:11px;font-weight:700;color:#a5b4fc;letter-spacing:.04em}
+.pill .tx b{font-family:var(--mono);font-size:12px;font-weight:500}
+.chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--m);stroke-width:2}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--m)}
+.dot.ok{background:var(--g2);box-shadow:0 0 6px var(--g2)}
+main{flex:1;min-height:0;position:relative}
+.view{display:none;position:absolute;inset:0;flex-direction:column}
+.view.on{display:flex}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--b);font-size:13px}
+.bar .s{color:var(--g2);display:flex;align-items:center;gap:6px}
+.bar .u{color:var(--m);text-decoration:underline;text-decoration-color:var(--b);font-family:var(--mono);font-size:12px}
+.lk{border:1px solid var(--b);border-radius:8px;padding:6px 10px;color:var(--m);font-size:13px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px;-webkit-overflow-scrolling:touch}
+.who{font-size:12px;color:var(--g2);margin:0 0 4px 4px}
+.msg{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--b);background:var(--c);overflow-wrap:anywhere}
+.msg.user{background:#6366f122;border-color:#6366f166;margin-left:12%}
+.msg.err{border-color:var(--r);color:#ffa198}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}.msg h4{margin:8px 0 4px}
+code{font-family:var(--mono);font-size:.88em;background:#6e768166;padding:1px 5px;border-radius:4px}
+a{color:#58a6ff}
+.cb{margin:8px 0;border:1px solid var(--b);border-radius:8px;background:var(--bg);overflow:hidden}
+.cb>div{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font:11px var(--mono);color:var(--m);border-bottom:1px solid var(--b);background:var(--c)}
+.cb pre,.card pre{margin:0;padding:10px;overflow-x:auto;font:12.5px/1.45 var(--mono)}
+.cpy{color:var(--g2);font:11px var(--mono);padding:4px 6px}
+.card{margin:10px 0;border:1px solid var(--g);border-radius:10px;background:var(--bg);overflow:hidden}
+.card .cp{padding:8px 10px;font:13px var(--mono);color:var(--g2);border-bottom:1px solid var(--b);overflow-wrap:anywhere}
+.card .st{padding:6px 10px;font-size:13px;overflow-wrap:anywhere}
+.btn{display:block;width:calc(100% - 20px);margin:8px 10px;padding:13px;border-radius:8px;font-weight:600;text-align:center}
+.btn.gh{background:var(--g);color:#fff}
+.btn.gh2{border:1px solid var(--g2);color:var(--g2)}
+.btn.ai{background:var(--i);color:#fff}
+.btn:disabled{opacity:.5}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg)}
+.chips button{flex:none;border:1px solid var(--b);border-radius:10px;padding:9px 12px;font-size:14px;background:var(--c);white-space:nowrap}
+.comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
+.att{flex:none;width:44px;height:44px;border:1px solid var(--b);border-radius:12px;display:grid;place-items:center;background:var(--c)}
+.att svg{width:20px;height:20px;fill:none;stroke:var(--m);stroke-width:2}
+textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:10px 12px;outline:none;min-height:44px}
+textarea:focus,input:focus{border-color:var(--i)}
+.send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--g);color:#fff;font-size:18px}
+.send:disabled{opacity:.5}
+input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;outline:none}
+.bar input{flex:1}
+.fi{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--b)}
+.fi input{flex:none;width:24px;height:24px;accent-color:var(--g)}
+.fi .fn{flex:1;font:13px var(--mono);overflow-wrap:anywhere}
+.fi small{color:var(--m);font-family:var(--mono)}
+.em{color:var(--m);text-align:center;padding:30px 10px}
+.sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
+.sec h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
+.sec label{display:block;font-size:12px;color:var(--m);margin:8px 0 4px}
+.hint{font-size:12px;color:var(--m);margin-top:6px;overflow-wrap:anywhere}
+nav{display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:var(--m);font-size:12px}
+nav button.on{color:var(--g2)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sh{display:none;position:fixed;inset:0;background:#000a;z-index:9;align-items:flex-end}
+#sh.on{display:flex}
+#shb{width:100%;max-height:80%;display:flex;flex-direction:column;background:var(--c);border-top:1px solid var(--b);border-radius:16px 16px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#sh-t{font-weight:600;margin-bottom:8px}
+#sh-l{overflow-y:auto;margin-top:8px}
+.it{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--b);font:13px var(--mono)}
+.it small{color:var(--m)}.it.off{opacity:.45}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:10;display:none;max-width:90%}
+.typing{color:var(--m);font:13px var(--mono)}
+</style>
 </head>
-<body class="flex flex-col overflow-hidden select-none sm:select-auto">
-
-  <!-- Container Principal (Centralizado em telas grandes, 100% fluido no celular) -->
-  <div id="app" class="flex flex-col w-full max-w-3xl mx-auto h-full bg-[#0d1117] border-x border-[#30363d]/50 relative">
-
-    <!-- =====================================================================
-         BARRA SUPERIOR COMPACTA (Repo, Branch e Seletor Rápido de API/Modelo)
-         ===================================================================== -->
-    <header class="pt-safe bg-[#161b22]/95 backdrop-blur-md border-b border-[#30363d] px-3 py-2.5 flex items-center justify-between gap-2 shrink-0 z-20">
-      <!-- Identidade + Seletor de Repositório/Branch -->
-      <button onclick="openRepoModal()" class="flex items-center gap-2 min-w-0 flex-1 bg-[#0d1117] hover:bg-[#1f242c] active:scale-[0.99] transition border border-[#30363d] rounded-xl px-2.5 py-2 text-left">
-        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shrink-0 shadow-sm">
-          <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <polyline points="16 18 22 12 16 6"></polyline>
-            <polyline points="8 6 2 12 8 18"></polyline>
-          </svg>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5">
-            <span id="header-repo-name" class="text-xs font-semibold text-[#e6edf3] truncate">Selecionar Repo</span>
-            <svg class="w-3.5 h-3.5 text-[#8b949e] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-          </div>
-          <div class="flex items-center gap-1 text-[11px] text-emerald-400 font-mono truncate">
-            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <line x1="6" y1="3" x2="6" y2="15"></line>
-              <circle cx="18" cy="6" r="3"></circle>
-              <circle cx="6" cy="18" r="3"></circle>
-              <path d="M18 9a9 9 0 0 1-9 9"></path>
-            </svg>
-            <span id="header-branch-name" class="truncate">sem branch</span>
-          </div>
-        </div>
-      </button>
-
-      <!-- Seletor Rápido de Provedor / Modelo Ativo (1 toque) -->
-      <button onclick="openModelModal()" class="flex items-center gap-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 active:scale-[0.98] transition border border-indigo-500/30 rounded-xl px-2.5 py-2 shrink-0 max-w-[44%]">
-        <span id="header-api-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-        <div class="text-left min-w-0">
-          <div id="header-provider-label" class="text-[10px] font-semibold uppercase tracking-wider text-indigo-300 truncate">Gemini</div>
-          <div id="header-model-label" class="text-[11px] font-mono text-[#e6edf3] truncate">gemini-4-hydrogen</div>
-        </div>
-        <svg class="w-3.5 h-3.5 text-indigo-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <polyline points="6 9 12 15 18 9"></polyline>
-        </svg>
-      </button>
-    </header>
-
-    <!-- =====================================================================
-         ÁREA PRINCIPAL DE CONTEÚDO (3 Abas: Agente, Arquivos, APIs)
-         ===================================================================== -->
-    <main class="flex-1 overflow-hidden relative flex flex-col">
-
-      <!-- -------------------------------------------------------------------
-           ABA 1: AGENTE (Chat de Código + Contexto + Ações de Commit/PR)
-           ------------------------------------------------------------------- -->
-      <section id="tab-agent" class="flex-1 flex flex-col h-full overflow-hidden">
-        
-        <!-- Sub-barra de status do Chat (Limpar histórico / Contador de contexto) -->
-        <div class="bg-[#0d1117] border-b border-[#30363d]/70 px-3 py-1.5 flex items-center justify-between text-xs text-[#8b949e] shrink-0">
-          <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              Agente Pronto
-            </span>
-            <span>•</span>
-            <button onclick="switchTab('files')" class="hover:text-[#e6edf3] underline decoration-[#30363d] underline-offset-2">
-              <span id="agent-context-count">0</span> arq. no contexto
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button id="btn-clear-chat" onclick="handleClearChatClick()" class="px-2 py-1 rounded-lg bg-[#161b22] hover:bg-red-500/15 hover:text-red-400 border border-[#30363d] transition flex items-center gap-1 text-[11px]">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-              </svg>
-              <span id="clear-chat-label">Limpar</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Lista de Mensagens do Chat -->
-        <div id="chat-messages" class="flex-1 overflow-y-auto px-3 py-4 space-y-4 select-text">
-          <!-- Mensagens renderizadas dinamicamente via JS -->
-        </div>
-
-        <!-- Área Inferior de Entrada (Badges de Arquivos + Atalhos + Input) -->
-        <div class="bg-[#161b22] border-t border-[#30363d] p-2.5 space-y-2 shrink-0">
-          
-          <!-- Badges dos arquivos anexados ao contexto -->
-          <div id="attached-files-bar" class="hidden flex items-center gap-1.5 overflow-x-auto pb-1">
-            <!-- Badges inseridos via JS -->
-          </div>
-
-          <!-- Atalhos rápidos de prompt -->
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <button onclick="applyQuickPrompt('Revise os arquivos anexados em busca de bugs, falhas de segurança e casos extremos. Corrija o que encontrar.')" class="shrink-0 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] text-[#e6edf3] border border-[#30363d] transition">
-              🐛 Revisar bugs
-            </button>
-            <button onclick="applyQuickPrompt('Refatore o código para deixá-lo mais limpo, modular, legível e bem comentado, mantendo todas as funcionalidades.')" class="shrink-0 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] text-[#e6edf3] border border-[#30363d] transition">
-              ✨ Refatorar arquivo
-            </button>
-            <button onclick="applyQuickPrompt('Crie uma nova funcionalidade para este projeto: ')" class="shrink-0 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] text-[#e6edf3] border border-[#30363d] transition">
-              🚀 Criar nova feature
-            </button>
-            <button onclick="applyQuickPrompt('Explique detalhadamente como a arquitetura deste código funciona e sugira melhorias.')" class="shrink-0 text-[11px] font-medium px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] text-[#e6edf3] border border-[#30363d] transition">
-              📖 Explicar código
-            </button>
-          </div>
-
-          <!-- Caixa de Texto + Botão Enviar -->
-          <div class="flex items-end gap-2">
-            <button onclick="switchTab('files')" title="Anexar arquivos do repositório" class="p-3 rounded-xl bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-[#8b949e] hover:text-emerald-400 transition shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
-              </svg>
-            </button>
-
-            <textarea
-              id="chat-input"
-              rows="1"
-              placeholder="Peça uma alteração, novo arquivo ou revisão..."
-              class="flex-1 bg-[#0d1117] text-[#e6edf3] placeholder-[#8b949e] border border-[#30363d] focus:border-emerald-500 focus:outline-none rounded-xl px-3.5 py-2.5 text-base leading-snug resize-none max-h-32"
-              oninput="autoResizeTextarea(this)"
-              onkeydown="handleChatKeydown(event)"
-            ></textarea>
-
-            <button
-              id="btn-send-message"
-              onclick="sendMessage()"
-              class="p-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-40 disabled:pointer-events-none text-white font-semibold transition shrink-0 shadow-md shadow-emerald-950/50"
-            >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <line x1="22" y1="2" x2="11" y2="13"></line>
-                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-              </svg>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- -------------------------------------------------------------------
-           ABA 2: ARQUIVOS (Explorador do Repositório + Seleção de Contexto)
-           ------------------------------------------------------------------- -->
-      <section id="tab-files" class="hidden flex-1 flex flex-col h-full overflow-hidden">
-        <!-- Barra de Busca e Ações dos Arquivos -->
-        <div class="bg-[#161b22] border-b border-[#30363d] p-3 space-y-2.5 shrink-0">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-semibold text-[#e6edf3]">Explorador do Repositório</h2>
-              <p class="text-[11px] text-[#8b949e]">Marque os arquivos para enviar como contexto ao Agente</p>
-            </div>
-            <button onclick="refreshRepoTree()" class="px-3 py-2 rounded-xl bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-xs font-medium text-[#e6edf3] flex items-center gap-1.5">
-              <svg id="refresh-tree-icon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <polyline points="23 4 23 10 17 10"></polyline>
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-              </svg>
-              Atualizar
-            </button>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <svg class="w-4 h-4 text-[#8b949e] absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <circle cx="11" cy="11" r="8"></circle>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              <input
-                id="file-search-input"
-                type="text"
-                placeholder="Filtrar arquivos (ex: index, src/, .js)..."
-                oninput="renderFileTree()"
-                class="w-full bg-[#0d1117] text-[#e6edf3] placeholder-[#8b949e] border border-[#30363d] focus:border-emerald-500 focus:outline-none rounded-xl pl-9 pr-3 py-2 text-base"
-              />
-            </div>
-            <button onclick="clearSelectedFiles()" class="px-3 py-2 rounded-xl bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-xs text-[#8b949e] hover:text-[#e6edf3] shrink-0">
-              Limpar (<span id="files-tab-selected-count">0</span>)
-            </button>
-          </div>
-        </div>
-
-        <!-- Lista da Árvore de Arquivos -->
-        <div id="files-list-container" class="flex-1 overflow-y-auto p-3 space-y-1.5">
-          <!-- Preenchido via JS -->
-        </div>
-      </section>
-
-      <!-- -------------------------------------------------------------------
-           ABA 3: APIs & GITHUB (Configurações BYOK salvos no localStorage)
-           ------------------------------------------------------------------- -->
-      <section id="tab-apis" class="hidden flex-1 overflow-y-auto p-3 space-y-4 select-text">
-        
-        <!-- Card 1: Conexão com GitHub -->
-        <div class="bg-[#161b22] border border-[#30363d] rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-[#0d1117] border border-[#30363d] flex items-center justify-center">
-                <svg class="w-5 h-5 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"></path>
-                </svg>
-              </div>
-              <div>
-                <h3 class="text-sm font-semibold text-[#e6edf3]">GitHub Personal Access Token</h3>
-                <p id="github-user-status" class="text-xs text-[#8b949e]">Não conectado</p>
-              </div>
-            </div>
-            <span id="github-badge" class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#0d1117] text-[#8b949e] border border-[#30363d]">
-              Offline
-            </span>
-          </div>
-
-          <div class="space-y-2">
-            <label class="block text-xs text-[#8b949e]">Token (PAT com permissão <code class="text-emerald-400 font-mono">repo</code>)</label>
-            <div class="flex gap-2">
-              <input
-                id="github-pat-input"
-                type="password"
-                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                class="flex-1 bg-[#0d1117] text-[#e6edf3] placeholder-[#8b949e] border border-[#30363d] focus:border-emerald-500 focus:outline-none rounded-xl px-3 py-2.5 text-base font-mono"
-              />
-              <button onclick="toggleInputVisibility('github-pat-input')" class="px-3 rounded-xl bg-[#0d1117] border border-[#30363d] text-[#8b949e] hover:text-[#e6edf3]" title="Mostrar/Ocultar token">
-                👁️
-              </button>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <button onclick="connectGitHub()" id="btn-connect-github" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-sm font-semibold transition">
-              Conectar GitHub
-            </button>
-            <a href="https://github.com/settings/tokens/new?scopes=repo&description=PocketCode%20AI" target="_blank" rel="noopener noreferrer" class="py-2.5 px-3 rounded-xl bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-xs font-medium text-[#e6edf3] shrink-0">
-              Gerar Token ↗
-            </a>
-          </div>
-        </div>
-
-        <!-- Card 2: Provedores de IA Gratuitos (BYOK) -->
-        <div class="bg-[#161b22] border border-[#30363d] rounded-2xl p-4 space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-semibold text-[#e6edf3]">APIs Gratuitas de IA (BYOK)</h3>
-              <p class="text-xs text-[#8b949e]">Salvas apenas localmente no seu celular (<code class="font-mono text-[11px]">localStorage</code>)</p>
-            </div>
-            <button onclick="testActiveApiConnection()" id="btn-test-api" class="py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold transition shrink-0 flex items-center gap-1.5">
-              <span>⚡ Testar Conexão</span>
-            </button>
-          </div>
-
-          <!-- Resultado do teste de conexão -->
-          <div id="api-test-result" class="hidden rounded-xl p-3 text-xs font-mono border"></div>
-
-          <!-- Abas/Pills de Provedores para Configurar -->
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1" id="provider-config-tabs">
-            <!-- Renderizado via JS -->
-          </div>
-
-          <!-- Formulário do Provedor Selecionado -->
-          <div id="provider-config-form" class="space-y-3 pt-1">
-            <!-- Renderizado dinamicamente via JS -->
-          </div>
-        </div>
-
-        <!-- Card 3: Dica de Instalação como App (PWA) -->
-        <div class="bg-[#161b22]/70 border border-[#30363d] rounded-2xl p-4 space-y-2">
-          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-400">
-            <span>📲 Instalar como App Nativo (PWA)</span>
-          </div>
-          <p class="text-xs text-[#8b949e] leading-relaxed">
-            Hospede este arquivo <code class="text-[#e6edf3] font-mono">index.html</code> gratuitamente no <strong>GitHub Pages</strong>, <strong>Vercel</strong> ou <strong>Cloudflare Pages</strong>. Depois abra o link no navegador do celular e toque em <strong>"Adicionar à tela inicial"</strong> para usá-lo em tela cheia igual ao Claude Code.
-          </p>
-        </div>
-
-      </section>
-    </main>
-
-    <!-- =====================================================================
-         NAVEGAÇÃO INFERIOR FIXA (3 Abas: Agente, Arquivos, APIs)
-         ===================================================================== -->
-    <nav class="pb-safe bg-[#161b22]/95 backdrop-blur-md border-t border-[#30363d] grid grid-cols-3 shrink-0 z-20">
-      <button onclick="switchTab('agent')" id="nav-btn-agent" class="min-h-[58px] flex flex-col items-center justify-center gap-1 text-emerald-400 transition relative">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-        </svg>
-        <span class="text-[11px] font-semibold">Agente</span>
-      </button>
-
-      <button onclick="switchTab('files')" id="nav-btn-files" class="min-h-[58px] flex flex-col items-center justify-center gap-1 text-[#8b949e] hover:text-[#e6edf3] transition relative">
-        <div class="relative">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-          </svg>
-          <span id="nav-files-badge" class="hidden absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-[#0d1117] text-[10px] font-bold flex items-center justify-center">0</span>
-        </div>
-        <span class="text-[11px] font-semibold">Arquivos</span>
-      </button>
-
-      <button onclick="switchTab('apis')" id="nav-btn-apis" class="min-h-[58px] flex flex-col items-center justify-center gap-1 text-[#8b949e] hover:text-[#e6edf3] transition relative">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
-        </svg>
-        <span class="text-[11px] font-semibold">APIs</span>
-      </button>
-    </nav>
-
-    <!-- =====================================================================
-         MODAL 1: SELETOR DE REPOSITÓRIO E BRANCH
-         ===================================================================== -->
-    <div id="modal-repo" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#161b22] border border-[#30363d] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
-        <div class="p-4 border-b border-[#30363d] flex items-center justify-between">
-          <h3 class="text-base font-bold text-[#e6edf3]">Repositório & Branch</h3>
-          <button onclick="closeModal('modal-repo')" class="p-2 rounded-xl bg-[#0d1117] text-[#8b949e] hover:text-[#e6edf3]">✕</button>
-        </div>
-
-        <div class="p-4 space-y-3 overflow-y-auto flex-1">
-          <!-- Seletor de Branch (visível quando há repo selecionado) -->
-          <div id="modal-branch-section" class="hidden bg-[#0d1117] border border-[#30363d] rounded-xl p-3 space-y-2">
-            <label class="block text-xs font-semibold text-emerald-400">Branch Ativa</label>
-            <select id="modal-branch-select" onchange="selectBranch(this.value)" class="w-full bg-[#161b22] text-[#e6edf3] border border-[#30363d] rounded-xl px-3 py-2.5 text-base font-mono focus:outline-none focus:border-emerald-500">
-            </select>
-          </div>
-
-          <!-- Busca de Repositório -->
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-semibold text-[#8b949e]">Seus Repositórios GitHub</label>
-              <button onclick="fetchUserRepos()" class="text-xs text-emerald-400 hover:underline">Recarregar</button>
-            </div>
-            <input
-              id="repo-search-input"
-              type="text"
-              placeholder="Buscar repositório..."
-              oninput="renderRepoList()"
-              class="w-full bg-[#0d1117] text-[#e6edf3] placeholder-[#8b949e] border border-[#30363d] rounded-xl px-3 py-2.5 text-base focus:outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div id="modal-repo-list" class="space-y-1.5 max-h-64 overflow-y-auto">
-            <!-- Lista de repositórios via JS -->
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- =====================================================================
-         MODAL 2: SELETOR RÁPIDO DE PROVEDOR & MODELO (1 TOQUE)
-         ===================================================================== -->
-    <div id="modal-model" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#161b22] border border-[#30363d] w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[85dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
-        <div class="p-4 border-b border-[#30363d] flex items-center justify-between">
-          <div>
-            <h3 class="text-base font-bold text-[#e6edf3]">Alternar IA Ativa</h3>
-            <p class="text-xs text-[#8b949e]">Troque de modelo sem perder o histórico do chat</p>
-          </div>
-          <button onclick="closeModal('modal-model')" class="p-2 rounded-xl bg-[#0d1117] text-[#8b949e] hover:text-[#e6edf3]">✕</button>
-        </div>
-
-        <div id="modal-model-list" class="p-4 space-y-2.5 overflow-y-auto flex-1">
-          <!-- Cards rápidos dos provedores configurados -->
-        </div>
-
-        <div class="p-3 border-t border-[#30363d] bg-[#0d1117]">
-          <button onclick="closeModal('modal-model'); switchTab('apis');" class="w-full py-2.5 rounded-xl bg-[#161b22] hover:bg-[#1f242c] border border-[#30363d] text-xs font-semibold text-indigo-400">
-            ⚙️ Configurar Chaves de API e Modelos Customizados
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- =====================================================================
-         MODAL 3: VISUALIZADOR DE ARQUIVO DO REPOSITÓRIO
-         ===================================================================== -->
-    <div id="modal-file-viewer" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div class="bg-[#161b22] border border-[#30363d] w-full max-w-2xl rounded-t-3xl sm:rounded-2xl h-[88dvh] flex flex-col overflow-hidden shadow-2xl pb-safe">
-        <div class="p-3.5 border-b border-[#30363d] flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div id="viewer-file-path" class="text-xs font-mono font-semibold text-[#e6edf3] truncate">arquivo.js</div>
-            <div id="viewer-file-meta" class="text-[11px] text-[#8b949e]">0 linhas</div>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="copyViewerContent()" class="px-2.5 py-1.5 rounded-xl bg-[#0d1117] border border-[#30363d] text-xs text-[#e6edf3]">
-              Copiar
-            </button>
-            <button id="viewer-toggle-context-btn" onclick="toggleViewerFileContext()" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
-              + Contexto
-            </button>
-            <button onclick="closeModal('modal-file-viewer')" class="p-2 rounded-xl bg-[#0d1117] text-[#8b949e] hover:text-[#e6edf3]">✕</button>
-          </div>
-        </div>
-        <pre id="viewer-file-code" class="flex-1 overflow-auto p-4 text-xs font-mono text-[#e6edf3] bg-[#0d1117] leading-relaxed select-text whitespace-pre"></pre>
-      </div>
-    </div>
-
-    <!-- =====================================================================
-         TOAST DE NOTIFICAÇÃO FLUTUANTE
-         ===================================================================== -->
-    <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] flex flex-col items-center gap-2 w-[92%] max-w-md pointer-events-none"></div>
-
-  </div>
-
-  <!-- =========================================================================
-       LÓGICA DA APLICAÇÃO (PWA Manifest, GitHub API, Multi-LLM, Parser, PRs)
-       ========================================================================= -->
-  <script>
-    // =========================================================================
-    // 1. GERAÇÃO DINÂMICA DO MANIFESTO PWA (Blob URL com Ícone SVG Embutido)
-    // =========================================================================
-    (function setupDynamicPWAManifest() {
-      try {
-        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#10b981"/><stop offset="100%" stop-color="#4f46e5"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="#0d1117"/><rect x="32" y="32" width="448" height="448" rx="92" fill="url(#g)" opacity="0.18"/><polyline points="310 340 400 256 310 172" fill="none" stroke="#10b981" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/><polyline points="202 172 112 256 202 340" fill="none" stroke="#818cf8" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
-
-        const manifest = {
-          name: 'PocketCode AI - Agente Mobile',
-          short_name: 'PocketCode',
-          description: 'Agente de código mobile-first conectado ao GitHub e múltiplas APIs gratuitas de IA.',
-          start_url: window.location.href,
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#0d1117',
-          theme_color: '#0d1117',
-          icons: [
-            {
-              src: iconUrl,
-              sizes: '192x192 512x512',
-              type: 'image/svg+xml',
-              purpose: 'any maskable'
-            }
-          ]
-        };
-
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        const manifestURL = URL.createObjectURL(blob);
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = manifestURL;
-        document.head.appendChild(link);
-      } catch (err) {
-        console.warn('Falha ao gerar manifesto PWA dinâmico:', err);
-      }
-    })();
-
-    // =========================================================================
-    // 2. DEFINIÇÃO DOS PROVEDORES DE IA SUPORTADOS & ESTADO GLOBAL
-    // =========================================================================
-    const PROVIDERS_META = {
-      gemini: {
-        id: 'gemini',
-        name: 'Google AI Studio',
-        shortName: 'Gemini',
-        badge: 'Gratuito • Nativo',
-        keyPlaceholder: 'AIzaSy...',
-        keyUrl: 'https://aistudio.google.com/apikey',
-        models: [
-          'gemini-4-hydrogen',
-          'gemini-3.8-flash',
-          'gemini-3.5-flash-lite',
-          'gemini-4-neon'
-        ]
-      },
-      openrouter: {
-        id: 'openrouter',
-        name: 'OpenRouter (Free)',
-        shortName: 'OpenRouter',
-        badge: 'Modelos :free',
-        keyPlaceholder: 'sk-or-v1-...',
-        keyUrl: 'https://openrouter.ai/keys',
-        models: [
-          'openrouter/free',
-          'qwen/qwen3-coder:free',
-          'deepseek/deepseek-r1:free',
-          'meta-llama/llama-3.3-70b-instruct:free'
-        ]
-      },
-      groq: {
-        id: 'groq',
-        name: 'Groq Cloud',
-        shortName: 'Groq',
-        badge: 'Ultra-rápido',
-        keyPlaceholder: 'gsk_...',
-        keyUrl: 'https://console.groq.com/keys',
-        models: [
-          'llama-3.3-70b-versatile',
-          'qwen-qwq-32b',
-          'deepseek-r1-distill-llama-70b'
-        ]
-      },
-      mistral: {
-        id: 'mistral',
-        name: 'Mistral AI',
-        shortName: 'Mistral',
-        badge: 'Free Tier / Codestral',
-        keyPlaceholder: 'Chave da API Mistral...',
-        keyUrl: 'https://console.mistral.ai/api-keys',
-        models: [
-          'codestral-latest',
-          'mistral-small-latest'
-        ]
-      },
-      custom: {
-        id: 'custom',
-        name: 'Endpoint Customizado',
-        shortName: 'Custom',
-        badge: 'OpenAI-Compatible',
-        keyPlaceholder: 'sk-... (opcional para Ollama local)',
-        keyUrl: '',
-        models: []
-      }
-    };
-
-    const STORAGE_KEYS = {
-      GITHUB_PAT: 'pocketcode_github_pat_v1',
-      REPO_STATE: 'pocketcode_repo_state_v1',
-      AI_CONFIG: 'pocketcode_ai_config_v1',
-      CHAT_HISTORY: 'pocketcode_chat_history_v1'
-    };
-
-    // Estado reativo da aplicação
-    const state = {
-      activeTab: 'agent',
-      configTabProvider: 'gemini',
-      github: {
-        pat: '',
-        user: null,
-        repos: [],
-        selectedRepo: null, // { owner, name, full_name, default_branch }
-        branches: [],
-        selectedBranch: '',
-        tree: [], // array de caminhos de arquivos (blobs)
-        fileCache: {}, // path -> conteúdo UTF-8
-        attachedFiles: [] // lista de paths anexados ao contexto
-      },
-      ai: {
-        activeProvider: 'gemini',
-        providers: {
-          gemini: { apiKey: '', selectedModel: 'gemini-4-hydrogen', customModel: '' },
-          openrouter: { apiKey: '', selectedModel: 'qwen/qwen3-coder:free', customModel: '' },
-          groq: { apiKey: '', selectedModel: 'llama-3.3-70b-versatile', customModel: '' },
-          mistral: { apiKey: '', selectedModel: 'codestral-latest', customModel: '' },
-          custom: { baseUrl: 'https://api.cerebras.ai/v1', apiKey: '', selectedModel: 'qwen-3-coder-480b', customModel: '' }
-        }
-      },
-      chat: {
-        messages: [],
-        isGenerating: false,
-        clearConfirmPending: false
-      },
-      viewer: {
-        path: '',
-        content: ''
-      }
-    };
-
-    // =========================================================================
-    // 3. UTILITÁRIOS DE CODIFICAÇÃO UTF-8 BASE64, CLIPBOARD E ESCAPE HTML
-    // =========================================================================
-    function utf8ToBase64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      return btoa(binary);
-    }
-
-    function base64ToUtf8(b64) {
-      const clean = b64.replace(/\s/g, '');
-      const binary = atob(clean);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      return new TextDecoder().decode(bytes);
-    }
-
-    function copyTextToClipboard(text) {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.style.position = 'fixed';
-      textarea.style.left = '-9999px';
-      textarea.style.top = '0';
-      document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-      let ok = false;
-      try {
-        ok = document.execCommand('copy');
-      } catch (e) {
-        ok = false;
-      }
-      document.body.removeChild(textarea);
-      return ok;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-    }
-
-    function showToast(message, type = 'info') {
-      const container = document.getElementById('toast-container');
-      const toast = document.createElement('div');
-      const styles = {
-        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
-        error: 'bg-red-950/95 border-red-500/60 text-red-200',
-        info: 'bg-[#1f242c]/95 border-[#30363d] text-[#e6edf3]'
-      };
-      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-medium backdrop-blur-md animate-msg text-center ${styles[type] || styles.info}`;
-      toast.textContent = message;
-      container.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        toast.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => toast.remove(), 260);
-      }, 3200);
-    }
-
-    // =========================================================================
-    // 4. PERSISTÊNCIA EM LOCALSTORAGE
-    // =========================================================================
-    function loadSavedState() {
-      try {
-        const savedPat = localStorage.getItem(STORAGE_KEYS.GITHUB_PAT);
-        if (savedPat) {
-          state.github.pat = savedPat;
-          document.getElementById('github-pat-input').value = savedPat;
-        }
-
-        const savedRepo = JSON.parse(localStorage.getItem(STORAGE_KEYS.REPO_STATE) || 'null');
-        if (savedRepo && savedRepo.selectedRepo) {
-          state.github.selectedRepo = savedRepo.selectedRepo;
-          state.github.selectedBranch = savedRepo.selectedBranch || savedRepo.selectedRepo.default_branch;
-        }
-
-        const savedAi = JSON.parse(localStorage.getItem(STORAGE_KEYS.AI_CONFIG) || 'null');
-        if (savedAi) {
-          state.ai.activeProvider = savedAi.activeProvider || 'gemini';
-          for (const key of Object.keys(PROVIDERS_META)) {
-            if (savedAi.providers && savedAi.providers[key]) {
-              state.ai.providers[key] = { ...state.ai.providers[key], ...savedAi.providers[key] };
-            }
-          }
-          state.configTabProvider = state.ai.activeProvider;
-        }
-
-        const savedChat = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHAT_HISTORY) || 'null');
-        if (Array.isArray(savedChat) && savedChat.length > 0) {
-          state.chat.messages = savedChat;
-        } else {
-          seedWelcomeMessage();
-        }
-      } catch (err) {
-        console.warn('Erro ao carregar dados salvos:', err);
-        seedWelcomeMessage();
-      }
-    }
-
-    function saveAiConfig() {
-      localStorage.setItem(STORAGE_KEYS.AI_CONFIG, JSON.stringify(state.ai));
-      updateTopBarUI();
-    }
-
-    function saveRepoState() {
-      localStorage.setItem(STORAGE_KEYS.REPO_STATE, JSON.stringify({
-        selectedRepo: state.github.selectedRepo,
-        selectedBranch: state.github.selectedBranch
-      }));
-      updateTopBarUI();
-    }
-
-    function saveChatHistory() {
-      try {
-        // Mantém as últimas 60 mensagens para não estourar limite do localStorage
-        const trimmed = state.chat.messages.slice(-60);
-        localStorage.setItem(STORAGE_KEYS.CHAT_HISTORY, JSON.stringify(trimmed));
-      } catch (e) {
-        console.warn('Histórico muito grande para localStorage.');
-      }
-    }
-
-    function seedWelcomeMessage() {
-      state.chat.messages = [
-        {
-          id: 'welcome-' + Date.now(),
-          role: 'assistant',
-          provider: 'PocketCode AI',
-          content:
-            'Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\n' +
-            'Para começar em 3 passos:\n' +
-            '1. Abra a aba **APIs** e cole sua chave gratuita do **Google AI Studio**, **OpenRouter**, **Groq** ou **Mistral**, além do seu token do **GitHub**.\n' +
-            '2. Toque no topo para escolher um **repositório e branch** e marque arquivos na aba **Arquivos**.\n' +
-            '3. Peça qualquer alteração ou criação de arquivo — eu gero o código pronto com botões para **Commit Direto** ou **Pull Request** com 1 toque!'
-        }
-      ];
-    }
-
-    // =========================================================================
-    // 5. NAVEGAÇÃO ENTRE ABAS E MODAIS
-    // =========================================================================
-    function switchTab(tabName) {
-      state.activeTab = tabName;
-      ['agent', 'files', 'apis'].forEach((t) => {
-        const sec = document.getElementById('tab-' + t);
-        const btn = document.getElementById('nav-btn-' + t);
-        if (t === tabName) {
-          sec.classList.remove('hidden');
-          btn.classList.remove('text-[#8b949e]');
-          btn.classList.add('text-emerald-400');
-        } else {
-          sec.classList.add('hidden');
-          btn.classList.remove('text-emerald-400');
-          btn.classList.add('text-[#8b949e]');
-        }
-      });
-
-      if (tabName === 'files' && state.github.selectedRepo && state.github.tree.length === 0) {
-        refreshRepoTree();
-      }
-    }
-
-    function openModal(id) {
-      document.getElementById(id).classList.remove('hidden');
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).classList.add('hidden');
-    }
-
-    function openRepoModal() {
-      if (!state.github.pat) {
-        showToast('Conecte seu token do GitHub primeiro na aba APIs.', 'info');
-        switchTab('apis');
-        return;
-      }
-      openModal('modal-repo');
-      if (state.github.repos.length === 0) {
-        fetchUserRepos();
-      } else {
-        renderRepoList();
-      }
-    }
-
-    function openModelModal() {
-      renderModelModal();
-      openModal('modal-model');
-    }
-
-    // =========================================================================
-    // 6. GERENCIAMENTO DE PROVEDORES DE IA & MODELOS (BYOK)
-    // =========================================================================
-    function getActiveModelId(providerId = state.ai.activeProvider) {
-      const cfg = state.ai.providers[providerId];
-      if (!cfg) return '';
-      return (cfg.customModel && cfg.customModel.trim()) ? cfg.customModel.trim() : cfg.selectedModel;
-    }
-
-    function updateTopBarUI() {
-      const pId = state.ai.activeProvider;
-      const meta = PROVIDERS_META[pId];
-      const cfg = state.ai.providers[pId];
-      const modelId = getActiveModelId(pId);
-
-      document.getElementById('header-provider-label').textContent = meta.shortName;
-      document.getElementById('header-model-label').textContent = modelId || 'sem modelo';
-
-      const dot = document.getElementById('header-api-dot');
-      const hasKey = Boolean(cfg.apiKey && cfg.apiKey.trim()) || pId === 'custom';
-      dot.className = `w-2 h-2 rounded-full shrink-0 ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}`;
-
-      const repoEl = document.getElementById('header-repo-name');
-      const branchEl = document.getElementById('header-branch-name');
-      if (state.github.selectedRepo) {
-        repoEl.textContent = state.github.selectedRepo.name;
-        branchEl.textContent = state.github.selectedBranch || state.github.selectedRepo.default_branch;
-      } else {
-        repoEl.textContent = state.github.user ? 'Escolher Repo' : 'Conectar GitHub';
-        branchEl.textContent = 'sem branch';
-      }
-    }
-
-    function renderApiConfigSection() {
-      const tabsContainer = document.getElementById('provider-config-tabs');
-      tabsContainer.innerHTML = Object.values(PROVIDERS_META).map((p) => {
-        const isEditing = state.configTabProvider === p.id;
-        const isActive = state.ai.activeProvider === p.id;
-        const hasKey = Boolean(state.ai.providers[p.id].apiKey);
-        return `
-          <button
-            onclick="selectConfigProviderTab('${p.id}')"
-            class="shrink-0 px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition ${
-              isEditing
-                ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                : 'bg-[#0d1117] border-[#30363d] text-[#8b949e] hover:text-[#e6edf3]'
-            }"
-          >
-            <span class="w-1.5 h-1.5 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-[#484f58]'}"></span>
-            <span>${p.shortName}</span>
-            ${isActive ? '<span class="text-[9px] uppercase px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Ativo</span>' : ''}
-          </button>
-        `;
-      }).join('');
-
-      const pId = state.configTabProvider;
-      const meta = PROVIDERS_META[pId];
-      const cfg = state.ai.providers[pId];
-      const isCurrentActive = state.ai.activeProvider === pId;
-
-      const formEl = document.getElementById('provider-config-form');
-      formEl.innerHTML = `
-        <div class="bg-[#0d1117] border border-[#30363d] rounded-xl p-3.5 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-sm font-bold text-[#e6edf3]">${meta.name}</div>
-              <div class="text-[11px] text-indigo-400 font-medium">${meta.badge}</div>
-            </div>
-            ${
-              meta.keyUrl
-                ? `<a href="${meta.keyUrl}" target="_blank" rel="noopener noreferrer" class="text-xs px-2.5 py-1.5 rounded-lg bg-[#161b22] border border-[#30363d] text-emerald-400 hover:underline">Obter Chave ↗</a>`
-                : ''
-            }
-          </div>
-
-          ${
-            pId === 'custom'
-              ? `
-            <div class="space-y-1">
-              <label class="block text-xs text-[#8b949e]">Base URL (Compatível com OpenAI)</label>
-              <input
-                type="url"
-                value="${escapeHtml(cfg.baseUrl || '')}"
-                placeholder="https://api.cerebras.ai/v1"
-                oninput="updateProviderField('custom', 'baseUrl', this.value)"
-                class="w-full bg-[#161b22] text-[#e6edf3] border border-[#30363d] focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2 text-base font-mono"
-              />
-            </div>
-            `
-              : ''
-          }
-
-          <div class="space-y-1">
-            <label class="block text-xs text-[#8b949e]">API Key (${meta.shortName})</label>
-            <div class="flex gap-2">
-              <input
-                id="provider-apikey-input"
-                type="password"
-                value="${escapeHtml(cfg.apiKey || '')}"
-                placeholder="${meta.keyPlaceholder}"
-                oninput="updateProviderField('${pId}', 'apiKey', this.value)"
-                class="flex-1 bg-[#161b22] text-[#e6edf3] border border-[#30363d] focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2 text-base font-mono"
-              />
-              <button onclick="toggleInputVisibility('provider-apikey-input')" class="px-3 rounded-xl bg-[#161b22] border border-[#30363d] text-[#8b949e]">👁️</button>
-            </div>
-          </div>
-
-          ${
-            meta.models.length > 0
-              ? `
-            <div class="space-y-1">
-              <label class="block text-xs text-[#8b949e]">Modelo Pré-configurado</label>
-              <select
-                onchange="updateProviderField('${pId}', 'selectedModel', this.value)"
-                class="w-full bg-[#161b22] text-[#e6edf3] border border-[#30363d] focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2.5 text-base font-mono"
-              >
-                ${meta.models
-                  .map(
-                    (m) =>
-                      `<option value="${m}" ${cfg.selectedModel === m ? 'selected' : ''}>${m}</option>`
-                  )
-                  .join('')}
-              </select>
-            </div>
-            `
-              : ''
-          }
-
-          <div class="space-y-1">
-            <label class="block text-xs text-[#8b949e]">
-              ${pId === 'custom' ? 'Nome do Modelo (obrigatório)' : 'Modelo Customizado (opcional — sobrescreve o seletor acima)'}
-            </label>
-            <input
-              type="text"
-              value="${escapeHtml(cfg.customModel || '')}"
-              placeholder="${pId === 'custom' ? 'ex: qwen-3-coder-480b' : 'Digite qualquer ID de modelo customizado...'}"
-              oninput="updateProviderField('${pId}', 'customModel', this.value)"
-              class="w-full bg-[#161b22] text-[#e6edf3] border border-[#30363d] focus:border-indigo-500 focus:outline-none rounded-xl px-3 py-2 text-base font-mono"
-            />
-          </div>
-
-          <div class="pt-1">
-            <button
-              onclick="setActiveProvider('${pId}')"
-              class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition ${
-                isCurrentActive
-                  ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
-                  : 'bg-emerald-600 hover:bg-emerald-500 text-white'
-              }"
-            >
-              ${isCurrentActive ? '✓ Provedor Ativo no Momento' : `Usar ${meta.shortName} Agora`}
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    function selectConfigProviderTab(pId) {
-      state.configTabProvider = pId;
-      document.getElementById('api-test-result').classList.add('hidden');
-      renderApiConfigSection();
-    }
-
-    function updateProviderField(pId, field, value) {
-      state.ai.providers[pId][field] = value;
-      saveAiConfig();
-    }
-
-    function setActiveProvider(pId) {
-      state.ai.activeProvider = pId;
-      state.configTabProvider = pId;
-      saveAiConfig();
-      renderApiConfigSection();
-      showToast(`IA alterada para ${PROVIDERS_META[pId].shortName} (${getActiveModelId(pId)})`, 'success');
-    }
-
-    function renderModelModal() {
-      const container = document.getElementById('modal-model-list');
-      container.innerHTML = Object.values(PROVIDERS_META).map((p) => {
-        const cfg = state.ai.providers[p.id];
-        const isActive = state.ai.activeProvider === p.id;
-        const activeModel = getActiveModelId(p.id);
-        const hasKey = Boolean(cfg.apiKey && cfg.apiKey.trim()) || p.id === 'custom';
-
-        return `
-          <div class="p-3 rounded-2xl border transition ${
-            isActive
-              ? 'bg-indigo-600/15 border-indigo-500'
-              : 'bg-[#0d1117] border-[#30363d]'
-          }">
-            <div class="flex items-center justify-between gap-2 mb-2">
-              <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
-                <span class="text-sm font-bold text-[#e6edf3]">${p.name}</span>
-              </div>
-              <button
-                onclick="setActiveProvider('${p.id}'); closeModal('modal-model');"
-                class="px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                  isActive
-                    ? 'bg-emerald-500 text-[#0d1117]'
-                    : 'bg-[#161b22] hover:bg-indigo-600 text-[#e6edf3] border border-[#30363d]'
-                }"
-              >
-                ${isActive ? 'Ativo' : 'Selecionar'}
-              </button>
-            </div>
-            ${
-              p.models.length > 0
-                ? `
-              <select
-                onchange="updateProviderField('${p.id}', 'selectedModel', this.value); setActiveProvider('${p.id}');"
-                class="w-full bg-[#161b22] text-[#e6edf3] border border-[#30363d] rounded-xl px-2.5 py-2 text-xs font-mono"
-              >
-                ${p.models
-                  .map(
-                    (m) =>
-                      `<option value="${m}" ${cfg.selectedModel === m ? 'selected' : ''}>${m}</option>`
-                  )
-                  .join('')}
-              </select>
-              `
-                : `<div class="text-xs font-mono text-[#8b949e]">Modelo: ${escapeHtml(activeModel || 'não definido')}</div>`
-            }
-          </div>
-        `;
-      }).join('');
-    }
-
-    function toggleInputVisibility(inputId) {
-      const el = document.getElementById(inputId);
-      if (el) {
-        el.type = el.type === 'password' ? 'text' : 'password';
-      }
-    }
-
-    // =========================================================================
-    // 7. CHAMADAS ÀS APIs DE IA (Gemini Nativo & Provedores OpenAI-Compatible)
-    // =========================================================================
-    async function callLLM(providerId, systemPrompt, conversationMessages) {
-      const cfg = state.ai.providers[providerId];
-      const model = getActiveModelId(providerId);
-      const apiKey = (cfg.apiKey || '').trim();
-
-      if (!model) {
-        throw new Error('Nenhum modelo selecionado para este provedor.');
-      }
-      if (!apiKey && providerId !== 'custom') {
-        throw new Error(`Chave de API não configurada para ${PROVIDERS_META[providerId].name}. Configure na aba APIs.`);
-      }
-
-      // 1) GOOGLE AI STUDIO (GEMINI NATIVE REST API)
-      if (providerId === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        
-        const contents = conversationMessages.map((m) => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: m.content }]
-        }));
-
-        const body = {
-          systemInstruction: {
-            parts: [{ text: systemPrompt }]
-          },
-          contents,
-          generationConfig: {
-            temperature: 0.25,
-            maxOutputTokens: 8192
-          }
-        };
-
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-          const errMsg = data?.error?.message || `Erro HTTP ${res.status} na API do Gemini.`;
-          throw new Error(errMsg);
-        }
-
-        const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
-        if (!text) {
-          throw new Error('A API do Gemini retornou uma resposta vazia.');
-        }
-        return text;
-      }
-
-      // 2) PROVEDORES COMPATÍVEIS COM OPENAI (OpenRouter, Groq, Mistral, Custom)
-      let endpoint = '';
-      const headers = {
-        'Content-Type': 'application/json'
-      };
-      if (apiKey) {
-        headers['Authorization'] = `Bearer ${apiKey}`;
-      }
-
-      if (providerId === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        headers['HTTP-Referer'] = window.location.origin || 'https://pocketcode.local';
-        headers['X-Title'] = 'PocketCode AI';
-      } else if (providerId === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-      } else if (providerId === 'mistral') {
-        endpoint = 'https://api.mistral.ai/v1/chat/completions';
-      } else if (providerId === 'custom') {
-        let base = (cfg.baseUrl || '').trim().replace(/\/+$/, '');
-        if (!base) throw new Error('Informe a Base URL no Endpoint Customizado.');
-        endpoint = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
-      }
-
-      const messages = [
-        { role: 'system', content: systemPrompt },
-        ...conversationMessages.map((m) => ({
-          role: m.role === 'assistant' ? 'assistant' : 'user',
-          content: m.content
-        }))
-      ];
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: 0.25
-        })
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        const errMsg = data?.error?.message || data?.message || `Erro HTTP ${res.status} ao consultar ${PROVIDERS_META[providerId].name}.`;
-        throw new Error(errMsg);
-      }
-
-      const content = data?.choices?.[0]?.message?.content;
-      if (!content) {
-        throw new Error('O provedor retornou uma resposta vazia.');
-      }
-      return content;
-    }
-
-    async function testActiveApiConnection() {
-      const pId = state.configTabProvider;
-      const resultBox = document.getElementById('api-test-result');
-      const btn = document.getElementById('btn-test-api');
-
-      resultBox.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300', 'bg-red-950/60', 'border-red-500/40', 'text-red-300');
-      resultBox.classList.add('bg-[#0d1117]', 'border-[#30363d]', 'text-[#8b949e]');
-      resultBox.textContent = `Testando ${PROVIDERS_META[pId].name} (${getActiveModelId(pId)})...`;
-      btn.disabled = true;
-
-      const t0 = performance.now();
-      try {
-        const reply = await callLLM(
-          pId,
-          'Você é um assistente de teste. Responda apenas: OK.',
-          [{ role: 'user', content: 'Responda apenas: OK' }]
-        );
-        const ms = Math.round(performance.now() - t0);
-        resultBox.classList.remove('bg-[#0d1117]', 'border-[#30363d]', 'text-[#8b949e]');
-        resultBox.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-300');
-        resultBox.textContent = `✓ Conectado em ${ms}ms! Modelo: ${getActiveModelId(pId)} • Resposta: "${reply.trim().slice(0, 60)}"`;
-        setActiveProvider(pId);
-      } catch (err) {
-        resultBox.classList.remove('bg-[#0d1117]', 'border-[#30363d]', 'text-[#8b949e]');
-        resultBox.classList.add('bg-red-950/60', 'border-red-500/40', 'text-red-300');
-        resultBox.textContent = `✕ Falha: ${err.message}`;
-      } finally {
-        btn.disabled = false;
-      }
-    }
-
-    // =========================================================================
-    // 8. INTEGRAÇÃO COMPLETA COM A API REST DO GITHUB
-    // =========================================================================
-    async function githubFetch(path, options = {}) {
-      const token = (state.github.pat || '').trim();
-      if (!token) {
-        throw new Error('GitHub PAT não configurado.');
-      }
-
-      const url = path.startsWith('http') ? path : `https://api.github.com${path}`;
-      const headers = {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${token}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...(options.headers || {})
-      };
-
-      const res = await fetch(url, { ...options, headers });
-      if (res.status === 204) return null;
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.message || `Erro GitHub HTTP ${res.status}`);
-      }
-      return data;
-    }
-
-    async function connectGitHub(silent = false) {
-      const input = document.getElementById('github-pat-input');
-      const token = input.value.trim();
-      if (!token) {
-        if (!silent) showToast('Cole seu GitHub Personal Access Token primeiro.', 'error');
-        return;
-      }
-
-      state.github.pat = token;
-      localStorage.setItem(STORAGE_KEYS.GITHUB_PAT, token);
-
-      const btn = document.getElementById('btn-connect-github');
-      btn.disabled = true;
-      btn.textContent = 'Conectando...';
-
-      try {
-        const user = await githubFetch('/user');
-        state.github.user = user;
-
-        document.getElementById('github-user-status').textContent = `Conectado como @${user.login}`;
-        const badge = document.getElementById('github-badge');
-        badge.textContent = `@${user.login}`;
-        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
-
-        updateTopBarUI();
-        if (!silent) showToast(`GitHub conectado: @${user.login}`, 'success');
-
-        await fetchUserRepos(silent);
-      } catch (err) {
-        state.github.user = null;
-        document.getElementById('github-user-status').textContent = `Erro: ${err.message}`;
-        const badge = document.getElementById('github-badge');
-        badge.textContent = 'Erro';
-        badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-red-500/15 text-red-300 border border-red-500/40';
-        if (!silent) showToast(`Falha no GitHub: ${err.message}`, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Conectar GitHub';
-      }
-    }
-
-    async function fetchUserRepos(silent = false) {
-      try {
-        const repos = await githubFetch('/user/repos?sort=updated&per_page=100');
-        state.github.repos = repos;
-        renderRepoList();
-
-        // Se já havia um repo salvo, carrega branches e árvore automaticamente
-        if (state.github.selectedRepo) {
-          const exists = repos.find((r) => r.full_name === state.github.selectedRepo.full_name);
-          if (exists) {
-            await selectRepo(exists, state.github.selectedBranch, true);
-          }
-        }
-      } catch (err) {
-        if (!silent) showToast(`Erro ao listar repositórios: ${err.message}`, 'error');
-      }
-    }
-
-    function renderRepoList() {
-      const container = document.getElementById('modal-repo-list');
-      const q = (document.getElementById('repo-search-input').value || '').toLowerCase();
-      const filtered = state.github.repos.filter((r) => r.full_name.toLowerCase().includes(q));
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-xs text-[#8b949e] text-center py-6">Nenhum repositório encontrado.</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map((repo) => {
-        const isSelected = state.github.selectedRepo?.full_name === repo.full_name;
-        return `
-          <button
-            onclick='selectRepoByFullName("${repo.full_name}")'
-            class="w-full text-left p-3 rounded-xl border transition flex items-center justify-between gap-2 ${
-              isSelected
-                ? 'bg-emerald-500/15 border-emerald-500/50 text-[#e6edf3]'
-                : 'bg-[#0d1117] hover:bg-[#1f242c] border-[#30363d] text-[#e6edf3]'
-            }"
-          >
-            <div class="min-w-0 flex-1">
-              <div class="text-xs font-semibold truncate">${escapeHtml(repo.full_name)}</div>
-              <div class="text-[11px] text-[#8b949e] truncate">${escapeHtml(repo.description || 'Sem descrição')}</div>
-            </div>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#161b22] border border-[#30363d] text-[#8b949e] shrink-0">
-              ${repo.private ? 'Privado' : 'Público'}
-            </span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    async function selectRepoByFullName(fullName) {
-      const repo = state.github.repos.find((r) => r.full_name === fullName);
-      if (repo) {
-        await selectRepo(repo);
-      }
-    }
-
-    async function selectRepo(repoObj, preferredBranch = null, silent = false) {
-      state.github.selectedRepo = {
-        owner: repoObj.owner.login,
-        name: repoObj.name,
-        full_name: repoObj.full_name,
-        default_branch: repoObj.default_branch
-      };
-      state.github.attachedFiles = [];
-      state.github.fileCache = {};
-      state.github.tree = [];
-
-      try {
-        const branches = await githubFetch(`/repos/${repoObj.full_name}/branches?per_page=100`);
-        state.github.branches = branches;
-
-        const targetBranch =
-          preferredBranch && branches.some((b) => b.name === preferredBranch)
-            ? preferredBranch
-            : repoObj.default_branch;
-
-        state.github.selectedBranch = targetBranch;
-        saveRepoState();
-        renderBranchDropdown();
-        renderRepoList();
-        renderAttachedFilesBar();
-
-        await refreshRepoTree(silent);
-        if (!silent) {
-          showToast(`Repositório ativo: ${repoObj.name} (${targetBranch})`, 'success');
-          closeModal('modal-repo');
-        }
-      } catch (err) {
-        if (!silent) showToast(`Erro ao carregar branches: ${err.message}`, 'error');
-      }
-    }
-
-    function renderBranchDropdown() {
-      const section = document.getElementById('modal-branch-section');
-      const select = document.getElementById('modal-branch-select');
-      if (!state.github.selectedRepo || state.github.branches.length === 0) {
-        section.classList.add('hidden');
-        return;
-      }
-      section.classList.remove('hidden');
-      select.innerHTML = state.github.branches
-        .map(
-          (b) =>
-            `<option value="${escapeHtml(b.name)}" ${b.name === state.github.selectedBranch ? 'selected' : ''}>${escapeHtml(b.name)}</option>`
-        )
-        .join('');
-    }
-
-    async function selectBranch(branchName) {
-      state.github.selectedBranch = branchName;
-      state.github.fileCache = {};
-      saveRepoState();
-      await refreshRepoTree();
-      showToast(`Branch alterada para ${branchName}`, 'info');
-    }
-
-    async function refreshRepoTree(silent = false) {
-      const repo = state.github.selectedRepo;
-      const branch = state.github.selectedBranch;
-      if (!repo || !branch) {
-        renderFileTree();
-        return;
-      }
-
-      const icon = document.getElementById('refresh-tree-icon');
-      if (icon) icon.classList.add('animate-spin');
-
-      try {
-        const data = await githubFetch(`/repos/${repo.full_name}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
-        state.github.tree = (data.tree || [])
-          .filter((item) => item.type === 'blob')
-          .map((item) => item.path)
-          .sort((a, b) => a.localeCompare(b));
-
-        renderFileTree();
-      } catch (err) {
-        if (!silent) showToast(`Erro ao listar arquivos: ${err.message}`, 'error');
-      } finally {
-        if (icon) icon.classList.remove('animate-spin');
-      }
-    }
-
-    async function fetchFileContent(filePath) {
-      if (state.github.fileCache[filePath] !== undefined) {
-        return state.github.fileCache[filePath];
-      }
-
-      const repo = state.github.selectedRepo;
-      const branch = state.github.selectedBranch;
-      const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-      const data = await githubFetch(`/repos/${repo.full_name}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`);
-
-      if (!data || !data.content) {
-        throw new Error('Arquivo binário ou vazio não suportado para leitura de texto.');
-      }
-
-      const decoded = base64ToUtf8(data.content);
-      state.github.fileCache[filePath] = decoded;
-      return decoded;
-    }
-
-    function renderFileTree() {
-      const container = document.getElementById('files-list-container');
-      const query = (document.getElementById('file-search-input').value || '').toLowerCase();
-
-      if (!state.github.selectedRepo) {
-        container.innerHTML = `
-          <div class="bg-[#161b22] border border-[#30363d] rounded-2xl p-6 text-center space-y-3 mt-4">
-            <p class="text-sm text-[#e6edf3] font-medium">Nenhum repositório selecionado</p>
-            <p class="text-xs text-[#8b949e]">Conecte seu GitHub na aba APIs e selecione um projeto no topo para navegar nos arquivos.</p>
-            <button onclick="openRepoModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
-              Selecionar Repositório
-            </button>
-          </div>
-        `;
-        return;
-      }
-
-      const filtered = state.github.tree.filter((p) => p.toLowerCase().includes(query));
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="text-xs text-[#8b949e] text-center py-8">Nenhum arquivo encontrado para "${escapeHtml(query)}".</div>`;
-        return;
-      }
-
-      container.innerHTML = filtered.map((path) => {
-        const isChecked = state.github.attachedFiles.includes(path);
-        const parts = path.split('/');
-        const fileName = parts.pop();
-        const dirPath = parts.join('/');
-
-        return `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
-            isChecked
-              ? 'bg-emerald-500/10 border-emerald-500/40'
-              : 'bg-[#161b22] border-[#30363d]/80 hover:border-[#30363d]'
-          }">
-            <label class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer py-0.5">
-              <input
-                type="checkbox"
-                ${isChecked ? 'checked' : ''}
-                onchange="toggleAttachFile('${escapeHtml(path)}', this)"
-                class="w-4 h-4 rounded accent-emerald-500 shrink-0"
-              />
-              <div class="min-w-0 flex-1">
-                <div class="text-xs font-mono font-medium text-[#e6edf3] truncate">${escapeHtml(fileName)}</div>
-                ${dirPath ? `<div class="text-[10px] font-mono text-[#8b949e] truncate">${escapeHtml(dirPath)}/</div>` : ''}
-              </div>
-            </label>
-
-            <button
-              onclick="openFileViewer('${escapeHtml(path)}')"
-              class="px-2.5 py-1.5 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-[11px] font-medium text-[#8b949e] hover:text-[#e6edf3] shrink-0"
-            >
-              Ver
-            </button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    async function toggleAttachFile(path, checkboxEl = null) {
-      const idx = state.github.attachedFiles.indexOf(path);
-      if (idx >= 0) {
-        state.github.attachedFiles.splice(idx, 1);
-        renderAttachedFilesBar();
-        renderFileTree();
-        return;
-      }
-
-      try {
-        if (checkboxEl) checkboxEl.disabled = true;
-        await fetchFileContent(path);
-        state.github.attachedFiles.push(path);
-        renderAttachedFilesBar();
-        renderFileTree();
-        showToast(`Anexado: ${path.split('/').pop()}`, 'info');
-      } catch (err) {
-        if (checkboxEl) checkboxEl.checked = false;
-        showToast(`Erro ao ler arquivo: ${err.message}`, 'error');
-      } finally {
-        if (checkboxEl) checkboxEl.disabled = false;
-      }
-    }
-
-    function clearSelectedFiles() {
-      state.github.attachedFiles = [];
-      renderAttachedFilesBar();
-      renderFileTree();
-    }
-
-    function renderAttachedFilesBar() {
-      const count = state.github.attachedFiles.length;
-      document.getElementById('agent-context-count').textContent = count;
-      document.getElementById('files-tab-selected-count').textContent = count;
-
-      const navBadge = document.getElementById('nav-files-badge');
-      if (count > 0) {
-        navBadge.textContent = count;
-        navBadge.classList.remove('hidden');
-      } else {
-        navBadge.classList.add('hidden');
-      }
-
-      const bar = document.getElementById('attached-files-bar');
-      if (count === 0) {
-        bar.classList.add('hidden');
-        bar.innerHTML = '';
-        return;
-      }
-
-      bar.classList.remove('hidden');
-      bar.innerHTML = state.github.attachedFiles.map((path) => {
-        const shortName = path.split('/').pop();
-        return `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono shrink-0">
-            <span class="truncate max-w-[140px]">${escapeHtml(shortName)}</span>
-            <button onclick="toggleAttachFile('${escapeHtml(path)}')" class="hover:text-white font-bold">✕</button>
-          </span>
-        `;
-      }).join('');
-    }
-
-    async function openFileViewer(path) {
-      try {
-        showToast('Carregando arquivo...', 'info');
-        const content = await fetchFileContent(path);
-        state.viewer = { path, content };
-
-        document.getElementById('viewer-file-path').textContent = path;
-        document.getElementById('viewer-file-meta').textContent = `${content.split('\n').length} linhas • ${content.length} caracteres`;
-        document.getElementById('viewer-file-code').textContent = content;
-
-        const isAttached = state.github.attachedFiles.includes(path);
-        const toggleBtn = document.getElementById('viewer-toggle-context-btn');
-        toggleBtn.textContent = isAttached ? '✓ No Contexto' : '+ Contexto';
-        toggleBtn.className = isAttached
-          ? 'px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 text-xs font-semibold'
-          : 'px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold';
-
-        openModal('modal-file-viewer');
-      } catch (err) {
-        showToast(`Erro: ${err.message}`, 'error');
-      }
-    }
-
-    function copyViewerContent() {
-      if (copyTextToClipboard(state.viewer.content)) {
-        showToast('Conteúdo copiado!', 'success');
-      }
-    }
-
-    async function toggleViewerFileContext() {
-      await toggleAttachFile(state.viewer.path);
-      const isAttached = state.github.attachedFiles.includes(state.viewer.path);
-      const toggleBtn = document.getElementById('viewer-toggle-context-btn');
-      toggleBtn.textContent = isAttached ? '✓ No Contexto' : '+ Contexto';
-    }
-
-    // =========================================================================
-    // 9. PROMPT DE SISTEMA DO AGENTE & PARSER DE BLOCOS DE ARQUIVOS
-    // =========================================================================
-    function buildAgentSystemPrompt() {
-      const repo = state.github.selectedRepo;
-      const branch = state.github.selectedBranch;
-      const treeList = state.github.tree.slice(0, 350).join('\n');
-
-      let contextFilesText = '';
-      if (state.github.attachedFiles.length > 0) {
-        contextFilesText = state.github.attachedFiles
-          .map((p) => `<<<CONTEXT_FILE: ${p}>>>\n${state.github.fileCache[p] || ''}\n<<<END_CONTEXT_FILE>>>`)
-          .join('\n\n');
-      } else {
-        contextFilesText = '(Nenhum arquivo específico anexado ainda pelo usuário.)';
-      }
-
-      return `Você é o PocketCode AI, um engenheiro de software sênior e agente autônomo de programação mobile-first.
-Responda sempre em Português (Brasil) de forma objetiva, clara e prática.
-
-CONTEXTO DO REPOSITÓRIO GITHUB:
-- Repositório: ${repo ? repo.full_name : 'Nenhum repositório conectado no momento'}
-- Branch atual: ${branch || 'N/A'}
-
-ÁRVORE DE ARQUIVOS DO PROJETO:
-${treeList || '(Árvore vazia ou repositório não selecionado)'}
-
-CONTEÚDO DOS ARQUIVOS MARCADOS COMO CONTEXTO:
-${contextFilesText}
-
-REGRAS OBRIGATÓRIAS PARA EDIÇÃO OU CRIAÇÃO DE ARQUIVOS:
-Sempre que você propor criar um novo arquivo ou modificar um arquivo existente, você DEVE envolver o código completo daquele arquivo exatamente no formato abaixo (sem omitir partes com "..." e sem truncar o código, pois o usuário fará commit direto no GitHub a partir deste bloco):
-
-<<<FILE: caminho/do/arquivo.ext>>>
-conteudo completo do arquivo atualizado
-<<<END_FILE>>>
-
-Você pode gerar múltiplos blocos <<<FILE: ...>>> se precisar alterar ou criar mais de um arquivo na mesma resposta. Fora desses blocos, explique resumidamente o que foi feito.`;
-    }
-
-    /**
-     * Extrai os blocos <<<FILE: path>>> ... <<<END_FILE>>> e o texto narrativo da resposta da IA.
-     */
-    function parseAgentResponse(rawText) {
-      const fileRegex = /<<<FILE:\s*([^\n>]+?)>>>\r?\n([\s\S]*?)<<<END_FILE>>>/g;
-      const files = [];
-      let match;
-
-      while ((match = fileRegex.exec(rawText)) !== null) {
-        files.push({
-          path: match[1].trim(),
-          content: match[2].replace(/\r?\n$/, '')
-        });
-      }
-
-      const narrative = rawText.replace(fileRegex, '').trim();
-      return { narrative, files };
-    }
-
-    /**
-     * Formatação segura de Markdown leve para o texto explicativo do chat
-     */
-    function formatNarrativeHtml(text) {
-      if (!text) return '';
-      let escaped = escapeHtml(text);
-
-      // Blocos de código cercados ```...```
-      escaped = escaped.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) => {
-        return `<pre class="my-2 p-3 rounded-xl bg-[#0d1117] border border-[#30363d] text-[11px] font-mono overflow-x-auto text-emerald-200"><code>${code}</code></pre>`;
-      });
-
-      // Código inline `...`
-      escaped = escaped.replace(/`([^`\n]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#0d1117] border border-[#30363d] text-emerald-300 font-mono text-[11px]">$1</code>');
-
-      // Negrito **...**
-      escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
-
-      // Quebras de linha
-      return escaped.replace(/\n/g, '<br>');
-    }
-
-    // =========================================================================
-    // 10. AÇÕES DO GITHUB: COMMIT DIRETO & CRIAR BRANCH + PULL REQUEST
-    // =========================================================================
-    async function getFileShaIfExists(repoFullName, filePath, branchName) {
-      try {
-        const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-        const data = await githubFetch(`/repos/${repoFullName}/contents/${encodedPath}?ref=${encodeURIComponent(branchName)}`);
-        return data && data.sha ? data.sha : null;
-      } catch (err) {
-        // 404 significa arquivo novo
-        return null;
-      }
-    }
-
-    async function commitFileDirect(msgId, fileIdx) {
-      const repo = state.github.selectedRepo;
-      const branch = state.github.selectedBranch;
-      if (!repo || !branch || !state.github.pat) {
-        showToast('Conecte o GitHub e selecione um repositório antes de commitar.', 'error');
-        return;
-      }
-
-      const msg = state.chat.messages.find((m) => m.id === msgId);
-      if (!msg) return;
-      const parsed = parseAgentResponse(msg.content);
-      const fileObj = parsed.files[fileIdx];
-      if (!fileObj) return;
-
-      const cardPrefix = `file-card-${msgId}-${fileIdx}`;
-      const commitMsgInput = document.getElementById(`${cardPrefix}-commit-msg`);
-      const commitMessage = (commitMsgInput?.value || '').trim() || `feat: atualizar ${fileObj.path} via PocketCode AI`;
-      const btnDirect = document.getElementById(`${cardPrefix}-btn-direct`);
-      const statusBox = document.getElementById(`${cardPrefix}-status`);
-
-      btnDirect.disabled = true;
-      btnDirect.textContent = 'Enviando commit...';
-
-      try {
-        const existingSha = await getFileShaIfExists(repo.full_name, fileObj.path, branch);
-        const encodedPath = fileObj.path.split('/').map(encodeURIComponent).join('/');
-        const payload = {
-          message: commitMessage,
-          content: utf8ToBase64(fileObj.content),
-          branch
-        };
-        if (existingSha) {
-          payload.sha = existingSha;
-        }
-
-        const res = await githubFetch(`/repos/${repo.full_name}/contents/${encodedPath}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload)
-        });
-
-        // Atualiza cache local e árvore se for arquivo novo
-        state.github.fileCache[fileObj.path] = fileObj.content;
-        if (!state.github.tree.includes(fileObj.path)) {
-          state.github.tree.push(fileObj.path);
-          state.github.tree.sort((a, b) => a.localeCompare(b));
-        }
-
-        const commitUrl = res?.commit?.html_url || `https://github.com/${repo.full_name}/commits/${branch}`;
-        statusBox.classList.remove('hidden');
-        statusBox.className = 'mt-2.5 p-2.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-xs text-emerald-200 flex items-center justify-between gap-2';
-        statusBox.innerHTML = `
-          <span>✓ Commit realizado na branch <strong>${escapeHtml(branch)}</strong>!</span>
-          <a href="${commitUrl}" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-emerald-300 shrink-0">Ver no GitHub ↗</a>
-        `;
-        showToast('Commit enviado com sucesso!', 'success');
-      } catch (err) {
-        statusBox.classList.remove('hidden');
-        statusBox.className = 'mt-2.5 p-2.5 rounded-xl bg-red-950/70 border border-red-500/40 text-xs text-red-200';
-        statusBox.textContent = `✕ Erro ao commitar: ${err.message}`;
-        showToast(`Erro no commit: ${err.message}`, 'error');
-      } finally {
-        btnDirect.disabled = false;
-        btnDirect.textContent = `Commit Direto (${branch})`;
-      }
-    }
-
-    function togglePrForm(msgId, fileIdx) {
-      const form = document.getElementById(`file-card-${msgId}-${fileIdx}-pr-form`);
-      if (form) {
-        form.classList.toggle('hidden');
-      }
-    }
-
-    async function createBranchAndPullRequest(msgId, fileIdx) {
-      const repo = state.github.selectedRepo;
-      const baseBranch = state.github.selectedBranch;
-      if (!repo || !baseBranch || !state.github.pat) {
-        showToast('Conecte o GitHub e selecione um repositório primeiro.', 'error');
-        return;
-      }
-
-      const msg = state.chat.messages.find((m) => m.id === msgId);
-      if (!msg) return;
-      const parsed = parseAgentResponse(msg.content);
-      const fileObj = parsed.files[fileIdx];
-      if (!fileObj) return;
-
-      const cardPrefix = `file-card-${msgId}-${fileIdx}`;
-      const newBranch = (document.getElementById(`${cardPrefix}-pr-branch`)?.value || '').trim();
-      const prTitle = (document.getElementById(`${cardPrefix}-pr-title`)?.value || '').trim() || `feat: ${fileObj.path}`;
-      const submitBtn = document.getElementById(`${cardPrefix}-btn-submit-pr`);
-      const statusBox = document.getElementById(`${cardPrefix}-status`);
-
-      if (!newBranch) {
-        showToast('Informe o nome da nova branch.', 'error');
-        return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Criando Branch & PR...';
-
-      try {
-        // 1. Obtém o SHA atual da branch base
-        const baseRef = await githubFetch(`/repos/${repo.full_name}/git/ref/heads/${encodeURIComponent(baseBranch)}`);
-        const baseSha = baseRef.object.sha;
-
-        // 2. Cria a nova branch no GitHub
-        await githubFetch(`/repos/${repo.full_name}/git/refs`, {
-          method: 'POST',
-          body: JSON.stringify({
-            ref: `refs/heads/${newBranch}`,
-            sha: baseSha
-          })
-        });
-
-        // 3. Faz o commit do arquivo na nova branch
-        const existingSha = await getFileShaIfExists(repo.full_name, fileObj.path, newBranch);
-        const encodedPath = fileObj.path.split('/').map(encodeURIComponent).join('/');
-        const commitPayload = {
-          message: prTitle,
-          content: utf8ToBase64(fileObj.content),
-          branch: newBranch
-        };
-        if (existingSha) commitPayload.sha = existingSha;
-
-        await githubFetch(`/repos/${repo.full_name}/contents/${encodedPath}`, {
-          method: 'PUT',
-          body: JSON.stringify(commitPayload)
-        });
-
-        // 4. Abre o Pull Request da nova branch para a branch base
-        const prData = await githubFetch(`/repos/${repo.full_name}/pulls`, {
-          method: 'POST',
-          body: JSON.stringify({
-            title: prTitle,
-            head: newBranch,
-            base: baseBranch,
-            body: `Pull Request criado automaticamente pelo **PocketCode AI**.\n\n- Arquivo modificado: \`${fileObj.path}\``
-          })
-        });
-
-        togglePrForm(msgId, fileIdx);
-        statusBox.classList.remove('hidden');
-        statusBox.className = 'mt-2.5 p-2.5 rounded-xl bg-indigo-950/80 border border-indigo-500/50 text-xs text-indigo-200 flex items-center justify-between gap-2';
-        statusBox.innerHTML = `
-          <span>✓ Pull Request #${prData.number} aberto!</span>
-          <a href="${prData.html_url}" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-indigo-300 shrink-0">Abrir PR ↗</a>
-        `;
-        showToast(`Pull Request #${prData.number} criado!`, 'success');
-      } catch (err) {
-        statusBox.classList.remove('hidden');
-        statusBox.className = 'mt-2.5 p-2.5 rounded-xl bg-red-950/70 border border-red-500/40 text-xs text-red-200';
-        statusBox.textContent = `✕ Erro ao criar PR: ${err.message}`;
-        showToast(`Erro no PR: ${err.message}`, 'error');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Confirmar & Abrir PR';
-      }
-    }
-
-    function copyGeneratedFileCode(msgId, fileIdx) {
-      const msg = state.chat.messages.find((m) => m.id === msgId);
-      if (!msg) return;
-      const parsed = parseAgentResponse(msg.content);
-      const fileObj = parsed.files[fileIdx];
-      if (fileObj && copyTextToClipboard(fileObj.content)) {
-        showToast(`Código de ${fileObj.path} copiado!`, 'success');
-      }
-    }
-
-    // =========================================================================
-    // 11. RENDERIZAÇÃO DO CHAT E ENVIO DE MENSAGENS
-    // =========================================================================
-    function renderChatMessages() {
-      const container = document.getElementById('chat-messages');
-      const currentBranch = state.github.selectedBranch || 'main';
-
-      const html = state.chat.messages.map((msg) => {
-        if (msg.role === 'user') {
-          return `
-            <div class="flex justify-end animate-msg">
-              <div class="max-w-[88%] bg-indigo-600/20 border border-indigo-500/40 text-[#e6edf3] rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm leading-relaxed shadow-sm">
-                ${escapeHtml(msg.content).replace(/\n/g, '<br>')}
-              </div>
-            </div>
-          `;
-        }
-
-        // Mensagem do Assistente (Agente)
-        const { narrative, files } = parseAgentResponse(msg.content);
-
-        const filesCardsHtml = files.map((file, idx) => {
-          const cardPrefix = `file-card-${msg.id}-${idx}`;
-          const lineCount = file.content.split('\n').length;
-          const defaultBranchSlug = `pocketcode/${file.path.split('/').pop().replace(/[^a-zA-Z0-9]/g, '-').toLowerCase()}-${String(Date.now()).slice(-4)}`;
-
-          return `
-            <div class="mt-3 bg-[#0d1117] border border-emerald-500/40 rounded-2xl overflow-hidden shadow-lg">
-              <!-- Cabeçalho do Card de Arquivo -->
-              <div class="bg-[#161b22] px-3 py-2.5 border-b border-[#30363d] flex items-center justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">Arquivo</span>
-                  <span class="text-xs font-mono font-semibold text-[#e6edf3] truncate">${escapeHtml(file.path)}</span>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="text-[10px] text-[#8b949e] font-mono">${lineCount}L</span>
-                  <button onclick="copyGeneratedFileCode('${msg.id}', ${idx})" class="px-2 py-1 rounded-lg bg-[#0d1117] hover:bg-[#1f242c] border border-[#30363d] text-[11px] text-[#e6edf3]">
-                    Copiar
-                  </button>
-                </div>
-              </div>
-
-              <!-- Pré-visualização do Código -->
-              <pre class="p-3 text-[11px] font-mono text-[#e6edf3] max-h-56 overflow-auto leading-relaxed bg-[#0d1117] whitespace-pre">${escapeHtml(file.content)}</pre>
-
-              <!-- Controles de Commit Direto & Pull Request -->
-              <div class="p-3 bg-[#161b22] border-t border-[#30363d] space-y-2.5">
-                <input
-                  id="${cardPrefix}-commit-msg"
-                  type="text"
-                  value="feat: atualizar ${escapeHtml(file.path)}"
-                  placeholder="Mensagem do commit..."
-                  class="w-full bg-[#0d1117] text-[#e6edf3] border border-[#30363d] rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:border-emerald-500"
-                />
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    id="${cardPrefix}-btn-direct"
-                    onclick="commitFileDirect('${msg.id}', ${idx})"
-                    class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-xs font-semibold transition flex items-center justify-center gap-1.5"
-                  >
-                    <span>✓ Commit Direto (${escapeHtml(currentBranch)})</span>
-                  </button>
-
-                  <button
-                    onclick="togglePrForm('${msg.id}', ${idx})"
-                    class="py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-200 text-xs font-semibold transition flex items-center justify-center gap-1.5"
-                  >
-                    <span>🔀 Criar Branch + Abrir PR</span>
-                  </button>
-                </div>
-
-                <!-- Formulário expansível de Pull Request -->
-                <div id="${cardPrefix}-pr-form" class="hidden pt-2 border-t border-[#30363d] space-y-2">
-                  <div>
-                    <label class="block text-[10px] text-[#8b949e] mb-1">Nome da Nova Branch</label>
-                    <input
-                      id="${cardPrefix}-pr-branch"
-                      type="text"
-                      value="${escapeHtml(defaultBranchSlug)}"
-                      class="w-full bg-[#0d1117] text-[#e6edf3] border border-[#30363d] rounded-xl px-3 py-2 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label class="block text-[10px] text-[#8b949e] mb-1">Título do Pull Request</label>
-                    <input
-                      id="${cardPrefix}-pr-title"
-                      type="text"
-                      value="feat: alterações em ${escapeHtml(file.path)}"
-                      class="w-full bg-[#0d1117] text-[#e6edf3] border border-[#30363d] rounded-xl px-3 py-2 text-xs"
-                    />
-                  </div>
-                  <button
-                    id="${cardPrefix}-btn-submit-pr"
-                    onclick="createBranchAndPullRequest('${msg.id}', ${idx})"
-                    class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold"
-                  >
-                    Confirmar & Abrir PR
-                  </button>
-                </div>
-
-                <!-- Status do Commit/PR -->
-                <div id="${cardPrefix}-status" class="hidden"></div>
-              </div>
-            </div>
-          `;
-        }).join('');
-
-        return `
-          <div class="flex flex-col items-start animate-msg">
-            <div class="flex items-center gap-1.5 mb-1 px-1">
-              <span class="text-[11px] font-semibold text-emerald-400">${escapeHtml(msg.provider || 'PocketCode AI')}</span>
-              ${msg.model ? `<span class="text-[10px] font-mono text-[#8b949e]">• ${escapeHtml(msg.model)}</span>` : ''}
-            </div>
-            <div class="w-full bg-[#161b22] border border-[#30363d] rounded-2xl rounded-tl-sm p-3.5 text-sm text-[#e6edf3] leading-relaxed shadow-sm">
-              ${narrative ? `<div>${formatNarrativeHtml(narrative)}</div>` : ''}
-              ${filesCardsHtml}
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      // Indicador de digitação / processamento
-      const thinkingHtml = state.chat.isGenerating
-        ? `
-          <div class="flex items-center gap-2 px-3 py-2.5 rounded-2xl bg-[#161b22] border border-[#30363d] w-fit animate-msg">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 dot-1"></span>
-            <span class="w-2 h-2 rounded-full bg-emerald-400 dot-2"></span>
-            <span class="w-2 h-2 rounded-full bg-emerald-400 dot-3"></span>
-            <span class="text-xs text-[#8b949e] ml-1">Agente analisando e escrevendo código...</span>
-          </div>
-        `
-        : '';
-
-      container.innerHTML = html + thinkingHtml;
-      container.scrollTop = container.scrollHeight;
-    }
-
-    function applyQuickPrompt(text) {
-      const input = document.getElementById('chat-input');
-      input.value = text;
-      autoResizeTextarea(input);
-      input.focus();
-    }
-
-    function autoResizeTextarea(el) {
-      el.style.height = 'auto';
-      el.style.height = Math.min(el.scrollHeight, 128) + 'px';
-    }
-
-    function handleChatKeydown(e) {
-      // No desktop, Enter envia e Shift+Enter quebra linha; no mobile, mantém comportamento natural
-      if (e.key === 'Enter' && !e.shiftKey && window.innerWidth >= 640) {
-        e.preventDefault();
-        sendMessage();
-      }
-    }
-
-    function handleClearChatClick() {
-      const label = document.getElementById('clear-chat-label');
-      if (!state.chat.clearConfirmPending) {
-        state.chat.clearConfirmPending = true;
-        label.textContent = 'Confirmar?';
-        setTimeout(() => {
-          state.chat.clearConfirmPending = false;
-          label.textContent = 'Limpar';
-        }, 3000);
-        return;
-      }
-
-      state.chat.clearConfirmPending = false;
-      label.textContent = 'Limpar';
-      seedWelcomeMessage();
-      saveChatHistory();
-      renderChatMessages();
-      showToast('Histórico do chat limpo.', 'info');
-    }
-
-    async function sendMessage() {
-      if (state.chat.isGenerating) return;
-
-      const input = document.getElementById('chat-input');
-      const text = input.value.trim();
-      if (!text) return;
-
-      const providerId = state.ai.activeProvider;
-      const modelId = getActiveModelId(providerId);
-
-      // Adiciona mensagem do usuário
-      state.chat.messages.push({
-        id: 'u-' + Date.now(),
-        role: 'user',
-        content: text
-      });
-
-      input.value = '';
-      input.style.height = 'auto';
-      state.chat.isGenerating = true;
-      document.getElementById('btn-send-message').disabled = true;
-
-      renderChatMessages();
-
-      try {
-        const systemPrompt = buildAgentSystemPrompt();
-        // Envia janela recente de mensagens para manter coerência sem estourar tokens
-        const historyWindow = state.chat.messages.slice(-14);
-        const reply = await callLLM(providerId, systemPrompt, historyWindow);
-
-        state.chat.messages.push({
-          id: 'a-' + Date.now(),
-          role: 'assistant',
-          provider: PROVIDERS_META[providerId].shortName,
-          model: modelId,
-          content: reply
-        });
-        saveChatHistory();
-      } catch (err) {
-        state.chat.messages.push({
-          id: 'err-' + Date.now(),
-          role: 'assistant',
-          provider: 'Erro de API',
-          model: modelId,
-          content: `⚠️ **Não foi possível obter resposta de ${PROVIDERS_META[providerId].name}:**\n\n\`${err.message}\`\n\nVerifique sua chave de API ou alterne para outro provedor gratuito no seletor do topo.`
-        });
-      } finally {
-        state.chat.isGenerating = false;
-        document.getElementById('btn-send-message').disabled = false;
-        renderChatMessages();
-      }
-    }
-
-    // =========================================================================
-    // 12. INICIALIZAÇÃO DO APLICATIVO
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadSavedState();
-      updateTopBarUI();
-      renderApiConfigSection();
-      renderChatMessages();
-      renderFileTree();
-
-      if (state.github.pat) {
-        connectGitHub(true);
-      }
-    });
-  </script>
+<body>
+<div id="app">
+<header>
+  <button class="rb" id="repoBtn"><i class="ic">&lt;&gt;</i><div class="tx"><b id="repoT">Escolher Repo</b><em id="brT">⎇ sem branch</em></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill" id="pill"><i class="dot" id="pdot"></i><div class="tx"><small id="pv"></small><b id="pm"></b></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+</header>
+<main>
+  <section class="view on" id="v-chat">
+    <div class="bar"><span class="s"><i class="dot ok"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
+    <div class="scroll" id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
+  </section>
+  <section class="view" id="v-files">
+    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">Recarregar</button><button class="lk" id="clrSel">Limpar</button></div>
+    <div class="scroll" id="fl"></div>
+  </section>
+  <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
+</main>
+<nav>
+  <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
+  <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
+</nav>
+</div>
+<div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+const Sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const PROV={
+ gemini:{n:'Gemini',m:'gemini-2.5-flash',u:'https://aistudio.google.com/apikey',e:'GEMINI_API_KEY'},
+ groq:{n:'Groq',m:'llama-3.3-70b-versatile',u:'https://console.groq.com/keys',e:'GROQ_API_KEY'},
+ openrouter:{n:'OpenRouter',m:'meta-llama/llama-3.3-70b-instruct:free',u:'https://openrouter.ai/keys',e:'OPENROUTER_API_KEY'},
+ mistral:{n:'Mistral',m:'mistral-small-latest',u:'https://console.mistral.ai/api-keys',e:'MISTRAL_API_KEY'},
+ cerebras:{n:'Cerebras',m:'llama-3.3-70b',u:'https://cloud.cerebras.ai',e:'CEREBRAS_API_KEY'}
+};
+const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
+let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L('chat',[]);
+let tree=[],CH={},CB=[],CS={},busy=false;
+const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3200)}
+
+/* PWA */
+(function(){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0d1117"/><path d="M190 170l-90 86 90 86M322 170l90 86-90 86" fill="none" stroke="#10b981" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="22" fill="#6366f1"/></svg>';
+ const icon='data:image/svg+xml,'+encodeURIComponent(svg),base=location.href.split('#')[0].split('?')[0];
+ const mf={name:'PocketCode AI',short_name:'PocketCode',display:'standalone',orientation:'portrait',background_color:'#0d1117',theme_color:'#0d1117',start_url:base,scope:base.replace(/[^/]*$/,''),icons:[{src:icon,sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]};
+ for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+})();
+
+/* Proxy (as chaves ficam no Cloudflare) */
+async function gh(path,o={}){
+ if(SRV.ok===false)throw Error('Proxy /api não encontrado. Envie a pasta functions/ ao repositório.');
+ if(!SRV.github)throw Error('Configure GITHUB_TOKEN no Cloudflare (aba APIs).');
+ const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...(o.headers||{})}});
+ if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
+ return r;
+}
+async function loadCfg(){
+ try{const r=await fetch('/api/config');if(!r.ok)throw 0;SRV={...(await r.json()),ok:true}}catch{SRV.ok=false}
+ if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
+ hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();
+}
+async function loadTree(){
+ tree=[];rFiles();if(!repo||!branch)return;
+ try{const j=await(await gh(`/repos/${repo}/git/trees/${encodeURI(branch)}?recursive=1`)).json();tree=j.tree.filter(x=>x.type==='blob')}catch(e){toast(e.message)}
+ rFiles();
+}
+const readFile=async p=>(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text();
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+
+/* Sheet */
+function closeSh(){$('#sh').classList.remove('on')}
+function sheet(title,items,pick,filter){
+ $('#sh-t').textContent=title;const f=$('#sh-q');f.style.display=filter?'':'none';f.value='';
+ const draw=()=>{const q=f.value.toLowerCase();$('#sh-l').innerHTML=items.map((i,n)=>[i,n]).filter(([i])=>i.t.toLowerCase().includes(q)).map(([i,n])=>`<button class="it ${i.nop?'off':''}" data-n="${n}"><b>${esc(i.t)}</b><small>${esc(i.s||'')}</small></button>`).join('')||'<div class="em">Nada encontrado</div>'};
+ f.oninput=draw;f.onkeydown=e=>{if(e.key==='Enter'&&filter==='manual'&&f.value.includes('/')){closeSh();pick({t:f.value.trim()})}};
+ draw();$('#sh-l').onclick=e=>{const b=e.target.closest('.it');if(b){const it=items[b.dataset.n];if(it.nop)return;closeSh();pick(it)}};
+ $('#sh').classList.add('on');
+}
+$('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
+async function openRepos(){
+ sheet('Repositórios',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh('/user/repos?per_page=100&sort=updated')).json();
+  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();openBranches()},'manual')
+ }catch(e){closeSh();toast(e.message)}
+}
+async function newRepo(){
+ const n=prompt('Nome do novo repositório:');if(!n)return;
+ const priv=confirm('Criar como PRIVADO? OK = privado, Cancelar = público');
+ try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();toast('Repositório criado: '+repo)}catch(e){toast(e.message)}
+}
+async function openBranches(){
+ if(!repo)return openRepos();
+ sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
+  sheet('Branches de '+repo,a.map(b=>({t:b.name,s:b.name===branch?'ativa':''})),b=>{branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+ }catch(e){closeSh();toast(e.message)}
+}
+$('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
+$('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'}],i=>{
+ if(i.k==='_m'){const v=prompt('Nome do modelo para '+PROV[pf.prov].n+':',model());if(v){pf.models[pf.prov]=v.trim();Sv('pf',pf)}}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+function hdr(){
+ $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
+ $('#brT').textContent='⎇ '+(branch||'sem branch');
+ $('#pv').textContent=(PROV[pf.prov]||{n:'IA'}).n.toUpperCase();$('#pm').textContent=model();
+ $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
+ const n=ctx.length;$('#cn').textContent='• '+n+' arq. no contexto';
+ $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+}
+$('#brT').onclick=e=>{e.stopPropagation();openBranches()};
+$('#cn').onclick=()=>tab('files');$('#att').onclick=()=>tab('files');
+
+/* Abas */
+function tab(n){
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===n));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+n));
+ if(n==='chat')scrollEnd();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('#chips').innerHTML=CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
+
+/* Arquivos */
+function rFiles(){
+ const q=$('#q').value.toLowerCase(),a=tree.filter(f=>f.path.toLowerCase().includes(q));
+ $('#fl').innerHTML=!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
+ a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
+ hdr();
+}
+$('#q').oninput=rFiles;$('#reload').onclick=loadTree;
+$('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
+$('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
+
+/* APIs */
+function rSet(){
+ const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
+ $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false?no:ok}</h3><div class="hint">${SRV.ok===false?'O proxy /api não respondeu. Confirme que a pasta <code>functions/</code> está no repositório e faça um novo deploy.':SRV.protected?'Acesso restrito ao seu e-mail (ALLOWED_EMAIL ativo).':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div></div>
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div>`+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>ALLOWED_EMAIL</code> com o seu e-mail.</div></div>`;
+ hdr();
+}
+$('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
+
+/* IA */
+async function ai(msgs,sys){
+ if(SRV.ok===false)throw Error('Proxy /api não encontrado. Envie a pasta functions/ ao repositório.');
+ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
+ const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+ if(!r.ok)throw Error(j.error||r.status);return j.text;
+}
+
+/* Markdown */
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
+function md(t,mi){
+ let out='',last=0,n=0,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ while(m=re.exec(t)){
+  out+=txt(t.slice(last,m.index));last=re.lastIndex;
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^file:/i.test(info)){
+   const key=mi+'_'+(n++),path=info.slice(5).trim().replace(/^\/+/,'');CH[key]={path,code};
+   const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+  }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
+ }
+ return out+txt(t.slice(last));
+}
+function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves ficam no Cloudflare, nada fica salvo no celular.';
+function rChat(){
+ CH={};CB=[];
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>':esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
+ scrollEnd();
+}
+async function send(){
+ const v=$('#ta').value.trim();if(!v||busy)return;
+ $('#ta').value='';grow();chat.push({role:'user',content:v});busy=true;$('#snd').disabled=true;rChat();
+ try{
+  let files='';
+  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,40000)}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos.'+(files?'\n\nArquivos em contexto:'+files:'');
+  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  chat.push({role:'assistant',content:await ai(hist,sys)});
+ }catch(e){chat.push({role:'err',content:e.message})}
+ busy=false;$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
+}
+$('#snd').onclick=send;
+function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+$('#ta').oninput=grow;
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico do chat?')){chat=[];CS={};Sv('chat',chat);rChat()}};
+
+/* Commit / PR */
+function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
+async function apply(k,mode){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const msg=prompt('Mensagem do commit:','AI: atualizar '+c.path);if(msg===null)return;
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
+ try{
+  let target=branch;
+  if(mode==='pr'){
+   setSt(k,'Criando branch…');
+   const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+   target='ai/'+c.path.split('/').pop().replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
+   await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:ref.object.sha})});
+  }
+  setSt(k,'Enviando commit…');
+  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}?ref=${encodeURIComponent(target)}`)).json()).sha}catch{}
+  await gh(`/repos/${repo}/contents/${encodeURI(c.path)}`,{method:'PUT',body:JSON.stringify({message:msg,content:b64(c.code),branch:target,...(sha?{sha}:{})})});
+  if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
+  if(mode==='pr'){
+   const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
+  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>`);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ btns.forEach(b=>b.disabled=false);
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='commit'||a==='pr')apply(b.dataset.k,a);
+ else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
+ else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
+ else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
+});
+
+hdr();rFiles();rSet();rChat();loadCfg();
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketCode AI">
+<title>PocketCode AI</title>
+<style>
+:root{--bg:#0d1117;--c:#161b22;--b:#30363d;--t:#e6edf3;--m:#8b949e;--g:#238636;--g2:#10b981;--i:#6366f1;--r:#f85149;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+header{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));background:var(--c);border-bottom:1px solid var(--b)}
+.rb,.pill{display:flex;align-items:center;gap:8px;min-width:0;border-radius:12px;padding:6px 10px;text-align:left}
+.rb{flex:1.2;background:var(--bg);border:1px solid var(--b)}
+.pill{flex:1;border:1px solid var(--i);background:#6366f122}
+.ic{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#10b981,#6366f1);font:700 13px var(--mono);color:#fff}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.tx b,.tx em,.tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx b{font-size:14px}.tx em{font:italic 0 var(--mono);font-style:normal;font-family:var(--mono);font-size:12px;color:var(--g2)}
+.pill .tx small{font-size:11px;font-weight:700;color:#a5b4fc;letter-spacing:.04em}
+.pill .tx b{font-family:var(--mono);font-size:12px;font-weight:500}
+.chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--m);stroke-width:2}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--m)}
+.dot.ok{background:var(--g2);box-shadow:0 0 6px var(--g2)}
+main{flex:1;min-height:0;position:relative}
+.view{display:none;position:absolute;inset:0;flex-direction:column}
+.view.on{display:flex}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--b);font-size:13px}
+.bar .s{color:var(--g2);display:flex;align-items:center;gap:6px}
+.bar .u{color:var(--m);text-decoration:underline;text-decoration-color:var(--b);font-family:var(--mono);font-size:12px}
+.lk{border:1px solid var(--b);border-radius:8px;padding:6px 10px;color:var(--m);font-size:13px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px;-webkit-overflow-scrolling:touch}
+.who{font-size:12px;color:var(--g2);margin:0 0 4px 4px}
+.msg{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--b);background:var(--c);overflow-wrap:anywhere}
+.msg.user{background:#6366f122;border-color:#6366f166;margin-left:12%}
+.msg.err{border-color:var(--r);color:#ffa198}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}.msg h4{margin:8px 0 4px}
+code{font-family:var(--mono);font-size:.88em;background:#6e768166;padding:1px 5px;border-radius:4px}
+a{color:#58a6ff}
+.cb{margin:8px 0;border:1px solid var(--b);border-radius:8px;background:var(--bg);overflow:hidden}
+.cb>div{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font:11px var(--mono);color:var(--m);border-bottom:1px solid var(--b);background:var(--c)}
+.cb pre,.card pre{margin:0;padding:10px;overflow-x:auto;font:12.5px/1.45 var(--mono)}
+.cpy{color:var(--g2);font:11px var(--mono);padding:4px 6px}
+.card{margin:10px 0;border:1px solid var(--g);border-radius:10px;background:var(--bg);overflow:hidden}
+.card .cp{padding:8px 10px;font:13px var(--mono);color:var(--g2);border-bottom:1px solid var(--b);overflow-wrap:anywhere}
+.card .st{padding:6px 10px;font-size:13px;overflow-wrap:anywhere}
+.btn{display:block;width:calc(100% - 20px);margin:8px 10px;padding:13px;border-radius:8px;font-weight:600;text-align:center}
+.btn.gh{background:var(--g);color:#fff}
+.btn.gh2{border:1px solid var(--g2);color:var(--g2)}
+.btn.ai{background:var(--i);color:#fff}
+.btn:disabled{opacity:.5}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg)}
+.chips button{flex:none;border:1px solid var(--b);border-radius:10px;padding:9px 12px;font-size:14px;background:var(--c);white-space:nowrap}
+.comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
+.att{flex:none;width:44px;height:44px;border:1px solid var(--b);border-radius:12px;display:grid;place-items:center;background:var(--c)}
+.att svg{width:20px;height:20px;fill:none;stroke:var(--m);stroke-width:2}
+textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:10px 12px;outline:none;min-height:44px}
+textarea:focus,input:focus{border-color:var(--i)}
+.send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--g);color:#fff;font-size:18px}
+.send:disabled{opacity:.5}
+input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;outline:none}
+.bar input{flex:1}
+.fi{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--b)}
+.fi input{flex:none;width:24px;height:24px;accent-color:var(--g)}
+.fi .fn{flex:1;font:13px var(--mono);overflow-wrap:anywhere}
+.fi small{color:var(--m);font-family:var(--mono)}
+.em{color:var(--m);text-align:center;padding:30px 10px}
+.sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
+.sec h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
+.sec label{display:block;font-size:12px;color:var(--m);margin:8px 0 4px}
+.hint{font-size:12px;color:var(--m);margin-top:6px;overflow-wrap:anywhere}
+nav{display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:var(--m);font-size:12px}
+nav button.on{color:var(--g2)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sh{display:none;position:fixed;inset:0;background:#000a;z-index:9;align-items:flex-end}
+#sh.on{display:flex}
+#shb{width:100%;max-height:80%;display:flex;flex-direction:column;background:var(--c);border-top:1px solid var(--b);border-radius:16px 16px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#sh-t{font-weight:600;margin-bottom:8px}
+#sh-l{overflow-y:auto;margin-top:8px}
+.it{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--b);font:13px var(--mono)}
+.it small{color:var(--m)}.it.off{opacity:.45}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:10;display:none;max-width:90%}
+.typing{color:var(--m);font:13px var(--mono)}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <button class="rb" id="repoBtn"><i class="ic">&lt;&gt;</i><div class="tx"><b id="repoT">Escolher Repo</b><em id="brT">⎇ sem branch</em></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill" id="pill"><i class="dot" id="pdot"></i><div class="tx"><small id="pv"></small><b id="pm"></b></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+</header>
+<main>
+  <section class="view on" id="v-chat">
+    <div class="bar"><span class="s"><i class="dot ok"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
+    <div class="scroll" id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
+  </section>
+  <section class="view" id="v-files">
+    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">Recarregar</button><button class="lk" id="clrSel">Limpar</button></div>
+    <div class="scroll" id="fl"></div>
+  </section>
+  <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
+</main>
+<nav>
+  <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
+  <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
+</nav>
+</div>
+<div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+const Sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const PROV={
+ gemini:{n:'Gemini',m:'gemini-2.5-flash',u:'https://aistudio.google.com/apikey',e:'GEMINI_API_KEY'},
+ groq:{n:'Groq',m:'llama-3.3-70b-versatile',u:'https://console.groq.com/keys',e:'GROQ_API_KEY'},
+ openrouter:{n:'OpenRouter',m:'meta-llama/llama-3.3-70b-instruct:free',u:'https://openrouter.ai/keys',e:'OPENROUTER_API_KEY'},
+ mistral:{n:'Mistral',m:'mistral-small-latest',u:'https://console.mistral.ai/api-keys',e:'MISTRAL_API_KEY'},
+ cerebras:{n:'Cerebras',m:'llama-3.3-70b',u:'https://cloud.cerebras.ai',e:'CEREBRAS_API_KEY'}
+};
+const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
+let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L('chat',[]);
+let tree=[],CH={},CB=[],CS={},busy=false;
+const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3200)}
+
+/* PWA */
+(function(){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0d1117"/><path d="M190 170l-90 86 90 86M322 170l90 86-90 86" fill="none" stroke="#10b981" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="22" fill="#6366f1"/></svg>';
+ const icon='data:image/svg+xml,'+encodeURIComponent(svg),base=location.href.split('#')[0].split('?')[0];
+ const mf={name:'PocketCode AI',short_name:'PocketCode',display:'standalone',orientation:'portrait',background_color:'#0d1117',theme_color:'#0d1117',start_url:base,scope:base.replace(/[^/]*$/,''),icons:[{src:icon,sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]};
+ for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+})();
+
+/* Proxy (as chaves ficam no Cloudflare) */
+async function gh(path,o={}){
+ if(SRV.ok===false)throw Error('Proxy /api não encontrado. Envie a pasta functions/ ao repositório.');
+ if(!SRV.github)throw Error('Configure GITHUB_TOKEN no Cloudflare (aba APIs).');
+ const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...(o.headers||{})}});
+ if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
+ return r;
+}
+async function loadCfg(){
+ try{const r=await fetch('/api/config');if(!r.ok)throw 0;SRV={...(await r.json()),ok:true}}catch{SRV.ok=false}
+ if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
+ hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();
+}
+async function loadTree(){
+ tree=[];rFiles();if(!repo||!branch)return;
+ try{const j=await(await gh(`/repos/${repo}/git/trees/${encodeURI(branch)}?recursive=1`)).json();tree=j.tree.filter(x=>x.type==='blob')}catch(e){toast(e.message)}
+ rFiles();
+}
+const readFile=async p=>(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text();
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+
+/* Sheet */
+function closeSh(){$('#sh').classList.remove('on')}
+function sheet(title,items,pick,filter){
+ $('#sh-t').textContent=title;const f=$('#sh-q');f.style.display=filter?'':'none';f.value='';
+ const draw=()=>{const q=f.value.toLowerCase();$('#sh-l').innerHTML=items.map((i,n)=>[i,n]).filter(([i])=>i.t.toLowerCase().includes(q)).map(([i,n])=>`<button class="it ${i.nop?'off':''}" data-n="${n}"><b>${esc(i.t)}</b><small>${esc(i.s||'')}</small></button>`).join('')||'<div class="em">Nada encontrado</div>'};
+ f.oninput=draw;f.onkeydown=e=>{if(e.key==='Enter'&&filter==='manual'&&f.value.includes('/')){closeSh();pick({t:f.value.trim()})}};
+ draw();$('#sh-l').onclick=e=>{const b=e.target.closest('.it');if(b){const it=items[b.dataset.n];if(it.nop)return;closeSh();pick(it)}};
+ $('#sh').classList.add('on');
+}
+$('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
+async function openRepos(){
+ sheet('Repositórios',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh('/user/repos?per_page=100&sort=updated')).json();
+  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();openBranches()},'manual')
+ }catch(e){closeSh();toast(e.message)}
+}
+async function newRepo(){
+ const n=prompt('Nome do novo repositório:');if(!n)return;
+ const priv=confirm('Criar como PRIVADO? OK = privado, Cancelar = público');
+ try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree();toast('Repositório criado: '+repo)}catch(e){toast(e.message)}
+}
+async function openBranches(){
+ if(!repo)return openRepos();
+ sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
+  sheet('Branches de '+repo,a.map(b=>({t:b.name,s:b.name===branch?'ativa':''})),b=>{branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+ }catch(e){closeSh();toast(e.message)}
+}
+$('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
+$('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'}],i=>{
+ if(i.k==='_m'){const v=prompt('Nome do modelo para '+PROV[pf.prov].n+':',model());if(v){pf.models[pf.prov]=v.trim();Sv('pf',pf)}}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+function hdr(){
+ $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
+ $('#brT').textContent='⎇ '+(branch||'sem branch');
+ $('#pv').textContent=(PROV[pf.prov]||{n:'IA'}).n.toUpperCase();$('#pm').textContent=model();
+ $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
+ const n=ctx.length;$('#cn').textContent='• '+n+' arq. no contexto';
+ $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+}
+$('#brT').onclick=e=>{e.stopPropagation();openBranches()};
+$('#cn').onclick=()=>tab('files');$('#att').onclick=()=>tab('files');
+
+/* Abas */
+function tab(n){
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===n));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+n));
+ if(n==='chat')scrollEnd();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('#chips').innerHTML=CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
+
+/* Arquivos */
+function rFiles(){
+ const q=$('#q').value.toLowerCase(),a=tree.filter(f=>f.path.toLowerCase().includes(q));
+ $('#fl').innerHTML=!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
+ a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
+ hdr();
+}
+$('#q').oninput=rFiles;$('#reload').onclick=loadTree;
+$('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
+$('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
+
+/* APIs */
+function rSet(){
+ const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
+ $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false?no:ok}</h3><div class="hint">${SRV.ok===false?'O proxy /api não respondeu. Confirme que a pasta <code>functions/</code> está no repositório e faça um novo deploy.':SRV.protected?'Acesso restrito ao seu e-mail (ALLOWED_EMAIL ativo).':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div></div>
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div><button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div>`+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ `<div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>ALLOWED_EMAIL</code> com o seu e-mail.</div></div>`;
+ hdr();
+}
+$('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
+
+/* IA */
+async function ai(msgs,sys){
+ if(SRV.ok===false)throw Error('Proxy /api não encontrado. Envie a pasta functions/ ao repositório.');
+ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:pf.prov,model:model(),system:sys,messages:msgs})});
+ const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+ if(!r.ok)throw Error(j.error||r.status);return j.text;
+}
+
+/* Markdown */
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
+function md(t,mi){
+ let out='',last=0,n=0,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ while(m=re.exec(t)){
+  out+=txt(t.slice(last,m.index));last=re.lastIndex;
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^file:/i.test(info)){
+   const key=mi+'_'+(n++),path=info.slice(5).trim().replace(/^\/+/,'');CH[key]={path,code};
+   const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+  }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
+ }
+ return out+txt(t.slice(last));
+}
+function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves ficam no Cloudflare, nada fica salvo no celular.';
+function rChat(){
+ CH={};CB=[];
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i):m.role==='user'?'<p>'+esc(m.content).replace(/\n/g,'<br>')+'</p>':esc(m.content)}</div>`).join('')+(busy?'<div class="typing">pensando…</div>':'');
+ scrollEnd();
+}
+async function send(){
+ const v=$('#ta').value.trim();if(!v||busy)return;
+ $('#ta').value='';grow();chat.push({role:'user',content:v});busy=true;$('#snd').disabled=true;rChat();
+ try{
+  let files='';
+  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,40000)}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos.'+(files?'\n\nArquivos em contexto:'+files:'');
+  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  chat.push({role:'assistant',content:await ai(hist,sys)});
+ }catch(e){chat.push({role:'err',content:e.message})}
+ busy=false;$('#snd').disabled=false;Sv('chat',chat.slice(-60));rChat();
+}
+$('#snd').onclick=send;
+function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+$('#ta').oninput=grow;
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico do chat?')){chat=[];CS={};Sv('chat',chat);rChat()}};
+
+/* Commit / PR */
+function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
+async function apply(k,mode){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const msg=prompt('Mensagem do commit:','AI: atualizar '+c.path);if(msg===null)return;
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
+ try{
+  let target=branch;
+  if(mode==='pr'){
+   setSt(k,'Criando branch…');
+   const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+   target='ai/'+c.path.split('/').pop().replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
+   await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:ref.object.sha})});
+  }
+  setSt(k,'Enviando commit…');
+  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}?ref=${encodeURIComponent(target)}`)).json()).sha}catch{}
+  await gh(`/repos/${repo}/contents/${encodeURI(c.path)}`,{method:'PUT',body:JSON.stringify({message:msg,content:b64(c.code),branch:target,...(sha?{sha}:{})})});
+  if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
+  if(mode==='pr'){
+   const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a>`);
+  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>`);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ btns.forEach(b=>b.disabled=false);
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='commit'||a==='pr')apply(b.dataset.k,a);
+ else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
+ else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
+ else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
+});
+
+hdr();rFiles();rSet();rChat();loadCfg();
+</script>
 </body>
 </html>
