@@ -26,7 +26,7 @@ function bkRemind(){
   },4000);
  }catch{}
 }
-const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{})}));
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{})}));
 function importBackup(){
  if(busy)return toast('Espere a IA terminar antes de importar.');
  pickFile('.json,application/json',false,async([f])=>{
@@ -206,6 +206,7 @@ document.addEventListener('click',async e=>{
  else if(a==='home')genHome(b)
  else if(a==='undo')undoCommit(b.dataset.sha,b.dataset.br,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">Commit desfeito.</span>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
+ else if(a==='lerauto'){pf.ler=pf.ler===false;Sv('pf',pf);rSet()}
  else if(a==='prev')preview(b.dataset.k)
  else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
