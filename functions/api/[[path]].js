@@ -73,7 +73,7 @@ async function streamChat(provider, p, key, model, system, messages) {
   const w = writable.getWriter();
   const out = async o => { try { await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch {} };
   (async () => {
-    let buf = '', cut = false;
+    let buf = '', cut = false, lastR = 0;
     try {
       const rd = r.body.getReader();
       for (;;) {
@@ -94,6 +94,7 @@ async function streamChat(provider, p, key, model, system, messages) {
           const t = provider === 'gemini' ? (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('') : (j.choices?.[0]?.delta?.content || '');
           const fr = provider === 'gemini' ? j.candidates?.[0]?.finishReason : j.choices?.[0]?.finish_reason;
           if (t) await out({ t });
+          else if (provider !== 'gemini' && (j.choices?.[0]?.delta?.reasoning_content || j.choices?.[0]?.delta?.reasoning) && Date.now() - lastR > 3000) { lastR = Date.now(); await out({ r: 1 }); } // sinal "a IA está raciocinando" (só para o app mostrar; não tem texto)
           if (fr === 'MAX_TOKENS' || fr === 'length') cut = true;
         }
       }
