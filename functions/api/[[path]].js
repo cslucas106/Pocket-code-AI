@@ -38,9 +38,10 @@ const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: 
 async function streamChat(provider, p, key, model, system, messages, mt = 16384) {
   const ac = new AbortController();
   let idle;
-  const arm = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 55000); };
-  const TMO = 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.';
-  arm();
+  // até 125 s para chegar o 1º dado (modelos que pensam demoram; o app espera 120 s) e 55 s sem dados depois disso
+  const arm = (ms = 55000) => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), ms); };
+  const TMO = 'O modelo demorou demais para responder e foi cancelado. Tente outro modelo.';
+  arm(125000);
   let r;
   try {
     r = provider === 'gemini'
@@ -193,7 +194,10 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (path === 'chat' && request.method === 'POST') {
-    const { provider, model, system, messages, stream, custom } = await request.json();
+    let body;
+    try { body = await request.json(); } catch { return J({ error: 'Pedido inválido.' }, 400); }
+    const { provider, model, system, messages, stream, custom } = body || {};
+    if (!Array.isArray(messages)) return J({ error: 'Pedido inválido: faltam as mensagens.' }, 400);
     const pr = pickProv(provider, custom);
     if (pr.error) return J({ error: pr.error }, 400);
     const p = pr.p;
