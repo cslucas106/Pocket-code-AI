@@ -93,7 +93,22 @@ export async function onRequest({ request, env, params }) {
   let sent = '';
   try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
   const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-  const authed = (!!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow) || (!!pw && eq(sent, pw));
+  const emailOk = !!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow;
+  const authed = emailOk || (!!pw && eq(sent, pw));
+
+  // Limite de tentativas: 5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
+  // Precisa do KV ligado ao projeto com o nome LOCK. Sem ele, tudo funciona como antes (sem limite).
+  if (env.LOCK && pw && sent && !emailOk) {
+    const MAX = 5, WAIT = 900;
+    const lk = 'fail:' + (request.headers.get('CF-Connecting-IP') || 'desconhecido');
+    let n = 0;
+    try { n = parseInt(await env.LOCK.get(lk), 10) || 0; } catch {}
+    if (n >= MAX) return J({ error: 'Muitas tentativas de senha. Espere 15 minutos e tente de novo.' }, 429);
+    try {
+      if (!authed) await env.LOCK.put(lk, String(n + 1), { expirationTtl: WAIT });
+      else if (n > 0) await env.LOCK.delete(lk);
+    } catch {}
+  }
 
   const path = [].concat(params.path || []).join('/');
   const url = new URL(request.url);
