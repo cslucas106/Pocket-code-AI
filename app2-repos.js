@@ -30,12 +30,15 @@ function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.include
  if(d.length===1&&d[0])return b+d[0]+'/';
  const r=paths.find(p=>/(^|\/)index\.html$/.test(p));return r?b+r.replace(/index\.html$/,''):b+paths[0]}
 const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
-function projCard(files,mi){
+/* aviso no lugar dos botões enquanto a IA ainda está escrevendo (usado também no app5) */
+const HOLD='<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>';
+function projCard(files,mi,h){
  const key=mi+'_p';CH[key]={files};
- return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
 }
 async function applyProject(k,mode){
  const c=CH[k];if(!c)return;
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  const msg=prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
@@ -151,7 +154,7 @@ async function testAll(){
  }
  pf.ok=pf.ok||{};pf.ok[k]=good;Sv('pf',pf);hdr();toast('✅ '+good.length+' de '+list.length+' modelos funcionam. Eles aparecem primeiro na lista.',8000);
 }
-/* Imagem e vídeo: o proxy marca os modelos (info) sem gastar cota. O PocketCode ainda só conversa por texto. */
+/* Imagem e vídeo: o proxy marca os modelos (info) sem gastar cota. Esta lista só identifica; a imagem é gerada pelo botão 🖼️ (Workers AI) e vídeo ainda não existe. */
 const mediaTag=x=>x?(x.i?'🖼️ imagem ':'')+(x.v?'🎬 vídeo ':'')+(x.c?'· também conversa':'· só gera mídia, não serve para o chat'):'';
 async function mediaScan(){
  toast('Procurando modelos de imagem e vídeo…',60000);
@@ -163,7 +166,7 @@ async function mediaScan(){
   }catch{bad.push(PROV[k].n)}
  }
  $('#toast').style.display='none';
- const head={t:'O PocketCode ainda não gera imagem nem vídeo',s:'esta lista só mostra quem tem esse recurso (pelo que o provedor informa e pelo nome do modelo)',nop:1};
+ const head={t:'Imagem: use o botão 🖼️ do chat. Vídeo: ainda não existe',s:'esta lista só mostra quais IAs de texto têm esse recurso (pelo que o provedor informa e pelo nome do modelo)',nop:1};
  sheet('Imagem e vídeo',[head,...(rows.length?rows:[{t:'Nenhum modelo de imagem ou vídeo encontrado',s:'nos provedores configurados',nop:1}]),...(bad.length?[{t:'Não consegui ler: '+bad.join(', '),s:'tente de novo mais tarde',nop:1}]:[])],()=>{},rows.length>8)
 }
 async function pickModel(){

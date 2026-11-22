@@ -8,8 +8,8 @@ async function cont(){
  if(busy||!last||!last.cut)return;
  const base=last.content;let tm=0,timer;
  busy=true;$('#snd').disabled=true;rChat();
- /* o texto novo vai aparecendo na própria resposta, em tempo real */
- const paint=()=>{const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120,st=m.scrollTop;rChat();if(!near)m.scrollTop=st};
+ /* o texto novo vai aparecendo na própria resposta, em tempo real (atualiza só essa mensagem, não o chat inteiro) */
+ const paint=()=>{const ty=document.querySelector('#msgs .typing');if(ty)ty.remove();const m=$('#msgs'),el=m.querySelectorAll('.msg')[li+1];if(!el)return rChat();const near=m.scrollHeight-m.scrollTop-m.clientHeight<120;el.innerHTML=msgHtml(last,li,li);if(near)scrollEnd()};
  const onT=acc=>{last.content=base+contFix(base,acc);contLive=true;clearTimeout(timer);const n=Date.now();if(n-tm>=120){tm=n;paint()}else timer=setTimeout(()=>{tm=Date.now();paint()},120)};
  try{
   const sys=await buildSys(false,'');

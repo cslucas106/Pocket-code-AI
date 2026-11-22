@@ -174,6 +174,7 @@ function ctxInfo(){
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
 async function apply(k,mode){
  const c=CH[k];if(!c)return;
+ if(busy&&k!=='ed')return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  const msg=prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
@@ -214,7 +215,6 @@ document.addEventListener('click',async e=>{
  else if(a==='patch')preparePatch(b.dataset.k,b)
  else if(a==='mkrepo')mkRepo(b.dataset.k,b.dataset.v==='priv')
  else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)
- else if(a==='patchfix'){if(busy)return toast('Espere a IA terminar a resposta atual.');const c=CH[b.dataset.k];if(c)send('Não consegui aplicar a alteração (patch) em '+c.path+': '+(b.dataset.e||'o trecho não bate com o arquivo')+'. Entregue o arquivo completo e atualizado em um bloco ```file:'+c.path+'.','Pedir o arquivo completo de '+c.path)}
  else if(a==='bkimp')importBackup()
  else if(a==='pwa')pwaAsk(b.dataset.d,b)
  else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}

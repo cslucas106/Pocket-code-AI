@@ -2,27 +2,32 @@
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
 function md(t,mi){
- let out='',last=0,n=0,files=[],grp=!free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ let out='',last=0,n=0,files=[],hold=mi==='live'||(contLive&&mi===curA),grp=!free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
-  if(!free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
-  if(!free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code);continue}
+  if(!free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold);continue}
+  if(!free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code,hold);continue}
   if(!free&&/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
-   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
-  }else{CB.push(code);const pv=mi!=='live'&&(/^(html?|file:.*\.html?)$/i.test(info)||/^\s*(<!doctype html|<html[\s>])/i.test(code));out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre>${pv?`<button class="btn ai" data-a="cprev" data-n="${CB.length-1}">👁 Ver prévia</button>`:''}</div>`}
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${hold?HOLD:`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
+  }else{CB.push(code);const pv=!hold&&(/^(html?|file:.*\.html?)$/i.test(info)||/^\s*(<!doctype html|<html[\s>])/i.test(code));out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre>${pv?`<button class="btn ai" data-a="cprev" data-n="${CB.length-1}">👁 Ver prévia</button>`:''}</div>`}
  }
- return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
+ return out+txt(t.slice(last))+(files.length?projCard(files,mi,hold):'');
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
 const WELCOME_FREE='Olá! Este é o **Chat livre**: aqui você conversa comigo sem GitHub, sem arquivos e sem commits.\n\nPode perguntar, pedir ideias, textos ou explicações de código. Se quiser que eu mexa em um repositório, toque no topo e escolha **↩ Voltar** ou outro repositório.';
 const FREESYS='Você é um assistente de IA prestativo. Responda em português do Brasil, de forma clara e objetiva. Esta é uma conversa livre: não há repositório do GitHub conectado, você não tem acesso a arquivos e não pode enviar nada ao GitHub. Não use blocos ```file:, ```patch: nem ```repo:. Quando mostrar código, use blocos de código comuns (com o nome da linguagem) para o usuário copiar. Quando o usuário pedir uma página, jogo, animação, visual ou cena 3D, entregue UM único arquivo HTML completo (HTML, CSS e JavaScript juntos) em um bloco ```html, para que o app mostre o botão Ver prévia. Use bibliotecas só por CDN com versão fixa. Para three.js, use no <head> <script type="module"> com um importmap: {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}} e depois import * as THREE from "three"; faça o canvas ocupar a tela inteira. Tudo deve funcionar no celular com toque (botões na tela ou deslizar o dedo), sem depender de teclado.';
+let curA=-1; /* índice da última resposta da IA (md usa para saber qual mensagem está sendo continuada) */
+/* HTML de uma mensagem do chat; o cont() (app3) usa direto para atualizar só a mensagem que está sendo continuada */
+function msgHtml(m,i,lastA){
+ return m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content);
+}
 function rChat(){
- CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
- $('#msgs').innerHTML=`<div class="who">PocketCode AI${(free||repo)&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(free?WELCOME_FREE:WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy&&!contLive?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');curA=lastA;
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${(free||repo)&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(free?WELCOME_FREE:WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${msgHtml(m,i,lastA)}</div>`).join('')+(busy&&!contLive?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
 const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.';
@@ -33,7 +38,9 @@ let cutFiles=[]; /* arquivos marcados que passam do limite de caracteres e serã
 async function buildSys(plan,u){
   cutFiles=[];if(free)return FREESYS;
   let files='';const lim=pf.prov==='gemini'?120000:40000;
-  for(const p of ctx){try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
+  const parts=await Promise.all(ctx.map(async p=>{try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});return `\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){return `\n\n### ${p}\n(não foi possível ler: ${e.message})`}}));
+  files=parts.join('');cutFiles.sort((x,y)=>ctx.indexOf(x.p)-ctx.indexOf(y.p));
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), tudo na mesma resposta, um bloco file: por arquivo, sem build: um index.html curto que só chama os outros, um style.css, e o código JavaScript dividido em arquivos pequenos por assunto (ex.: game.js, controls.js, ui.js, cada um com no máximo uns 300 linhas), carregados com <script src="arquivo.js"></script> na ordem certa (scripts comuns, sem import/export), mais um README.md curto. Nunca ponha tudo num arquivo só. Trechos como [trecho de código antigo omitido pelo app: …] no histórico foram encurtados pelo app: não os copie nem os imite. '+PATCHTXT+(/reposit[óo]ri|\brepo\b/i.test(u||'')?REPOTXT:'')+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
   return sys;
 }
@@ -113,11 +120,11 @@ function chatMenu(id){
 }
 
 /* Criar repositório pedindo à IA */
-function repoCard(key,name,desc){
+function repoCard(key,name,desc,h){
  const nm=String(name).replace(/[^\w.-]/g,'-').replace(/^[-.]+/,'').replace(/[-.]+$/,'').slice(0,100);
  if(!nm){CH[key]={};return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>'}
  CH[key]={rn:nm,rd:String(desc||'').trim().slice(0,300)};
- return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${CH[key].rd?`<div class="st">${esc(CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button></div>`;
+ return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${CH[key].rd?`<div class="st">${esc(CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${CS[key]||''}</div>${h?HOLD:`<button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button>`}</div>`;
 }
 async function mkRepo(k,priv){
  const c=CH[k];if(!c||!c.rn)return;
@@ -175,7 +182,8 @@ function applyPairs(src,pairs){
  return {code:out};
 }
 const psig=(path,pairs)=>repo+'|'+branch+'|'+path+'|'+JSON.stringify(pairs);
-function patchCard(key,path,pairs,raw){
+function patchCard(key,path,pairs,raw,h){
+ if(h)return `<div class="card"><div class="cp">🩹 ${esc(path)}</div>${HOLD}</div>`;
  /* sem alterações reconhecidas: mostra as primeiras linhas do que a IA mandou, para dar para ver o que veio */
  if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).':'Alteração incompleta (a resposta pode ter sido cortada).'}</div>${raw?`<pre>${esc(String(raw).split('\n').slice(0,10).join('\n'))}</pre>`:''}</div>`}
  const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
@@ -200,6 +208,7 @@ function fixMsg(path,m,src,pairs){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(busy)return toast('Espere a IA terminar a resposta atual.');tab('chat');send(f.text,f.show)});
 async function preparePatch(k,btn){
  const c=CH[k];if(!c||!c.pairs)return;
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
  const bad=(m,src)=>{PFIX[k]=fixMsg(c.path,m,src,c.pairs);setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-pa="again" data-k="${k}">🔁 Pedir os trechos de novo</button>`)};
