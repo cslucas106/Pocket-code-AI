@@ -96,7 +96,15 @@ function telSum(list){
 }
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
 /* limite de contexto de arquivos: 120.000 caracteres só quando a IA ativa é o Gemini embutido; as demais (e as personalizadas) usam 40.000 */
-const gemCtx=()=>pf.prov==='gemini';
+/* Fila de modelos por tarefa: pf.fila liga; pf.perfis guarda {rapido,forte,reserva}, cada um {k:provedor,m:modelo}. perfil() devolve {k,m} ou null (vazio, provedor removido ou sem chave no Cloudflare). */
+const PERFIS=['rapido','forte','reserva'];
+function perfil(id){
+ const d=(pf.perfis||{})[id];
+ if(!d||!d.k||!PROV[d.k]||!SRV.ai[d.k])return null;
+ return{k:d.k,m:d.m||pf.models[d.k]||PROV[d.k].m};
+}
+/* limite de contexto de arquivos: 120.000 caracteres só se a IA ativa E todos os perfis definidos (com a fila ligada) forem o Gemini embutido; senão 40.000 */
+const gemCtx=()=>pf.prov==='gemini'&&(!pf.fila||PERFIS.every(id=>{const p=perfil(id);return !p||p.k==='gemini'}));
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
 /* PWA */

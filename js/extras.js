@@ -170,7 +170,7 @@ async function pwaApp(d,btn,imgFile){
 function ctxInfo(){
  const e=$('#cx');if(!e)return;
  if(!ctx.length){e.style.display='none';return}
- const g=pf.prov==='gemini',lim=g?120000:40000;let tot=0,cut=0,unk=0;
+ const g=gemCtx(),lim=g?120000:40000;let tot=0,cut=0,unk=0;
  for(const p of ctx){const f=tree.find(x=>x.path===p);if(!f||f.size==null){unk++;continue}tot+=Math.min(f.size,lim);if(f.size>lim)cut++}
  const tk=Math.round(tot/4),y=g?[30000,100000]:[6000,12000],k=n=>n>=1000?(Math.round(n/100)/10)+' mil':String(n);
  e.style.display='block';e.style.color=tk>y[1]?'var(--r)':tk>y[0]?'#f0b429':'var(--g2)';
@@ -214,6 +214,8 @@ document.addEventListener('click',async e=>{
  else if(a==='home')genHome(b)
  else if(a==='undo')undoCommit(b.dataset.sha,b.dataset.br,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">Commit desfeito.</span>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
+ else if(a==='filaauto'){pf.fila=pf.fila!==true;Sv('pf',pf);rSet()}
+ else if(a==='perfpick')perfPick(b.dataset.id)
  else if(a==='lerauto'){pf.ler=pf.ler===false;Sv('pf',pf);rSet()}
  else if(a==='chkauto'){pf.chk=pf.chk===false;Sv('pf',pf);rSet()}
  else if(a==='actauto'){pf.act=pf.act===false;Sv('pf',pf);rSet()}

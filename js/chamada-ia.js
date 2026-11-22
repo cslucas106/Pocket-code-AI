@@ -35,16 +35,33 @@ const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|u
 async function ai(msgs,sys,mdl,meta,onT){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
- try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT2,meta)}
+ const img=msgs.some(m=>m.images&&m.images.length),fp=mdl||img?null:filaPick(meta);
+ const prov=fp?fp.k:pf.prov,m0=fp?fp.m:(mdl||model());
+ try{return await aiOne(prov,msgs,sys,m0,onT2,meta)}
  catch(e){
-  if(got||!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  if(got||!meta||pf.auto===false||mdl||img||!transient(e))throw e;
+  /* fila ligada com perfil Reserva válido (e diferente do que acabou de falhar): tenta só ele */
+  const rs=pf.fila?perfil('reserva'):null;
+  if(rs&&(rs.k!==prov||rs.m!==m0)){
+   toast((PROV[prov]||{n:'O provedor'}).n+' falhou. Tentando a reserva ('+PROV[rs.k].n+')…',60000);
+   try{const t=await aiOne(rs.k,msgs,sys,rs.m,onT2,meta);meta.via=PROV[rs.k].n+' · '+rs.m;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
+   throw e;
+  }
   for(const k of Object.keys(PROV)){
-   if(k===pf.prov||!SRV.ai[k])continue;
+   if(k===prov||!SRV.ai[k])continue;
    const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
-   toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
+   toast((PROV[prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
    try{const t=await aiOne(k,msgs,sys,m2,onT2,meta);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
    break;
   }
   throw e;
  }
+}
+/* Fila de modelos por tarefa: tabela tarefa (meta.k) -> perfil. Tarefa nova que chame ai() com meta.k novo: acrescente aqui. */
+const FILA_TASK={ler:'rapido',chat:'forte',cont:'forte',corr:'forte'};
+/* devolve {k,m} do perfil da tarefa, ou null (usa o modelo ativo): fila desligada, sem meta, tarefa fora da tabela ou perfil vazio/sem chave */
+function filaPick(meta){
+ if(!pf.fila||!meta)return null;
+ const id=FILA_TASK[meta.k];
+ return id?perfil(id):null;
 }
