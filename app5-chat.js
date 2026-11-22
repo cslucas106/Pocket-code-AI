@@ -26,7 +26,7 @@ const FREESYS='Você é um assistente de IA prestativo. Responda em português d
 let curA=-1; /* índice da última resposta da IA (md usa para saber qual mensagem está sendo continuada) */
 /* HTML de uma mensagem do chat; o cont() (app3) usa direto para atualizar só a mensagem que está sendo continuada */
 function msgHtml(m,i,lastA){
- return m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m)+planBtns(m,i):esc(m.content);
+ return m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m)+planBtns(m,i)+sumBtns(m,i):esc(m.content);
 }
 function rChat(){
  CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');curA=lastA;
@@ -86,7 +86,7 @@ async function send(v0,show,extra){
   if(cutFiles.length){chat.push({role:'err',content:cutWarn()});rChat()}
   const hist=histOf();
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  const meta={k:'chat'};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push(aMsg(txt,meta,planOn));live='';await lerLoop(txt,sys,planOn);await checkLoop(sys,planOn);testHint();
+  const meta={k:'chat'};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push(aMsg(txt,meta,planOn));live='';await lerLoop(txt,sys,planOn);await checkLoop(sys,planOn);testHint();sumOffer();
  }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
  busy=false;live='';clearTimeout(onLive.t);setStop(false);stopReq=false;packAuto();saveChat();rChat();
 }
@@ -120,13 +120,14 @@ function newChat(){
 }
 function chatMenu(id){
  CI=cidx(cr());const c=CI.list.find(x=>x.id===id);if(!c)return;
- sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'}],i=>{
+ sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'},{t:'📝 Resumir no PROJETO.md',s:'a IA propõe a atualização; você revisa por Pull Request',k:'sum'}],i=>{
+  if(i.k==='sum'){if(id!==CI.cur){useChat(id);if(CI.cur!==id)return}resumirChat();return}
   if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(cr()),CI);rChats();rChat()}
   else{
    if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
    if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
    if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
-   try{localStorage.removeItem(ck(cr(),id))}catch{}
+   try{localStorage.removeItem(ck(cr(),id));localStorage.removeItem('sum:'+ck(cr(),id))}catch{}
    CI.list=CI.list.filter(x=>x.id!==id);
    if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(cr(),CI.cur);chat=L(chatKey,[]);CS={};live=''}
    Sv(ik(cr()),CI);rChats();rChat();
@@ -247,6 +248,35 @@ function testHint(){
  const tf=testFiles(la.content);
  if(tf.length)chat.push({role:'info',content:'🧪 Teste entregue: '+tf.join(', ')+'. Ele só roda no GitHub Actions: envie tudo pelo card (Criar Branch + Abrir PR) e toque em ▶ Rodar verificação (Actions) no card do PR.'});
  else if(webBlocks(la.content).some(b=>/\.m?js$/i.test(b.path)))chat.push({role:'info',content:'ℹ️ A IA não entregou teste desta vez. Se quiser, peça: «adicione um teste para essa alteração».'});
+}
+/* Etapa 2: resumo do chat para o PROJETO.md. Nada roda sozinho: a cada SUMN mensagens suas (pf.resumo, padrão ligado) o app só OFERECE um botão; ao tocar (ou pelo ⋯ do chat),
+   a IA recebe o PROJETO.md atual (já no prompt do sistema) e a conversa recente e responde com um bloco ```projeto, que vira o memCard (ver mudanças e Pull Request, nunca commit direto). */
+const SUMN=6;
+const userMsgs=()=>chat.filter(m=>m.role==='user'&&!m.auto&&!/^Gerar imagem: /.test(m.content)).length;
+const sumOn=()=>!free&&!!repo&&!!branch&&pf.resumo!==false&&!PLAN;
+function sumOffer(){
+ if(!sumOn())return;
+ const n=userMsgs(),k='sum:'+chatKey,last=Math.min(+L(k,0)||0,n); /* chat limpo: contagem recomeça */
+ if(n-last<SUMN)return;
+ Sv(k,n,1);
+ chat.push({role:'info',sum:1,content:'📝 Já são '+(n-last)+' mensagens suas neste chat desde o último resumo. Quer que a IA proponha a atualização do PROJETO.md? Ela só propõe: você vê as mudanças e aprova por Pull Request.'});
+}
+function sumBtns(m,i){
+ if(!m.sum||i!==chat.map(x=>x.sum?1:0).lastIndexOf(1))return '';
+ return '<button class="btn gh" data-a="resumir"'+(busy?' disabled':'')+'>📝 Resumir no PROJETO.md</button>';
+}
+async function resumirChat(){
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(free||!repo||!branch)return toast('Escolha repositório e branch (não vale no Chat livre).');
+ if(PLAN)return toast('Há um plano em andamento. Termine ou pare o plano antes.',6000);
+ if(!userMsgs())return toast('Este chat ainda não tem conversa para resumir.');
+ let pj=null;try{pj=await loadProjeto()}catch{}
+ if(pj&&pj.length>PJMAX)return toast('O PROJETO.md tem '+pj.length+' caracteres e só os primeiros '+PJMAX+' vão à IA: encurte-o à mão antes (Arquivos → ⋯ → Editar na mão).',9000);
+ if(busy)return;
+ Sv('sum:'+chatKey,userMsgs(),1);
+ tab('chat');
+ const body='O usuário pediu para registrar no PROJETO.md o que foi feito e decidido neste chat. Use SÓ o que está nesta conversa e no conteúdo atual do PROJETO.md (já está no prompt do sistema): não invente nada. Entregue o arquivo COMPLETO atualizado em UM bloco cuja linha de abertura seja exatamente ```projeto, em Markdown curto (até ~60 linhas). Se o PROJETO.md atual já tem seções próprias, mantenha as dele; se não existe, use: Objetivo, Estrutura (pastas e arquivos principais), Decisões, Feito, Pendências. Mantenha o que continua valendo, atualize o que mudou, mova para Feito o que foi concluído e tire as pendências resolvidas; não copie código, só descreva. Antes do bloco escreva no máximo 3 linhas dizendo o que mudou. Se não houver nada novo para registrar, diga isso em uma frase e NÃO envie o bloco. Não entregue outros arquivos nesta resposta.';
+ return send(body,'📝 Resumir este chat no PROJETO.md',{auto:1,pk:'[O app pediu à IA o resumo deste chat para o PROJETO.md.]'});
 }
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */
 let sndL=null;
