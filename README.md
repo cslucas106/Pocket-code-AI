@@ -11,7 +11,7 @@ Agente de código **feito para o navegador do celular**. Você descreve o que qu
 - **Alterações em trechos (patch)**, plano em tarefas e leitura automática dos arquivos que a IA precisa.
 - **Autoverificação** do código gerado e **verificação por GitHub Actions**.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório e geração de imagens.
-- **Segurança:** chaves e token ficam só no Cloudflare; o app é protegido por senha com limite de tentativas.
+- **Segurança:** chaves e token ficam só no Cloudflare; o app é protegido por senha (login com sessão protegida, a senha não fica no aparelho) e limite de tentativas; o proxy só repassa ao GitHub as chamadas que o app usa.
 
 ## Como funciona
 
@@ -24,7 +24,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 1. Conecte este repositório ao **Cloudflare Pages** (sem framework, sem build, saída `/`).
 2. Cadastre como *Secret*: `APP_PASSWORD`, `GITHUB_TOKEN` e pelo menos uma chave de IA (por exemplo `GEMINI_API_KEY`).
-3. Faça um novo deploy, abra o app e defina a senha na aba **APIs**.
+3. Faça um novo deploy, abra o app e digite a senha na janela que aparece (ou na aba **APIs**).
 
 Passo a passo completo, permissões do token e recursos opcionais: [GUIA-COMPLETO.md](GUIA-COMPLETO.md).
 
