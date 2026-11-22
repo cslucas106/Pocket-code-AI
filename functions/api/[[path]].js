@@ -139,7 +139,7 @@ export async function onRequest({ request, env, params }) {
   if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
   if (!authed) return J({ error: 'Não autorizado' }, 401);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]) });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]) });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
@@ -221,6 +221,27 @@ export async function onRequest({ request, env, params }) {
       return J({ text: j.choices?.[0]?.message?.content || '(sem resposta)', cut: j.choices?.[0]?.finish_reason === 'length' });
     } catch (e) {
       return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
+    }
+  }
+  // Gerar imagem (Cloudflare Workers AI, binding "AI"). Grátis até 10.000 neurons por dia.
+  if (path === 'image' && request.method === 'POST') {
+    if (!env.AI) return J({ error: 'Geração de imagem não está ligada. No Cloudflare: Workers e Pages → seu projeto → Configurações → Bindings → Adicionar → Workers AI, com o nome AI. Depois faça um novo deploy.' }, 400);
+    let b = {};
+    try { b = await request.json(); } catch {}
+    const prompt = String((b && b.prompt) || '').trim().slice(0, 2000);
+    if (!prompt) return J({ error: 'Descreva a imagem.' }, 400);
+    const steps = Math.min(8, Math.max(1, parseInt(b.steps, 10) || 4));
+    try {
+      const r = await env.AI.run('@cf/black-forest-labs/flux-1-schnell', { prompt, steps });
+      const img = r && r.image;
+      if (!img || typeof img !== 'string') return J({ error: 'O modelo não devolveu imagem. Tente de novo ou mude o pedido.' }, 502);
+      return J({ image: img, mime: img.startsWith('iVBOR') ? 'image/png' : 'image/jpeg' });
+    } catch (e) {
+      const m = String((e && e.message) || e);
+      if (/3036|neuron|allocation|daily|quota/i.test(m)) return J({ error: 'A cota grátis de imagens de hoje acabou. Ela volta às 00:00 UTC (21h no horário de Brasília).' }, 429);
+      if (/3040|capacity|overload/i.test(m)) return J({ error: 'O Cloudflare está sem capacidade agora. Tente de novo em alguns segundos.' }, 503);
+      if (/flag|nsfw|safety|moderat/i.test(m)) return J({ error: 'O pedido foi recusado pelo filtro de segurança. Mude a descrição.' }, 400);
+      return J({ error: 'Falha ao gerar a imagem: ' + m }, 502);
     }
   }
   return J({ error: 'Rota não encontrada' }, 404);
