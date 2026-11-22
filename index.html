@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PocketCode AI">
 <title>PocketCode AI</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
@@ -47,11 +47,12 @@
 <div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
 <div id="edw"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
 <div id="toast"></div>
-<script src="app1-base.js"></script>
-<script src="app2-repos.js"></script>
-<script src="app3-previa-pr.js"></script>
-<script src="app4-anexos-apis-ia.js"></script>
-<script src="app5-chat.js"></script>
-<script src="app6-extras.js"></script>
+<!-- A ORDEM DOS SCRIPTS IMPORTA: um arquivo só usa o que foi definido nos anteriores. -->
+<script src="js/base.js"></script>
+<script src="js/repos.js"></script>
+<script src="js/previa-pr.js"></script>
+<script src="js/apis-ia.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/extras.js"></script>
 </body>
 </html>

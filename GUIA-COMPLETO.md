@@ -13,7 +13,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
                                                                  └─►  APIs de IA
 ```
 
-- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `style.css`, `app1…app6`) e o proxy seguro (`functions/api/[[path]].js`). Cada commit neste repositório refaz o deploy.
+- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `css/style.css`, os seis arquivos da pasta `js/`) e o proxy seguro (`functions/api/[[path]].js`). Cada commit neste repositório refaz o deploy.
 - **GitHub** guarda os projetos que a IA cria; o **GitHub Pages** publica esses projetos.
 
 ## O que o app faz
@@ -108,7 +108,7 @@ Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**.
 - Patch que não bate: o diagnóstico compara só o texto (não entende o código) e as tentativas contam por arquivo enquanto o app está aberto (recarregar zera). O texto de apoio enviado à IA fica limitado a 1/4 do limite de contexto por tentativa (5.000 e 14.000 caracteres no máximo), então em arquivos enormes a janela pode ser menor que ±12/±40 linhas. A 3ª tentativa (arquivo inteiro) só existe se o arquivo cabe no limite de contexto; senão use **⋯ → 📝 Editar na mão**. Cada tentativa gasta uma resposta da cota da IA.
 - Patch: aplicado em um arquivo por vez (não há "enviar tudo num commit" para patches). Se duas respostas alteram o mesmo arquivo, envie a primeira antes de preparar a segunda.
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit; use **Site → Gerar página inicial**.
-- O limite de tentativas usa KV, que não é atômico: muitas tentativas simultâneas podem passar antes da contagem subir. Se o KV falhar (ou estourar 1.000 gravações grátis por dia), o proxy deixa passar sem limitar. A senha longa continua sendo a proteção principal. Ao bloquear (429), o app mostra a mensagem de `offMsg` (app1), que usa `SRV.err` (código HTTP guardado em `loadCfg`).
+- O limite de tentativas usa KV, que não é atômico: muitas tentativas simultâneas podem passar antes da contagem subir. Se o KV falhar (ou estourar 1.000 gravações grátis por dia), o proxy deixa passar sem limitar. A senha longa continua sendo a proteção principal. Ao bloquear (429), o app mostra a mensagem de `offMsg` (base.js), que usa `SRV.err` (código HTTP guardado em `loadCfg`).
 
 ## Para continuar o projeto
 Quem for dar continuidade (pessoa ou IA) deve ler o [ARQUITETURA.md](ARQUITETURA.md), principalmente a seção *Guia para quem continuar este projeto*.
