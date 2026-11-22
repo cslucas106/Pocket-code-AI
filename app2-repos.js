@@ -129,7 +129,7 @@ async function testModel(){
 }
 async function testAll(){
  const k=pf.prov;let list=[];
- try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){return toast(e.message)}
+ try{const r=await fetch('/api/models?'+pq(k),{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){return toast(e.message)}
  list=list.filter(m=>!/tts|image|embed|robotic|live|audio|veo|imagen|aqa/i.test(m));
  const good=[];
  for(let i=0;i<list.length;i++){
@@ -142,7 +142,7 @@ async function testAll(){
 async function pickModel(){
  const k=pf.prov;let list=[];
  sheet('Modelos de '+PROV[k].n,[{t:'Carregando…',nop:1}],()=>{});
- try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
+ try{const r=await fetch('/api/models?'+pq(k),{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
  const okl=(pf.ok||{})[k]||[];list.sort((a,b)=>okl.includes(b)-okl.includes(a));
  sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',[{t:'Testar todos os modelos (usa cota)',s:'marca com ✅ os que respondem',k:'_all'},...list.map(m=>({t:m,s:(m===model()?'ativo · ':'')+(okl.includes(m)?'✅ testado':'')}))],m=>{if(m.k==='_all')return testAll();pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
 }

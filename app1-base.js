@@ -5,12 +5,22 @@ const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'
 const PROV={
  gemini:{n:'Gemini',m:'gemini-2.5-flash',u:'https://aistudio.google.com/apikey',e:'GEMINI_API_KEY'},
  groq:{n:'Groq',m:'llama-3.3-70b-versatile',u:'https://console.groq.com/keys',e:'GROQ_API_KEY'},
- openrouter:{n:'OpenRouter',m:'meta-llama/llama-3.3-70b-instruct:free',u:'https://openrouter.ai/keys',e:'OPENROUTER_API_KEY'},
- mistral:{n:'Mistral',m:'mistral-small-latest',u:'https://console.mistral.ai/api-keys',e:'MISTRAL_API_KEY'},
- cerebras:{n:'Cerebras',m:'llama-3.3-70b',u:'https://cloud.cerebras.ai',e:'CEREBRAS_API_KEY'}
+ openrouter:{n:'OpenRouter',m:'meta-llama/llama-3.3-70b-instruct:free',u:'https://openrouter.ai/keys',e:'OPENROUTER_API_KEY'}
 };
 const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
 let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
+/* IAs personalizadas: o app guarda nome, endereço e modelo (pf.custom); a chave fica no Cloudflare como segredo CUSTOM_..._KEY.
+   Cada uma entra em PROV com a chave 'c_<id>' e c:1, então o resto do app trata como qualquer provedor. */
+function mergeCustom(){
+ for(const k of Object.keys(PROV))if(PROV[k].c)delete PROV[k];
+ for(const c of (pf.custom||[]))PROV['c_'+c.id]={n:c.n,m:c.m,u:'',e:c.e,c:1,url:c.u};
+ if(pf.prov&&!PROV[pf.prov]){pf.prov='gemini';Sv('pf',pf)}
+}
+const syncCustom=()=>{mergeCustom();for(const k in PROV)if(PROV[k].c)SRV.ai[k]=(SRV.custom||[]).includes(PROV[k].e)};
+/* o que o proxy precisa saber sobre o provedor (corpo do /api/chat e consulta do /api/models) */
+const pbody=k=>{const p=PROV[k];return p&&p.c?{provider:'custom',custom:{u:p.url,k:p.e}}:{provider:k}};
+const pq=k=>{const p=PROV[k];return p&&p.c?'provider=custom&u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.e):'provider='+encodeURIComponent(k)};
+mergeCustom();
 const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
 const ik=r=>'chats:'+(r||'');
 const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length){x={list:[{id:'c1',name:'Chat 1'}],cur:'c1'};Sv(ik(r),x)}if(!x.list.some(c=>c.id===x.cur)){x.cur=x.list[0].id;Sv(ik(r),x)}return x};
@@ -58,6 +68,7 @@ async function gh(path,o={}){
 const offMsg=()=>SRV.locked?(SRV.setup?'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.':'App bloqueado: toque em Definir senha na aba APIs.'):'Proxy /api não respondeu (código '+(SRV.err||'?')+'). Confira a pasta functions/ e o deploy.';
 async function loadCfg(){
  try{const r=await fetch('/api/config',{headers:H()});if(!r.ok){SRV.err=r.status;throw 0}SRV={ai:{},...(await r.json()),ok:true}}catch{SRV.ok=false}
+ syncCustom();
  if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;const v=prompt('Senha do app:');if(v){pw=v.trim();Sv('pw',pw);return loadCfg()}}
  if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
  hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();

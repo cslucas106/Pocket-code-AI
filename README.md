@@ -63,7 +63,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - O GitHub Pages grátis exige repositório público.
 
 ### IA e modelos
-- Provedores: **Gemini**, **Groq**, **OpenRouter**, **Mistral** e **Cerebras**.
+- Provedores fixos: **Gemini**, **Groq** e **OpenRouter**. (Mistral e Cerebras foram removidos porque deixaram de ser gratuitos.)
+- **Outras IAs (personalizadas)**: na aba APIs, **➕ Adicionar outra IA** pede o nome, o endereço da API e o modelo. Serve para qualquer IA compatível com o formato OpenAI (`/chat/completions`), como DeepSeek, xAI ou Together. O app mostra o nome do segredo que ela precisa no Cloudflare (`CUSTOM_<NOME>_KEY`). Depois de cadastrar, a IA aparece como qualquer outro provedor (modelo, teste, troca automática, **usar este**, **ver modelos**) e tem o link **remover**.
 - Troca de provedor e de modelo pelo topo do app.
 - Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
 - **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API).
@@ -73,6 +74,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ### Aba APIs
 - Status do Cloudflare, do GitHub e de cada provedor de IA.
 - **Definir senha do app** e **Testar conexão** do GitHub.
+- **Outra IA**: cadastro e remoção de IAs personalizadas (veja *IA e modelos*). O nome, o endereço e o modelo ficam salvos no navegador (`pf.custom` no `localStorage`); a chave fica no Cloudflare. Se limpar os dados do Brave, é preciso cadastrar de novo (o segredo no Cloudflare continua lá).
 - **Validade do token**: se o `GITHUB_TOKEN` tem data de expiração (tokens fine-grained), o quadro do GitHub mostra a data e quantos dias faltam (amarelo com 30 dias ou menos, vermelho com 14 ou menos) e o app avisa ao abrir quando faltam menos de 14 dias. Aparece depois da primeira chamada ao GitHub (por exemplo, **Testar conexão**). Tokens sem validade não mostram nada.
 
 - **Backup dos chats**: **Exportar backup** gera um arquivo `.json` (pasta Downloads) com todos os chats e repositórios deste aparelho; **Importar backup** lê esse arquivo e junta com o que já existe (chats com o mesmo código são substituídos). O backup não inclui senha nem chaves. Faça um de vez em quando: se você limpar os dados do Brave, os chats somem.
@@ -85,10 +87,10 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ```
 index.html                  só a estrutura da tela (HTML) e a lista de scripts
 style.css                   todo o visual (CSS)
-app1-base.js                estado, funções auxiliares, PWA do próprio app, proxy (gh) e config
+app1-base.js                estado, funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
 app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA, abas, lista de arquivos
 app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
-app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs, chamada à IA
+app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
 app5-chat.js                Markdown, chat, vários chats, criar repositório pela IA, alterações em trechos (patch)
 app6-extras.js              backup, editar na mão, app instalável, aviso de contexto, commit/PR, cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
@@ -101,10 +103,10 @@ README.md
 
 | Rota | Função |
 |---|---|
-| `GET /api/config` | informa quais chaves estão configuradas |
+| `GET /api/config` | informa quais chaves estão configuradas (`ai`) e a lista dos nomes de segredos `CUSTOM_*_KEY` que existem (`custom`; só os nomes, nunca os valores) |
 | `/api/github/*` | repassa chamadas à API do GitHub (e a validade do token, no cabeçalho `X-Token-Expiry`) |
-| `GET /api/models?provider=` | lista modelos do provedor |
-| `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`) |
+| `GET /api/models?provider=` | lista modelos do provedor. Para IA personalizada: `provider=custom&u=<endereço>&k=<nome do segredo>` |
+| `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`). Para IA personalizada: `provider: 'custom'` e `custom: {u, k}` (endereço e nome do segredo) |
 
 Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depois de 5 senhas erradas seguidas o IP recebe erro `429` por 15 minutos (veja *Segurança*).
 
@@ -122,8 +124,7 @@ Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depo
 | `GEMINI_API_KEY` | pelo menos uma IA | chave do Google AI Studio |
 | `GROQ_API_KEY` | opcional | chave do Groq |
 | `OPENROUTER_API_KEY` | opcional | chave do OpenRouter |
-| `MISTRAL_API_KEY` | opcional | chave da Mistral |
-| `CEREBRAS_API_KEY` | opcional | chave da Cerebras |
+| `CUSTOM_<NOME>_KEY` | opcional | chave de uma IA cadastrada em **➕ Adicionar outra IA** (o app diz o nome exato; só vale o formato `CUSTOM_LETRAS_E_NUMEROS_KEY`, tudo maiúsculo) |
 | `ALLOWED_EMAIL` | opcional | e-mail liberado via Cloudflare Access |
 
 \* Obrigatória, a menos que você use `ALLOWED_EMAIL` com Cloudflare Access.
@@ -149,6 +150,7 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - A senha é enviada no cabeçalho `X-App-Password` e comparada no servidor.
 - **Limite de tentativas**: com o binding KV `LOCK` ligado, o proxy conta as senhas erradas por IP (chave `fail:<ip>`). Na 5ª senha errada seguida o IP é bloqueado por 15 minutos: qualquer chamada recebe `429`, mesmo com a senha certa. Acertar a senha antes disso zera a contagem. Quem entra por `ALLOWED_EMAIL` (Cloudflare Access) não é contado. Sem o KV, não há limite. O Cloudflare Access não foi usado porque exigia cartão de crédito, por isso a proteção é senha longa + este limite.
 - As chaves de API e o token do GitHub ficam só no Cloudflare.
+- **IAs personalizadas**: o app envia ao proxy o endereço e o *nome* do segredo. O proxy só aceita endereço `https://` com domínio (nada de IP) e só aceita nomes no formato `CUSTOM_..._KEY`, para que ninguém use o proxy para ler `GITHUB_TOKEN`, `APP_PASSWORD` etc. Mesmo assim, só cadastre endereços de IAs em que você confia, porque a chave é enviada a esse endereço.
 - O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico dos chats de cada repositório.
 
 ## Limitações conhecidas
@@ -169,4 +171,5 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - **Não reescreva do zero.** Faça mudanças pequenas e pontuais nos arquivos existentes.
 - **Arquivos do projeto**: veja *Estrutura do repositório*. Peça e envie só o arquivo que precisa mudar, para gastar menos limite de uso. Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
 - **Regra de manutenção**: em qualquer mudança significativa na estrutura (novo arquivo, nova rota do proxy, nova variável ou binding no Cloudflare, nova função grande no app), atualize este README na mesma entrega.
-- **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN` e as chaves das IAs; binding KV `LOCK`.
+- **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN`, as chaves das IAs (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` e os `CUSTOM_*_KEY`); binding KV `LOCK`.
+- **Como as IAs personalizadas se encaixam no código**: cada uma entra em `PROV` com a chave `c_<id>` e `c:1` (em `mergeCustom`), então o resto do app a trata como qualquer provedor. Quem chama o proxy deve usar `pbody(k)` (corpo do `/api/chat`) e `pq(k)` (consulta do `/api/models`) em vez de montar `provider` à mão. O proxy resolve o provedor em `pickProv`.

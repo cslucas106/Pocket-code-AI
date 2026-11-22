@@ -78,17 +78,48 @@ function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
  $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
  <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
- Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code>${p.c?(SRV.ai[k]?' · <a href="#" data-x="models" data-p="'+k+'">ver modelos</a>':' · falta adicionar esse segredo no Cloudflare')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-x="use" data-p="'+k+'">usar este</a>':'')+' · <a href="#" data-x="delai" data-p="'+k+'">remover</a>':' · <a href="'+p.u+'" target="_blank" rel="noopener">obter chave gratuita</a>'+(SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':'')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':'')}</div></div>`).join('')+
+ `<div class="sec"><h3>Outra IA</h3><div class="hint">Cadastre uma IA que não está na lista (precisa ser compatível com o formato OpenAI, como DeepSeek, xAI, Together…). A chave vai como segredo no Cloudflare, nunca neste app.</div><button class="btn gh" data-x="addai" style="width:100%;margin:10px 0 0">➕ Adicionar outra IA</button></div>`+
  `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
+/* IAs personalizadas: adicionar, remover, ver modelos e usar */
+function addAI(){
+ const n=(prompt('Nome da IA (ex.: DeepSeek):')||'').trim();if(!n)return;
+ let u=(prompt('Endereço da API (ex.: https://api.deepseek.com/v1):')||'').trim().replace(/\/+$/,'');if(!u)return;
+ try{if(new URL(u).protocol!=='https:')throw 0}catch{return toast('O endereço precisa começar com https://',6000)}
+ if(!/\/chat\/completions$/.test(u))u+='/chat/completions';
+ const m=(prompt('Nome do modelo (ex.: deepseek-chat):')||'').trim();if(!m)return;
+ const id=n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,30);
+ if(!id)return toast('Use letras ou números no nome.');
+ if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
+ const e='CUSTOM_'+id.toUpperCase()+'_KEY';
+ pf.custom=[...(pf.custom||[]),{id,n,m,u,e}];Sv('pf',pf);syncCustom();rSet();
+ alert('IA "'+n+'" cadastrada.\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app.');
+}
+function delAI(k){
+ const p=PROV[k];if(!p||!p.c)return;
+ if(!confirm('Remover '+p.n+' do app? O segredo '+p.e+' continua no Cloudflare (apague lá se quiser).'))return;
+ pf.custom=(pf.custom||[]).filter(c=>'c_'+c.id!==k);delete pf.models[k];
+ if(pf.prov===k)pf.prov='';
+ Sv('pf',pf);syncCustom();
+ if(!pf.prov||!SRV.ai[pf.prov]){pf.prov=Object.keys(PROV).find(x=>SRV.ai[x])||'gemini';Sv('pf',pf)}
+ rSet();toast('Removida: '+p.n);
+}
+$('#st').addEventListener('click',e=>{
+ const a=e.target.closest('[data-x]');if(!a)return;e.preventDefault();
+ const x=a.dataset.x,k=a.dataset.p;
+ if(x==='addai')addAI();
+ else if(x==='delai')delAI(k);
+ else if((x==='use'||x==='models')&&PROV[k]){if(pf.prov!==k){pf.prov=k;Sv('pf',pf);hdr();rSet()}if(x==='models')pickModel()}
+});
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 /* IA */
 async function aiOne(prov,msgs,sys,mdl,onT){
  const ac=new AbortController();let tm;const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),60000)};arm();
  try{
-  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:prov,model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
   if(onT&&r.ok&&r.body){
    const rd=r.body.getReader(),dc=new TextDecoder();let buf='',acc='',fin=false;
    const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.t){acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
