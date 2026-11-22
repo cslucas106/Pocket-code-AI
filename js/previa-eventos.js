@@ -1,0 +1,18 @@
+/* Botões e eventos da prévia: preview, cprev, fechar, mensagens do iframe e "Pedir à IA para corrigir". */
+function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
+/* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="cprev"]');if(!b)return;const code=CB[+b.dataset.n];if(code)showPreview([{path:'index.html',code}])});
+$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc='';pvErrs=[];$('#pve').classList.remove('on')};
+window.addEventListener('message',e=>{
+ const d=e.data;if(!d||!d.pc||e.source!==$('#pvf').contentWindow||pvErrs.length>=3)return;
+ const m=String(d.m).slice(0,300);if(pvErrs.some(x=>x.m===m))return;
+ pvErrs.push({m,l:d.l|0});$('#pvet').textContent='⚠️ O app deu erro:\n'+pvErrs.map(x=>x.m+(x.l?' (linha '+x.l+')':'')).join('\n');$('#pve').classList.add('on');
+});
+$('#pvfix').onclick=()=>{
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(!pvErrs.length)return;
+ const er=pvErrs.map(x=>'- '+x.m+(x.l?' (linha '+x.l+')':'')).join('\n'),msg='A prévia do app deu erro de JavaScript:\n'+er+'\n\nCorrija o problema e entregue de novo os arquivos completos e corrigidos.';
+ let full=msg,show=null;
+ if(pvPR){let cod='',n=0;for(const f of pvFiles){const c='\n\n### '+f.path+'\n```\n'+f.code+'\n```';if(n+c.length>30000)break;cod+=c;n+=c.length}full=msg+'\n\nCódigo atual do PR #'+pvPR.number+':'+cod;show=msg+'\n(código do PR #'+pvPR.number+' enviado junto)'}
+ $('#pvx').click();tab('chat');send(full,show);
+};

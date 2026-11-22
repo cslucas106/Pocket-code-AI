@@ -1,0 +1,48 @@
+/* Ver mudanças (diff) antes do commit: diffLines, diffHtml, showDiff. */
+/* Ver mudanças (diff) antes do commit */
+const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};
+function diffLines(a,b){
+ let s=0;while(s<a.length&&s<b.length&&a[s]===b[s])s++;
+ let ea=a.length,eb=b.length;while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--}
+ const A=a.slice(s,ea),B=b.slice(s,eb),n=A.length,m=B.length,out=[];
+ for(let i=0;i<s;i++)out.push([' ',a[i]]);
+ if(n*m>4e6){A.forEach(x=>out.push(['-',x]));B.forEach(x=>out.push(['+',x]))}
+ else{
+  const w=m+1,t=new Uint16Array((n+1)*w);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i*w+j]=A[i]===B[j]?t[(i+1)*w+j+1]+1:Math.max(t[(i+1)*w+j],t[i*w+j+1]);
+  let i=0,j=0;
+  while(i<n&&j<m){if(A[i]===B[j]){out.push([' ',A[i]]);i++;j++}else if(t[(i+1)*w+j]>=t[i*w+j+1])out.push(['-',A[i++]]);else out.push(['+',B[j++]])}
+  while(i<n)out.push(['-',A[i++]]);while(j<m)out.push(['+',B[j++]]);
+ }
+ for(let i=ea;i<a.length;i++)out.push([' ',a[i]]);
+ return out;
+}
+function diffHtml(path,old,code){
+ const nw=spl(code);
+ if(old===null)return '<h3>'+esc(path)+' <span style="color:#3fb950">· arquivo novo · '+nw.length+' linhas</span></h3>'+nw.slice(0,60).map(x=>'<div class="l a">+ '+esc(x)+'</div>').join('')+(nw.length>60?'<div class="g">… mais '+(nw.length-60)+' linhas</div>':'');
+ const d=diffLines(spl(old),nw),ad=d.filter(x=>x[0]==='+').length,rm=d.filter(x=>x[0]==='-').length;
+ if(!ad&&!rm)return '<h3>'+esc(path)+' <span style="color:#8b949e">· sem mudanças</span></h3>';
+ const keep=new Array(d.length).fill(false),rows=[];let gap=false;
+ d.forEach((x,i)=>{if(x[0]!==' ')for(let k=Math.max(0,i-3);k<=Math.min(d.length-1,i+3);k++)keep[k]=true});
+ d.forEach((x,i)=>{if(!keep[i]){gap=true;return}if(gap){rows.push('<div class="g">…</div>');gap=false}rows.push('<div class="l '+(x[0]==='+'?'a':x[0]==='-'?'d':'')+'">'+x[0]+' '+esc(x[1])+'</div>')});
+ return '<h3>'+esc(path)+' <span style="color:#3fb950">+'+ad+'</span> <span style="color:#f85149">−'+rm+'</span></h3>'+rows.slice(0,800).join('')+(rows.length>800?'<div class="g">… mostrando as primeiras 800 linhas</div>':'');
+}
+async function showDiff(k){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const fl=c.files||[{path:c.path,code:c.code}];
+ toast('Comparando com a branch '+branch+'…',60000);
+ try{
+  let body='';
+  for(const f of fl){
+   let old=null;
+   try{old=await readFile(f.path)}catch(e){if(!/not found/i.test(e.message))throw e}
+   body+=diffHtml(f.path,old,f.code);
+  }
+  $('#toast').style.display='none';
+  pvErrs=[];pvFiles=[];pvPR=null;$('#pve').classList.remove('on');
+  $('#pvt').textContent='Mudanças · '+(fl.length>1?fl.length+' arquivos':fl[0].path);
+  $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}</style></head><body>'+body+'</body></html>';
+  $('#pvw').classList.add('on');
+ }catch(e){toast(e.message,8000)}
+}
