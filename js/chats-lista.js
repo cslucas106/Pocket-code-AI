@@ -1,0 +1,39 @@
+/* Aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu). */
+/* Chats (vários por repositório) */
+function rChats(){
+ const el=$('#cl');$('#cr').textContent=free?'Chat livre':repo?repo.split('/')[1]||repo:'';
+ if(!free&&!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
+ CI=cidx(cr());
+ el.innerHTML=CI.list.map(c=>{const m=L(ck(cr(),c.id),[]).filter(x=>x.role!=='err'&&x.role!=='info'),u=m.filter(x=>x.role==='user'&&!x.auto).pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
+  return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
+}
+function useChat(id){
+ if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
+ CI=cidx(cr());if(!CI.list.some(c=>c.id===id))return;
+ CI.cur=id;Sv(ik(cr()),CI);chatKey=ck(cr(),id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
+}
+function newChat(){
+ if(!free&&!repo)return toast('Escolha um repositório antes.');
+ if(busy)return toast('Espere a IA terminar antes de criar outro chat.');
+ CI=cidx(cr());
+ const nm=(prompt('Nome do novo chat:','Chat '+(CI.list.length+1))||'').trim();if(!nm)return;
+ const id='c'+Date.now().toString(36);
+ CI.list.push({id,name:nm});CI.cur=id;Sv(ik(cr()),CI);Sv(ck(cr(),id),[]);
+ chatKey=ck(cr(),id);chat=[];CS={};live='';rChat();tab('chat');
+}
+function chatMenu(id){
+ CI=cidx(cr());const c=CI.list.find(x=>x.id===id);if(!c)return;
+ sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'},{t:'📝 Resumir no PROJETO.md',s:'a IA propõe a atualização; você revisa por Pull Request',k:'sum'}],i=>{
+  if(i.k==='sum'){if(id!==CI.cur){useChat(id);if(CI.cur!==id)return}resumirChat();return}
+  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(cr()),CI);rChats();rChat()}
+  else{
+   if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
+   if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
+   if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
+   try{localStorage.removeItem(ck(cr(),id));localStorage.removeItem('sum:'+ck(cr(),id))}catch{}
+   CI.list=CI.list.filter(x=>x.id!==id);
+   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(cr(),CI.cur);chat=L(chatKey,[]);CS={};live=''}
+   Sv(ik(cr()),CI);rChats();rChat();
+  }
+ });
+}

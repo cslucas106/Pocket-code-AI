@@ -95,6 +95,8 @@ function telSum(list){
  return Object.values(g).map(x=>({...x,rate:x.n?Math.round(100*x.ok/x.n):0,m1:telMed(x.t1),mt:telMed(x.tt)})).sort((a,b)=>b.n-a.n);
 }
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
+/* limite de contexto de arquivos: 120.000 caracteres só quando a IA ativa é o Gemini embutido; as demais (e as personalizadas) usam 40.000 */
+const gemCtx=()=>pf.prov==='gemini';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
 /* PWA */

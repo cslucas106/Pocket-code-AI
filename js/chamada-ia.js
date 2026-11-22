@@ -1,0 +1,50 @@
+/* Chamada à IA: medição (aiOne), rede (aiOne0) e troca automática de provedor (ai). */
+/* IA */
+/* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
+async function aiOne(prov,msgs,sys,mdl,onT,meta){
+ const t0=Date.now();
+ const rec=er=>{try{const id=telAdd({k:(meta&&meta.k)||'teste',p:(PROV[prov]||{}).n||String(prov),m:String(mdl||''),t1:onT&&aiT1?aiT1-t0:null,tt:Date.now()-t0,e:er?telErr(er):'',c:!er&&lastCut?1:0});if(meta)meta.tid=id}catch{}};
+ try{const t=await aiOne0(prov,msgs,sys,mdl,onT);rec(null);return t}
+ catch(e){rec(e);throw e}
+}
+async function aiOne0(prov,msgs,sys,mdl,onT){
+ aiT1=0;const ac=new AbortController();let tm,acc='';aiAbort=ac;if(stopReq)ac.abort();
+ /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
+ const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),onT?(acc?45000:120000):60000)};arm();
+ if(onT){aiT0=Date.now();aiR=0}
+ try{
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
+  if(onT&&r.ok&&r.body){
+   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false;
+   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.t){if(!aiT1)aiT1=Date.now();acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
+   for(;;){const{done,value}=await rd.read();if(done)break;const n0=acc.length;buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}if(acc.length>n0)arm()}
+   ev(buf);
+   /* resposta vazia: vira erro (e tenta uma IA reserva) em vez de aparecer "(sem resposta)" no chat */
+   if(!acc){const er=Error('A IA terminou sem escrever nada (provavelmente gastou o limite só raciocinando). Tente outro modelo.');er.status=502;throw er}
+   if(!fin)lastCut=true;return acc;
+  }
+  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+  if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}lastCut=!!j.cut;return j.text;
+ }catch(e){ac.abort();if(e.name==='AbortError'&&stopReq)throw Object.assign(Error('Parado por você.'),{stopped:1});if(e.name==='AbortError')throw Error(acc?'A resposta parou de chegar (45s sem texto novo).':onT?'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.':'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
+ finally{clearTimeout(tm)}
+}
+let lastCut=false,aiT0=0,aiT1=0,aiR=0,aiAbort=null,stopReq=false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* aiT0: início da tentativa atual; aiR: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
+const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
+/* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
+   Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
+async function ai(msgs,sys,mdl,meta,onT){
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT2,meta)}
+ catch(e){
+  if(got||!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  for(const k of Object.keys(PROV)){
+   if(k===pf.prov||!SRV.ai[k])continue;
+   const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
+   toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
+   try{const t=await aiOne(k,msgs,sys,m2,onT2,meta);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
+   break;
+  }
+  throw e;
+ }
+}

@@ -1,0 +1,63 @@
+/* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba APIs. */
+/* IAs personalizadas: adicionar, remover, ver modelos e usar */
+/* Formatos (FMT) = como a IA espera a conversa; autenticações (AUTHN) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
+const FMT={
+ openai:{n:'OpenAI',s:'DeepSeek, xAI, Mistral, Together, Perplexity, Ollama, Azure…',ex:'https://api.deepseek.com/v1',mx:'deepseek-chat',a:'bearer'},
+ anthropic:{n:'Anthropic (Claude)',s:'endereço /v1/messages',ex:'https://api.anthropic.com',mx:'claude-sonnet-4-5',a:'x-api-key'},
+ gemini:{n:'Google Gemini',s:'Gemini ou serviço que copia o formato do Google',ex:'https://generativelanguage.googleapis.com/v1beta',mx:'gemini-2.5-flash',a:'x-goog-api-key'},
+ cohere:{n:'Cohere',s:'API v2 (/v2/chat)',ex:'https://api.cohere.com',mx:'command-a-03-2025',a:'bearer'}
+};
+const AUTHN={
+ 'bearer':{t:'Authorization: Bearer',s:'OpenAI, Groq, DeepSeek, xAI, Cohere…'},
+ 'x-api-key':{t:'x-api-key',s:'Anthropic (Claude)'},
+ 'x-goog-api-key':{t:'x-goog-api-key',s:'Google Gemini'},
+ 'api-key':{t:'api-key',s:'Azure OpenAI'}
+};
+/* completa o endereço do jeito que cada formato precisa */
+function fixAddr(f,u){
+ u=u.trim().replace(/\/+$/,'');
+ if(f==='anthropic')return /\/messages$/.test(u)?u:u.replace(/\/v1$/,'')+'/v1/messages';
+ if(f==='cohere')return /\/v2\/chat$/.test(u)?u:u.replace(/\/v2$/,'')+'/v2/chat';
+ if(f==='gemini'){u=u.replace(/\/models(\/.*)?$/,'');try{if(new URL(u).pathname==='/')u+='/v1beta'}catch{}return u}
+ return /\/chat\/completions$/.test(u)?u:u+'/chat/completions';
+}
+/* IAs personalizadas: adicionar (nome → formato → endereço e modelo → autenticação), remover, ver modelos e usar */
+function addAI(){
+ const n=(prompt('Nome da IA (ex.: DeepSeek):')||'').trim();if(!n)return;
+ const id=n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,30);
+ if(!id)return toast('Use letras ou números no nome.');
+ if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
+ sheet('Formato da API de '+n+' (na dúvida, OpenAI)',Object.entries(FMT).map(([f,x])=>({t:x.n,s:x.s,f})),it=>addAI2(n,id,it.f));
+}
+function addAI2(n,id,f){
+ const x=FMT[f];
+ let u=(prompt('Endereço da API (ex.: '+x.ex+'):')||'').trim();if(!u)return;
+ try{if(new URL(u).protocol!=='https:')throw 0}catch{return toast('O endereço precisa começar com https://',6000)}
+ u=fixAddr(f,u);
+ const m=(prompt('Nome do modelo (ex.: '+x.mx+'):')||'').trim();if(!m)return;
+ const as=[x.a,...Object.keys(AUTHN).filter(a=>a!==x.a)];
+ sheet('Como a chave é enviada',as.map(a=>({t:AUTHN[a].t+(a===x.a?' · recomendado':''),s:AUTHN[a].s,a})),it=>addAI3(n,id,f,u,m,it.a));
+}
+function addAI3(n,id,f,u,m,a){
+ if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
+ const e='CUSTOM_'+id.toUpperCase()+'_KEY';
+ pf.custom=[...(pf.custom||[]),{id,n,m,u,e,f,a}];Sv('pf',pf);syncCustom();rSet();
+ alert('IA "'+n+'" cadastrada (formato '+FMT[f].n+', chave enviada em '+AUTHN[a].t+').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.');
+}
+function delAI(k){
+ const p=PROV[k];if(!p||!p.c)return;
+ if(!confirm('Remover '+p.n+' do app? O segredo '+p.e+' continua no Cloudflare (apague lá se quiser).'))return;
+ pf.custom=(pf.custom||[]).filter(c=>'c_'+c.id!==k);delete pf.models[k];
+ if(pf.prov===k)pf.prov='';
+ Sv('pf',pf);syncCustom();
+ if(!pf.prov||!SRV.ai[pf.prov]){pf.prov=Object.keys(PROV).find(x=>SRV.ai[x])||'gemini';Sv('pf',pf)}
+ rSet();toast('Removida: '+p.n);
+}
+$('#st').addEventListener('click',e=>{
+ const a=e.target.closest('[data-x]');if(!a)return;e.preventDefault();
+ const x=a.dataset.x,k=a.dataset.p;
+ if(x==='addai')addAI();
+ else if(x==='delai')delAI(k);
+ else if((x==='use'||x==='models')&&PROV[k]){if(pf.prov!==k){pf.prov=k;Sv('pf',pf);hdr();rSet()}if(x==='models')pickModel()}
+});
+$('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
