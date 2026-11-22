@@ -1,197 +1,1054 @@
-// Proxy seguro: as chaves ficam como segredos do Cloudflare e nunca chegam ao navegador.
-const AI = {
-  gemini: { k: 'GEMINI_API_KEY' },
-  groq: { k: 'GROQ_API_KEY', u: 'https://api.groq.com/openai/v1/chat/completions' },
-  openrouter: { k: 'OPENROUTER_API_KEY', u: 'https://openrouter.ai/api/v1/chat/completions' },
-  mistral: { k: 'MISTRAL_API_KEY', u: 'https://api.mistral.ai/v1/chat/completions' },
-  cerebras: { k: 'CEREBRAS_API_KEY', u: 'https://api.cerebras.ai/v1/chat/completions' }
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PocketCode AI">
+<title>PocketCode AI</title>
+<style>
+:root{--bg:#0d1117;--c:#161b22;--b:#30363d;--t:#e6edf3;--m:#8b949e;--g:#238636;--g2:#10b981;--i:#6366f1;--r:#f85149;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--t);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+header{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));background:var(--c);border-bottom:1px solid var(--b)}
+.rb,.pill{display:flex;align-items:center;gap:8px;min-width:0;border-radius:12px;padding:6px 10px;text-align:left}
+.rb{flex:1.2;background:var(--bg);border:1px solid var(--b)}
+.pill{flex:1;border:1px solid var(--i);background:#6366f122}
+.ic{flex:none;width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,#10b981,#6366f1);font:700 13px var(--mono);color:#fff}
+.tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.tx b,.tx em,.tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tx b{font-size:14px}.tx em{font:italic 0 var(--mono);font-style:normal;font-family:var(--mono);font-size:12px;color:var(--g2)}
+.pill .tx small{font-size:11px;font-weight:700;color:#a5b4fc;letter-spacing:.04em}
+.pill .tx b{font-family:var(--mono);font-size:12px;font-weight:500}
+.chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--m);stroke-width:2}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--m)}
+.dot.ok{background:var(--g2);box-shadow:0 0 6px var(--g2)}
+main{flex:1;min-height:0;position:relative}
+.view{display:none;position:absolute;inset:0;flex-direction:column}
+.view.on{display:flex}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-bottom:1px solid var(--b);font-size:13px}
+.bar .s{color:var(--g2);display:flex;align-items:center;gap:6px}
+.bar .u{color:var(--m);text-decoration:underline;text-decoration-color:var(--b);font-family:var(--mono);font-size:12px}
+.lk{border:1px solid var(--b);border-radius:8px;padding:6px 10px;color:var(--m);font-size:13px}
+.scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:12px;-webkit-overflow-scrolling:touch}
+.who{font-size:12px;color:var(--g2);margin:0 0 4px 4px}
+.msg{margin:0 0 14px;padding:12px 14px;border-radius:14px;border:1px solid var(--b);background:var(--c);overflow-wrap:anywhere}
+.msg.user{background:#6366f122;border-color:#6366f166;margin-left:12%}
+.msg.err{border-color:var(--r);color:#ffa198}
+.msg p{margin:0 0 6px}.msg p:last-child{margin:0}.msg h4{margin:8px 0 4px}
+code{font-family:var(--mono);font-size:.88em;background:#6e768166;padding:1px 5px;border-radius:4px}
+a{color:#58a6ff}
+.cb{margin:8px 0;border:1px solid var(--b);border-radius:8px;background:var(--bg);overflow:hidden}
+.cb>div{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font:11px var(--mono);color:var(--m);border-bottom:1px solid var(--b);background:var(--c)}
+.cb pre,.card pre{margin:0;padding:10px;overflow-x:auto;font:12.5px/1.45 var(--mono)}
+.cpy{color:var(--g2);font:11px var(--mono);padding:4px 6px}
+.card{margin:10px 0;border:1px solid var(--g);border-radius:10px;background:var(--bg);overflow:hidden}
+.card .cp{padding:8px 10px;font:13px var(--mono);color:var(--g2);border-bottom:1px solid var(--b);overflow-wrap:anywhere}
+.card .st{padding:6px 10px;font-size:13px;overflow-wrap:anywhere}
+.btn{display:block;width:calc(100% - 20px);margin:8px 10px;padding:13px;border-radius:8px;font-weight:600;text-align:center}
+.btn.gh{background:var(--g);color:#fff}
+.btn.gh2{border:1px solid var(--g2);color:var(--g2)}
+.btn.ai{background:var(--i);color:#fff}
+.btn:disabled{opacity:.5}
+.dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
+details pre{border-bottom:1px solid var(--b)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg)}
+.chips button{flex:none;border:1px solid var(--b);border-radius:10px;padding:9px 12px;font-size:14px;background:var(--c);white-space:nowrap}
+.comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
+.att{flex:none;width:44px;height:44px;border:1px solid var(--b);border-radius:12px;display:grid;place-items:center;background:var(--c)}
+.att svg{width:20px;height:20px;fill:none;stroke:var(--m);stroke-width:2}
+textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:10px 12px;outline:none;min-height:44px}
+textarea:focus,input:focus{border-color:var(--i)}
+.send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--g);color:#fff;font-size:18px}
+.send:disabled{opacity:.5}
+input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;outline:none}
+.bar input{flex:1}
+.fi{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--b)}
+.fi input{flex:none;width:24px;height:24px;accent-color:var(--g)}
+.fi .fn{flex:1;font:13px var(--mono);overflow-wrap:anywhere}
+.mn{flex:none;width:38px;height:38px;border:1px solid var(--b);border-radius:8px;color:var(--m);font-size:20px;line-height:1}
+.prev{display:none;gap:10px;overflow-x:auto;padding:10px 10px 2px;background:var(--bg)}
+.prev.on{display:flex}
+.th{position:relative;flex:none}
+.th img{display:block;width:58px;height:58px;object-fit:cover;border-radius:8px;border:1px solid var(--b)}
+.th button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--r);color:#fff;font-size:14px;line-height:1}
+.fi small{color:var(--m);font-family:var(--mono)}
+.em{color:var(--m);text-align:center;padding:30px 10px}
+.sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
+.sec h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
+.sec label{display:block;font-size:12px;color:var(--m);margin:8px 0 4px}
+.hint{font-size:12px;color:var(--m);margin-top:6px;overflow-wrap:anywhere}
+nav{display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:var(--m);font-size:12px}
+nav button.on{color:var(--g2)}
+nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sh{display:none;position:fixed;inset:0;background:#000a;z-index:9;align-items:flex-end}
+#sh.on{display:flex}
+#shb{width:100%;max-height:80%;display:flex;flex-direction:column;background:var(--c);border-top:1px solid var(--b);border-radius:16px 16px 0 0;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+#sh-t{font-weight:600;margin-bottom:8px}
+#sh-l{overflow-y:auto;margin-top:8px}
+.it{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--b);font:13px var(--mono)}
+.it small{color:var(--m)}.it.off{opacity:.45}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:30;display:none;max-width:90%}
+.typing{color:var(--m);font:13px var(--mono)}
+#live .btn{display:none}
+#pvw{display:none;position:fixed;inset:0;z-index:20;background:var(--bg);flex-direction:column}
+#pvw.on{display:flex}
+.pvb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;border-bottom:1px solid var(--b)}
+.pvb span{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pvf{flex:1;border:0;background:#fff;width:100%}
+#pve{display:none;padding:8px 12px;border-bottom:1px solid var(--r);background:#f8514922;font:12px var(--mono);overflow-wrap:anywhere;max-height:35%;overflow-y:auto}
+#pve.on{display:block}
+#pvet{white-space:pre-wrap}
+#pve .btn{width:100%;margin:8px 0 0}
+.chips button.on{border-color:var(--g2);color:var(--g2)}
+#cx{display:none;padding:8px 12px;border-bottom:1px solid var(--b);font-size:12px;line-height:1.4}
+#edw{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);flex-direction:column}
+#edw.on{display:flex}
+#edta{flex:1;max-height:none;border:0;border-radius:0;padding:10px 12px;font:12.5px/1.45 var(--mono);white-space:pre;overflow:auto;tab-size:2}
+#edw .chips{padding:8px 10px}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <button class="rb" id="repoBtn"><i class="ic">&lt;&gt;</i><div class="tx"><b id="repoT">Escolher Repo</b><em id="brT">⎇ sem branch</em></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill" id="pill"><i class="dot" id="pdot"></i><div class="tx"><small id="pv"></small><b id="pm"></b></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+</header>
+<main>
+  <section class="view on" id="v-chat">
+    <div class="bar"><span class="s"><i class="dot ok"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
+    <div class="scroll" id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="prev" id="prev"></div>
+    <div class="comp"><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
+  </section>
+  <section class="view" id="v-chats">
+    <div class="bar"><span>Chats de <b id="cr"></b></span><button class="lk" data-a="newchat">+ Novo chat</button></div>
+    <div class="scroll" id="cl"></div>
+  </section>
+  <section class="view" id="v-files">
+    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
+    <div id="cx"></div>
+    <div class="scroll" id="fl"></div>
+  </section>
+  <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
+</main>
+<nav>
+  <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
+  <button data-tab="chats"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Chats</button>
+  <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
+</nav>
+</div>
+<div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
+<div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
+<div id="edw"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
+const Sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const PROV={
+ gemini:{n:'Gemini',m:'gemini-2.5-flash',u:'https://aistudio.google.com/apikey',e:'GEMINI_API_KEY'},
+ groq:{n:'Groq',m:'llama-3.3-70b-versatile',u:'https://console.groq.com/keys',e:'GROQ_API_KEY'},
+ openrouter:{n:'OpenRouter',m:'meta-llama/llama-3.3-70b-instruct:free',u:'https://openrouter.ai/keys',e:'OPENROUTER_API_KEY'},
+ mistral:{n:'Mistral',m:'mistral-small-latest',u:'https://console.mistral.ai/api-keys',e:'MISTRAL_API_KEY'},
+ cerebras:{n:'Cerebras',m:'llama-3.3-70b',u:'https://cloud.cerebras.ai',e:'CEREBRAS_API_KEY'}
 };
-const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
+const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
+let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
+const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
+const ik=r=>'chats:'+(r||'');
+const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length){x={list:[{id:'c1',name:'Chat 1'}],cur:'c1'};Sv(ik(r),x)}if(!x.list.some(c=>c.id===x.cur)){x.cur=x.list[0].id;Sv(ik(r),x)}return x};
+let CI=cidx(L('repo',''));
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(L('repo',''),CI.cur),null);
+let chatKey=ck(repo,CI.cur);
+if(chat===null){const first=chatKey===ck(repo);chat=first?L('chat',[]):[];Sv(chatKey,chat);if(first){try{localStorage.removeItem('chat')}catch{}}}
+const chatName=()=>(CI.list.find(c=>c.id===CI.cur)||{}).name||'';
+let tree=[],CH={},CB=[],CS={},busy=false;
+const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
+function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
-// Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
-// {t:"texto"} várias vezes, e no fim {done:true,cut:bool} (ou {error:"..."} se algo falhar).
-async function streamChat(provider, p, key, model, system, messages) {
-  const ac = new AbortController();
-  let idle;
-  const arm = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 55000); };
-  const TMO = 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.';
-  arm();
-  let r;
-  try {
-    r = provider === 'gemini'
-      ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-        method: 'POST',
-        signal: ac.signal,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system || '' }] },
-          contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }, ...(m.images || []).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }))
-        })
-      })
-      : await fetch(p.u, {
-        method: 'POST',
-        signal: ac.signal,
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
-      });
-  } catch (e) {
-    clearTimeout(idle);
-    return J({ error: e.name === 'AbortError' ? TMO : String(e.message || e) }, 502);
+/* PWA */
+(function(){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0d1117"/><path d="M190 170l-90 86 90 86M322 170l90 86-90 86" fill="none" stroke="#10b981" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="22" fill="#6366f1"/></svg>';
+ const icon='data:image/svg+xml,'+encodeURIComponent(svg),base=location.href.split('#')[0].split('?')[0];
+ const mf={name:'PocketCode AI',short_name:'PocketCode',display:'standalone',orientation:'portrait',background_color:'#0d1117',theme_color:'#0d1117',start_url:base,scope:base.replace(/[^/]*$/,''),icons:[{src:icon,sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]};
+ for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
+})();
+
+let pw=L('pw',''),askedPw=0;const H=()=>pw?{'X-App-Password':encodeURIComponent(pw)}:{};
+let TEXP=L('texp','');
+function tokTime(){
+ const m=String(TEXP).match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ?(UTC|[+-]\d{4})?/);
+ if(!m)return NaN;const z=m[3];
+ return Date.parse(m[1]+'T'+m[2]+(!z||z==='UTC'?'Z':z.slice(0,3)+':'+z.slice(3)));
+}
+function tokExp(){
+ if(!TEXP)return '';
+ const t=tokTime();
+ if(isNaN(t))return '<div class="hint">Validade do token: '+esc(TEXP)+'</div>';
+ const d=Math.ceil((t-Date.now())/864e5),c=d<=14?'var(--r)':d<=30?'#f0b429':'var(--g2)';
+ return '<div class="hint" style="color:'+c+'">Token expira em '+new Date(t).toLocaleDateString('pt-BR')+(d>=0?' ('+d+' dia'+(d===1?'':'s')+')':' (já expirou)')+'</div>';
+}
+/* Proxy (as chaves ficam no Cloudflare) */
+async function gh(path,o={}){
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ if(!SRV.github)throw Error('Configure GITHUB_TOKEN no Cloudflare (aba APIs).');
+ const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...H(),...(o.headers||{})}});
+ const ex=r.headers.get('X-Token-Expiry');
+ if(ex){if(ex!==TEXP){TEXP=ex;Sv('texp',ex);rSet()}const t=tokTime();if(t&&t-Date.now()<14*864e5&&!gh.w){gh.w=1;toast('O token do GitHub expira em breve. Veja a aba APIs.',8000)}}
+ if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
+ return r;
+}
+const offMsg=()=>SRV.locked?(SRV.setup?'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.':'App bloqueado: toque em Definir senha na aba APIs.'):'Proxy /api não respondeu (código '+(SRV.err||'?')+'). Confira a pasta functions/ e o deploy.';
+async function loadCfg(){
+ try{const r=await fetch('/api/config',{headers:H()});if(!r.ok){SRV.err=r.status;throw 0}SRV={ai:{},...(await r.json()),ok:true}}catch{SRV.ok=false}
+ if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;const v=prompt('Senha do app:');if(v){pw=v.trim();Sv('pw',pw);return loadCfg()}}
+ if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
+ hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();
+}
+async function loadTree(){
+ tree=[];rFiles();if(!repo||!branch)return;
+ try{const j=await(await gh(`/repos/${repo}/git/trees/${encodeURI(branch)}?recursive=1`)).json();tree=j.tree.filter(x=>x.type==='blob')}catch(e){toast(e.message)}
+ rFiles();
+}
+const readFile=async p=>(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text();
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+
+/* Sheet */
+function closeSh(){$('#sh').classList.remove('on')}
+function sheet(title,items,pick,filter){
+ $('#sh-t').textContent=title;const f=$('#sh-q');f.style.display=filter?'':'none';f.value='';
+ const draw=()=>{const q=f.value.toLowerCase();$('#sh-l').innerHTML=items.map((i,n)=>[i,n]).filter(([i])=>i.t.toLowerCase().includes(q)).map(([i,n])=>`<button class="it ${i.nop?'off':''}" data-n="${n}"><b>${esc(i.t)}</b><small>${esc(i.s||'')}</small></button>`).join('')||'<div class="em">Nada encontrado</div>'};
+ f.oninput=draw;f.onkeydown=e=>{if(e.key==='Enter'&&(filter==='free'&&f.value.trim()||filter==='manual'&&f.value.includes('/'))){closeSh();pick({t:f.value.trim()})}};
+ draw();$('#sh-l').onclick=e=>{const b=e.target.closest('.it');if(b){const it=items[b.dataset.n];if(it.nop)return;closeSh();pick(it)}};
+ $('#sh').classList.add('on');
+}
+$('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
+async function openRepos(){
+ sheet('Repositórios',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh('/user/repos?per_page=100&sort=updated')).json();
+  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();openBranches()},'manual')
+ }catch(e){closeSh();toast(e.message)}
+}
+const pagesBase=()=>{const [o,n]=repo.split('/'),u=o.toLowerCase();return n.toLowerCase()===u+'.github.io'?`https://${u}.github.io/`:`https://${u}.github.io/${n}/`};
+function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.includes('/')?p.split('/')[0]:''))];
+ if(d.length===1&&d[0])return b+d[0]+'/';
+ const r=paths.find(p=>/(^|\/)index\.html$/.test(p));return r?b+r.replace(/index\.html$/,''):b+paths[0]}
+const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
+function projCard(files,mi){
+ const key=mi+'_p';CH[key]={files};
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+}
+async function applyProject(k,mode){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const msg=prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
+ try{
+  setSt(k,'Lendo branch…');
+  const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+  const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
+  setSt(k,'Montando commit…');
+  const tr=await(await gh(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:base.tree.sha,tree:c.files.map(f=>({path:f.path,mode:'100644',type:'blob',content:f.code}))})})).json();
+  const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:msg,tree:tr.sha,parents:[ref.object.sha]})})).json();
+  const paths=c.files.map(f=>f.path),nd=newAppDir(paths);
+  if(mode==='pr'){
+   const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
+   await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
+   const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
+  }else{
+   await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+   setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div><button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
   }
-  if (!r.ok) {
-    clearTimeout(idle);
-    let j = {};
-    try { j = await r.json(); } catch {}
-    if (Array.isArray(j)) j = j[0] || {};
-    return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+  paths.forEach(p=>{if(!tree.some(t=>t.path===p))tree.push({path:p,type:'blob'})});rFiles();
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ btns.forEach(b=>b.disabled=false);
+}
+/* Página inicial (lista de apps) */
+const HOMEMARK='pocketcode-home',APPIDX=/^[^/.][^/]*\/index\.html$/i;
+const newAppDir=paths=>paths.filter(p=>APPIDX.test(p)).map(p=>p.split('/')[0]).find(d=>!tree.some(f=>f.path.startsWith(d+'/')))||'';
+const pwaBtn=d=>d?'<button class="btn gh2" data-a="pwa" data-d="'+esc(d)+'">📲 Tornar instalável no celular</button>':'';
+const homeBtn=d=>d?'<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>':'';
+async function genHome(btn,auto,pre){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ try{
+  if(!auto)toast('Lendo os apps…',60000);
+  const t=(await(await gh(`/repos/${repo}/git/trees/${encodeURI(branch)}?recursive=1`)).json()).tree.filter(x=>x.type==='blob');
+  const dirs=[...new Set(t.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
+  if(!dirs.length&&!auto){$('#toast').style.display='none';return toast('Nenhum app encontrado (uma pasta com index.html).',6000)}
+  const old=t.find(x=>x.path==='index.html');
+  const cur=old?await readFile('index.html'):'';
+  if(auto&&(!old||!cur.includes(HOMEMARK)))return;
+  if(!auto&&old&&!cur.includes(HOMEMARK)&&!confirm('Já existe um index.html na raiz que não foi criado pelo PocketCode. Substituir?')){$('#toast').style.display='none';return}
+  const items=[];
+  for(const d of dirs){let ti=d;try{const m=(await readFile(d+'/index.html')).match(/<title[^>]*>([\s\S]*?)<\/title>/i);if(m&&m[1].trim())ti=m[1].trim().replace(/\s+/g,' ')}catch{}items.push({d,ti})}
+  const html='<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="generator" content="'+HOMEMARK+'">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n'+(items.length?items.map(i=>'<a href="'+encodeURI(i.d)+'/">'+esc(i.ti)+'<small>'+esc(i.d)+'/</small></a>').join('\n'):'<p>Nenhum app ainda.</p>')+'\n</main>\n</body>\n</html>\n';
+  if(auto&&cur===html)return;
+  if(!auto)toast('Enviando a página inicial…',60000);
+  await gh(`/repos/${repo}/contents/index.html`,{method:'PUT',body:JSON.stringify({message:'AI: página inicial com '+items.length+' app(s)',content:b64(html),branch,...(old?{sha:old.sha}:{})})});
+  if(!tree.some(x=>x.path==='index.html')){tree.push({path:'index.html',type:'blob'});rFiles()}
+  toast((pre||'')+'Página inicial '+(auto?'atualizada':'pronta')+' com '+items.length+' app(s). O site atualiza em cerca de 1 minuto.',8000);
+ }catch(e){toast(auto?'Não consegui atualizar a página inicial: '+e.message:e.message,8000)}
+ finally{if(btn)btn.disabled=false}
+}
+async function enablePages(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ try{
+  await gh(`/repos/${repo}/pages`,{method:'POST',body:JSON.stringify({source:{branch,path:'/'}})});
+  toast('GitHub Pages ativado. O site entra no ar em cerca de 1 minuto.',7000);
+ }catch(e){toast(/already|enabled/i.test(e.message)?'O Pages já está ativo neste repositório.':e.message,8000)}
+}
+async function statusPages(){
+ try{const j=await(await gh(`/repos/${repo}/pages`)).json();toast('Pages ativo ('+(j.status||'?')+'): '+j.html_url,8000)}
+ catch(e){toast(/not found/i.test(e.message)?'Pages desativado neste repositório.':e.message,8000)}
+}
+function siteSheet(){
+ if(!repo)return toast('Escolha um repositório.');
+ const b=pagesBase(),dirs=[...new Set(tree.filter(f=>f.path.includes('/')).map(f=>f.path.split('/')[0]))];
+ sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'📋 Gerar página inicial',s:'index.html na raiz com links dos apps',k:'_home'},{t:'📲 Tornar um app instalável…',s:'ícone e tela cheia no celular',k:'_pwa'},{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_home')genHome();else if(i.k==='_pwa')pwaPick();else if(i.k==='_on')enablePages();else statusPages()});
+}
+async function newRepo(){
+ if(busy)return toast('Espere a IA terminar antes de criar outro repositório.');
+ const n=prompt('Nome do novo repositório:','meus-apps');if(!n)return;
+ const priv=confirm('Repositório PRIVADO? OK = privado. Cancelar = público (necessário para GitHub Pages grátis).');
+ try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
+}
+async function openBranches(){
+ if(!repo)return openRepos();
+ sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
+ try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
+  sheet('Branches de '+repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'↩ Desfazer último commit',s:'da branch ativa, sem apagar o histórico',un:1},{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===branch?'ativa':''}))],b=>{if(b.un)return undoLast();if(b.pr)return openPRs();if(b.del)return delBranches();branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
+ }catch(e){closeSh();toast(e.message)}
+}
+async function delBranches(){
+ sheet('Apagar branch',[{t:'Carregando…',nop:1}],()=>{});
+ try{
+  const d=(await(await gh(`/repos/${repo}`)).json()).default_branch;
+  const a=(await(await gh(`/repos/${repo}/branches?per_page=100`)).json()).filter(b=>b.name!==d&&b.name!==branch);
+  if(!a.length){closeSh();return toast('Nenhuma branch para apagar.')}
+  sheet('Apagar qual branch?',a.map(b=>({t:b.name,s:'toque para apagar'})),async b=>{
+   if(!confirm('Apagar a branch '+b.t+'? Se ela tiver um PR aberto, o PR será fechado. A '+d+' não é afetada.'))return;
+   try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(b.t)}`,{method:'DELETE'});toast('Branch apagada: '+b.t)}catch(e){toast(e.message)}
+  },true)
+ }catch(e){closeSh();toast(e.message)}
+}
+$('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
+$('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'}],i=>{
+ if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+async function testModel(){
+ toast('Testando '+model()+'…',60000);
+ try{const t=await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.');pf.ok=pf.ok||{};pf.ok[pf.prov]=[...new Set([...(pf.ok[pf.prov]||[]),model()])];Sv('pf',pf);toast('✅ '+model()+' respondeu: '+String(t).slice(0,30),5000)}
+ catch(e){pf.ok=pf.ok||{};pf.ok[pf.prov]=(pf.ok[pf.prov]||[]).filter(x=>x!==model());Sv('pf',pf);toast('❌ '+String(e.message).slice(0,200),9000)}
+}
+async function testAll(){
+ const k=pf.prov;let list=[];
+ try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){return toast(e.message)}
+ list=list.filter(m=>!/tts|image|embed|robotic|live|audio|veo|imagen|aqa/i.test(m));
+ const good=[];
+ for(let i=0;i<list.length;i++){
+  toast('Testando '+(i+1)+'/'+list.length+': '+list[i],60000);
+  try{await ai([{role:'user',content:'Responda apenas: ok'}],'Responda de forma curta.',list[i]);good.push(list[i])}catch{}
+  await new Promise(r=>setTimeout(r,800));
+ }
+ pf.ok=pf.ok||{};pf.ok[k]=good;Sv('pf',pf);hdr();toast('✅ '+good.length+' de '+list.length+' modelos funcionam. Eles aparecem primeiro na lista.',8000);
+}
+async function pickModel(){
+ const k=pf.prov;let list=[];
+ sheet('Modelos de '+PROV[k].n,[{t:'Carregando…',nop:1}],()=>{});
+ try{const r=await fetch('/api/models?provider='+k,{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);list=j.models}catch(e){toast(e.message)}
+ const okl=(pf.ok||{})[k]||[];list.sort((a,b)=>okl.includes(b)-okl.includes(a));
+ sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',[{t:'Testar todos os modelos (usa cota)',s:'marca com ✅ os que respondem',k:'_all'},...list.map(m=>({t:m,s:(m===model()?'ativo · ':'')+(okl.includes(m)?'✅ testado':'')}))],m=>{if(m.k==='_all')return testAll();pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
+}
+function hdr(){
+ $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
+ $('#brT').textContent='⎇ '+(branch||'sem branch');
+ $('#pv').textContent=(PROV[pf.prov]||{n:'IA'}).n.toUpperCase();$('#pm').textContent=model();
+ $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
+ const n=ctx.length;$('#cn').textContent='• '+n+' arq. no contexto';
+ $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+ ctxInfo();
+}
+$('#brT').onclick=e=>{e.stopPropagation();openBranches()};
+$('#cn').onclick=()=>tab('files');
+
+/* Abas */
+function tab(n){
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.tab===n));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+n));
+ if(n==='chat')scrollEnd();
+ if(n==='chats')rChats();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$('#chips').innerHTML='<button id="planb" data-a="plan"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
+function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado')}
+rPlan();
+
+/* Arquivos */
+function rFiles(){
+ const q=$('#q').value.toLowerCase(),a=tree.filter(f=>f.path.toLowerCase().includes(q));
+ $('#fl').innerHTML=!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
+ a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small><button class="mn" data-a="fmenu" data-p="${esc(f.path)}" aria-label="Opções do arquivo">⋯</button></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
+ hdr();
+}
+$('#q').oninput=rFiles;$('#reload').onclick=loadTree;$('#siteBtn').onclick=()=>siteSheet();
+$('#clrSel').onclick=()=>{ctx=[];Sv('ctx',ctx);rFiles()};
+$('#fl').onchange=e=>{const p=e.target.dataset.p;if(!p)return;ctx=e.target.checked?[...new Set([...ctx,p])]:ctx.filter(x=>x!==p);Sv('ctx',ctx);hdr()};
+
+/* Continuar resposta cortada e desfazer commit */
+const openFence=t=>((t.match(/^```/gm)||[]).length%2)===1;
+async function cont(){
+ const li=chat.map(m=>m.role).lastIndexOf('assistant'),last=chat[li];
+ if(busy||!last||!last.cut)return;
+ busy=true;$('#snd').disabled=true;rChat();
+ try{
+  const sys=await buildSys();
+  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  hist.push({role:'user',content:'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'});
+  const meta={};const t=await ai(hist,sys,undefined,meta);
+  last.content+=t;if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
+ }catch(e){chat.push({role:'err',content:e.message})}
+ busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+}
+async function undoCommit(sha,br,done,btn){
+ if(!repo)return;
+ if(btn)btn.disabled=true;
+ try{
+  const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(br)}`)).json();
+  if(ref.object.sha!==sha)return toast('Já existem commits mais novos na branch '+br+'. Desfaça pelo GitHub.',8000);
+  const c=await(await gh(`/repos/${repo}/git/commits/${sha}`)).json();
+  if(!c.parents||c.parents.length!==1)return toast('Esse commit não pode ser desfeito automaticamente.',8000);
+  const title=String(c.message||'').split('\n')[0];
+  if(!confirm('Desfazer o commit "'+title+'" na branch '+br+'? Cria um novo commit que volta ao estado anterior, sem apagar o histórico.'))return;
+  toast('Desfazendo…',60000);
+  const p=await(await gh(`/repos/${repo}/git/commits/${c.parents[0].sha}`)).json();
+  const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:'Desfazer: '+title,tree:p.tree.sha,parents:[sha]})})).json();
+  await gh(`/repos/${repo}/git/refs/heads/${encodeURI(br)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+  toast('Commit desfeito. O site atualiza em cerca de 1 minuto.',7000);loadTree();
+  if(done)done();
+ }catch(e){toast(e.message,8000)}
+ finally{if(btn)btn.disabled=false}
+}
+async function undoLast(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ try{const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();undoCommit(ref.object.sha,branch)}catch(e){toast(e.message)}
+}
+/* Prévia e Pull Requests */
+const PVSHIM='<script>try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
+function previewDoc(files,main){
+ const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
+ const get=u=>{if(/^(https?:)?\/\/|^\//.test(u))return null;const f=files.find(x=>x.path===dir+u.replace(/^\.\//,''));return f?f.code.replace(/<\/script/gi,'<\\/script'):null};
+ let h=files.find(x=>x.path===main).code;
+ h=h.replace(/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,(m,u)=>{const c=get(u);return c==null?m:'<style>'+c+'</style>'});
+ h=h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const c=get(u);return c==null?m:'<script'+a+b+'>'+c+'<\/script>'});
+ return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+PVSHIM):PVSHIM+h;
+}
+let pvErrs=[],pvFiles=[],pvPR=null;
+function showPreview(files,pr){
+ const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
+ if(!f)return toast('Nenhum HTML para pré-visualizar.');
+ pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
+ $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
+}
+/* Ver mudanças (diff) antes do commit */
+const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};
+function diffLines(a,b){
+ let s=0;while(s<a.length&&s<b.length&&a[s]===b[s])s++;
+ let ea=a.length,eb=b.length;while(ea>s&&eb>s&&a[ea-1]===b[eb-1]){ea--;eb--}
+ const A=a.slice(s,ea),B=b.slice(s,eb),n=A.length,m=B.length,out=[];
+ for(let i=0;i<s;i++)out.push([' ',a[i]]);
+ if(n*m>4e6){A.forEach(x=>out.push(['-',x]));B.forEach(x=>out.push(['+',x]))}
+ else{
+  const w=m+1,t=new Uint16Array((n+1)*w);
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)t[i*w+j]=A[i]===B[j]?t[(i+1)*w+j+1]+1:Math.max(t[(i+1)*w+j],t[i*w+j+1]);
+  let i=0,j=0;
+  while(i<n&&j<m){if(A[i]===B[j]){out.push([' ',A[i]]);i++;j++}else if(t[(i+1)*w+j]>=t[i*w+j+1])out.push(['-',A[i++]]);else out.push(['+',B[j++]])}
+  while(i<n)out.push(['-',A[i++]]);while(j<m)out.push(['+',B[j++]]);
+ }
+ for(let i=ea;i<a.length;i++)out.push([' ',a[i]]);
+ return out;
+}
+function diffHtml(path,old,code){
+ const nw=spl(code);
+ if(old===null)return '<h3>'+esc(path)+' <span style="color:#3fb950">· arquivo novo · '+nw.length+' linhas</span></h3>'+nw.slice(0,60).map(x=>'<div class="l a">+ '+esc(x)+'</div>').join('')+(nw.length>60?'<div class="g">… mais '+(nw.length-60)+' linhas</div>':'');
+ const d=diffLines(spl(old),nw),ad=d.filter(x=>x[0]==='+').length,rm=d.filter(x=>x[0]==='-').length;
+ if(!ad&&!rm)return '<h3>'+esc(path)+' <span style="color:#8b949e">· sem mudanças</span></h3>';
+ const keep=new Array(d.length).fill(false),rows=[];let gap=false;
+ d.forEach((x,i)=>{if(x[0]!==' ')for(let k=Math.max(0,i-3);k<=Math.min(d.length-1,i+3);k++)keep[k]=true});
+ d.forEach((x,i)=>{if(!keep[i]){gap=true;return}if(gap){rows.push('<div class="g">…</div>');gap=false}rows.push('<div class="l '+(x[0]==='+'?'a':x[0]==='-'?'d':'')+'">'+x[0]+' '+esc(x[1])+'</div>')});
+ return '<h3>'+esc(path)+' <span style="color:#3fb950">+'+ad+'</span> <span style="color:#f85149">−'+rm+'</span></h3>'+rows.slice(0,800).join('')+(rows.length>800?'<div class="g">… mostrando as primeiras 800 linhas</div>':'');
+}
+async function showDiff(k){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const fl=c.files||[{path:c.path,code:c.code}];
+ toast('Comparando com a branch '+branch+'…',60000);
+ try{
+  let body='';
+  for(const f of fl){
+   let old=null;
+   try{old=await readFile(f.path)}catch(e){if(!/not found/i.test(e.message))throw e}
+   body+=diffHtml(f.path,old,f.code);
   }
-  const enc = new TextEncoder(), dec = new TextDecoder();
-  const { readable, writable } = new TransformStream();
-  const w = writable.getWriter();
-  const out = async o => { try { await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch {} };
-  (async () => {
-    let buf = '', cut = false;
-    try {
-      const rd = r.body.getReader();
-      for (;;) {
-        const { done, value } = await rd.read();
-        if (done) break;
-        arm();
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i).replace(/\r$/, '');
-          buf = buf.slice(i + 1);
-          if (!line.startsWith('data:')) continue;
-          const d = line.slice(5).trim();
-          if (!d || d === '[DONE]') continue;
-          let j;
-          try { j = JSON.parse(d); } catch { continue; }
-          if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
-          const t = provider === 'gemini' ? (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join('') : (j.choices?.[0]?.delta?.content || '');
-          const fr = provider === 'gemini' ? j.candidates?.[0]?.finishReason : j.choices?.[0]?.finish_reason;
-          if (t) await out({ t });
-          if (fr === 'MAX_TOKENS' || fr === 'length') cut = true;
-        }
-      }
-      await out({ done: true, cut });
-    } catch (e) {
-      await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
-    } finally {
-      clearTimeout(idle);
-      ac.abort();
-      try { await w.close(); } catch {}
-    }
-  })();
-  return new Response(readable, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
+  $('#toast').style.display='none';
+  pvErrs=[];pvFiles=[];pvPR=null;$('#pve').classList.remove('on');
+  $('#pvt').textContent='Mudanças · '+(fl.length>1?fl.length+' arquivos':fl[0].path);
+  $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}</style></head><body>'+body+'</body></html>';
+  $('#pvw').classList.add('on');
+ }catch(e){toast(e.message,8000)}
+}
+function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
+$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc='';pvErrs=[];$('#pve').classList.remove('on')};
+window.addEventListener('message',e=>{
+ const d=e.data;if(!d||!d.pc||e.source!==$('#pvf').contentWindow||pvErrs.length>=3)return;
+ const m=String(d.m).slice(0,300);if(pvErrs.some(x=>x.m===m))return;
+ pvErrs.push({m,l:d.l|0});$('#pvet').textContent='⚠️ O app deu erro:\n'+pvErrs.map(x=>x.m+(x.l?' (linha '+x.l+')':'')).join('\n');$('#pve').classList.add('on');
+});
+$('#pvfix').onclick=()=>{
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(!pvErrs.length)return;
+ const er=pvErrs.map(x=>'- '+x.m+(x.l?' (linha '+x.l+')':'')).join('\n'),msg='A prévia do app deu erro de JavaScript:\n'+er+'\n\nCorrija o problema e entregue de novo os arquivos completos e corrigidos.';
+ let full=msg,show=null;
+ if(pvPR){let cod='',n=0;for(const f of pvFiles){const c='\n\n### '+f.path+'\n```\n'+f.code+'\n```';if(n+c.length>30000)break;cod+=c;n+=c.length}full=msg+'\n\nCódigo atual do PR #'+pvPR.number+':'+cod;show=msg+'\n(código do PR #'+pvPR.number+' enviado junto)'}
+ $('#pvx').click();tab('chat');send(full,show);
+};
+async function previewPR(p){
+ try{
+  toast('Carregando prévia…',60000);
+  const fl=await(await gh(`/repos/${repo}/pulls/${p.number}/files?per_page=100`)).json(),files=[];
+  for(const f of fl.filter(x=>x.status!=='removed'&&/\.(html?|css|js)$/i.test(x.filename)))
+   files.push({path:f.filename,code:await(await gh(`/repos/${repo}/contents/${encodeURI(f.filename)}?ref=${encodeURIComponent(p.head.ref)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text()});
+  $('#toast').style.display='none';showPreview(files,p);
+ }catch(e){toast(e.message,8000)}
+}
+async function mergePR(n,done,btn){
+ if(!repo)return;
+ if(btn)btn.disabled=true;
+ try{
+  toast('Verificando PR #'+n+'…',60000);
+  const pr=await(await gh(`/repos/${repo}/pulls/${n}`)).json();
+  $('#toast').style.display='none';
+  if(!confirm('Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
+  toast('Fazendo merge…',60000);
+  await gh(`/repos/${repo}/pulls/${n}/merge`,{method:'PUT',body:JSON.stringify({merge_method:'squash'})});
+  if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch{}}
+  if(branch===pr.head.ref){branch=pr.base.ref;Sv('branch',branch);hdr()}
+  loadTree();toast('PR #'+n+' aceito e branch apagada. O site atualiza em cerca de 1 minuto.',7000);
+  if(done)done();
+ }catch(e){toast(/not mergeable|405/i.test(e.message)?'Não deu para fazer o merge: há conflito ou o GitHub ainda está verificando. Tente de novo em instantes.':e.message,9000)}
+ finally{if(btn)btn.disabled=false}
+}
+async function closePR(p){
+ if(!confirm('Fechar o PR #'+p.number+' sem aceitar? A branch continua existindo.'))return;
+ try{await gh(`/repos/${repo}/pulls/${p.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})});toast('PR #'+p.number+' fechado.')}catch(e){toast(e.message)}
+}
+function prMenu(p){
+ sheet('PR #'+p.number+' · '+p.head.ref,[{t:'👁 Ver prévia',s:'abre o app desta branch aqui, sem publicar',k:'v'},{t:'✅ Aceitar (merge) e apagar branch',s:'as mudanças entram em '+p.base.ref,k:'m'},{t:'↗ Abrir no GitHub',s:p.html_url,k:'o'},{t:'✖ Fechar sem aceitar',s:'a branch continua existindo',k:'c'}],i=>{
+  if(i.k==='v')previewPR(p);else if(i.k==='m')mergePR(p.number);else if(i.k==='o')window.open(p.html_url,'_blank');else closePR(p);
+ });
+}
+async function openPRs(){
+ sheet('Pull requests',[{t:'Carregando…',nop:1}],()=>{});
+ try{
+  const a=await(await gh(`/repos/${repo}/pulls?state=open&per_page=50`)).json();
+  if(!a.length){closeSh();return toast('Nenhum Pull Request aberto.')}
+  sheet('PRs abertos em '+repo,a.map(p=>({t:'#'+p.number+' '+p.title,s:p.head.ref+' → '+p.base.ref,p})),i=>prMenu(i.p),true);
+ }catch(e){closeSh();toast(e.message)}
+}
+/* Anexos: imagens para a IA e upload para o repositório */
+let imgs=[];
+function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem">×</button></div>`).join('')}
+function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.85);res({mime:'image/jpeg',data:d.split(',')[1],url:d,name:file.name})};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('Não consegui abrir a imagem '+file.name))};im.src=u})}
+async function addImgs(files){
+ for(const f of files){if(imgs.length>=4){toast('Máximo de 4 imagens por mensagem.');break}try{imgs.push(await shrink(f))}catch(e){toast(e.message)}}
+ rPrev();
+}
+function uploadFile(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ pickFile('*/*',false,async([f])=>{
+  if(!f)return;
+  if(f.size>10*1024*1024)return toast('Arquivo grande demais (máx. 10 MB).');
+  const path=(prompt('Caminho no repositório (ex.: todo-list/icone.png):',f.name)||'').trim().replace(/^\/+/,'');
+  if(!path)return;
+  try{
+   toast('Enviando…',60000);
+   const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+   let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+   if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){$('#toast').style.display='none';return}
+   await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: enviar '+path,content:btoa(bin),branch,...(sha?{sha}:{})})});
+   if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
+   toast('Enviado: '+path+' (commit em '+branch+')',6000);
+  }catch(e){toast(e.message,8000)}
+ });
+}
+$('#att').onclick=()=>sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
+ if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
+});
+
+/* Arquivos: renomear e apagar */
+async function commitTree(entries,msg){
+ const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+ const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
+ const tr=await(await gh(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:base.tree.sha,tree:entries})})).json();
+ const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:msg,tree:tr.sha,parents:[ref.object.sha]})})).json();
+ await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+}
+function fileMenu(p){
+ const dir=p.includes('/')?p.slice(0,p.lastIndexOf('/')):'',inDir=dir?tree.filter(x=>x.path.startsWith(dir+'/')).map(x=>x.path):[];
+ sheet(p,[{t:'✏️ Renomear / mover',s:'muda o nome ou a pasta',k:'ren'},{t:'📝 Editar na mão',s:'sem usar a IA, cria um commit na branch '+branch,k:'edit'},{t:'🗑 Apagar este arquivo',s:'cria um commit na branch '+branch,k:'del'},...(dir?[{t:'🗑 Apagar a pasta '+dir+'/',s:inDir.length+' arquivo(s), inclui subpastas',k:'deld'}]:[])],i=>{
+  if(i.k==='ren')renameFile(p);else if(i.k==='edit')editFile(p);else if(i.k==='del')removeFiles([p],p);else removeFiles(inDir,'a pasta '+dir+'/');
+ });
+}
+async function renameFile(p){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const np=(prompt('Novo nome ou caminho (use / para mudar de pasta):',p)||'').trim().replace(/^\/+/,'');
+ if(!np||np===p)return;
+ if(tree.some(x=>x.path===np))return toast('Já existe um arquivo com esse nome.');
+ try{
+  toast('Renomeando…',60000);
+  const f=tree.find(x=>x.path===p)||{};
+  const sha=f.sha||(await(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`)).json()).sha;
+  const mode=f.mode||'100644';
+  await commitTree([{path:np,mode,type:'blob',sha},{path:p,mode,type:'blob',sha:null}],'AI: renomear '+p+' para '+np);
+  tree=tree.filter(x=>x.path!==p);tree.push({path:np,type:'blob',sha,mode,size:f.size});tree.sort((a,b)=>a.path.localeCompare(b.path));
+  ctx=ctx.map(x=>x===p?np:x);Sv('ctx',ctx);rFiles();toast('Renomeado para '+np);
+  if(APPIDX.test(p)||APPIDX.test(np))await genHome(null,true,'Renomeado para '+np+'. ');
+ }catch(e){toast(e.message,8000)}
+}
+async function removeFiles(paths,what){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(!paths.length)return;
+ if(!confirm('Apagar '+what+' da branch '+branch+'? Isso cria um commit, e dá para recuperar pelo histórico do GitHub.'))return;
+ try{
+  toast('Apagando…',60000);
+  await commitTree(paths.map(x=>({path:x,mode:'100644',type:'blob',sha:null})),'AI: apagar '+what);
+  tree=tree.filter(x=>!paths.includes(x.path));ctx=ctx.filter(x=>!paths.includes(x));Sv('ctx',ctx);rFiles();toast('Apagado: '+what);
+  if(paths.some(x=>APPIDX.test(x)))await genHome(null,true,'Apagado: '+what+'. ');
+ }catch(e){toast(e.message,8000)}
 }
 
-export async function onRequest({ request, env, params }) {
-  // Trava de segurança (fecha por padrão): senha do app (APP_PASSWORD) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
-  const allow = (env.ALLOWED_EMAIL || '').trim().toLowerCase();
-  const pw = (env.APP_PASSWORD || '').trim();
-  let sent = '';
-  try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
-  const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-  const emailOk = !!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow;
-  const authed = emailOk || (!!pw && eq(sent, pw));
-
-  // Limite de tentativas: 5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
-  // Precisa do KV ligado ao projeto com o nome LOCK. Sem ele, tudo funciona como antes (sem limite).
-  if (env.LOCK && pw && sent && !emailOk) {
-    const MAX = 5, WAIT = 900;
-    const lk = 'fail:' + (request.headers.get('CF-Connecting-IP') || 'desconhecido');
-    let n = 0;
-    try { n = parseInt(await env.LOCK.get(lk), 10) || 0; } catch {}
-    if (n >= MAX) return J({ error: 'Muitas tentativas de senha. Espere 15 minutos e tente de novo.' }, 429);
-    try {
-      if (!authed) await env.LOCK.put(lk, String(n + 1), { expirationTtl: WAIT });
-      else if (n > 0) await env.LOCK.delete(lk);
-    } catch {}
-  }
-
-  const path = [].concat(params.path || []).join('/');
-  const url = new URL(request.url);
-
-  if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
-  if (!authed) return J({ error: 'Não autorizado' }, 401);
-  if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])) });
-
-  if (path.startsWith('github/')) {
-    if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
-    const h = {
-      Authorization: 'Bearer ' + env.GITHUB_TOKEN,
-      Accept: request.headers.get('Accept') || 'application/vnd.github+json',
-      'User-Agent': 'pocketcode-ai',
-      'X-GitHub-Api-Version': '2022-11-28'
-    };
-    const ct = request.headers.get('Content-Type');
-    if (ct) h['Content-Type'] = ct;
-    const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
-    const r = await fetch('https://api.github.com/' + path.slice(7) + url.search, { method: request.method, headers: h, body });
-    const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
-    const ex = r.headers.get('github-authentication-token-expiration');
-    if (ex) rh['X-Token-Expiry'] = ex;
-    return new Response(r.body, { status: r.status, headers: rh });
-  }
-
-  if (path === 'models') {
-    const provider = url.searchParams.get('provider');
-    const p = AI[provider];
-    if (!p) return J({ error: 'Provedor inválido' }, 400);
-    const key = env[p.k];
-    if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
-    try {
-      if (provider === 'gemini') {
-        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
-        const j = await r.json();
-        if (!r.ok) return J({ error: j.error?.message || 'Erro ' + r.status }, r.status);
-        return J({ models: (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')) });
-      }
-      const r = await fetch(p.u.replace('/chat/completions', '/models'), { headers: { Authorization: 'Bearer ' + key } });
-      const j = await r.json();
-      if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
-      return J({ models: (j.data || []).map(m => m.id).sort() });
-    } catch (e) {
-      return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
-    }
-  }
-
-  if (path === 'chat' && request.method === 'POST') {
-    const { provider, model, system, messages, stream } = await request.json();
-    const p = AI[provider];
-    if (!p) return J({ error: 'Provedor inválido' }, 400);
-    const key = env[p.k];
-    if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
-    if (stream) return streamChat(provider, p, key, model, system, messages);
-    try {
-      if (provider === 'gemini') {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-          method: 'POST',
-          signal: AbortSignal.timeout(55000),
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system || '' }] },
-            contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }, ...(m.images || []).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))] }))
-          })
-        });
-        const j = await r.json();
-        if (!r.ok) return J({ error: j.error?.message || 'Erro ' + r.status }, r.status);
-        return J({ text: j.candidates?.[0]?.content?.parts?.map(x => x.text || '').join('') || '(sem resposta)', cut: j.candidates?.[0]?.finishReason === 'MAX_TOKENS' });
-      }
-      const r = await fetch(p.u, {
-        method: 'POST',
-        signal: AbortSignal.timeout(55000),
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
-      });
-      const j = await r.json();
-      if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
-      return J({ text: j.choices?.[0]?.message?.content || '(sem resposta)', cut: j.choices?.[0]?.finish_reason === 'length' });
-    } catch (e) {
-      return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
-    }
-  }
-  return J({ error: 'Rota não encontrada' }, 404);
+/* APIs */
+function rSet(){
+ const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
+ $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
+ hdr();
 }
+$('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
+
+/* IA */
+async function aiOne(prov,msgs,sys,mdl,onT){
+ const ac=new AbortController();let tm;const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),60000)};arm();
+ try{
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:prov,model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
+  if(onT&&r.ok&&r.body){
+   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',acc='',fin=false;
+   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.t){acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
+   for(;;){const{done,value}=await rd.read();if(done)break;arm();buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}}
+   ev(buf);if(!fin&&acc)lastCut=true;return acc||'(sem resposta)';
+  }
+  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+  if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}lastCut=!!j.cut;return j.text;
+ }catch(e){ac.abort();if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
+ finally{clearTimeout(tm)}
+}
+let lastCut=false;
+const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
+/* meta: só o chat passa; com ele, erros temporários tentam outro provedor */
+async function ai(msgs,sys,mdl,meta,onT){
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT)}
+ catch(e){
+  if(!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  for(const k of Object.keys(PROV)){
+   if(k===pf.prov||!SRV.ai[k])continue;
+   const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
+   toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
+   try{const t=await aiOne(k,msgs,sys,m2,onT);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch{}
+  }
+  throw e;
+ }
+}
+
+/* Markdown */
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
+function md(t,mi){
+ let out='',last=0,n=0,files=[],grp=(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ while(m=re.exec(t)){
+  out+=txt(t.slice(last,m.index));last=re.lastIndex;
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
+  if(/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
+  if(/^file:/i.test(info)){
+   const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
+   const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+  }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
+ }
+ return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
+}
+function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
+function rChat(){
+ CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ scrollEnd();
+}
+const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo. Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
+const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch: nem ```repo: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+async function buildSys(plan){
+  let files='';const lim=pf.prov==='gemini'?120000:40000;
+  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. '+PATCHTXT+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
+  return sys;
+}
+let live='',liveT=0;
+function paintLive(){
+ if(!busy||!live)return;
+ let e=document.getElementById('live');
+ if(!e){const ty=document.querySelector('#msgs .typing');if(ty)ty.remove();e=document.createElement('div');e.className='msg';e.id='live';$('#msgs').appendChild(e)}
+ const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120;
+ e.innerHTML=md(live+(openFence(live)?'\n```':''),'live');if(near)scrollEnd();
+}
+function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
+async function send(v0,show){
+ const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
+ const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
+ const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});
+ if(fromTa&&repo&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(repo),CI)}}
+ busy=true;$('#snd').disabled=true;rChat();
+ try{
+  const sys=await buildSys(planOn);
+  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
+  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):/i.test(txt)?{plan:1}:{})});
+ }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
+ busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+}
+$('#snd').onclick=()=>send();
+function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+$('#ta').oninput=grow;
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico deste chat?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+/* ao trocar de repositório, carrega a conversa daquele projeto */
+function swChat(){CI=cidx(repo);const k=ck(repo,CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
+/* Chats (vários por repositório) */
+function rChats(){
+ const el=$('#cl');$('#cr').textContent=repo?repo.split('/')[1]||repo:'';
+ if(!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
+ CI=cidx(repo);
+ el.innerHTML=CI.list.map(c=>{const m=L(ck(repo,c.id),[]).filter(x=>x.role!=='err'),u=m.filter(x=>x.role==='user').pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
+  return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
+}
+function useChat(id){
+ if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
+ CI=cidx(repo);if(!CI.list.some(c=>c.id===id))return;
+ CI.cur=id;Sv(ik(repo),CI);chatKey=ck(repo,id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
+}
+function newChat(){
+ if(!repo)return toast('Escolha um repositório antes.');
+ if(busy)return toast('Espere a IA terminar antes de criar outro chat.');
+ CI=cidx(repo);
+ const nm=(prompt('Nome do novo chat:','Chat '+(CI.list.length+1))||'').trim();if(!nm)return;
+ const id='c'+Date.now().toString(36);
+ CI.list.push({id,name:nm});CI.cur=id;Sv(ik(repo),CI);Sv(ck(repo,id),[]);
+ chatKey=ck(repo,id);chat=[];CS={};live='';rChat();tab('chat');
+}
+function chatMenu(id){
+ CI=cidx(repo);const c=CI.list.find(x=>x.id===id);if(!c)return;
+ sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'}],i=>{
+  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(repo),CI);rChats();rChat()}
+  else{
+   if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
+   if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
+   if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
+   try{localStorage.removeItem(ck(repo,id))}catch{}
+   CI.list=CI.list.filter(x=>x.id!==id);
+   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live=''}
+   Sv(ik(repo),CI);rChats();rChat();
+  }
+ });
+}
+
+/* Criar repositório pedindo à IA */
+function repoCard(key,name,desc){
+ const nm=String(name).replace(/[^\w.-]/g,'-').replace(/^[-.]+/,'').replace(/[-.]+$/,'').slice(0,100);
+ if(!nm){CH[key]={};return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>'}
+ CH[key]={rn:nm,rd:String(desc||'').trim().slice(0,300)};
+ return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${CH[key].rd?`<div class="st">${esc(CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button></div>`;
+}
+async function mkRepo(k,priv){
+ const c=CH[k];if(!c||!c.rn)return;
+ if(busy)return toast('Espere a IA terminar antes de criar o repositório.');
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);let ok=false;
+ try{
+  setSt(k,'Criando…');
+  const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:c.rn,private:!!priv,auto_init:true,...(c.rd?{description:c.rd}:{})})})).json();
+  ok=true;
+  setSt(k,`<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private?'privado':'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch||'main')}">Abrir este repositório</button>`);
+ }catch(e){
+  const m=/not accessible|forbidden|403/i.test(e.message)?'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).':/creation failed|already|422/i.test(e.message)?'Não deu para criar: talvez já exista um repositório com esse nome.':e.message;
+  setSt(k,`<span style="color:var(--r)">${esc(m)}</span>`);
+ }
+ if(!ok)btns.forEach(b=>b.disabled=false);
+}
+function openRepo(r,b){
+ if(!r)return;
+ if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');
+ repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
+}
+
+/* Alterações em trechos (patch): a IA manda só o que muda */
+const PA={};
+function parsePatch(b){
+ const pairs=[];let st=0,a=[],n=[];
+ for(const l of b.split(/\r?\n/)){
+  if(st===0){if(/^<{7}\s*BUSCAR/i.test(l)){st=1;a=[];n=[]}}
+  else if(st===1){if(/^={7}\s*$/.test(l))st=2;else a.push(l)}
+  else if(/^>{7}/.test(l)){pairs.push({a:a.join('\n'),n:n.join('\n')});st=0}
+  else n.push(l);
+ }
+ return st===0?pairs:null;
+}
+function findFuzzy(sl,a){
+ const al=a.split('\n').map(x=>x.trim());
+ while(al.length&&al[0]==='')al.shift();while(al.length&&al[al.length-1]==='')al.pop();
+ const hit=[];if(!al.length)return hit;
+ for(let i=0;i+al.length<=sl.length;i++){let ok=true;for(let j=0;j<al.length;j++)if(sl[i+j].trim()!==al[j]){ok=false;break}if(ok)hit.push([i,al.length])}
+ return hit;
+}
+function applyPairs(src,pairs){
+ let out=src;
+ for(let i=0;i<pairs.length;i++){
+  const {a,n}=pairs[i],k='A alteração '+(i+1);
+  if(!a.trim())return {err:k+' veio com o trecho a buscar vazio.'};
+  const c=out.split(a).length-1;
+  if(c>1)return {err:k+': o trecho a buscar aparece '+c+' vezes no arquivo (precisa ser único).'};
+  if(c===1){if(n===''){const p=out.indexOf(a),e=p+a.length,ln=(p===0||out[p-1]==='\n')&&out[e]==='\n';out=out.slice(0,p)+out.slice(ln?e+1:e)}else out=out.replace(a,()=>n);continue}
+  const sl=out.split('\n'),h=findFuzzy(sl,a);
+  if(h.length>1)return {err:k+': o trecho a buscar aparece '+h.length+' vezes no arquivo (precisa ser único).'};
+  if(!h.length)return {err:k+': não achei o trecho a buscar no arquivo (ele precisa ser igual ao que está na branch).'};
+  sl.splice(h[0][0],h[0][1],...(n===''?[]:n.split('\n')));out=sl.join('\n');
+ }
+ return {code:out};
+}
+const psig=(path,pairs)=>repo+'|'+branch+'|'+path+'|'+JSON.stringify(pairs);
+function patchCard(key,path,pairs){
+ if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco.':'Alteração incompleta (a resposta pode ter sido cortada).'}</div></div>`}
+ const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
+ CH[key]=pa?{path,code:pa.code}:{path,pairs};
+ const ln=(t,sg,c)=>t===''?'':t.split('\n').slice(0,8).map(x=>`<span style="color:${c}">${sg} ${esc(x)}</span>`).join('\n')+(t.split('\n').length>8?'\n…':'')+'\n';
+ const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
+ return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
+}
+async function preparePatch(k,btn){
+ const c=CH[k];if(!c||!c.pairs)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ const bad=m=>setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-a="patchfix" data-k="${k}" data-e="${esc(m)}">Pedir o arquivo completo à IA</button>`);
+ try{
+  setSt(k,'Lendo '+c.path+'…');
+  let src;
+  try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
+  const r=applyPairs(src,c.pairs);
+  if(r.err)return bad(r.err);
+  if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
+  PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';
+  const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ finally{if(btn)btn.disabled=false}
+}
+
+/* Backup dos chats */
+function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+function exportBackup(){
+ const data={};
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chats?:/.test(k))data[k]=L(k,null)}}catch{}
+ const n=Object.keys(data).filter(k=>k.startsWith('chat:')).length;
+ if(!n)return toast('Ainda não há chats para exportar.');
+ dl('pocketcode-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-chats',v:1,date:new Date().toISOString(),data}));
+ toast('Backup com '+n+' chat(s) gerado. Procure na pasta Downloads.',7000);
+}
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{})}));
+function importBackup(){
+ if(busy)return toast('Espere a IA terminar antes de importar.');
+ pickFile('.json,application/json',false,async([f])=>{
+  if(!f)return;
+  try{
+   const j=JSON.parse(await f.text()),d=j&&j.app==='pocketcode-chats'&&j.data;
+   if(!d||typeof d!=='object')throw Error('Esse arquivo não é um backup do PocketCode.');
+   const ks=Object.keys(d).filter(k=>/^chats?:/.test(k)),n=ks.filter(k=>k.startsWith('chat:')).length;
+   if(!n)throw Error('O backup não tem nenhum chat.');
+   if(!confirm('Importar '+n+' chat(s) deste backup? Chats com o mesmo código serão substituídos pelos do backup; os outros continuam como estão.'))return;
+   for(const k of ks){
+    if(k.startsWith('chat:'))Sv(k,cleanMsgs(d[k]));
+    else{
+     const o=d[k],ol=o&&Array.isArray(o.list)?o.list.filter(x=>x&&/^c[a-z0-9]*$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name.slice(0,60)})):[];
+     if(!ol.length)continue;
+     const c=L(k,null);
+     if(c&&Array.isArray(c.list)){ol.forEach(x=>{if(!c.list.some(y=>y.id===x.id))c.list.push(x)});Sv(k,c)}
+     else Sv(k,{list:ol,cur:ol.some(x=>x.id===o.cur)?o.cur:ol[0].id});
+    }
+   }
+   CI=cidx(repo);chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live='';rChat();rChats();
+   toast(n+' chat(s) importado(s).',6000);
+  }catch(e){toast(e instanceof SyntaxError?'Esse arquivo não é um backup válido.':e.message,8000)}
+ });
+}
+
+/* Editar arquivo na mão (sem IA) */
+let edP='',edO='';
+async function editFile(p){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const f=tree.find(x=>x.path===p)||{};
+ if(f.size>200000)return toast('Arquivo grande demais para editar aqui (máx. 200 KB).',6000);
+ try{
+  toast('Abrindo '+p+'…',60000);
+  const c=await readFile(p);
+  $('#toast').style.display='none';
+  if(c.includes('\u0000'))return toast('Esse arquivo não é de texto e não dá para editar aqui.',6000);
+  edP=p;edO=c;CS.ed='';$('#s-ed').innerHTML='';$('#edt').textContent='Editar · '+p;$('#edta').value=c;$('#edw').classList.add('on');
+ }catch(e){toast(e.message,8000)}
+}
+const edGet=()=>{CH.ed={path:edP,code:$('#edta').value,msg:'Editar '+edP};return 'ed'};
+async function edSave(mode){
+ const code=$('#edta').value;
+ if(code===edO)return toast('Nenhuma mudança para salvar.');
+ await apply(edGet(),mode);
+ if(/Commit feito|PR criado/.test(CS.ed||''))edO=code;
+}
+$('#eddf').onclick=()=>showDiff(edGet());
+$('#edsv').onclick=()=>edSave('commit');
+$('#edpr').onclick=()=>edSave('pr');
+$('#edx').onclick=()=>{if($('#edta').value!==edO&&!confirm('Fechar sem salvar? As mudanças serão perdidas.'))return;$('#edw').classList.remove('on');$('#edta').value=''};
+
+/* Tornar um app instalável no celular (PWA) */
+function pwaPick(){
+ const d=[...new Set(tree.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
+ if(!d.length)return toast('Nenhum app encontrado (uma pasta com index.html).',6000);
+ sheet('Qual app tornar instalável?',d.map(x=>({t:x+'/',s:'cria ícone, manifest e tela cheia',d:x})),i=>pwaApp(i.d));
+}
+function pwaIcon(sz,ch){
+ const c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,sz,sz);
+ g.addColorStop(0,'#10b981');g.addColorStop(1,'#6366f1');x.fillStyle=g;x.fillRect(0,0,sz,sz);
+ x.fillStyle='#fff';x.font='700 '+Math.round(sz*.5)+'px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,sz/2,sz*.53);
+ return c.toDataURL('image/png').split(',')[1];
+}
+async function pwaApp(d,btn){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ try{
+  toast('Lendo '+d+'/index.html…',60000);
+  const h=await readFile(d+'/index.html');
+  $('#toast').style.display='none';
+  if(/rel=["']manifest["']/i.test(h))return toast('Esse app já tem um manifest. Nada foi alterado.',6000);
+  if(!/<head[^>]*>/i.test(h))return toast('Esse index.html não tem <head>. Peça à IA para corrigir antes.',7000);
+  if(!confirm('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+branch+'.'))return;
+  const m=h.match(/<title[^>]*>([\s\S]*?)<\/title>/i),ti=(m&&m[1].trim().replace(/\s+/g,' '))||d,ch=[...ti][0].toUpperCase();
+  toast('Criando ícone e arquivos…',60000);
+  const bl=async data=>(await(await gh(`/repos/${repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:data,encoding:'base64'})})).json()).sha;
+  const s1=await bl(pwaIcon(192,ch)),s2=await bl(pwaIcon(512,ch));
+  const mf={name:ti,short_name:ti.slice(0,12),display:'standalone',orientation:'portrait',start_url:'./',scope:'./',background_color:'#0d1117',theme_color:'#0d1117',icons:[{src:'icon-192.png',sizes:'192x192',type:'image/png',purpose:'any maskable'},{src:'icon-512.png',sizes:'512x512',type:'image/png',purpose:'any maskable'}]};
+  const sw='self.addEventListener("install",()=>self.skipWaiting());\nself.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));\nself.addEventListener("fetch",()=>{});\n';
+  const tags='\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'+(/name=["']theme-color["']/i.test(h)?'':'<meta name="theme-color" content="#0d1117">\n')+'<meta name="mobile-web-app-capable" content="yes">\n<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})<\/script>\n';
+  const nh=h.replace(/<head[^>]*>/i,x=>x+tags);
+  await commitTree([{path:d+'/manifest.webmanifest',mode:'100644',type:'blob',content:JSON.stringify(mf,null,2)+'\n'},{path:d+'/icon-192.png',mode:'100644',type:'blob',sha:s1},{path:d+'/icon-512.png',mode:'100644',type:'blob',sha:s2},{path:d+'/sw.js',mode:'100644',type:'blob',content:sw},{path:d+'/index.html',mode:'100644',type:'blob',content:nh}],'AI: tornar '+d+' instalável');
+  ['manifest.webmanifest','icon-192.png','icon-512.png','sw.js'].forEach(n=>{if(!tree.some(x=>x.path===d+'/'+n))tree.push({path:d+'/'+n,type:'blob'})});rFiles();
+  toast('Pronto! Em cerca de 1 minuto abra o app no navegador e use ⋮ → Instalar app (ou Adicionar à tela inicial).',12000);
+ }catch(e){toast(e.message,8000)}
+ finally{if(btn)btn.disabled=false}
+}
+
+/* Aviso de tamanho do contexto (aba Arquivos) */
+function ctxInfo(){
+ const e=$('#cx');if(!e)return;
+ if(!ctx.length){e.style.display='none';return}
+ const g=pf.prov==='gemini',lim=g?120000:40000;let tot=0,cut=0,unk=0;
+ for(const p of ctx){const f=tree.find(x=>x.path===p);if(!f||f.size==null){unk++;continue}tot+=Math.min(f.size,lim);if(f.size>lim)cut++}
+ const tk=Math.round(tot/4),y=g?[30000,100000]:[6000,12000],k=n=>n>=1000?(Math.round(n/100)/10)+' mil':String(n);
+ e.style.display='block';e.style.color=tk>y[1]?'var(--r)':tk>y[0]?'#f0b429':'var(--g2)';
+ e.innerHTML='📏 '+ctx.length+' arquivo(s) marcado(s): cerca de '+k(tot)+' caracteres (~'+k(tk)+' tokens)'+(tk>y[1]?'. Muito pesado: pode estourar a cota.':tk>y[0]?'. Já está pesado: desmarque o que não precisa.':'')+(cut?'<br>'+cut+' arquivo(s) passam de '+(lim/1000)+' mil caracteres e serão cortados.':'')+(unk?'<br>'+unk+' arquivo(s) sem tamanho conhecido (toque em ↻).':'')+'<br><span style="color:var(--m)">Os marcados são enviados de novo a cada mensagem.</span>';
+}
+
+/* Commit / PR */
+function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
+async function apply(k,mode){
+ const c=CH[k];if(!c)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const msg=prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
+ try{
+  let target=branch;
+  if(mode==='pr'){
+   setSt(k,'Criando branch…');
+   const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+   target='ai/'+c.path.split('/').pop().replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
+   await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:ref.object.sha})});
+  }
+  setSt(k,'Enviando commit…');
+  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}?ref=${encodeURIComponent(target)}`)).json()).sha}catch{}
+  const put=await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}`,{method:'PUT',body:JSON.stringify({message:msg,content:b64(c.code),branch:target,...(sha?{sha}:{})})})).json();
+   const nd=newAppDir([c.path]);
+   if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
+  if(mode==='pr'){
+   const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
+  }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ btns.forEach(b=>b.disabled=false);
+}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ if(a==='commit'||a==='pr')apply(b.dataset.k,a);
+ else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
+ else if(a==='cont')cont()
+ else if(a==='home')genHome(b)
+ else if(a==='undo')undoCommit(b.dataset.sha,b.dataset.br,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">Commit desfeito.</span>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
+ else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
+ else if(a==='prev')preview(b.dataset.k)
+ else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
+ else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
+ else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
+ else if(a==='newchat')newChat()
+ else if(a==='bkexp')exportBackup()
+ else if(a==='patch')preparePatch(b.dataset.k,b)
+ else if(a==='mkrepo')mkRepo(b.dataset.k,b.dataset.v==='priv')
+ else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)
+ else if(a==='patchfix'){if(busy)return toast('Espere a IA terminar a resposta atual.');const c=CH[b.dataset.k];if(c)send('Não consegui aplicar a alteração (patch) em '+c.path+': '+(b.dataset.e||'o trecho não bate com o arquivo')+'. Entregue o arquivo completo e atualizado em um bloco ```file:'+c.path+'.','Pedir o arquivo completo de '+c.path)}
+ else if(a==='bkimp')importBackup()
+ else if(a==='pwa')pwaApp(b.dataset.d,b)
+ else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
+ else if(a==='planok'){if(!busy)send('OK, pode gerar o código agora, seguindo o plano.')}
+ else if(a==='planedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie.',5000)}
+ else if(a==='openchat')useChat(b.dataset.id)
+ else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
+ else if(a==='diff')showDiff(b.dataset.k)
+ else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
+ else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
+ else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
+ else if(a==='pw'){const v=prompt('Senha do app (a mesma de APP_PASSWORD):');if(v!==null){pw=v.trim();Sv('pw',pw);askedPw=1;loadCfg()}}
+ else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
+});
+
+hdr();rFiles();rSet();rChat();loadCfg();
+</script>
+</body>
+</html>
