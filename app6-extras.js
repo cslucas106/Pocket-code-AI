@@ -179,11 +179,11 @@ function ctxInfo(){
 
 /* Commit / PR */
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
-async function apply(k,mode){
+async function apply(k,mode,auto){
  const c=CH[k];if(!c)return;
  if(busy&&k!=='ed')return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- const msg=prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
+ const msg=auto||prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{
   let target=branch;
@@ -200,6 +200,7 @@ async function apply(k,mode){
    if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   lastPR={n:pr.number,head:target};
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target,[c.path])}`);
   }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
@@ -221,7 +222,7 @@ document.addEventListener('click',async e=>{
  else if(a==='actfix')actFix(+b.dataset.run,b.dataset.br,b.dataset.dir)
  else if(a==='wfmake')wfMake()
  else if(a==='prev')preview(b.dataset.k)
- else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
+ else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}planMerged(+b.dataset.n)},b)
  else if(a==='closepr'){if(await closePR({number:+b.dataset.n})){const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}}}
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
@@ -237,6 +238,13 @@ document.addEventListener('click',async e=>{
  else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
  else if(a==='planok'){if(!busy)send('OK, pode gerar o código agora, seguindo o plano.')}
  else if(a==='planedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie.',5000)}
+ else if(a==='task'){pf.task=!pf.task;Sv('pf',pf);rPlan();toast(pf.task?'Plano em tarefas: armado para a próxima mensagem. A IA propõe uma lista de passos e você aprova.':'Plano em tarefas: desligado.',6000)}
+ else if(a==='taskgo')taskGo(b.dataset.k)
+ else if(a==='taskedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie (arme 📋 de novo se quiser outra lista).',6000)}
+ else if(a==='taskmerge')taskMerge(b)
+ else if(a==='tasknext')taskNext()
+ else if(a==='taskredo')taskRedo()
+ else if(a==='taskstop')taskStop()
  else if(a==='openchat')useChat(b.dataset.id)
  else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
  else if(a==='diff')showDiff(b.dataset.k)

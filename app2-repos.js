@@ -36,11 +36,12 @@ function projCard(files,mi,h){
  const key=mi+'_p';CH[key]={files};
  return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
 }
-async function applyProject(k,mode){
+let lastPR=null; /* {n,head} do último PR aberto por apply/applyProject (o plano em tarefas, app5, lê daqui) */
+async function applyProject(k,mode,auto){
  const c=CH[k];if(!c)return;
  if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- const msg=prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
+ const msg=auto||prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{
   setSt(k,'Lendo branch…');
@@ -54,6 +55,7 @@ async function applyProject(k,mode){
    const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
    await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
+   lastPR={n:pr.number,head:target};
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target,paths)}`);
   }else{
    await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
@@ -201,9 +203,9 @@ function tab(n){
  if(n==='set')rSet(); /* atualiza o painel de teste das IAs */
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$('#chips').innerHTML='<button id="planb" data-a="plan"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').innerHTML='<button id="planb" data-a="plan"></button><button id="taskb" data-a="task"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
-function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado')}
+function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado');const t=$('#taskb');t.classList.toggle('on',!!pf.task);t.textContent='📋 Plano em tarefas: '+(pf.task?'armado':'desligado')}
 rPlan();
 
 /* Arquivos */
