@@ -91,6 +91,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ### Aba APIs
 - Status do Cloudflare, do GitHub e de cada provedor de IA.
 - **Definir senha do app** e **Testar conexão** do GitHub.
+- **🔄 Atualizar o app** (primeira seção da aba): recarrega a página (`appReload`, no app4; o clique é tratado por `data-a="reload"`) para carregar a versão nova depois de um deploy. Serve para o PocketCode instalado pelo Brave, que não tem barra de endereço. Se a IA estiver respondendo, pergunta antes, porque recarregar corta a resposta. Os chats não se perdem (são salvos a cada mensagem). O próprio PocketCode não tem service worker, então não há cópia antiga guardada: o recarregar basta.
 - **Outra IA**: cadastro e remoção de IAs personalizadas (veja *IA e modelos*). O nome, o endereço e o modelo ficam salvos no navegador (`pf.custom` no `localStorage`); a chave fica no Cloudflare. Se limpar os dados do Brave, é preciso cadastrar de novo (o segredo no Cloudflare continua lá).
 - **Validade do token**: se o `GITHUB_TOKEN` tem data de expiração (tokens fine-grained), o quadro do GitHub mostra a data e quantos dias faltam (amarelo com 30 dias ou menos, vermelho com 14 ou menos) e o app avisa ao abrir quando faltam menos de 14 dias. Aparece depois da primeira chamada ao GitHub (por exemplo, **Testar conexão**). Tokens sem validade não mostram nada.
 
