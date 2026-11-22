@@ -12,14 +12,14 @@ async function cont(){
  const paint=()=>{const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120,st=m.scrollTop;rChat();if(!near)m.scrollTop=st};
  const onT=acc=>{last.content=base+contFix(base,acc);contLive=true;clearTimeout(timer);const n=Date.now();if(n-tm>=120){tm=n;paint()}else timer=setTimeout(()=>{tm=Date.now();paint()},120)};
  try{
-  const sys=await buildSys();
-  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  const sys=await buildSys(false,'');
+  const hist=histOf();
   hist.push({role:'user',content:'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'});
   const meta={};const t=await ai(hist,sys,undefined,meta,onT);
   last.content=base+contFix(base,t);if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
  }catch(e){if(last.content!==base)last.cut=1;chat.push({role:'err',content:e.message})}
  clearTimeout(timer);contLive=false;
- busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+ busy=false;$('#snd').disabled=false;saveChat();rChat();
 }
 async function undoCommit(sha,br,done,btn){
  if(!repo)return;

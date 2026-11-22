@@ -72,7 +72,7 @@ async function genImage(){
   GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};gput(id,GI[id]);
   chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
  }catch(e){chat.push({role:'err',content:e.message})}
- busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+ busy=false;$('#snd').disabled=false;saveChat();rChat();
 }
 function gimgCard(m){
  const g=GI[m.gimg];
