@@ -1,18 +1,24 @@
 /* Continuar resposta cortada e desfazer commit */
 const openFence=t=>((t.match(/^```/gm)||[]).length%2)===1;
+let contLive=false;
+/* tira a linha ```html que a IA às vezes repete ao continuar um bloco ainda aberto (acc = texto novo recebido até agora) */
+const contFix=(base,acc)=>{if(!openFence(base))return acc;if(/^\s*`{1,3}[a-z0-9_+-]*$/i.test(acc))return '';return acc.replace(/^\s*```[a-z0-9_+-]+[^\n]*\n/i,'')};
 async function cont(){
  const li=chat.map(m=>m.role).lastIndexOf('assistant'),last=chat[li];
  if(busy||!last||!last.cut)return;
+ const base=last.content;let tm=0,timer;
  busy=true;$('#snd').disabled=true;rChat();
+ /* o texto novo vai aparecendo na própria resposta, em tempo real */
+ const paint=()=>{const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120,st=m.scrollTop;rChat();if(!near)m.scrollTop=st};
+ const onT=acc=>{last.content=base+contFix(base,acc);contLive=true;clearTimeout(timer);const n=Date.now();if(n-tm>=120){tm=n;paint()}else timer=setTimeout(()=>{tm=Date.now();paint()},120)};
  try{
   const sys=await buildSys();
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   hist.push({role:'user',content:'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'});
-  const meta={};let t=await ai(hist,sys,undefined,meta);
-  /* se a IA reabrir o bloco (```html) com o bloco ainda aberto, tira essa linha para não embaralhar os blocos */
-  if(openFence(last.content))t=t.replace(/^\s*```[a-z0-9_+-]+[^\n]*\n/i,'');
-  last.content+=t;if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
- }catch(e){chat.push({role:'err',content:e.message})}
+  const meta={};const t=await ai(hist,sys,undefined,meta,onT);
+  last.content=base+contFix(base,t);if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
+ }catch(e){if(last.content!==base)last.cut=1;chat.push({role:'err',content:e.message})}
+ clearTimeout(timer);contLive=false;
  busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
 async function undoCommit(sha,br,done,btn){
