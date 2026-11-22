@@ -27,12 +27,18 @@ function rChat(){
 }
 const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo. Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
 const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch: nem ```repo: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+let cutFiles=[]; /* arquivos marcados que passam do limite de caracteres e serão cortados (preenchido por buildSys) */
 async function buildSys(plan){
-  if(free)return FREESYS;
+  cutFiles=[];if(free)return FREESYS;
   let files='';const lim=pf.prov==='gemini'?120000:40000;
-  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  for(const p of ctx){try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. '+PATCHTXT+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
   return sys;
+}
+/* aviso vermelho no chat quando um arquivo marcado é grande demais e a IA só vai ver o começo dele */
+function cutWarn(){
+ const nm=(PROV[pf.prov]||{n:'esta IA'}).n,fmt=x=>x.toLocaleString('pt-BR'),f=cutFiles.slice(0,3).map(x=>x.p+' ('+fmt(x.n)+' caracteres)').join(', ')+(cutFiles.length>3?' e mais '+(cutFiles.length-3):'');
+ return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(pf.prov==='gemini'?'Use um arquivo menor.':'Use um arquivo menor ou troque para o Gemini (limite de 120.000).');
 }
 let live='',liveT=0;
 function paintLive(){
@@ -53,6 +59,7 @@ async function send(v0,show){
  busy=true;$('#snd').disabled=true;rChat();
  try{
   const sys=await buildSys(planOn);
+  if(cutFiles.length){chat.push({role:'err',content:cutWarn()});rChat()}
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
   const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):/i.test(txt)?{plan:1}:{})});
@@ -175,17 +182,31 @@ function patchCard(key,path,pairs,raw){
  const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
  return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
 }
+/* Quando o trecho não bate: em vez de pedir o arquivo inteiro (grande demais para IA gratuita), pede só os trechos de novo.
+   Se a 1ª linha do trecho que falhou existe uma única vez no arquivo, manda junto o texto REAL de perto dela, para a IA copiar. */
+const PFIX={};
+function fixMsg(path,m,src,pairs){
+ let ctxTxt='',big='';
+ if(src){
+  const lim=pf.prov==='gemini'?120000:40000;
+  if(src.length>lim)big='Atenção: o arquivo tem '+src.length.toLocaleString('pt-BR')+' caracteres e você só recebeu os primeiros '+lim.toLocaleString('pt-BR')+'. Só use trechos que você realmente viu. ';
+  const mi=/altera[çc][ãa]o (\d+)/i.exec(m),p=pairs[(mi?+mi[1]:1)-1],first=p&&String(p.a).split('\n').map(x=>x.trim()).find(x=>x.length>=8);
+  if(first){const sl=src.split('\n'),hit=sl.map((x,i)=>x.trim()===first?i:-1).filter(i=>i>=0);if(hit.length===1)ctxTxt='\n\nTexto real do arquivo perto desse ponto (copie o BUSCAR daqui):\n```\n'+sl.slice(Math.max(0,hit[0]-2),hit[0]+10).join('\n')+'\n```'}
+ }
+ return {show:'Pedir os trechos de novo ('+path+')',text:'A alteração em '+path+' não pôde ser aplicada: '+m+'\nReenvie SÓ os blocos ```patch:'+path+' corrigidos, sem reescrever o arquivo inteiro. O trecho BUSCAR precisa ser copiado exatamente do arquivo, com os mesmos espaços e recuos. '+(src?'':'Se o arquivo ainda não existe na branch, entregue-o COMPLETO em um bloco ```file:'+path+'. ')+big+ctxTxt};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(busy)return toast('Espere a IA terminar a resposta atual.');tab('chat');send(f.text,f.show)});
 async function preparePatch(k,btn){
  const c=CH[k];if(!c||!c.pairs)return;
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
- const bad=m=>setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-a="patchfix" data-k="${k}" data-e="${esc(m)}">Pedir o arquivo completo à IA</button>`);
+ const bad=(m,src)=>{PFIX[k]=fixMsg(c.path,m,src,c.pairs);setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-pa="again" data-k="${k}">🔁 Pedir os trechos de novo</button>`)};
  try{
   setSt(k,'Lendo '+c.path+'…');
   let src;
   try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
   const r=applyPairs(src,c.pairs);
-  if(r.err)return bad(r.err);
+  if(r.err)return bad(r.err,src);
   if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
   PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';
   const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
