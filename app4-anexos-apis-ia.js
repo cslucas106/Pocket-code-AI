@@ -1,0 +1,120 @@
+/* Anexos: imagens para a IA e upload para o repositório */
+let imgs=[];
+function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem">×</button></div>`).join('')}
+function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+ im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const d=c.toDataURL('image/jpeg',.85);res({mime:'image/jpeg',data:d.split(',')[1],url:d,name:file.name})};
+ im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('Não consegui abrir a imagem '+file.name))};im.src=u})}
+async function addImgs(files){
+ for(const f of files){if(imgs.length>=4){toast('Máximo de 4 imagens por mensagem.');break}try{imgs.push(await shrink(f))}catch(e){toast(e.message)}}
+ rPrev();
+}
+function uploadFile(){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ pickFile('*/*',false,async([f])=>{
+  if(!f)return;
+  if(f.size>10*1024*1024)return toast('Arquivo grande demais (máx. 10 MB).');
+  const path=(prompt('Caminho no repositório (ex.: todo-list/icone.png):',f.name)||'').trim().replace(/^\/+/,'');
+  if(!path)return;
+  try{
+   toast('Enviando…',60000);
+   const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+   let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+   if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){$('#toast').style.display='none';return}
+   await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: enviar '+path,content:btoa(bin),branch,...(sha?{sha}:{})})});
+   if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
+   toast('Enviado: '+path+' (commit em '+branch+')',6000);
+  }catch(e){toast(e.message,8000)}
+ });
+}
+$('#att').onclick=()=>sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
+ if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
+});
+
+/* Arquivos: renomear e apagar */
+async function commitTree(entries,msg){
+ const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
+ const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
+ const tr=await(await gh(`/repos/${repo}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:base.tree.sha,tree:entries})})).json();
+ const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:msg,tree:tr.sha,parents:[ref.object.sha]})})).json();
+ await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+}
+function fileMenu(p){
+ const dir=p.includes('/')?p.slice(0,p.lastIndexOf('/')):'',inDir=dir?tree.filter(x=>x.path.startsWith(dir+'/')).map(x=>x.path):[];
+ sheet(p,[{t:'✏️ Renomear / mover',s:'muda o nome ou a pasta',k:'ren'},{t:'📝 Editar na mão',s:'sem usar a IA, cria um commit na branch '+branch,k:'edit'},{t:'🗑 Apagar este arquivo',s:'cria um commit na branch '+branch,k:'del'},...(dir?[{t:'🗑 Apagar a pasta '+dir+'/',s:inDir.length+' arquivo(s), inclui subpastas',k:'deld'}]:[])],i=>{
+  if(i.k==='ren')renameFile(p);else if(i.k==='edit')editFile(p);else if(i.k==='del')removeFiles([p],p);else removeFiles(inDir,'a pasta '+dir+'/');
+ });
+}
+async function renameFile(p){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const np=(prompt('Novo nome ou caminho (use / para mudar de pasta):',p)||'').trim().replace(/^\/+/,'');
+ if(!np||np===p)return;
+ if(tree.some(x=>x.path===np))return toast('Já existe um arquivo com esse nome.');
+ try{
+  toast('Renomeando…',60000);
+  const f=tree.find(x=>x.path===p)||{};
+  const sha=f.sha||(await(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`)).json()).sha;
+  const mode=f.mode||'100644';
+  await commitTree([{path:np,mode,type:'blob',sha},{path:p,mode,type:'blob',sha:null}],'AI: renomear '+p+' para '+np);
+  tree=tree.filter(x=>x.path!==p);tree.push({path:np,type:'blob',sha,mode,size:f.size});tree.sort((a,b)=>a.path.localeCompare(b.path));
+  ctx=ctx.map(x=>x===p?np:x);Sv('ctx',ctx);rFiles();toast('Renomeado para '+np);
+  if(APPIDX.test(p)||APPIDX.test(np))await genHome(null,true,'Renomeado para '+np+'. ');
+ }catch(e){toast(e.message,8000)}
+}
+async function removeFiles(paths,what){
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(!paths.length)return;
+ if(!confirm('Apagar '+what+' da branch '+branch+'? Isso cria um commit, e dá para recuperar pelo histórico do GitHub.'))return;
+ try{
+  toast('Apagando…',60000);
+  await commitTree(paths.map(x=>({path:x,mode:'100644',type:'blob',sha:null})),'AI: apagar '+what);
+  tree=tree.filter(x=>!paths.includes(x.path));ctx=ctx.filter(x=>!paths.includes(x));Sv('ctx',ctx);rFiles();toast('Apagado: '+what);
+  if(paths.some(x=>APPIDX.test(x)))await genHome(null,true,'Apagado: '+what+'. ');
+ }catch(e){toast(e.message,8000)}
+}
+
+/* APIs */
+function rSet(){
+ const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
+ $('#st').innerHTML=`<div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
+ <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
+ Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${p.n} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${p.e}</code> · <a href="${p.u}" target="_blank" rel="noopener">obter chave gratuita</a>${SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':''}${SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':''}</div></div>`).join('')+
+ `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
+ hdr();
+}
+$('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
+
+/* IA */
+async function aiOne(prov,msgs,sys,mdl,onT){
+ const ac=new AbortController();let tm;const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),60000)};arm();
+ try{
+  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({provider:prov,model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
+  if(onT&&r.ok&&r.body){
+   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',acc='',fin=false;
+   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.t){acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
+   for(;;){const{done,value}=await rd.read();if(done)break;arm();buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}}
+   ev(buf);if(!fin&&acc)lastCut=true;return acc||'(sem resposta)';
+  }
+  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+  if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}lastCut=!!j.cut;return j.text;
+ }catch(e){ac.abort();if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
+ finally{clearTimeout(tm)}
+}
+let lastCut=false;
+const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
+/* meta: só o chat passa; com ele, erros temporários tentam outro provedor */
+async function ai(msgs,sys,mdl,meta,onT){
+ if(SRV.ok===false||SRV.locked)throw Error(offMsg());
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT)}
+ catch(e){
+  if(!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  for(const k of Object.keys(PROV)){
+   if(k===pf.prov||!SRV.ai[k])continue;
+   const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
+   toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
+   try{const t=await aiOne(k,msgs,sys,m2,onT);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch{}
+  }
+  throw e;
+ }
+}
+

@@ -1,0 +1,189 @@
+/* Markdown */
+const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
+function md(t,mi){
+ let out='',last=0,n=0,files=[],grp=(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ while(m=re.exec(t)){
+  out+=txt(t.slice(last,m.index));last=re.lastIndex;
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
+  if(/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
+  if(/^file:/i.test(info)){
+   const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
+   const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
+  }else{CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`}
+ }
+ return out+txt(t.slice(last))+(files.length?projCard(files,mi):'');
+}
+function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
+function rChat(){
+ CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ scrollEnd();
+}
+const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo. Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
+const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch: nem ```repo: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
+async function buildSys(plan){
+  let files='';const lim=pf.prov==='gemini'?120000:40000;
+  for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. '+PATCHTXT+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
+  return sys;
+}
+let live='',liveT=0;
+function paintLive(){
+ if(!busy||!live)return;
+ let e=document.getElementById('live');
+ if(!e){const ty=document.querySelector('#msgs .typing');if(ty)ty.remove();e=document.createElement('div');e.className='msg';e.id='live';$('#msgs').appendChild(e)}
+ const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120;
+ e.innerHTML=md(live+(openFence(live)?'\n```':''),'live');if(near)scrollEnd();
+}
+function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
+async function send(v0,show){
+ const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
+ const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
+ const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});
+ if(fromTa&&repo&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(repo),CI)}}
+ busy=true;$('#snd').disabled=true;rChat();
+ try{
+  const sys=await buildSys(planOn);
+  const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
+  if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
+  const meta={};const txt=await ai(hist,sys,undefined,meta,onLive);chat.push({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):/i.test(txt)?{plan:1}:{})});
+ }catch(e){if(live)chat.push({role:'assistant',content:live,cut:1});chat.push({role:'err',content:e.message});if(im.length){imgs=im;rPrev()}}
+ busy=false;live='';clearTimeout(onLive.t);$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+}
+$('#snd').onclick=()=>send();
+function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+$('#ta').oninput=grow;
+$('#clr').onclick=()=>{if(confirm('Limpar o histórico deste chat?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+/* ao trocar de repositório, carrega a conversa daquele projeto */
+function swChat(){CI=cidx(repo);const k=ck(repo,CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
+/* Chats (vários por repositório) */
+function rChats(){
+ const el=$('#cl');$('#cr').textContent=repo?repo.split('/')[1]||repo:'';
+ if(!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
+ CI=cidx(repo);
+ el.innerHTML=CI.list.map(c=>{const m=L(ck(repo,c.id),[]).filter(x=>x.role!=='err'),u=m.filter(x=>x.role==='user').pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
+  return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
+}
+function useChat(id){
+ if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
+ CI=cidx(repo);if(!CI.list.some(c=>c.id===id))return;
+ CI.cur=id;Sv(ik(repo),CI);chatKey=ck(repo,id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
+}
+function newChat(){
+ if(!repo)return toast('Escolha um repositório antes.');
+ if(busy)return toast('Espere a IA terminar antes de criar outro chat.');
+ CI=cidx(repo);
+ const nm=(prompt('Nome do novo chat:','Chat '+(CI.list.length+1))||'').trim();if(!nm)return;
+ const id='c'+Date.now().toString(36);
+ CI.list.push({id,name:nm});CI.cur=id;Sv(ik(repo),CI);Sv(ck(repo,id),[]);
+ chatKey=ck(repo,id);chat=[];CS={};live='';rChat();tab('chat');
+}
+function chatMenu(id){
+ CI=cidx(repo);const c=CI.list.find(x=>x.id===id);if(!c)return;
+ sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'}],i=>{
+  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(repo),CI);rChats();rChat()}
+  else{
+   if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
+   if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
+   if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
+   try{localStorage.removeItem(ck(repo,id))}catch{}
+   CI.list=CI.list.filter(x=>x.id!==id);
+   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live=''}
+   Sv(ik(repo),CI);rChats();rChat();
+  }
+ });
+}
+
+/* Criar repositório pedindo à IA */
+function repoCard(key,name,desc){
+ const nm=String(name).replace(/[^\w.-]/g,'-').replace(/^[-.]+/,'').replace(/[-.]+$/,'').slice(0,100);
+ if(!nm){CH[key]={};return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>'}
+ CH[key]={rn:nm,rd:String(desc||'').trim().slice(0,300)};
+ return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${CH[key].rd?`<div class="st">${esc(CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${CS[key]||''}</div><button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button></div>`;
+}
+async function mkRepo(k,priv){
+ const c=CH[k];if(!c||!c.rn)return;
+ if(busy)return toast('Espere a IA terminar antes de criar o repositório.');
+ const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);let ok=false;
+ try{
+  setSt(k,'Criando…');
+  const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:c.rn,private:!!priv,auto_init:true,...(c.rd?{description:c.rd}:{})})})).json();
+  ok=true;
+  setSt(k,`<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private?'privado':'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch||'main')}">Abrir este repositório</button>`);
+ }catch(e){
+  const m=/not accessible|forbidden|403/i.test(e.message)?'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).':/creation failed|already|422/i.test(e.message)?'Não deu para criar: talvez já exista um repositório com esse nome.':e.message;
+  setSt(k,`<span style="color:var(--r)">${esc(m)}</span>`);
+ }
+ if(!ok)btns.forEach(b=>b.disabled=false);
+}
+function openRepo(r,b){
+ if(!r)return;
+ if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');
+ repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
+}
+
+/* Alterações em trechos (patch): a IA manda só o que muda */
+const PA={};
+function parsePatch(b){
+ const pairs=[];let st=0,a=[],n=[];
+ for(const l of b.split(/\r?\n/)){
+  if(st===0){if(/^<{7}\s*BUSCAR/i.test(l)){st=1;a=[];n=[]}}
+  else if(st===1){if(/^={7}\s*$/.test(l))st=2;else a.push(l)}
+  else if(/^>{7}/.test(l)){pairs.push({a:a.join('\n'),n:n.join('\n')});st=0}
+  else n.push(l);
+ }
+ return st===0?pairs:null;
+}
+function findFuzzy(sl,a){
+ const al=a.split('\n').map(x=>x.trim());
+ while(al.length&&al[0]==='')al.shift();while(al.length&&al[al.length-1]==='')al.pop();
+ const hit=[];if(!al.length)return hit;
+ for(let i=0;i+al.length<=sl.length;i++){let ok=true;for(let j=0;j<al.length;j++)if(sl[i+j].trim()!==al[j]){ok=false;break}if(ok)hit.push([i,al.length])}
+ return hit;
+}
+function applyPairs(src,pairs){
+ let out=src;
+ for(let i=0;i<pairs.length;i++){
+  const {a,n}=pairs[i],k='A alteração '+(i+1);
+  if(!a.trim())return {err:k+' veio com o trecho a buscar vazio.'};
+  const c=out.split(a).length-1;
+  if(c>1)return {err:k+': o trecho a buscar aparece '+c+' vezes no arquivo (precisa ser único).'};
+  if(c===1){if(n===''){const p=out.indexOf(a),e=p+a.length,ln=(p===0||out[p-1]==='\n')&&out[e]==='\n';out=out.slice(0,p)+out.slice(ln?e+1:e)}else out=out.replace(a,()=>n);continue}
+  const sl=out.split('\n'),h=findFuzzy(sl,a);
+  if(h.length>1)return {err:k+': o trecho a buscar aparece '+h.length+' vezes no arquivo (precisa ser único).'};
+  if(!h.length)return {err:k+': não achei o trecho a buscar no arquivo (ele precisa ser igual ao que está na branch).'};
+  sl.splice(h[0][0],h[0][1],...(n===''?[]:n.split('\n')));out=sl.join('\n');
+ }
+ return {code:out};
+}
+const psig=(path,pairs)=>repo+'|'+branch+'|'+path+'|'+JSON.stringify(pairs);
+function patchCard(key,path,pairs){
+ if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco.':'Alteração incompleta (a resposta pode ter sido cortada).'}</div></div>`}
+ const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
+ CH[key]=pa?{path,code:pa.code}:{path,pairs};
+ const ln=(t,sg,c)=>t===''?'':t.split('\n').slice(0,8).map(x=>`<span style="color:${c}">${sg} ${esc(x)}</span>`).join('\n')+(t.split('\n').length>8?'\n…':'')+'\n';
+ const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
+ return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
+}
+async function preparePatch(k,btn){
+ const c=CH[k];if(!c||!c.pairs)return;
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(btn)btn.disabled=true;
+ const bad=m=>setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-a="patchfix" data-k="${k}" data-e="${esc(m)}">Pedir o arquivo completo à IA</button>`);
+ try{
+  setSt(k,'Lendo '+c.path+'…');
+  let src;
+  try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
+  const r=applyPairs(src,c.pairs);
+  if(r.err)return bad(r.err);
+  if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
+  PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';
+  const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
+ }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ finally{if(btn)btn.disabled=false}
+}
+

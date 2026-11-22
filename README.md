@@ -11,7 +11,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
                                                                  └─►  APIs de IA
 ```
 
-- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`) e o proxy seguro (`functions/api/[[path]].js`).
+- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `style.css` e os arquivos `app1…app6`) e o proxy seguro (`functions/api/[[path]].js`).
 - **GitHub** guarda os projetos que a IA cria. O **GitHub Pages** publica esses projetos.
 
 ## Funcionalidades
@@ -83,10 +83,19 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## Estrutura do repositório
 
 ```
-index.html                  interface do app
+index.html                  só a estrutura da tela (HTML) e a lista de scripts
+style.css                   todo o visual (CSS)
+app1-base.js                estado, funções auxiliares, PWA do próprio app, proxy (gh) e config
+app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA, abas, lista de arquivos
+app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
+app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs, chamada à IA
+app5-chat.js                Markdown, chat, vários chats, criar repositório pela IA, alterações em trechos (patch)
+app6-extras.js              backup, editar na mão, app instalável, aviso de contexto, commit/PR, cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 README.md
 ```
+
+**Como os arquivos se encaixam:** o `index.html` carrega `style.css` e depois os seis `app*.js` na ordem 1 → 6. São scripts comuns (sem módulos), então compartilham as mesmas variáveis e funções. A ordem importa: código solto (fora de funções) roda no instante em que o arquivo carrega, então um arquivo não deve chamar, nesse momento, algo definido num arquivo posterior. A última linha de `app6-extras.js` (`hdr();rFiles();rSet();rChat();loadCfg();`) é o que liga o app. Para mexer numa função, procure o arquivo pelo tema da lista acima. Se criar um arquivo JS novo, acrescente o `<script src>` dele no `index.html`, na posição certa.
 
 ## Rotas do proxy
 
@@ -158,6 +167,6 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 
 - **Contexto do dono**: é iniciante e usa tudo pelo celular (Android, navegador Brave). Responda em português do Brasil, com passos curtos e simples, explicando os termos técnicos.
 - **Não reescreva do zero.** Faça mudanças pequenas e pontuais nos arquivos existentes.
-- **Arquivos do projeto**: só três (`index.html`, `functions/api/[[path]].js`, `README.md`). Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
+- **Arquivos do projeto**: veja *Estrutura do repositório*. Peça e envie só o arquivo que precisa mudar, para gastar menos limite de uso. Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
 - **Regra de manutenção**: em qualquer mudança significativa na estrutura (novo arquivo, nova rota do proxy, nova variável ou binding no Cloudflare, nova função grande no app), atualize este README na mesma entrega.
 - **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN` e as chaves das IAs; binding KV `LOCK`.
