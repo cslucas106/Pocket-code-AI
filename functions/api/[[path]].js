@@ -2,10 +2,19 @@
 const AI = {
   gemini: { k: 'GEMINI_API_KEY' },
   groq: { k: 'GROQ_API_KEY', u: 'https://api.groq.com/openai/v1/chat/completions' },
-  openrouter: { k: 'OPENROUTER_API_KEY', u: 'https://openrouter.ai/api/v1/chat/completions' },
-  mistral: { k: 'MISTRAL_API_KEY', u: 'https://api.mistral.ai/v1/chat/completions' },
-  cerebras: { k: 'CEREBRAS_API_KEY', u: 'https://api.cerebras.ai/v1/chat/completions' }
+  openrouter: { k: 'OPENROUTER_API_KEY', u: 'https://openrouter.ai/api/v1/chat/completions' }
 };
+// IAs personalizadas: o app manda o endereço e o NOME do segredo. Só vale segredo no formato CUSTOM_XXX_KEY,
+// para ninguém conseguir usar o proxy para ler GITHUB_TOKEN, APP_PASSWORD etc.
+const CK = /^CUSTOM_[A-Z0-9_]+_KEY$/;
+function pickProv(provider, c) {
+  if (provider !== 'custom') return AI[provider] ? { p: AI[provider] } : { error: 'Provedor inválido' };
+  let u;
+  try { u = new URL(String((c && c.u) || '')); } catch { return { error: 'Endereço da API inválido.' }; }
+  if (u.protocol !== 'https:' || !u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname)) return { error: 'Endereço da API inválido (use https://dominio).' };
+  if (!CK.test(String((c && c.k) || ''))) return { error: 'Nome de segredo inválido (use CUSTOM_NOME_KEY).' };
+  return { p: { k: c.k, u: u.href } };
+}
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
@@ -116,7 +125,7 @@ export async function onRequest({ request, env, params }) {
   if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
   if (!authed) return J({ error: 'Não autorizado' }, 401);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])) });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]) });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
@@ -138,8 +147,9 @@ export async function onRequest({ request, env, params }) {
 
   if (path === 'models') {
     const provider = url.searchParams.get('provider');
-    const p = AI[provider];
-    if (!p) return J({ error: 'Provedor inválido' }, 400);
+    const pr = pickProv(provider, { u: url.searchParams.get('u'), k: url.searchParams.get('k') });
+    if (pr.error) return J({ error: pr.error }, 400);
+    const p = pr.p;
     const key = env[p.k];
     if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
     try {
@@ -159,9 +169,10 @@ export async function onRequest({ request, env, params }) {
   }
 
   if (path === 'chat' && request.method === 'POST') {
-    const { provider, model, system, messages, stream } = await request.json();
-    const p = AI[provider];
-    if (!p) return J({ error: 'Provedor inválido' }, 400);
+    const { provider, model, system, messages, stream, custom } = await request.json();
+    const pr = pickProv(provider, custom);
+    if (pr.error) return J({ error: pr.error }, 400);
+    const p = pr.p;
     const key = env[p.k];
     if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
     if (stream) return streamChat(provider, p, key, model, system, messages);
