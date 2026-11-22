@@ -47,6 +47,13 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Os chats livres têm histórico próprio (e podem ser vários, com **Chats**, renomear e apagar), separado dos chats de cada repositório. Entram no **backup**.
 - Para sair: toque no topo de novo e escolha **↩ Voltar para dono/repo** ou outro repositório. O app lembra o modo ao reabrir.
 
+### Gerar imagem
+- Botão **🖼️** ao lado do clipe, na caixa de mensagem. Toque, descreva a imagem (em inglês costuma ficar melhor) e a imagem aparece no chat. Se a caixa de mensagem já tiver texto, ele vem preenchido.
+- Usa o **Cloudflare Workers AI** (modelo `@cf/black-forest-labs/flux-1-schnell`), pela rota `POST /api/image` do proxy. Grátis até **10.000 neurons por dia** (zera às 00:00 UTC, 21h em Brasília); passando disso, no plano grátis o Cloudflare só recusa, sem cobrar. Precisa do binding **Workers AI** com o nome `AI` (veja *Configuração*). Sem ele, o app mostra como ligar.
+- O card da imagem tem **⬇️ Baixar** (vai para Downloads) e **💾 Salvar no repositório** (um commit na branch ativa, por padrão em `imagens/<descrição>.jpg`, com **↩ Desfazer este commit**). No **Chat livre** só aparece Baixar.
+- A imagem **não é guardada no histórico** (pesaria demais no `localStorage`): ela fica só na memória do app aberto (últimas 8). Depois de recarregar, a mensagem continua no chat com um aviso, e é preciso gerar de novo. Baixe ou salve o que quiser guardar.
+- No histórico, o pedido vira uma mensagem do usuário ("Gerar imagem: …") e a resposta uma mensagem do assistente com o campo `gimg` (código da imagem), que a IA do chat também enxerga como texto.
+
 ### Repositórios e branches
 - Listar e escolher repositórios (ou digitar `dono/nome`).
 - **Criar novo repositório** (público ou privado) já com README.
@@ -75,7 +82,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Troca de provedor e de modelo pelo topo do app.
 - Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
 - **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API). Modelos que só geram imagem ou vídeo ficam de fora desse teste.
-- **🖼️ imagem / 🎬 vídeo**: na lista de modelos, os que geram imagem ou vídeo aparecem marcados. Os que só geram mídia (como Imagen e Veo do Gemini) ficam bloqueados, porque não servem para o chat. O item **🖼️🎬 Quais IAs geram imagem ou vídeo?** (na lista de modelos e no menu do provedor, no topo) varre todos os provedores configurados e mostra tudo numa lista só. Não usa cota. **O PocketCode ainda não gera imagem nem vídeo**: a lista só identifica quem tem esse recurso.
+- **🖼️ imagem / 🎬 vídeo**: na lista de modelos, os que geram imagem ou vídeo aparecem marcados. Os que só geram mídia (como Imagen e Veo do Gemini) ficam bloqueados, porque não servem para o chat. O item **🖼️🎬 Quais IAs geram imagem ou vídeo?** (na lista de modelos e no menu do provedor, no topo) varre todos os provedores configurados e mostra tudo numa lista só. Não usa cota. Essa lista só **identifica** quem tem o recurso. A geração de imagem é feita pelo botão **🖼️ Gerar imagem** (veja a seção *Gerar imagem*) e não usa esses provedores; vídeo o PocketCode ainda não gera.
 - Se o provedor ficar 60 s sem enviar nada, a resposta é cancelada.
 - **Troca automática de provedor**: se o provedor ativo falhar por cota, sobrecarga ou tempo esgotado, o chat tenta os outros provedores configurados e avisa quem respondeu. Pode ser desativada na aba APIs. Mensagens com imagem não trocam de provedor.
 
@@ -98,8 +105,8 @@ style.css                   todo o visual (CSS)
 app1-base.js                estado (inclui o Chat livre: `free`, `FREE`, `cr()`), funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
 app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA (inclui marcas de imagem/vídeo e `mediaScan`), abas, lista de arquivos
 app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
-app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
-app5-chat.js                Markdown, chat (inclui o prompt do Chat livre), vários chats, criar repositório pela IA, alterações em trechos (patch)
+app4-anexos-apis-ia.js      anexos, gerar imagem (`genImage`, `gimgCard`, `gdl`, `gsave`), renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
+app5-chat.js                Markdown, chat (`rChat` mostra o card de imagem das mensagens com `gimg`; inclui o prompt do Chat livre), vários chats, criar repositório pela IA, alterações em trechos (patch)
 app6-extras.js              backup, editar na mão, app instalável, aviso de contexto, commit/PR, cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 README.md
@@ -111,10 +118,11 @@ README.md
 
 | Rota | Função |
 |---|---|
-| `GET /api/config` | informa quais chaves estão configuradas (`ai`) e a lista dos nomes de segredos `CUSTOM_*_KEY` que existem (`custom`; só os nomes, nunca os valores) |
+| `GET /api/config` | informa quais chaves estão configuradas (`ai`), se o Workers AI está ligado (`image`) e a lista dos nomes de segredos `CUSTOM_*_KEY` que existem (`custom`; só os nomes, nunca os valores) |
 | `/api/github/*` | repassa chamadas à API do GitHub (e a validade do token, no cabeçalho `X-Token-Expiry`) |
 | `GET /api/models?provider=` | lista modelos do provedor, em `models` (nomes) e `info` (só os modelos de imagem/vídeo: `{i:imagem, v:vídeo, c:serve para chat}`, 0 ou 1). No Gemini a lista inclui Imagen e Veo. Para IA personalizada: `provider=custom&u=<endereço>&k=<nome do segredo>` |
 | `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`). Para IA personalizada: `provider: 'custom'` e `custom: {u, k}` (endereço e nome do segredo) |
+| `POST /api/image` | gera uma imagem com o Workers AI. Corpo: `{prompt, steps?}` (prompt até 2000 caracteres; `steps` de 1 a 8, padrão 4). Devolve `{image, mime}` (imagem em base64). Erros em português: binding ausente (400), cota do dia (429), sem capacidade (503) |
 
 Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depois de 5 senhas erradas seguidas o IP recebe erro `429` por 15 minutos (veja *Segurança*).
 
@@ -138,7 +146,8 @@ Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depo
 \* Obrigatória, a menos que você use `ALLOWED_EMAIL` com Cloudflare Access.
 
 4. **(Recomendado) Limite de tentativas de senha.** Crie um KV em *Storage & Databases → KV → Create a namespace* (por exemplo `pocketcode-lock`) e ligue-o ao projeto em *Workers & Pages → seu projeto → Settings → Bindings → Add → KV namespace*, com **Variable name** exatamente `LOCK`. Sem esse KV o app funciona normalmente, só que sem limite de tentativas. O KV existe no plano grátis do Cloudflare.
-5. Faça um **novo deploy** depois de salvar as variáveis e o binding.
+5. **(Para gerar imagem)** Ligue o Workers AI em *Workers & Pages → seu projeto → Settings → Bindings → Add → Workers AI*, com **Variable name** exatamente `AI`. Sem isso, o botão 🖼️ avisa que a geração não está ligada. O Workers AI tem cota grátis diária (10.000 neurons).
+6. Faça um **novo deploy** depois de salvar as variáveis e os bindings.
 
 ### 2. Token do GitHub
 Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**.
@@ -168,6 +177,7 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
 - Os apps instalados não funcionam offline, e o ícone é gerado automaticamente. Para um ícone próprio, envie um PNG para a pasta do app e ajuste o `manifest.webmanifest`.
 - A identificação de imagem/vídeo usa o que o provedor informa (OpenRouter e Gemini informam bem) e, na falta disso, o nome do modelo (função `media` no proxy). Provedores que não informam nada, como o Groq, só são marcados pelo nome, então pode haver modelo sem marca ou marca errada. Nada disso é confirmado por um teste real de geração.
+- Imagens geradas ficam só na memória (últimas 8) e somem ao recarregar o app; o histórico guarda apenas o texto. O Flux entende melhor pedidos em inglês. Quando a cota grátis do dia acaba, o app avisa e só volta no dia seguinte (00:00 UTC). Vídeo ainda não existe (não há opção grátis confiável).
 - A contagem de tokens do aviso de contexto é uma estimativa (cerca de 4 caracteres por token).
 - Cada alteração em trechos é aplicada em um arquivo por vez (não há "enviar tudo num commit" para patches). Se duas respostas alteram o mesmo arquivo, aplique e envie a primeira antes de preparar a segunda.
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
@@ -180,6 +190,6 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - **Não reescreva do zero.** Faça mudanças pequenas e pontuais nos arquivos existentes.
 - **Arquivos do projeto**: veja *Estrutura do repositório*. Peça e envie só o arquivo que precisa mudar, para gastar menos limite de uso. Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
 - **Regra de manutenção**: em qualquer mudança significativa na estrutura (novo arquivo, nova rota do proxy, nova variável ou binding no Cloudflare, nova função grande no app), atualize este README na mesma entrega.
-- **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN`, as chaves das IAs (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` e os `CUSTOM_*_KEY`); binding KV `LOCK`.
+- **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN`, as chaves das IAs (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` e os `CUSTOM_*_KEY`); binding KV `LOCK`; binding Workers AI `AI` (geração de imagem; no proxy é `env.AI`, não confundir com a constante `AI` do arquivo, que é a tabela de provedores de texto).
 - **Chat livre no código**: `free` (salvo em `localStorage` como `free`) liga o modo. Os chats ficam no espaço `_livre` (`chat:_livre`, `chats:_livre`, `chat:_livre#id`). **Quem mexer em chats deve usar `cr()` (devolve `'_livre'` ou o repositório) em vez de `repo`** em `ck()`, `ik()` e `cidx()`. `setFree(on)` (app2) liga/desliga; `exitFree()` deve ser chamado sempre que o repositório mudar (já é, em `openRepos`, `newRepo` e `openRepo`). O que muda no modo livre fica em `hdr()` (app2: textos do topo, aba Arquivos, atalhos, placeholder), `buildSys()` e `md()` (app5: prompt e sem cards) e no clipe (app4).
 - **Como as IAs personalizadas se encaixam no código**: cada uma entra em `PROV` com a chave `c_<id>` e `c:1` (em `mergeCustom`), então o resto do app a trata como qualquer provedor. Quem chama o proxy deve usar `pbody(k)` (corpo do `/api/chat`) e `pq(k)` (consulta do `/api/models`) em vez de montar `provider` à mão. O proxy resolve o provedor em `pickProv`.

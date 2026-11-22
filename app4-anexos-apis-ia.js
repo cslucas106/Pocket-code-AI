@@ -31,6 +31,63 @@ $('#att').onclick=()=>free?pickFile('image/*',true,addImgs):sheet('Anexar',[{t:'
  if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
 });
 
+/* Gerar imagem (Cloudflare Workers AI): a imagem fica só na memória; Baixar ou Salvar no repositório para guardar */
+const GI={};
+const gname=p=>p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'imagem';
+async function genImage(){
+ if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(SRV.ok===false||SRV.locked)return toast(offMsg(),6000);
+ const p=(prompt('Descreva a imagem (em inglês costuma ficar melhor):',$('#ta').value)||'').trim();
+ if(!p)return;
+ $('#ta').value='';grow();
+ chat.push({role:'user',content:'Gerar imagem: '+p});
+ busy=true;$('#snd').disabled=true;rChat();
+ try{
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);let j;
+  try{
+   const r=await fetch('/api/image',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({prompt:p})});
+   j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
+   if(!r.ok)throw Error(j.error||r.status);
+  }catch(e){throw e.name==='AbortError'?Error('A imagem demorou mais de 60s e foi cancelada. Tente de novo.'):e}
+  finally{clearTimeout(tm)}
+  const id='g'+Date.now().toString(36);
+  GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};
+  const ks=Object.keys(GI);if(ks.length>8)delete GI[ks[0]];
+  chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
+ }catch(e){chat.push({role:'err',content:e.message})}
+ busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
+}
+function gimgCard(m){
+ const g=GI[m.gimg];
+ if(!g)return '<div class="hint">A imagem não fica guardada no histórico (só enquanto o app está aberto). Gere de novo se precisar.</div>';
+ return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${CS[m.gimg]||''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${free?'':`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
+}
+const gext=g=>g.mime==='image/png'?'.png':'.jpg';
+function gdl(id){
+ const g=GI[id];if(!g)return toast('Essa imagem não está mais na memória. Gere de novo.');
+ const bin=atob(g.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:g.mime}));a.download=gname(g.p)+'-'+id.slice(-4)+gext(g);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ toast('Imagem baixada. Procure na pasta Downloads.',5000);
+}
+async function gsave(id,btn){
+ const g=GI[id];if(!g)return toast('Essa imagem não está mais na memória. Gere de novo.');
+ if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const path=(prompt('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g))||'').trim().replace(/^\/+/,'');
+ if(!path)return;
+ if(btn)btn.disabled=true;
+ try{
+  setSt(id,'Enviando…');
+  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+  if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){setSt(id,'');return}
+  const put=await(await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch,...(sha?{sha}:{})})})).json();
+  if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
+  setSt(id,`<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>`);
+ }catch(e){setSt(id,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
+ finally{if(btn)btn.disabled=false}
+}
+$('#gimg').onclick=genImage;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a="gdl"],[data-a="gsave"]');if(!b)return;if(b.dataset.a==='gdl')gdl(b.dataset.id);else gsave(b.dataset.id,b)});
+
 /* Arquivos: renomear e apagar */
 async function commitTree(entries,msg){
  const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
