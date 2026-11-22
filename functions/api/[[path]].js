@@ -33,7 +33,9 @@ const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: 
 
 // Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
 // {t:"texto"} várias vezes, e no fim {done:true,cut:bool} (ou {error:"..."} se algo falhar).
-async function streamChat(provider, p, key, model, system, messages) {
+// mt = limite de tamanho da resposta (max_tokens) para provedores no formato OpenAI. Sem ele, alguns (como a NVIDIA) usam um padrão
+// pequeno, e modelos que "raciocinam" gastam tudo pensando e cortam a resposta. Se o modelo recusar o valor, tenta de novo com 4096.
+async function streamChat(provider, p, key, model, system, messages, mt = 16384) {
   const ac = new AbortController();
   let idle;
   const arm = () => { clearTimeout(idle); idle = setTimeout(() => ac.abort(), 55000); };
@@ -55,7 +57,7 @@ async function streamChat(provider, p, key, model, system, messages) {
         method: 'POST',
         signal: ac.signal,
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, stream: true, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
+        body: JSON.stringify({ model, stream: true, max_tokens: mt, messages: [{ role: 'system', content: system || '' }, ...messages.map(m => (m.images && m.images.length) ? { role: m.role, content: [{ type: 'text', text: m.content }, ...m.images.map(i => ({ type: 'image_url', image_url: { url: 'data:' + i.mime + ';base64,' + i.data } }))] } : { role: m.role, content: m.content })] })
       });
   } catch (e) {
     clearTimeout(idle);
@@ -66,7 +68,9 @@ async function streamChat(provider, p, key, model, system, messages) {
     let j = {};
     try { j = await r.json(); } catch {}
     if (Array.isArray(j)) j = j[0] || {};
-    return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+    const em = j.error?.message || j.message || 'Erro ' + r.status;
+    if (provider !== 'gemini' && mt > 4096 && r.status === 400 && /max_tokens|max_completion|too large|exceed/i.test(em)) return streamChat(provider, p, key, model, system, messages, 4096);
+    return J({ error: em }, r.status);
   }
   const enc = new TextEncoder(), dec = new TextDecoder();
   const { readable, writable } = new TransformStream();
