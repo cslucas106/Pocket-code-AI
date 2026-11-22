@@ -27,7 +27,7 @@ function uploadFile(){
   }catch(e){toast(e.message,8000)}
  });
 }
-$('#att').onclick=()=>sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
+$('#att').onclick=()=>free?pickFile('image/*',true,addImgs):sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
  if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
 });
 

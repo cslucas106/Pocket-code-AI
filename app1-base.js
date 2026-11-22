@@ -24,9 +24,13 @@ mergeCustom();
 const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
 const ik=r=>'chats:'+(r||'');
 const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length){x={list:[{id:'c1',name:'Chat 1'}],cur:'c1'};Sv(ik(r),x)}if(!x.list.some(c=>c.id===x.cur)){x.cur=x.list[0].id;Sv(ik(r),x)}return x};
-let CI=cidx(L('repo',''));
-let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(L('repo',''),CI.cur),null);
-let chatKey=ck(repo,CI.cur);
+/* Chat livre: conversa com a IA sem repositório. Usa o espaço de chats '_livre' (chat:_livre, chats:_livre) em vez do repositório. */
+const FREE='_livre';let free=L('free',false);
+const exitFree=()=>{if(free){free=false;Sv('free',false)}};
+let CI=cidx(free?FREE:L('repo',''));
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(free?FREE:L('repo',''),CI.cur),null);
+const cr=()=>free?FREE:repo;/* dono dos chats: '_livre' ou o repositório */
+let chatKey=ck(cr(),CI.cur);
 if(chat===null){const first=chatKey===ck(repo);chat=first?L('chat',[]):[];Sv(chatKey,chat);if(first){try{localStorage.removeItem('chat')}catch{}}}
 const chatName=()=>(CI.list.find(c=>c.id===CI.cur)||{}).name||'';
 let tree=[],CH={},CB=[],CS={},busy=false;
@@ -71,7 +75,7 @@ async function loadCfg(){
  syncCustom();
  if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;const v=prompt('Senha do app:');if(v){pw=v.trim();Sv('pw',pw);return loadCfg()}}
  if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
- hdr();rSet();if(SRV.ok&&SRV.github&&repo)loadTree();
+ hdr();rSet();if(SRV.ok&&SRV.github&&repo&&!free)loadTree();
 }
 async function loadTree(){
  tree=[];rFiles();if(!repo||!branch)return;

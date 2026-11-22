@@ -2,13 +2,13 @@
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
 function md(t,mi){
- let out='',last=0,n=0,files=[],grp=(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ let out='',last=0,n=0,files=[],grp=!free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
-  if(/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
-  if(/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
-  if(/^file:/i.test(info)){
+  if(!free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
+  if(!free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
+  if(!free&&/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
    out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${CS[key]||''}</div>${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button></div>`;
@@ -18,14 +18,17 @@ function md(t,mi){
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
+const WELCOME_FREE='Olá! Este é o **Chat livre**: aqui você conversa comigo sem GitHub, sem arquivos e sem commits.\n\nPode perguntar, pedir ideias, textos ou explicações de código. Se quiser que eu mexa em um repositório, toque no topo e escolha **↩ Voltar** ou outro repositório.';
+const FREESYS='Você é um assistente de IA prestativo. Responda em português do Brasil, de forma clara e objetiva. Esta é uma conversa livre: não há repositório do GitHub conectado, você não tem acesso a arquivos e não pode enviar nada ao GitHub. Não use blocos ```file:, ```patch: nem ```repo:. Quando mostrar código, use blocos de código comuns (com o nome da linguagem) para o usuário copiar.';
 function rChat(){
  CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');
- $('#msgs').innerHTML=`<div class="who">PocketCode AI${repo&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${(free||repo)&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(free?WELCOME_FREE:WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${m.role==='assistant'?md(m.content,i)+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):esc(m.content)}</div>`).join('')+(busy?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
 const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo. Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
 const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch: nem ```repo: nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
 async function buildSys(plan){
+  if(free)return FREESYS;
   let files='';const lim=pf.prov==='gemini'?120000:40000;
   for(const p of ctx){try{const c=await readFile(p);files+=`\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){files+=`\n\n### ${p}\n(não foi possível ler: ${e.message})`}}
   const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), com um index.html autossuficiente (HTML, CSS e JS puros, sem build) e um README.md curto, tudo na mesma resposta, um bloco file: por arquivo. '+PATCHTXT+(plan?PLANTXT:'')+(files?'\n\nArquivos em contexto:'+files:'');
@@ -42,9 +45,9 @@ function paintLive(){
 function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
 async function send(v0,show){
  const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
- const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
+ const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!free&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
  const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(im.length?{img:im.length}:{})});
- if(fromTa&&repo&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(repo),CI)}}
+ if(fromTa&&(free||repo)&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(cr()),CI)}}
  busy=true;$('#snd').disabled=true;rChat();
  try{
   const sys=await buildSys(planOn);
@@ -59,41 +62,41 @@ function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t
 $('#ta').oninput=grow;
 $('#clr').onclick=()=>{if(confirm('Limpar o histórico deste chat?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
 /* ao trocar de repositório, carrega a conversa daquele projeto */
-function swChat(){CI=cidx(repo);const k=ck(repo,CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
+function swChat(){CI=cidx(cr());const k=ck(cr(),CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
 /* Chats (vários por repositório) */
 function rChats(){
- const el=$('#cl');$('#cr').textContent=repo?repo.split('/')[1]||repo:'';
- if(!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
- CI=cidx(repo);
- el.innerHTML=CI.list.map(c=>{const m=L(ck(repo,c.id),[]).filter(x=>x.role!=='err'),u=m.filter(x=>x.role==='user').pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
+ const el=$('#cl');$('#cr').textContent=free?'Chat livre':repo?repo.split('/')[1]||repo:'';
+ if(!free&&!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
+ CI=cidx(cr());
+ el.innerHTML=CI.list.map(c=>{const m=L(ck(cr(),c.id),[]).filter(x=>x.role!=='err'),u=m.filter(x=>x.role==='user').pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
   return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
 }
 function useChat(id){
  if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
- CI=cidx(repo);if(!CI.list.some(c=>c.id===id))return;
- CI.cur=id;Sv(ik(repo),CI);chatKey=ck(repo,id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
+ CI=cidx(cr());if(!CI.list.some(c=>c.id===id))return;
+ CI.cur=id;Sv(ik(cr()),CI);chatKey=ck(cr(),id);chat=L(chatKey,[]);CS={};live='';rChat();tab('chat');
 }
 function newChat(){
- if(!repo)return toast('Escolha um repositório antes.');
+ if(!free&&!repo)return toast('Escolha um repositório antes.');
  if(busy)return toast('Espere a IA terminar antes de criar outro chat.');
- CI=cidx(repo);
+ CI=cidx(cr());
  const nm=(prompt('Nome do novo chat:','Chat '+(CI.list.length+1))||'').trim();if(!nm)return;
  const id='c'+Date.now().toString(36);
- CI.list.push({id,name:nm});CI.cur=id;Sv(ik(repo),CI);Sv(ck(repo,id),[]);
- chatKey=ck(repo,id);chat=[];CS={};live='';rChat();tab('chat');
+ CI.list.push({id,name:nm});CI.cur=id;Sv(ik(cr()),CI);Sv(ck(cr(),id),[]);
+ chatKey=ck(cr(),id);chat=[];CS={};live='';rChat();tab('chat');
 }
 function chatMenu(id){
- CI=cidx(repo);const c=CI.list.find(x=>x.id===id);if(!c)return;
+ CI=cidx(cr());const c=CI.list.find(x=>x.id===id);if(!c)return;
  sheet(c.name,[{t:'✏️ Renomear',s:'muda o nome deste chat',k:'ren'},{t:'🗑 Apagar este chat',s:'apaga só as mensagens dele',k:'del'}],i=>{
-  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(repo),CI);rChats();rChat()}
+  if(i.k==='ren'){const nm=(prompt('Novo nome do chat:',c.name)||'').trim();if(!nm)return;c.name=nm;Sv(ik(cr()),CI);rChats();rChat()}
   else{
    if(CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
    if(busy&&id===CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
    if(!confirm('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.'))return;
-   try{localStorage.removeItem(ck(repo,id))}catch{}
+   try{localStorage.removeItem(ck(cr(),id))}catch{}
    CI.list=CI.list.filter(x=>x.id!==id);
-   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live=''}
-   Sv(ik(repo),CI);rChats();rChat();
+   if(CI.cur===id){CI.cur=CI.list[0].id;chatKey=ck(cr(),CI.cur);chat=L(chatKey,[]);CS={};live=''}
+   Sv(ik(cr()),CI);rChats();rChat();
   }
  });
 }
@@ -123,7 +126,7 @@ async function mkRepo(k,priv){
 function openRepo(r,b){
  if(!r)return;
  if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');
- repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
+ repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
 }
 
 /* Alterações em trechos (patch): a IA manda só o que muda */

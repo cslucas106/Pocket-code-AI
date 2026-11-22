@@ -29,7 +29,7 @@ function importBackup(){
      else Sv(k,{list:ol,cur:ol.some(x=>x.id===o.cur)?o.cur:ol[0].id});
     }
    }
-   CI=cidx(repo);chatKey=ck(repo,CI.cur);chat=L(chatKey,[]);CS={};live='';rChat();rChats();
+   CI=cidx(cr());chatKey=ck(cr(),CI.cur);chat=L(chatKey,[]);CS={};live='';rChat();rChats();
    toast(n+' chat(s) importado(s).',6000);
   }catch(e){toast(e instanceof SyntaxError?'Esse arquivo não é um backup válido.':e.message,8000)}
  });

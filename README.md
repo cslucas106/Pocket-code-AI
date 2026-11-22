@@ -40,6 +40,13 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Blocos de código comuns têm botão **Copiar**.
 - A IA tem permissão para criar apps novos em uma pasta própria (com `index.html` autossuficiente e `README.md`) ou reescrever arquivos existentes.
 
+### Chat livre (sem GitHub)
+- Para conversar com a IA fora de qualquer repositório: toque no botão do repositório (topo, à esquerda) e escolha **💬 Chat livre (sem GitHub)**, o primeiro item do menu. Funciona mesmo sem `GITHUB_TOKEN`.
+- No modo livre o topo mostra **💬 Chat livre** e **sem GitHub**. A aba **Arquivos**, os atalhos (revisar bugs etc.) e o **🧭 Planejar antes** ficam escondidos. A IA recebe um prompt de assistente comum e não gera cards de commit/PR: se ela mandar um bloco ```` ```file: ````, ele aparece como código comum com **Copiar**.
+- O clipe de anexo vai direto para **imagem para a IA ver** (sem enviar arquivo ao repositório).
+- Os chats livres têm histórico próprio (e podem ser vários, com **Chats**, renomear e apagar), separado dos chats de cada repositório. Entram no **backup**.
+- Para sair: toque no topo de novo e escolha **↩ Voltar para dono/repo** ou outro repositório. O app lembra o modo ao reabrir.
+
 ### Repositórios e branches
 - Listar e escolher repositórios (ou digitar `dono/nome`).
 - **Criar novo repositório** (público ou privado) já com README.
@@ -78,7 +85,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Outra IA**: cadastro e remoção de IAs personalizadas (veja *IA e modelos*). O nome, o endereço e o modelo ficam salvos no navegador (`pf.custom` no `localStorage`); a chave fica no Cloudflare. Se limpar os dados do Brave, é preciso cadastrar de novo (o segredo no Cloudflare continua lá).
 - **Validade do token**: se o `GITHUB_TOKEN` tem data de expiração (tokens fine-grained), o quadro do GitHub mostra a data e quantos dias faltam (amarelo com 30 dias ou menos, vermelho com 14 ou menos) e o app avisa ao abrir quando faltam menos de 14 dias. Aparece depois da primeira chamada ao GitHub (por exemplo, **Testar conexão**). Tokens sem validade não mostram nada.
 
-- **Backup dos chats**: **Exportar backup** gera um arquivo `.json` (pasta Downloads) com todos os chats e repositórios deste aparelho; **Importar backup** lê esse arquivo e junta com o que já existe (chats com o mesmo código são substituídos). O backup não inclui senha nem chaves. Faça um de vez em quando: se você limpar os dados do Brave, os chats somem.
+- **Backup dos chats**: **Exportar backup** gera um arquivo `.json` (pasta Downloads) com todos os chats (de repositórios e do Chat livre) deste aparelho; **Importar backup** lê esse arquivo e junta com o que já existe (chats com o mesmo código são substituídos). O backup não inclui senha nem chaves. Faça um de vez em quando: se você limpar os dados do Brave, os chats somem.
 
 ### PWA
 - Pode ser instalado na tela inicial do celular, em modo tela cheia.
@@ -88,11 +95,11 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ```
 index.html                  só a estrutura da tela (HTML) e a lista de scripts
 style.css                   todo o visual (CSS)
-app1-base.js                estado, funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
+app1-base.js                estado (inclui o Chat livre: `free`, `FREE`, `cr()`), funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
 app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA (inclui marcas de imagem/vídeo e `mediaScan`), abas, lista de arquivos
 app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
 app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
-app5-chat.js                Markdown, chat, vários chats, criar repositório pela IA, alterações em trechos (patch)
+app5-chat.js                Markdown, chat (inclui o prompt do Chat livre), vários chats, criar repositório pela IA, alterações em trechos (patch)
 app6-extras.js              backup, editar na mão, app instalável, aviso de contexto, commit/PR, cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 README.md
@@ -152,7 +159,7 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - **Limite de tentativas**: com o binding KV `LOCK` ligado, o proxy conta as senhas erradas por IP (chave `fail:<ip>`). Na 5ª senha errada seguida o IP é bloqueado por 15 minutos: qualquer chamada recebe `429`, mesmo com a senha certa. Acertar a senha antes disso zera a contagem. Quem entra por `ALLOWED_EMAIL` (Cloudflare Access) não é contado. Sem o KV, não há limite. O Cloudflare Access não foi usado porque exigia cartão de crédito, por isso a proteção é senha longa + este limite.
 - As chaves de API e o token do GitHub ficam só no Cloudflare.
 - **IAs personalizadas**: o app envia ao proxy o endereço e o *nome* do segredo. O proxy só aceita endereço `https://` com domínio (nada de IP) e só aceita nomes no formato `CUSTOM_..._KEY`, para que ninguém use o proxy para ler `GITHUB_TOKEN`, `APP_PASSWORD` etc. Mesmo assim, só cadastre endereços de IAs em que você confia, porque a chave é enviada a esse endereço.
-- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico dos chats de cada repositório.
+- O navegador guarda localmente: a senha do app, o repositório e a branch ativos, se o Chat livre está ligado (`free`), os arquivos selecionados, as preferências de modelo e o histórico dos chats de cada repositório.
 
 ## Limitações conhecidas
 - Imagens são enviadas só na mensagem em que foram anexadas; o histórico guarda apenas o texto das anteriores. Modelos sem suporte a imagem retornam erro.
@@ -174,4 +181,5 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - **Arquivos do projeto**: veja *Estrutura do repositório*. Peça e envie só o arquivo que precisa mudar, para gastar menos limite de uso. Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
 - **Regra de manutenção**: em qualquer mudança significativa na estrutura (novo arquivo, nova rota do proxy, nova variável ou binding no Cloudflare, nova função grande no app), atualize este README na mesma entrega.
 - **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN`, as chaves das IAs (`GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` e os `CUSTOM_*_KEY`); binding KV `LOCK`.
+- **Chat livre no código**: `free` (salvo em `localStorage` como `free`) liga o modo. Os chats ficam no espaço `_livre` (`chat:_livre`, `chats:_livre`, `chat:_livre#id`). **Quem mexer em chats deve usar `cr()` (devolve `'_livre'` ou o repositório) em vez de `repo`** em `ck()`, `ik()` e `cidx()`. `setFree(on)` (app2) liga/desliga; `exitFree()` deve ser chamado sempre que o repositório mudar (já é, em `openRepos`, `newRepo` e `openRepo`). O que muda no modo livre fica em `hdr()` (app2: textos do topo, aba Arquivos, atalhos, placeholder), `buildSys()` e `md()` (app5: prompt e sem cards) e no clipe (app4).
 - **Como as IAs personalizadas se encaixam no código**: cada uma entra em `PROV` com a chave `c_<id>` e `c:1` (em `mergeCustom`), então o resto do app a trata como qualquer provedor. Quem chama o proxy deve usar `pbody(k)` (corpo do `/api/chat`) e `pq(k)` (consulta do `/api/models`) em vez de montar `provider` à mão. O proxy resolve o provedor em `pickProv`.

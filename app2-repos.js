@@ -8,11 +8,22 @@ function sheet(title,items,pick,filter){
  $('#sh').classList.add('on');
 }
 $('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
+/* Chat livre: o primeiro item do menu de repositórios leva para a conversa sem GitHub */
+function setFree(on){
+ if(busy)return toast('Espere a IA terminar antes de trocar de modo.');
+ if(on===free)return;
+ free=on;Sv('free',free);swChat();hdr();rFiles();
+ if(!free&&SRV.ok&&SRV.github&&repo)loadTree();
+ tab('chat');toast(on?'Chat livre: conversa com a IA sem GitHub.':'De volta ao repositório '+repo+'.',4000);
+}
+const freeIt=()=>({t:free?'💬 Chat livre · ativo':'💬 Chat livre (sem GitHub)',s:'conversar com a IA sem repositório, arquivos nem commits',fr:1});
+const backIt=()=>free&&repo?[{t:'↩ Voltar para '+repo,s:'branch '+branch,back:1}]:[];
 async function openRepos(){
- sheet('Repositórios',[{t:'Carregando…',nop:1}],()=>{});
+ const pick=r=>{if(r.fr)return setFree(true);if(r.back)return setFree(false);if(r.nw)return newRepo();if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();openBranches()};
+ sheet('Repositórios',[freeIt(),...backIt(),{t:'Carregando…',nop:1}],pick);
  try{const a=await(await gh('/user/repos?per_page=100&sort=updated')).json();
-  sheet('Repositórios (ou digite dono/nome e Enter)',[{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],r=>{if(r.nw)return newRepo();if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');repo=r.t;branch=r.d||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();openBranches()},'manual')
- }catch(e){closeSh();toast(e.message)}
+  sheet('Repositórios (ou digite dono/nome e Enter)',[freeIt(),...backIt(),{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],pick,'manual')
+ }catch(e){sheet('Repositórios',[freeIt(),...backIt(),{t:'Não consegui listar os repositórios',s:e.message,nop:1}],pick)}
 }
 const pagesBase=()=>{const [o,n]=repo.split('/'),u=o.toLowerCase();return n.toLowerCase()===u+'.github.io'?`https://${u}.github.io/`:`https://${u}.github.io/${n}/`};
 function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.includes('/')?p.split('/')[0]:''))];
@@ -98,10 +109,10 @@ async function newRepo(){
  const n=prompt('Nome do novo repositório:','meus-apps');if(!n)return;
  const priv=confirm('Repositório PRIVADO? OK = privado. Cancelar = público (necessário para GitHub Pages grátis).');
  try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
-  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
 }
 async function openBranches(){
- if(!repo)return openRepos();
+ if(free||!repo)return openRepos();
  sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
  try{const a=await(await gh(`/repos/${repo}/branches?per_page=100`)).json();
   sheet('Branches de '+repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'↩ Desfazer último commit',s:'da branch ativa, sem apagar o histórico',un:1},{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===branch?'ativa':''}))],b=>{if(b.un)return undoLast();if(b.pr)return openPRs();if(b.del)return delBranches();branch=b.t;Sv('branch',branch);ctx=[];Sv('ctx',ctx);hdr();loadTree()},true)
@@ -163,12 +174,16 @@ async function pickModel(){
  sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',[{t:'Testar todos os modelos (usa cota)',s:'marca com ✅ os que respondem',k:'_all'},{t:'🖼️🎬 Quais IAs geram imagem ou vídeo?',s:'olha todos os provedores (não usa cota)',k:'_media'},...list.map(m=>({t:m,s:(m===model()?'ativo · ':'')+(okl.includes(m)?'✅ testado · ':'')+mediaTag(inf[m]),nop:!!inf[m]&&!inf[m].c}))],m=>{if(m.k==='_all')return testAll();if(m.k==='_media')return mediaScan();pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
 }
 function hdr(){
- $('#repoT').textContent=repo?repo.split('/')[1]||repo:'Escolher Repo';
- $('#brT').textContent='⎇ '+(branch||'sem branch');
+ $('#repoT').textContent=free?'💬 Chat livre':repo?repo.split('/')[1]||repo:'Escolher Repo';
+ $('#brT').textContent=free?'sem GitHub':'⎇ '+(branch||'sem branch');
  $('#pv').textContent=(PROV[pf.prov]||{n:'IA'}).n.toUpperCase();$('#pm').textContent=model();
  $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
- const n=ctx.length;$('#cn').textContent='• '+n+' arq. no contexto';
- $('#ready').textContent=SRV.ok===false?'Proxy offline':SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+ const n=ctx.length;$('#cn').textContent=free?'':'• '+n+' arq. no contexto';
+ $('#ready').textContent=SRV.ok===false?'Proxy offline':free?(SRV.ai[pf.prov]?'Chat livre pronto':'Configurar APIs'):SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+ /* no Chat livre não há arquivos, atalhos de código nem plano */
+ document.querySelectorAll('nav button[data-tab="files"]').forEach(b=>b.style.display=free?'none':'');
+ $('#chips').style.display=free?'none':'';
+ $('#ta').placeholder=free?'Converse com a IA…':'Peça uma alteração, novo arquivo ou revisão';
  ctxInfo();
 }
 $('#brT').onclick=e=>{e.stopPropagation();openBranches()};
@@ -190,7 +205,7 @@ rPlan();
 /* Arquivos */
 function rFiles(){
  const q=$('#q').value.toLowerCase(),a=tree.filter(f=>f.path.toLowerCase().includes(q));
- $('#fl').innerHTML=!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
+ $('#fl').innerHTML=free?'<div class="em">No Chat livre não há arquivos. Escolha um repositório no topo para usar esta aba.</div>':!repo?'<div class="em">Escolha um repositório no topo para listar os arquivos.</div>':!tree.length?'<div class="em">Nenhum arquivo carregado.</div>':
  a.slice(0,400).map(f=>`<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" ${ctx.includes(f.path)?'checked':''}><span class="fn">${esc(f.path)}</span><small>${f.size?Math.max(1,Math.round(f.size/1024))+'k':''}</small><button class="mn" data-a="fmenu" data-p="${esc(f.path)}" aria-label="Opções do arquivo">⋯</button></label>`).join('')+(a.length>400?`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`:'');
  hdr();
 }
