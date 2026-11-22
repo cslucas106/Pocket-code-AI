@@ -53,7 +53,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Botão **🖼️** ao lado do clipe, na caixa de mensagem. Toque, descreva a imagem (em inglês costuma ficar melhor) e a imagem aparece no chat. Se a caixa de mensagem já tiver texto, ele vem preenchido.
 - Usa o **Cloudflare Workers AI** (modelo `@cf/black-forest-labs/flux-1-schnell`), pela rota `POST /api/image` do proxy. Grátis até **10.000 neurons por dia** (zera às 00:00 UTC, 21h em Brasília); passando disso, no plano grátis o Cloudflare só recusa, sem cobrar. Precisa do binding **Workers AI** com o nome `AI` (veja *Configuração*). Sem ele, o app mostra como ligar.
 - O card da imagem tem **⬇️ Baixar** (vai para Downloads) e **💾 Salvar no repositório** (um commit na branch ativa, por padrão em `imagens/<descrição>.jpg`, com **↩ Desfazer este commit**). No **Chat livre** só aparece Baixar.
-- A imagem **não é guardada no histórico** (pesaria demais no `localStorage`): ela fica só na memória do app aberto (últimas 8). Depois de recarregar, a mensagem continua no chat com um aviso, e é preciso gerar de novo. Baixe ou salve o que quiser guardar.
+- A imagem **não vai para o histórico de texto** (pesaria demais no `localStorage`). Ela fica na memória do app (`GI`) e uma cópia é guardada no **IndexedDB** do navegador (banco `pocketcode-img`, funções `gput`/`gload`/`gget` no app4), só as **30 mais recentes**. Depois de recarregar, o card mostra "Carregando imagem…" e a imagem volta sozinha. Se ela já passou das 30 mais novas (ou o navegador não permitiu o IndexedDB), aparece um aviso e é preciso gerar de novo. As imagens **não entram no backup** dos chats; baixe ou salve no repositório o que quiser guardar de vez.
 - No histórico, o pedido vira uma mensagem do usuário ("Gerar imagem: …") e a resposta uma mensagem do assistente com o campo `gimg` (código da imagem), que a IA do chat também enxerga como texto.
 
 ### Repositórios e branches
@@ -108,7 +108,7 @@ style.css                   todo o visual (CSS)
 app1-base.js                estado (inclui o Chat livre: `free`, `FREE`, `cr()`), funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
 app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA (inclui marcas de imagem/vídeo e `mediaScan`), abas, lista de arquivos
 app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
-app4-anexos-apis-ia.js      anexos, gerar imagem (`genImage`, `gimgCard`, `gdl`, `gsave`), renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
+app4-anexos-apis-ia.js      anexos, gerar imagem (`genImage`, `gimgCard`, `gdl`, `gsave`, e o armazenamento em IndexedDB: `gput`, `gload`, `gget`), renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
 app5-chat.js                Markdown, chat (`rChat` mostra o card de imagem das mensagens com `gimg`; inclui o prompt do Chat livre), vários chats, criar repositório pela IA, alterações em trechos (patch)
 app6-extras.js              backup, editar na mão, app instalável, aviso de contexto, commit/PR, cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
@@ -181,12 +181,12 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - Os apps instalados não funcionam offline, e o ícone é gerado automaticamente. Para um ícone próprio, envie um PNG para a pasta do app e ajuste o `manifest.webmanifest`.
 - A identificação de imagem/vídeo usa o que o provedor informa (OpenRouter e Gemini informam bem) e, na falta disso, o nome do modelo (função `media` no proxy). Provedores que não informam nada, como o Groq, só são marcados pelo nome, então pode haver modelo sem marca ou marca errada. Nada disso é confirmado por um teste real de geração.
 - A prévia roda numa área isolada (iframe `sandbox` sem `allow-same-origin`): bibliotecas por CDN (https) carregam normalmente, mas o código não acessa o app nem o `localStorage` real. Só código em um único HTML (o botão de bloco comum não junta arquivos separados).
-- Imagens geradas ficam só na memória (últimas 8) e somem ao recarregar o app; o histórico guarda apenas o texto. O Flux entende melhor pedidos em inglês. Quando a cota grátis do dia acaba, o app avisa e só volta no dia seguinte (00:00 UTC). Vídeo ainda não existe (não há opção grátis confiável).
+- Imagens geradas: o app guarda só as 30 mais recentes no IndexedDB deste aparelho, e elas não entram no backup; se limpar os dados do Brave, somem. O histórico de texto guarda apenas a descrição. O Flux entende melhor pedidos em inglês. Quando a cota grátis do dia acaba, o app avisa e só volta no dia seguinte (00:00 UTC). Vídeo ainda não existe (não há opção grátis confiável).
 - A contagem de tokens do aviso de contexto é uma estimativa (cerca de 4 caracteres por token).
 - Cada alteração em trechos é aplicada em um arquivo por vez (não há "enviar tudo num commit" para patches). Se duas respostas alteram o mesmo arquivo, aplique e envie a primeira antes de preparar a segunda.
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
 - O limite de tentativas usa KV, que não é atômico: muitas tentativas disparadas exatamente ao mesmo tempo podem passar antes da contagem subir. Se o KV falhar (ou estourar a cota grátis de 1.000 gravações por dia), o proxy deixa passar sem limitar. A senha longa continua sendo a proteção principal.
-- Quando o limite bloqueia, o app mostra "Proxy /api não respondeu (código 429)". É o bloqueio funcionando; a mensagem ainda não foi deixada mais clara no `index.html`.
+- Quando o limite bloqueia (erro 429), o app mostra "Muitas senhas erradas seguidas: este aparelho foi bloqueado por 15 minutos…". A mensagem vem de `offMsg` no `app1-base.js`, que usa `SRV.err` (código HTTP guardado em `loadCfg`).
 
 ## Para quem continuar este projeto (outra pessoa ou outra IA)
 

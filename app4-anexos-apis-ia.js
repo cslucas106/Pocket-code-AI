@@ -31,8 +31,26 @@ $('#att').onclick=()=>free?pickFile('image/*',true,addImgs):sheet('Anexar',[{t:'
  if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
 });
 
-/* Gerar imagem (Cloudflare Workers AI): a imagem fica só na memória; Baixar ou Salvar no repositório para guardar */
-const GI={};
+/* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (GI) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
+const GI={},GIT={};let gdbP,gT;
+const gdb=()=>gdbP||(gdbP=new Promise((ok,no)=>{try{const q=indexedDB.open('pocketcode-img',1);q.onupgradeneeded=()=>q.result.createObjectStore('img',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}));
+async function gput(id,g){
+ try{
+  const db=await gdb();
+  await new Promise((ok,no)=>{const t=db.transaction('img','readwrite'),st=t.objectStore('img');st.put({id,t:Date.now(),...g});const all=[],c=st.openCursor();
+   c.onsuccess=()=>{const k=c.result;if(k){all.push({id:k.value.id,t:k.value.t});k.continue()}else all.sort((a,b)=>b.t-a.t).slice(30).forEach(x=>st.delete(x.id))};
+   t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
+ }catch{}
+}
+async function gload(id){
+ try{
+  const db=await gdb();
+  const r=await new Promise((ok,no)=>{const q=db.transaction('img').objectStore('img').get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+  if(r){GI[id]={p:r.p,mime:r.mime,data:r.data};return true}
+ }catch{}
+ GIT[id]=2;return false;
+}
+async function gget(id){return GI[id]||((await gload(id))?GI[id]:null)}
 const gname=p=>p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'imagem';
 async function genImage(){
  if(busy)return toast('Espere a IA terminar a resposta atual.');
@@ -51,26 +69,28 @@ async function genImage(){
   }catch(e){throw e.name==='AbortError'?Error('A imagem demorou mais de 60s e foi cancelada. Tente de novo.'):e}
   finally{clearTimeout(tm)}
   const id='g'+Date.now().toString(36);
-  GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};
-  const ks=Object.keys(GI);if(ks.length>8)delete GI[ks[0]];
+  GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};gput(id,GI[id]);
   chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
  }catch(e){chat.push({role:'err',content:e.message})}
  busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
 }
 function gimgCard(m){
  const g=GI[m.gimg];
- if(!g)return '<div class="hint">A imagem não fica guardada no histórico (só enquanto o app está aberto). Gere de novo se precisar.</div>';
+ if(!g){
+  if(!GIT[m.gimg]){GIT[m.gimg]=1;gload(m.gimg).then(()=>{clearTimeout(gT);gT=setTimeout(rChat,50)})}
+  return GIT[m.gimg]===2?'<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>':'<div class="hint">Carregando imagem…</div>';
+ }
  return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${CS[m.gimg]||''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${free?'':`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
 }
 const gext=g=>g.mime==='image/png'?'.png':'.jpg';
-function gdl(id){
- const g=GI[id];if(!g)return toast('Essa imagem não está mais na memória. Gere de novo.');
+async function gdl(id){
+ const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
  const bin=atob(g.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:g.mime}));a.download=gname(g.p)+'-'+id.slice(-4)+gext(g);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  toast('Imagem baixada. Procure na pasta Downloads.',5000);
 }
 async function gsave(id,btn){
- const g=GI[id];if(!g)return toast('Essa imagem não está mais na memória. Gere de novo.');
+ const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  const path=(prompt('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g))||'').trim().replace(/^\/+/,'');
  if(!path)return;
