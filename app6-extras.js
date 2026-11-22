@@ -218,6 +218,7 @@ document.addEventListener('click',async e=>{
  else if(a==='chkauto'){pf.chk=pf.chk===false;Sv('pf',pf);rSet()}
  else if(a==='actauto'){pf.act=pf.act===false;Sv('pf',pf);rSet()}
  else if(a==='actfixauto'){pf.actfix=pf.actfix!==true;Sv('pf',pf);rSet()}
+ else if(a==='testeauto'){pf.teste=pf.teste!==true;Sv('pf',pf);rSet()}
  else if(a==='actrun')actRun(b.dataset.br,b.dataset.dir)
  else if(a==='actfix')actFix(+b.dataset.run,b.dataset.br,b.dataset.dir)
  else if(a==='wfmake')wfMake()
