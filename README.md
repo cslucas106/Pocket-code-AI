@@ -85,8 +85,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
 - **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API). Modelos que só geram imagem ou vídeo ficam de fora desse teste.
 - **🖼️ imagem / 🎬 vídeo**: na lista de modelos, os que geram imagem ou vídeo aparecem marcados. Os que só geram mídia (como Imagen e Veo do Gemini) ficam bloqueados, porque não servem para o chat. O item **🖼️🎬 Quais IAs geram imagem ou vídeo?** (na lista de modelos e no menu do provedor, no topo) varre todos os provedores configurados e mostra tudo numa lista só. Não usa cota. Essa lista só **identifica** quem tem o recurso. A geração de imagem é feita pelo botão **🖼️ Gerar imagem** (veja a seção *Gerar imagem*) e não usa esses provedores; vídeo o PocketCode ainda não gera.
-- Se o provedor ficar 60 s sem enviar nada, a resposta é cancelada.
-- **Troca automática de provedor**: se o provedor ativo falhar por cota, sobrecarga ou tempo esgotado, o chat tenta os outros provedores configurados e avisa quem respondeu. Pode ser desativada na aba APIs. Mensagens com imagem não trocam de provedor.
+- Tempo limite (`aiOne`, no app4): com a resposta em tempo real, o app espera até 120 s pelo primeiro texto (modelos que "pensam" demoram) e cancela se passarem 45 s sem texto novo depois que a resposta começou. Sem streaming (testes de modelo), o limite é 60 s.
+- **Troca automática de provedor** (`ai`, no app4): se o provedor ativo falhar por cota, sobrecarga ou tempo esgotado **antes de chegar qualquer texto**, o chat tenta **um** outro provedor configurado e avisa quem respondeu. Se o texto já tinha começado a chegar, não troca: o que chegou é guardado e aparece o botão **▶ Continuar resposta** (com o provedor ativo), para não misturar duas IAs nem repetir código. Pode ser desativada na aba APIs. Mensagens com imagem não trocam de provedor.
 
 ### Aba APIs
 - Status do Cloudflare, do GitHub e de cada provedor de IA.

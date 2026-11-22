@@ -196,33 +196,38 @@ $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.tar
 
 /* IA */
 async function aiOne(prov,msgs,sys,mdl,onT){
- const ac=new AbortController();let tm;const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),60000)};arm();
+ const ac=new AbortController();let tm,acc='';
+ /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
+ const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),onT?(acc?45000:120000):60000)};arm();
  try{
   const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
   if(onT&&r.ok&&r.body){
-   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',acc='',fin=false;
+   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false;
    const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.t){acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
-   for(;;){const{done,value}=await rd.read();if(done)break;arm();buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}}
+   for(;;){const{done,value}=await rd.read();if(done)break;buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}arm()}
    ev(buf);if(!fin&&acc)lastCut=true;return acc||'(sem resposta)';
   }
   const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
   if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}lastCut=!!j.cut;return j.text;
- }catch(e){ac.abort();if(e.name==='AbortError')throw Error('O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
+ }catch(e){ac.abort();if(e.name==='AbortError')throw Error(acc?'A resposta parou de chegar (45s sem texto novo).':onT?'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.':'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
  finally{clearTimeout(tm)}
 }
 let lastCut=false;
 const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
-/* meta: só o chat passa; com ele, erros temporários tentam outro provedor */
+/* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
+   Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
 async function ai(msgs,sys,mdl,meta,onT){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
- try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT)}
+ let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT2)}
  catch(e){
-  if(!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
+  if(got||!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
   for(const k of Object.keys(PROV)){
    if(k===pf.prov||!SRV.ai[k])continue;
    const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
    toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
-   try{const t=await aiOne(k,msgs,sys,m2,onT);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch{}
+   try{const t=await aiOne(k,msgs,sys,m2,onT2);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
+   break;
   }
   throw e;
  }
