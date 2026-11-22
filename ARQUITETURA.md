@@ -1,4 +1,4 @@
-# PocketCode API: arquitetura e guia técnico
+# PocketCode AI: arquitetura e guia técnico
 
 Como o PocketCode funciona por dentro: recursos em detalhe, estrutura do código, rotas do proxy e orientações para quem for continuar o projeto. Para instalar e configurar, veja o [README.md](README.md).
 
@@ -25,7 +25,7 @@ Como o PocketCode funciona por dentro: recursos em detalhe, estrutura do código
 - **Cards de arquivo** com prévia do código: **Fazer Commit na Branch**; **Criar Branch + Abrir PR** (branch `ai/...`); **Enviar tudo num commit** (projetos com vários arquivos); **🔍 Ver mudanças** (compara com a branch ativa, linha a linha, verde = adicionado, vermelho = removido, "arquivo novo" quando não existe).
 - **↩ Desfazer este commit** nos commits diretos (novo commit que volta ao estado anterior; só funciona se não houver commits mais novos). Depois de **Criar Branch + Abrir PR**, o card oferece **Aceitar (merge) e apagar branch** (squash) e **✖ Fechar sem aceitar** (`data-a="closepr"`, reaproveita `closePR`; fecha o PR e mantém a branch). Blocos de código comuns têm **Copiar**.
 - **👁 Ver prévia**: abre o app gerado em tela cheia, isolado, antes de qualquer commit; os dados que o app salvaria ficam só na memória da prévia. Se o JavaScript der erro, uma faixa vermelha mostra a mensagem e **Pedir à IA para corrigir** envia o erro ao chat (na prévia de um PR, o código do PR vai junto).
-- **Apps novos**: a IA cria numa pasta própria um `index.html` curto, `style.css`, JavaScript em arquivos pequenos (~300 linhas) carregados por `<script src>` em ordem, e `README.md`. A prévia junta os `.css` e `.js` locais.
+- **Apps novos**: a IA cria numa pasta própria um `index.html` curto, `style.css`, JavaScript em arquivos pequenos (~300 linhas) carregados por `<script src>` em ordem, e `GUIA-COMPLETO.md`. A prévia junta os `.css` e `.js` locais.
 - **Ver prévia em blocos de código**: todo bloco HTML (```` ```html ```` ou que comece com `<!DOCTYPE html>`/`<html>`) ganha **👁 Ver prévia**, em qualquer chat, na mesma tela isolada (`showPreview`, app3; `data-a="cprev"`; botão criado em `md()`). Não aparece enquanto a resposta ainda chega.
 
 ### Chat livre (sem GitHub)
@@ -91,7 +91,10 @@ app4-anexos-apis-ia.js      anexos, gerar imagem (genImage, gimgCard, gdl, gsave
 app5-chat.js                Markdown (md), chat (msgHtml, rChat, send), prompts, vários chats, criar repositório pela IA, patch, card da memória do projeto (memCard, projTxt), leitura automática de arquivos (lerTxt, parseLer, lerFetch, lerLoop, packAuto) botão parar (setStop, stopAi), autoverificação (checkLoop), pedido e aviso de teste (testOn, TESTTXT, testHint), resumo do chat para o PROJETO.md (sumOffer, sumBtns, resumirChat) e plano em tarefas (taskCard, planStep, planBtns)
 app6-extras.js              backup, exportar/limpar o painel de teste das IAs (telExport, telClear), editar na mão, app instalável (PWA), aviso de contexto, commit/PR (apply), cliques e início do app
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
-README.md                   instalação, configuração, segurança e limitações
+README.md                   apresentação curta do projeto
+GUIA-COMPLETO.md            instalação, configuração, segurança e limitações
+_headers                    cabeçalhos de segurança do Cloudflare Pages
+LICENSE  .gitignore         licença e arquivos ignorados pelo Git
 ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do proxy e guia para quem continuar
 ```
 
@@ -109,7 +112,7 @@ ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do 
 
 O **GitHub Actions** não tem rota própria: usa `/api/github/*`, que repassa qualquer chamada (`/repos/<repo>/actions/workflows/pocketcode.yml/dispatches`, `/actions/runs/<id>`, `/actions/runs/<id>/jobs`, `/actions/jobs/<id>/logs`). O log chega por redirecionamento do GitHub a um endereço temporário, que o `fetch` do proxy segue. Por isso essa etapa não exige novo deploy do proxy.
 
-Todas exigem autenticação (veja *Segurança* no README.md).
+Todas exigem autenticação (veja *Segurança* no GUIA-COMPLETO.md).
 
 ## Guia para quem continuar este projeto (pessoa ou IA)
 
@@ -121,11 +124,11 @@ Esta parte explica como assumir o trabalho de onde o anterior parou. Não depend
 - Ao entregar código, diga **em qual arquivo** ele entra e **o que o usuário deve tocar/fazer depois** (ex.: "suba o arquivo no GitHub, espere ~1 minuto e toque em 🔄 Atualizar agora na aba APIs").
 
 ### Regras de trabalho
-0. **Leia primeiro** o `README.md` (o que é e como configurar) e este `ARQUITETURA.md` (como funciona por dentro). Só depois peça o código.
+0. **Leia primeiro** o `GUIA-COMPLETO.md` (o que é e como configurar) e este `ARQUITETURA.md` (como funciona por dentro). Só depois peça o código.
 1. **Não reescreva do zero.** Faça mudanças pequenas e pontuais nos arquivos existentes.
 2. **Peça e envie só o arquivo que precisa mudar** (gasta menos limite de uso). Use a tabela *Estrutura do repositório* e o *Mapa rápido* deste arquivo para achar o arquivo pelo assunto.
 3. O proxy chega por upload como `__path__.js`, porque o envio não aceita colchetes. No repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
-4. **Atualize a documentação na mesma entrega** (este `ARQUITETURA.md` e, se mudar instalação, configuração, segurança ou limitações, o `README.md`) em qualquer mudança relevante (arquivo novo, rota nova do proxy, variável ou binding novo no Cloudflare, função grande nova no app, comportamento que muda).
+4. **Atualize a documentação na mesma entrega** (este `ARQUITETURA.md` e, se mudar instalação, configuração, segurança ou limitações, o `GUIA-COMPLETO.md`) em qualquer mudança relevante (arquivo novo, rota nova do proxy, variável ou binding novo no Cloudflare, função grande nova no app, comportamento que muda).
 5. Antes de entregar, confira: (a) a sintaxe de cada JS alterado (`node --check arquivo.js`, se houver Node; no celular, releia o código com atenção a chaves e crases); (b) que nada solto roda antes de seu arquivo carregar (ordem dos scripts); (c) que textos vindos da IA ou do usuário passam por `esc()` antes de entrar em `innerHTML`.
 6. Não há console de erros no celular: use a faixa vermelha da **prévia** e os `toast()` do app para diagnosticar.
 

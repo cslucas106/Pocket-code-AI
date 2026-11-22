@@ -1,0 +1,15 @@
+# Segredos: nunca envie para o GitHub
+.env
+.env.*
+.dev.vars
+*.pem
+
+# Cloudflare / Node
+.wrangler/
+node_modules/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
