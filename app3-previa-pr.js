@@ -61,6 +61,59 @@ function showPreview(files,pr){
  pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
  $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
 }
+/* Etapa 3: autoverificação. Roda o app numa prévia ESCONDIDA (a mesma área isolada da prévia, sem acesso ao PocketCode) e devolve os erros de JavaScript.
+   Só pega erros que acontecem ao abrir e nos ~3 s seguintes (nada de toques/cliques). */
+const WEB=/\.(html?|js|css)$/i,NOISEERR=/^Script error\.?$|ResizeObserver loop/i,CKMAX=15,CKCHARS=400000;
+function hiddenRun(files,main,ms=3500){
+ return new Promise(res=>{
+  const fr=document.createElement('iframe'),errs=[];let done=false,t1=0,t2=0;
+  const fin=()=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);removeEventListener('message',on);hiddenRun.stop=null;fr.remove();res(errs)};
+  const on=e=>{const d=e.data;if(e.source!==fr.contentWindow||!d||!d.pc)return;const m=String(d.m).slice(0,300);if(NOISEERR.test(m)||errs.length>=3||errs.some(x=>x.m===m))return;errs.push({m,l:d.l|0})};
+  addEventListener('message',on);hiddenRun.stop=fin;
+  fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
+  fr.style.cssText='position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
+  fr.onload=()=>{clearTimeout(t2);t2=setTimeout(fin,ms)};
+  t1=setTimeout(fin,ms+9000);
+  try{fr.srcdoc=previewDoc(files,main)}catch(e){errs.push({m:'Erro ao montar a prévia: '+e.message,l:0});return fin()}
+  document.body.appendChild(fr);
+ });
+}
+/* blocos file:/patch: de HTML, CSS e JS de uma resposta da IA */
+function webBlocks(t){
+ const map=new Map(),re=/```([^\n]*)\n([\s\S]*?)```/g;let m,f;
+ while(m=re.exec(t)){
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(f=/^file:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,'');if(WEB.test(p))map.set(p,{path:p,code})}
+  else if(f=/^patch:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,''),pr=WEB.test(p)?parsePatch(code):null;if(pr&&pr.length)map.set(p,{path:p,pairs:pr})}
+ }
+ return [...map.values()];
+}
+/* monta os arquivos a rodar: o que a IA entregou (patch aplicado em memória sobre a branch ativa) + o index.html que os usa e os .js/.css que ele chama */
+async function checkSet(blocks){
+ const ch=new Map(),notes=[],dirOf=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'';
+ for(const b of blocks){
+  if(b.code!=null){ch.set(b.path,b.code);continue}
+  try{const src=await readFile(b.path),r=applyPairs(src,b.pairs);if(r.err)notes.push(b.path+': '+r.err);else ch.set(b.path,r.code)}
+  catch(e){notes.push(b.path+': '+(/not found/i.test(e.message)?'o arquivo não existe na branch':e.message))}
+ }
+ if(!ch.size)return{notes,files:null};
+ let main=[...ch.keys()].find(p=>/(^|\/)index\.html?$/i.test(p))||[...ch.keys()].find(p=>/\.html?$/i.test(p))||'';
+ if(!main)for(const p of ch.keys()){let d=dirOf(p);for(;;){const c=tree.find(f=>f.path===d+'index.html');if(c){main=c.path;break}if(!d)break;d=dirOf(d.slice(0,-1))}if(main)break}
+ if(!main)return{notes:[...notes,'não achei um index.html que use esses arquivos'],files:null};
+ const get=async p=>ch.has(p)?ch.get(p):tree.some(f=>f.path===p)?await readFile(p):null;
+ let mc;try{mc=await get(main)}catch(e){return{notes:[...notes,main+': '+e.message],files:null}}
+ if(mc==null)return{notes:[...notes,main+' não encontrado'],files:null};
+ const files=[{path:main,code:mc}],used=new Set([main]),dir=dirOf(main),refs=[];let m;
+ for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])while(m=re.exec(mc))refs.push(m[1]);
+ for(const u of refs){
+  if(/^(https?:)?\/\/|^\//.test(u))continue;
+  const p=dir+u.replace(/^\.\//,'');if(used.has(p)||files.length>=CKMAX)continue;
+  try{const c=await get(p);if(c!=null){files.push({path:p,code:c});used.add(p)}}catch(e){notes.push(p+': '+e.message)}
+ }
+ if(![...ch.keys()].some(p=>used.has(p)))return{notes:[...notes,'os arquivos alterados não são usados por '+main],files:null};
+ if(files.reduce((n,f)=>n+f.code.length,0)>CKCHARS)return{notes:[...notes,'o app é grande demais para a verificação'],files:null};
+ return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
+}
 /* Ver mudanças (diff) antes do commit */
 const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};
 function diffLines(a,b){
