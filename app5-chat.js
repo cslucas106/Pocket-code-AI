@@ -46,7 +46,7 @@ function projTxt(pj){
 let cutFiles=[]; /* arquivos marcados que passam do limite de caracteres e serão cortados (preenchido por buildSys) */
 async function buildSys(plan,u){
   cutFiles=[];if(free)return FREESYS;
-  let files='';const lim=pf.prov==='gemini'?120000:40000;
+  let files='';const lim=gemCtx()?120000:40000;
   /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
   const parts=await Promise.all(ctx.map(async p=>{try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});return `\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){return `\n\n### ${p}\n(não foi possível ler: ${e.message})`}}));
   const pj=await loadProjeto();files=parts.join('');cutFiles.sort((x,y)=>ctx.indexOf(x.p)-ctx.indexOf(y.p));
@@ -56,7 +56,7 @@ async function buildSys(plan,u){
 /* aviso vermelho no chat quando um arquivo marcado é grande demais e a IA só vai ver o começo dele */
 function cutWarn(){
  const nm=(PROV[pf.prov]||{n:'esta IA'}).n,fmt=x=>x.toLocaleString('pt-BR'),f=cutFiles.slice(0,3).map(x=>x.p+' ('+fmt(x.n)+' caracteres)').join(', ')+(cutFiles.length>3?' e mais '+(cutFiles.length-3):'');
- return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(pf.prov==='gemini'?'Use um arquivo menor.':'Use um arquivo menor ou troque para o Gemini (limite de 120.000).');
+ return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(gemCtx()?'Use um arquivo menor.':'Use um arquivo menor ou troque para o Gemini (limite de 120.000).');
 }
 let live='',liveT=0;
 function paintLive(){
@@ -136,7 +136,7 @@ const NOISE=/(^|\/)(node_modules|\.git|dist|build|vendor|\.next|__pycache__)\/|(
 const lerOn=()=>!free&&!!repo&&pf.ler!==false;
 const LERTXT=' Leitura de arquivos: você NÃO vê o repositório inteiro, só a lista de caminhos abaixo e os "Arquivos em contexto". Se precisar ler arquivos que não estão em contexto antes de responder, responda SÓ com uma frase curta e um bloco cercado cuja linha de abertura seja exatamente ```ler, com um caminho por linha (até '+LERN+' por vez; uma linha terminada em / lista os arquivos daquela pasta). O app busca os arquivos e continua a conversa sozinho, em no máximo '+LERMAX+' rodadas. Peça só o necessário, use apenas caminhos da lista e não misture o bloco ler com ```file:, ```patch: ou outras entregas. Arquivos que você leu assim também podem ser alterados com ```patch:. Quando já tiver o que precisa, responda normalmente.';
 function fileList(){
- const lim=pf.prov==='gemini'?20000:4000,ok=tree.filter(f=>!NOISE.test(f.path)&&!BINEXT.test(f.path)&&!(f.size>LERBIG));
+ const lim=gemCtx()?20000:4000,ok=tree.filter(f=>!NOISE.test(f.path)&&!BINEXT.test(f.path)&&!(f.size>LERBIG));
  let s='',n=0;for(const f of ok){const l=f.path+'\n';if(s.length+l.length>lim)break;s+=l;n++}
  return{s,n,t:ok.length};
 }
@@ -158,7 +158,7 @@ function lerCard(code){
 }
 /* busca os arquivos pedidos no GitHub, só os que existem na lista, são texto e cabem no orçamento da rodada (o mesmo limite de contexto de um arquivo) */
 async function lerFetch(want,sent){
- const lim=pf.prov==='gemini'?120000:40000;let left=lim,out='';const names=[],skip=[];
+ const lim=gemCtx()?120000:40000;let left=lim,out='';const names=[],skip=[];
  for(const p of want.slice(0,LERN)){
   if(stopReq)break;
   if(p.endsWith('/')){
@@ -300,13 +300,13 @@ function applyPairs(src,pairs){
  let out=src;
  for(let i=0;i<pairs.length;i++){
   const {a,n}=pairs[i],k='A alteração '+(i+1);
-  if(!a.trim())return {err:k+' veio com o trecho a buscar vazio.'};
+  if(!a.trim())return {err:k+' veio com o trecho a buscar vazio.',i,kind:'vazio'};
   const c=out.split(a).length-1;
-  if(c>1)return {err:k+': o trecho a buscar aparece '+c+' vezes no arquivo (precisa ser único).'};
+  if(c>1)return {err:k+': o trecho a buscar aparece '+c+' vezes no arquivo (precisa ser único).',i,kind:'varias'};
   if(c===1){if(n===''){const p=out.indexOf(a),e=p+a.length,ln=(p===0||out[p-1]==='\n')&&out[e]==='\n';out=out.slice(0,p)+out.slice(ln?e+1:e)}else out=out.replace(a,()=>n);continue}
   const sl=out.split('\n'),h=findFuzzy(sl,a);
-  if(h.length>1)return {err:k+': o trecho a buscar aparece '+h.length+' vezes no arquivo (precisa ser único).'};
-  if(!h.length)return {err:k+': não achei o trecho a buscar no arquivo (ele precisa ser igual ao que está na branch).'};
+  if(h.length>1)return {err:k+': o trecho a buscar aparece '+h.length+' vezes no arquivo (precisa ser único).',i,kind:'varias'};
+  if(!h.length)return {err:k+': não achei o trecho a buscar no arquivo (ele precisa ser igual ao que está na branch).',i,kind:'nao'};
   sl.splice(h[0][0],h[0][1],...(n===''?[]:n.split('\n')));out=sl.join('\n');
  }
  return {code:out};
@@ -322,35 +322,130 @@ function patchCard(key,path,pairs,raw,h){
  const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
  return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.html?$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
 }
-/* Quando o trecho não bate: em vez de pedir o arquivo inteiro (grande demais para IA gratuita), pede só os trechos de novo.
-   Se a 1ª linha do trecho que falhou existe uma única vez no arquivo, manda junto o texto REAL de perto dela, para a IA copiar. */
-const PFIX={};
-function fixMsg(path,m,src,pairs){
- let ctxTxt='',big='';
- if(src){
-  const lim=pf.prov==='gemini'?120000:40000;
-  if(src.length>lim)big='Atenção: o arquivo tem '+src.length.toLocaleString('pt-BR')+' caracteres e você só recebeu os primeiros '+lim.toLocaleString('pt-BR')+'. Só use trechos que você realmente viu. ';
-  const mi=/altera[çc][ãa]o (\d+)/i.exec(m),p=pairs[(mi?+mi[1]:1)-1],first=p&&String(p.a).split('\n').map(x=>x.trim()).find(x=>x.length>=8);
-  if(first){const sl=src.split('\n'),hit=sl.map((x,i)=>x.trim()===first?i:-1).filter(i=>i>=0);if(hit.length===1)ctxTxt='\n\nTexto real do arquivo perto desse ponto (copie o BUSCAR daqui):\n```\n'+sl.slice(Math.max(0,hit[0]-2),hit[0]+10).join('\n')+'\n```'}
+/* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
+   em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
+const PFIX={},PTRY={}; /* PTRY: tentativas por repo|branch|arquivo, só em memória; zera quando o patch bate */
+const PPAD=[12,40],PVPAD=[6,15],PCAP=[5000,14000];
+const clip=(t,n)=>{t=String(t).replace(/\s+/g,' ').trim();n=n||90;return t.length>n?t.slice(0,n-1)+'…':t};
+/* onde, no arquivo, o trecho deveria estar: usa uma linha do trecho que existe (de preferência uma só vez) ou, se nenhuma é igual, a mais parecida */
+function anchorOf(sl,a){
+ const al=a.split('\n');while(al.length&&!al[0].trim())al.shift();while(al.length&&!al[al.length-1].trim())al.pop();
+ if(!al.length)return null;
+ const cand=al.map((x,j)=>({j,t:x.trim()})).filter(c=>c.t.length>=6).sort((x,y)=>y.t.length-x.t.length).slice(0,8);
+ let best=null;
+ for(const c of cand){
+  const hit=[];for(let q=0;q<sl.length;q++)if(sl[q].trim()===c.t)hit.push(q);
+  if(hit.length===1)return {line:hit[0],j:c.j,al};
+  if(hit.length&&!best)best={line:hit[0],j:c.j,al};
  }
- return {show:'Pedir os trechos de novo ('+path+')',text:'A alteração em '+path+' não pôde ser aplicada: '+m+'\nReenvie SÓ os blocos ```patch:'+path+' corrigidos, sem reescrever o arquivo inteiro. O trecho BUSCAR precisa ser copiado exatamente do arquivo, com os mesmos espaços e recuos. '+(src?'':'Se o arquivo ainda não existe na branch, entregue-o COMPLETO em um bloco ```file:'+path+'. ')+big+ctxTxt};
+ if(best)return best;
+ const words=x=>new Set(x.toLowerCase().match(/[\wÀ-ÿ$]+/g)||[]);
+ let top=null;
+ for(const c of cand.slice(0,3)){
+  const w=words(c.t);if(w.size<2)continue;
+  for(let q=0;q<sl.length;q++){const v=words(sl[q]);if(!v.size)continue;let n=0;w.forEach(x=>{if(v.has(x))n++});const sc=n/Math.max(w.size,v.size);if(sc>=.6&&(!top||sc>top.sc))top={sc,line:q,j:c.j}}
+ }
+ return top?{line:top.line,j:top.j,al}:null;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(busy)return toast('Espere a IA terminar a resposta atual.');tab('chat');send(f.text,f.show)});
+/* primeira linha do trecho que difere do arquivo, a partir do ponto achado */
+function firstDiff(sl,an){
+ const st=an.line-an.j;
+ for(let k=0;k<an.al.length;k++){
+  if(st+k<0)continue;
+  const r=sl[st+k];
+  if(r===undefined)return {n:k+1,esp:an.al[k],real:null,ln:st+k+1};
+  if(r.trim()!==an.al[k].trim())return {n:k+1,esp:an.al[k],real:r,ln:st+k+1};
+ }
+ return null;
+}
+/* situação de UMA alteração contra o arquivo: ok, vazio, varias (com as linhas) ou nao */
+function pairStat(src,p){
+ const a=p.a;if(!a.trim())return {kind:'vazio'};
+ const c=src.split(a).length-1;
+ if(c===1)return {kind:'ok'};
+ if(c>1){const ls=[];let q=-1;while(ls.length<5&&(q=src.indexOf(a,q+1))>=0)ls.push(src.slice(0,q).split('\n').length);return {kind:'varias',n:c,lines:ls}}
+ const sl=src.split('\n'),h=findFuzzy(sl,a);
+ if(h.length===1)return {kind:'ok'};
+ if(h.length>1)return {kind:'varias',n:h.length,lines:h.slice(0,5).map(x=>x[0]+1)};
+ return {kind:'nao'};
+}
+/* confere todas as alterações (cada uma contra o arquivo original) e explica as que falham; r = erro do applyPairs */
+function diagPatch(src,pairs,r){
+ const sl=src.split('\n'),items=[],okI=[];
+ pairs.forEach((p,q)=>{
+  const st=pairStat(src,p);
+  if(st.kind==='ok'){okI.push(q+1);return}
+  const it={i:q+1,kind:st.kind,n:st.n,lines:st.lines,p};
+  if(st.kind==='nao'){it.an=anchorOf(sl,p.a);it.df=it.an?firstDiff(sl,it.an):null}
+  items.push(it);
+ });
+ if(!items.length&&r&&r.i!=null){const q=r.i;items.push({i:q+1,kind:'seq',p:pairs[q]});const x=okI.indexOf(q+1);if(x>=0)okI.splice(x,1)}
+ return {items,okI,sl};
+}
+function motivoTxt(it){
+ const k='Alteração '+it.i+': ';
+ if(it.kind==='vazio')return k+'o trecho BUSCAR veio vazio.';
+ if(it.kind==='varias')return k+'o trecho BUSCAR aparece '+it.n+' vezes no arquivo (linhas '+it.lines.join(', ')+(it.n>it.lines.length?'…':'')+'); precisa ser único.';
+ if(it.kind==='seq')return k+'não bateu depois de aplicar as alterações anteriores do mesmo bloco.';
+ if(!it.an)return k+'nenhuma linha do trecho foi encontrada no arquivo. A IA pode ter usado uma versão antiga do arquivo ou inventado o trecho.';
+ if(!it.df)return k+'o trecho não existe igual no arquivo (perto da linha '+(it.an.line+1)+').';
+ return k+'o trecho não existe igual no arquivo. Perto da linha '+it.df.ln+' do arquivo, a linha '+it.df.n+' do trecho difere: a IA escreveu «'+clip(it.df.esp)+'» e '+(it.df.real===null?'o arquivo acaba antes.':'o arquivo tem «'+clip(it.df.real)+'».');
+}
+/* janelas de linhas reais ao redor de cada alteração que falhou (juntando as que se sobrepõem) */
+function winRanges(d,lvl){
+ const sl=d.sl,R=[];
+ for(const it of d.items){
+  const hl=Math.min(40,String(it.p.a).split('\n').length);
+  if(it.kind==='varias'){for(const ln of it.lines.slice(0,3)){const q=ln-1;R.push([q-PVPAD[lvl-1],q+hl+PVPAD[lvl-1]])}}
+  else if(it.kind==='nao'&&it.an){const st=it.an.line-it.an.j;R.push([st-PPAD[lvl-1],st+it.an.al.length+PPAD[lvl-1]])}
+  else R.push([0,2*PPAD[lvl-1]+10]);
+ }
+ R.sort((x,y)=>x[0]-y[0]);const M=[];
+ for(const r of R){const a=Math.max(0,r[0]),b=Math.min(sl.length-1,r[1]);if(b<a)continue;const l=M[M.length-1];if(l&&a<=l[1]+1)l[1]=Math.max(l[1],b);else M.push([a,b])}
+ return M;
+}
+/* encolhe a janela até caber no limite de caracteres, tirando do lado mais longe do centro */
+function cutWin(sl,f,t,cap){
+ const c=Math.floor((f+t)/2);
+ while(t>f&&sl.slice(f,t+1).join('\n').length>cap){if(c-f>t-c)f++;else t--}
+ return [f,t];
+}
+function fixMsg(path,m,src,pairs,lvl,d,key){
+ if(!src||!d)return {key,show:'Pedir os trechos de novo ('+path+')',text:'A alteração em '+path+' não pôde ser aplicada: '+m+'\nSe o arquivo ainda não existe na branch, entregue-o COMPLETO em um bloco ```file:'+path+'. Se existe, reenvie SÓ os blocos ```patch:'+path+' corrigidos, com o BUSCAR copiado exatamente do arquivo.'};
+ const lim=gemCtx()?120000:40000,mot=d.items.map(motivoTxt).map(x=>'- '+x).join('\n');
+ const bate=d.okI.length?'\n'+(d.okI.length>1?'As alterações '+d.okI.join(', ')+' batem':'A alteração '+d.okI[0]+' bate')+' com o arquivo: repita-'+(d.okI.length>1?'as':'a')+' exatamente como está'+(d.okI.length>1?'m':'')+'.':'';
+ const head='A alteração em '+path+' não pôde ser aplicada (tentativa '+lvl+' de 3). Motivo:\n'+mot+bate;
+ if(lvl>=3)return {key,show:'Pedir o arquivo inteiro ('+path+')',text:head+'\n\nOs trechos não bateram nas tentativas anteriores. Entregue agora o arquivo COMPLETO em um bloco ```file:'+path+', já com todas as alterações pedidas, copiando o restante exatamente como está na branch.'};
+ const R=winRanges(d,lvl),cap=Math.floor(Math.min(PCAP[lvl-1],lim/4)/Math.max(1,R.length));
+ const win=R.map(([f,t])=>{[f,t]=cutWin(d.sl,f,t,cap);return '\n\nTexto real do arquivo, linhas '+(f+1)+' a '+(t+1)+' (copie o BUSCAR daqui):\n```\n'+d.sl.slice(f,t+1).join('\n').slice(0,cap)+'\n```'}).join('');
+ return {key,show:'Pedir os trechos de novo ('+path+' · tentativa '+lvl+')',text:head+'\n\nReenvie UM bloco ```patch:'+path+' com TODAS as alterações (as que já batem, iguais; as que falharam, corrigidas), sem reescrever o arquivo inteiro. O BUSCAR precisa ser copiado exatamente do texto real abaixo, com os mesmos espaços e recuos, e aparecer uma única vez no arquivo (inclua linhas vizinhas se precisar).'+win};
+}
+/* texto e botão do card quando o patch não bate */
+function failHtml(m,src,d,lvl,big){
+ if(!src||!d)return `<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-pa="again" data-k="@K">🔁 Pedir os trechos de novo</button>`;
+ const mot=d.items.map(it=>'• '+esc(motivoTxt(it))).join('<br>');
+ const bate=d.okI.length?`<div class="hint">${d.okI.length>1?'Batem sem problema: alterações ':'Bate sem problema: alteração '}${d.okI.join(', ')}.</div>`:'';
+ const nx=lvl===1?'vou mandar à IA o texto real de ±'+PPAD[0]+' linhas ao redor e pedir só os blocos corrigidos.':lvl===2?'vou mandar à IA o texto real de ±'+PPAD[1]+' linhas ao redor e pedir só os blocos corrigidos.':'vou pedir o arquivo inteiro, porque os trechos não deram certo.';
+ const lb=lvl===1?'🔁 Pedir os trechos de novo':lvl===2?'🔁 Pedir de novo, com mais contexto':'📄 Pedir o arquivo inteiro';
+ return `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big&&lvl===2?' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).':''}</div><button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`;
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(busy)return toast('Espere a IA terminar a resposta atual.');if(f.key)PTRY[f.key]=(PTRY[f.key]||0)+1;b.disabled=true;tab('chat');send(f.text,f.show)});
 async function preparePatch(k,btn){
  const c=CH[k];if(!c||!c.pairs)return;
  if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
  const tid=(chat[parseInt(k,10)]||{}).tid; /* a chave do card é <índice da mensagem>_<n> */
- const bad=(m,src)=>{telMark(tid,{pa:'falhou'});PFIX[k]=fixMsg(c.path,m,src,c.pairs);setSt(k,`<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-pa="again" data-k="${k}">🔁 Pedir os trechos de novo</button>`)};
+ const key=repo+'|'+branch+'|'+c.path;
+ const bad=(m,src,r)=>{telMark(tid,{pa:'falhou'});const lim=gemCtx()?120000:40000,big=!!src&&src.length>lim,lvl=src?Math.min((PTRY[key]||0)+1,big?2:3):0,d=src?diagPatch(src,c.pairs,r):null;PFIX[k]=fixMsg(c.path,m,src,c.pairs,lvl,d,key);setSt(k,failHtml(m,src,d,lvl,big).replace(/@K/g,k))};
  try{
   setSt(k,'Lendo '+c.path+'…');
   let src;
   try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
   const r=applyPairs(src,c.pairs);
-  if(r.err)return bad(r.err,src);
+  if(r.err)return bad(r.err,src,r);
   if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
-  PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';{const x=tid&&TEL.find(z=>z.id===tid);if(x&&x.pa!=='falhou')telMark(tid,{pa:'ok'})}
+  delete PTRY[key];PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';{const x=tid&&TEL.find(z=>z.id===tid);if(x&&x.pa!=='falhou')telMark(tid,{pa:'ok'})}
   const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  finally{if(btn)btn.disabled=false}
