@@ -67,7 +67,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Outras IAs (personalizadas)**: na aba APIs, **➕ Adicionar outra IA** pede o nome, o endereço da API e o modelo. Serve para qualquer IA compatível com o formato OpenAI (`/chat/completions`), como DeepSeek, xAI ou Together. O app mostra o nome do segredo que ela precisa no Cloudflare (`CUSTOM_<NOME>_KEY`). Depois de cadastrar, a IA aparece como qualquer outro provedor (modelo, teste, troca automática, **usar este**, **ver modelos**) e tem o link **remover**.
 - Troca de provedor e de modelo pelo topo do app.
 - Lista de modelos disponíveis em cada provedor, com **teste do modelo** ao selecionar.
-- **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API).
+- **Testar todos os modelos** marca com ✅ os que respondem (usa cota da API). Modelos que só geram imagem ou vídeo ficam de fora desse teste.
+- **🖼️ imagem / 🎬 vídeo**: na lista de modelos, os que geram imagem ou vídeo aparecem marcados. Os que só geram mídia (como Imagen e Veo do Gemini) ficam bloqueados, porque não servem para o chat. O item **🖼️🎬 Quais IAs geram imagem ou vídeo?** (na lista de modelos e no menu do provedor, no topo) varre todos os provedores configurados e mostra tudo numa lista só. Não usa cota. **O PocketCode ainda não gera imagem nem vídeo**: a lista só identifica quem tem esse recurso.
 - Se o provedor ficar 60 s sem enviar nada, a resposta é cancelada.
 - **Troca automática de provedor**: se o provedor ativo falhar por cota, sobrecarga ou tempo esgotado, o chat tenta os outros provedores configurados e avisa quem respondeu. Pode ser desativada na aba APIs. Mensagens com imagem não trocam de provedor.
 
@@ -88,7 +89,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 index.html                  só a estrutura da tela (HTML) e a lista de scripts
 style.css                   todo o visual (CSS)
 app1-base.js                estado, funções auxiliares, PWA do próprio app, proxy (gh), config e base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq)
-app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA, abas, lista de arquivos
+app2-repos.js               janelas de escolha, repositórios, branches, Site/Pages, modelos de IA (inclui marcas de imagem/vídeo e `mediaScan`), abas, lista de arquivos
 app3-previa-pr.js           continuar resposta, desfazer commit, prévia, ver mudanças (diff), Pull Requests
 app4-anexos-apis-ia.js      anexos, renomear/apagar arquivos, aba APIs (inclui adicionar/remover IA personalizada), chamada à IA
 app5-chat.js                Markdown, chat, vários chats, criar repositório pela IA, alterações em trechos (patch)
@@ -105,7 +106,7 @@ README.md
 |---|---|
 | `GET /api/config` | informa quais chaves estão configuradas (`ai`) e a lista dos nomes de segredos `CUSTOM_*_KEY` que existem (`custom`; só os nomes, nunca os valores) |
 | `/api/github/*` | repassa chamadas à API do GitHub (e a validade do token, no cabeçalho `X-Token-Expiry`) |
-| `GET /api/models?provider=` | lista modelos do provedor. Para IA personalizada: `provider=custom&u=<endereço>&k=<nome do segredo>` |
+| `GET /api/models?provider=` | lista modelos do provedor, em `models` (nomes) e `info` (só os modelos de imagem/vídeo: `{i:imagem, v:vídeo, c:serve para chat}`, 0 ou 1). No Gemini a lista inclui Imagen e Veo. Para IA personalizada: `provider=custom&u=<endereço>&k=<nome do segredo>` |
 | `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`). Para IA personalizada: `provider: 'custom'` e `custom: {u, k}` (endereço e nome do segredo) |
 
 Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depois de 5 senhas erradas seguidas o IP recebe erro `429` por 15 minutos (veja *Segurança*).
@@ -159,6 +160,7 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - Arquivos acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) são cortados, e a IA é avisada.
 - A lista de arquivos mostra até 400 itens por vez (use a busca).
 - Os apps instalados não funcionam offline, e o ícone é gerado automaticamente. Para um ícone próprio, envie um PNG para a pasta do app e ajuste o `manifest.webmanifest`.
+- A identificação de imagem/vídeo usa o que o provedor informa (OpenRouter e Gemini informam bem) e, na falta disso, o nome do modelo (função `media` no proxy). Provedores que não informam nada, como o Groq, só são marcados pelo nome, então pode haver modelo sem marca ou marca errada. Nada disso é confirmado por um teste real de geração.
 - A contagem de tokens do aviso de contexto é uma estimativa (cerca de 4 caracteres por token).
 - Cada alteração em trechos é aplicada em um arquivo por vez (não há "enviar tudo num commit" para patches). Se duas respostas alteram o mesmo arquivo, aplique e envie a primeira antes de preparar a segunda.
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
