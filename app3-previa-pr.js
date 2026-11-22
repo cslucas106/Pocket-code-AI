@@ -206,7 +206,7 @@ async function mergePR(n,done,btn){
 }
 async function closePR(p){
  if(!confirm('Fechar o PR #'+p.number+' sem aceitar? A branch continua existindo.'))return;
- try{await gh(`/repos/${repo}/pulls/${p.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})});toast('PR #'+p.number+' fechado.')}catch(e){toast(e.message)}
+ try{await gh(`/repos/${repo}/pulls/${p.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})});toast('PR #'+p.number+' fechado.');return true}catch(e){toast(e.message)}
 }
 function prMenu(p){
  sheet('PR #'+p.number+' · '+p.head.ref,[{t:'👁 Ver prévia',s:'abre o app desta branch aqui, sem publicar',k:'v'},{t:'✅ Aceitar (merge) e apagar branch',s:'as mudanças entram em '+p.base.ref,k:'m'},...(pf.act===false?[]:[{t:'▶ Rodar verificação (Actions)',s:'testes ou conferência de sintaxe na branch '+p.head.ref+' (gasta minutos do GitHub)',k:'x'}]),{t:'↗ Abrir no GitHub',s:p.html_url,k:'o'},{t:'✖ Fechar sem aceitar',s:'a branch continua existindo',k:'c'}],i=>{
