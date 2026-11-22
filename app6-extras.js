@@ -6,7 +6,25 @@ function exportBackup(){
  const n=Object.keys(data).filter(k=>k.startsWith('chat:')).length;
  if(!n)return toast('Ainda não há chats para exportar.');
  dl('pocketcode-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-chats',v:1,date:new Date().toISOString(),data}));
+ Sv('bkdate',Date.now());
  toast('Backup com '+n+' chat(s) gerado. Procure na pasta Downloads.',7000);
+}
+/* Lembrete: ao abrir o app, se há chats e o último backup passou de 7 dias (ou nunca houve), pergunta se quer exportar. Se disser que não, só volta a perguntar no dia seguinte. */
+const BKDAYS=7;
+function bkChats(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chat:/.test(k)){const a=L(k,null);if(Array.isArray(a)&&a.some(x=>x&&x.role==='user'))n++}}}catch{}return n}
+function bkRemind(){
+ try{
+  if(!bkChats())return;
+  const now=Date.now(),day=864e5,last=+L('bkdate',0)||0,snz=+L('bksnooze',0)||0;
+  if(last&&now-last<BKDAYS*day)return;
+  if(snz&&now-snz<day)return;
+  setTimeout(()=>{
+   if(busy||SRV.locked||SRV.ok===false)return;
+   const d=Math.floor((now-last)/day);
+   if(confirm((last?'Faz '+d+' dia(s) que você não faz backup dos chats.':'Você ainda não fez backup dos seus chats.')+'\n\nSe você limpar os dados do navegador, eles somem. Exportar o backup agora? (vai para a pasta Downloads)'))exportBackup();
+   else Sv('bksnooze',Date.now());
+  },4000);
+ }catch{}
 }
 const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{})}));
 function importBackup(){
@@ -169,4 +187,4 @@ document.addEventListener('click',async e=>{
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });
 
-hdr();rFiles();rSet();rChat();loadCfg();
+hdr();rFiles();rSet();rChat();loadCfg();bkRemind();

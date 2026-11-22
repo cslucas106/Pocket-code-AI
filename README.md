@@ -95,6 +95,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Validade do token**: se o `GITHUB_TOKEN` tem data de expiração (tokens fine-grained), o quadro do GitHub mostra a data e quantos dias faltam (amarelo com 30 dias ou menos, vermelho com 14 ou menos) e o app avisa ao abrir quando faltam menos de 14 dias. Aparece depois da primeira chamada ao GitHub (por exemplo, **Testar conexão**). Tokens sem validade não mostram nada.
 
 - **Backup dos chats**: **Exportar backup** gera um arquivo `.json` (pasta Downloads) com todos os chats (de repositórios e do Chat livre) deste aparelho; **Importar backup** lê esse arquivo e junta com o que já existe (chats com o mesmo código são substituídos). O backup não inclui senha nem chaves. Faça um de vez em quando: se você limpar os dados do Brave, os chats somem.
+- **Lembrete de backup**: ao abrir o app, se existe algum chat com mensagem sua e o último backup foi há mais de 7 dias (ou nunca foi feito), aparece uma pergunta para exportar agora (`bkRemind`, no app6, depois de 4 s; não aparece se o app está bloqueado ou a IA está respondendo). Responder **Cancelar** adia a pergunta por 1 dia. A data do último backup fica em `localStorage` na chave `bkdate` (gravada por `exportBackup`) e o adiamento em `bksnooze`; nenhuma das duas entra no backup (ele só leva chaves `chat:`/`chats:`).
 
 ### PWA
 - Pode ser instalado na tela inicial do celular, em modo tela cheia.
