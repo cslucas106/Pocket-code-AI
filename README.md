@@ -1,4 +1,4 @@
-# PocketCode AI
+# PocketCode API
 
 Agente de código **mobile-first** que roda no navegador do celular. Você descreve o que quer, a IA gera os arquivos e o app os envia ao GitHub com commit direto ou Pull Request. Os projetos criados ficam num repositório seu e podem ser publicados com o GitHub Pages.
 
