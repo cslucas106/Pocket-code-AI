@@ -54,7 +54,7 @@ async function applyProject(k,mode){
    const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
    await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>${actBtn(target,paths)}`);
   }else{
    await gh(`/repos/${repo}/git/refs/heads/${encodeURI(branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
    setSt(k,`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div><button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);

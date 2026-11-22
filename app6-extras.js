@@ -26,7 +26,7 @@ function bkRemind(){
   },4000);
  }catch{}
 }
-const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{})}));
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
  if(busy)return toast('Espere a IA terminar antes de importar.');
  pickFile('.json,application/json',false,async([f])=>{
@@ -193,7 +193,7 @@ async function apply(k,mode){
    if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>`);
+   setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button>${actBtn(target,[c.path])}`);
   }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
@@ -208,6 +208,11 @@ document.addEventListener('click',async e=>{
  else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
  else if(a==='lerauto'){pf.ler=pf.ler===false;Sv('pf',pf);rSet()}
  else if(a==='chkauto'){pf.chk=pf.chk===false;Sv('pf',pf);rSet()}
+ else if(a==='actauto'){pf.act=pf.act===false;Sv('pf',pf);rSet()}
+ else if(a==='actfixauto'){pf.actfix=pf.actfix!==true;Sv('pf',pf);rSet()}
+ else if(a==='actrun')actRun(b.dataset.br,b.dataset.dir)
+ else if(a==='actfix')actFix(+b.dataset.run,b.dataset.br,b.dataset.dir)
+ else if(a==='wfmake')wfMake()
  else if(a==='prev')preview(b.dataset.k)
  else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
  else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
