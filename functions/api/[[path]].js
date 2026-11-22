@@ -13,11 +13,31 @@ const AI = {
 // IAs personalizadas: o app manda o endereço, o NOME do segredo, o formato e o tipo de autenticação. Só vale segredo no formato
 // CUSTOM_XXX_KEY, para ninguém conseguir usar o proxy para ler GITHUB_TOKEN, APP_PASSWORD etc.
 const CK = /^CUSTOM_[A-Z0-9_]+_KEY$/;
-function pickProv(provider, c) {
+// Domínios liberados para IAs personalizadas. Sem isso, quem tivesse a senha do app poderia mandar a chave de uma IA para um servidor
+// qualquer. Nome começando com ponto vale para todos os subdomínios. Para liberar outro domínio, crie no Cloudflare a variável
+// CUSTOM_HOSTS (texto comum) com os domínios separados por vírgula, ex.: api.exemplo.com, *.minhaia.com.
+const HOSTS_PADRAO = [
+  'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'api.deepseek.com', 'api.x.ai', 'api.mistral.ai',
+  'codestral.mistral.ai', 'api.together.xyz', 'api.together.ai', 'api.perplexity.ai', 'api.cohere.com', 'api.cohere.ai', 'api.groq.com',
+  'openrouter.ai', 'integrate.api.nvidia.com', 'api.cerebras.ai', 'api.fireworks.ai', 'api.sambanova.ai', 'api.deepinfra.com',
+  'api.moonshot.ai', 'api.hyperbolic.xyz', 'router.huggingface.co',
+  '.openai.azure.com', '.cognitiveservices.azure.com', '.services.ai.azure.com'
+];
+function hostsExtra(env) {
+  return String((env && env.CUSTOM_HOSTS) || '').toLowerCase().split(/[\s,;]+/)
+    .map(h => h.replace(/^https?:\/\//, '').replace(/[\/:].*$/, '').replace(/^\*\./, '.')).filter(Boolean);
+}
+const hostsLiberados = env => [...HOSTS_PADRAO, ...hostsExtra(env)];
+function hostOk(host, env) {
+  host = String(host).toLowerCase();
+  return hostsLiberados(env).some(h => h.startsWith('.') ? host.endsWith(h) && host.length > h.length : host === h);
+}
+function pickProv(provider, c, env) {
   if (provider !== 'custom') return AI[provider] ? { p: AI[provider] } : { error: 'Provedor inválido' };
   let u;
   try { u = new URL(String((c && c.u) || '')); } catch { return { error: 'Endereço da API inválido.' }; }
   if (u.protocol !== 'https:' || !u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname)) return { error: 'Endereço da API inválido (use https://dominio).' };
+  if (!hostOk(u.hostname, env)) return { error: 'Domínio não liberado para IAs personalizadas: ' + u.hostname + '. No Cloudflare, crie a variável CUSTOM_HOSTS com esse domínio (veja o GUIA-COMPLETO.md) e faça novo deploy.' };
   if (!CK.test(String((c && c.k) || ''))) return { error: 'Nome de segredo inválido (use CUSTOM_NOME_KEY).' };
   const f = (c && c.f) || 'openai';
   if (!FMTS.includes(f)) return { error: 'Formato de IA inválido.' };
@@ -106,7 +126,7 @@ function media(id, m) {
   const c = om.length ? om.includes('text') : g.length ? g.includes('generateContent') : !(m.type === 'image' || m.type === 'video');
   return { i: +i, v: +v, c: +c };
 }
-const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
+const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...h } });
 
 // Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
 // {t:"texto"} várias vezes, e no fim {done:true,cut:bool} (ou {error:"..."} se algo falhar).
@@ -122,7 +142,7 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
   let r;
   try {
     const q = buildReq(p, model, system, messages, true, mt);
-    r = await fetch(q.url, { method: 'POST', signal: ac.signal, headers: hdrs(p, key), body: JSON.stringify(q.body) });
+    r = await fetch(q.url, { method: 'POST', redirect: 'manual', signal: ac.signal, headers: hdrs(p, key), body: JSON.stringify(q.body) });
   } catch (e) {
     clearTimeout(idle);
     return J({ error: e.name === 'AbortError' ? TMO : String(e.message || e) }, 502);
@@ -177,40 +197,120 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
   return new Response(readable, { headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform' } });
 }
 
+// ---------- GitHub: lista fechada do que o app faz ----------
+// O proxy usa o seu token, então só repassa as chamadas que o app realmente usa (método + caminho). Todo o resto (apagar repositório,
+// mudar configurações, colaboradores, segredos, webhooks...) é recusado com 403. Se criar uma função nova que chame outra rota, acrescente-a aqui.
+const GHR = 'repos/[\\w.-]+/[\\w.-]+';
+const GH_ROTAS = Object.fromEntries(Object.entries({
+  GET: ['user', 'user/repos', GHR, GHR + '/branches', GHR + '/git/trees/.+', GHR + '/contents/.+', GHR + '/git/ref/heads/.+',
+    GHR + '/git/commits/[0-9a-f]{7,40}', GHR + '/pulls', GHR + '/pulls/\\d+', GHR + '/pulls/\\d+/files', GHR + '/pages',
+    GHR + '/actions/runs/\\d+', GHR + '/actions/runs/\\d+/jobs', GHR + '/actions/jobs/\\d+/logs',
+    GHR + '/actions/workflows/[\\w.-]+', GHR + '/actions/workflows/[\\w.-]+/runs'],
+  POST: ['user/repos', GHR + '/git/trees', GHR + '/git/commits', GHR + '/git/refs', GHR + '/git/blobs', GHR + '/pulls', GHR + '/pages',
+    GHR + '/actions/workflows/[\\w.-]+/dispatches'],
+  PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
+  PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],
+  // a branch principal (main/master) nunca é apagada por aqui
+  DELETE: [GHR + '/git/refs/heads/(?!(?:main|master)$).+']
+}).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))]));
+function ghPermitido(method, sub) {
+  const l = GH_ROTAS[method === 'HEAD' ? 'GET' : method];
+  return !!l && l.some(r => r.test(sub));
+}
+// Caminho cru depois de /api/github/ (sem decodificar), recusando trechos vazios, "." e ".." e barras escondidas (%2F)
+function ghCaminho(pn) {
+  const m = /^\/api\/github\/(.+)$/.exec(pn);
+  if (!m) return null;
+  for (const s of m[1].split('/')) {
+    let d;
+    try { d = decodeURIComponent(s); } catch { return null; }
+    if (!s || d === '.' || d === '..' || /[\\\/\x00-\x1f]/.test(d)) return null;
+  }
+  return m[1];
+}
+
+// ---------- Sessão por cookie ----------
+// Depois de acertar a senha em POST /api/login, o servidor entrega um cookie HttpOnly (o JavaScript do app não consegue ler) assinado
+// com HMAC a partir da própria APP_PASSWORD: trocar a senha no Cloudflare encerra todas as sessões. Dura 30 dias.
+const SESS = 'pc_session', SESS_DIAS = 30;
+const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+async function assina(pw, msg) {
+  const te = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', te.encode(pw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, te.encode(msg)))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function novaSessao(pw) { const exp = Date.now() + SESS_DIAS * 864e5; return exp + '.' + await assina(pw, 'pc1.' + exp); }
+async function sessaoOk(c, pw) {
+  const m = /^(\d{10,16})\.([0-9a-f]{64})$/.exec(c || '');
+  return !!m && +m[1] > Date.now() && eq(m[2], await assina(pw, 'pc1.' + m[1]));
+}
+function cookieDe(request, nome) {
+  for (const p of (request.headers.get('Cookie') || '').split(';')) { const i = p.indexOf('='); if (i > 0 && p.slice(0, i).trim() === nome) return p.slice(i + 1).trim(); }
+  return '';
+}
+const setCookie = (v, age) => SESS + '=' + v + '; Path=/api; Max-Age=' + age + '; HttpOnly; Secure; SameSite=Strict';
+
+// Limite de tentativas: 5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
+// Precisa do KV ligado ao projeto com o nome LOCK. Sem ele, tudo funciona como antes (sem limite). ok = a senha desta tentativa estava certa.
+async function limite(env, request, ok) {
+  if (!env.LOCK) return null;
+  const MAX = 5, WAIT = 900;
+  const lk = 'fail:' + (request.headers.get('CF-Connecting-IP') || 'desconhecido');
+  let n = 0;
+  try { n = parseInt(await env.LOCK.get(lk), 10) || 0; } catch {}
+  if (n >= MAX) return J({ error: 'Muitas tentativas de senha. Espere 15 minutos e tente de novo.' }, 429);
+  try {
+    if (!ok) await env.LOCK.put(lk, String(n + 1), { expirationTtl: WAIT });
+    else if (n > 0) await env.LOCK.delete(lk);
+  } catch {}
+  return null;
+}
+
 export async function onRequest({ request, env, params }) {
-  // Trava de segurança (fecha por padrão): senha do app (APP_PASSWORD) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
+  // Trava de segurança (fecha por padrão): sessão por cookie (login com a senha do app, APP_PASSWORD), o cabeçalho antigo X-App-Password
+  // (ainda aceito) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
   const allow = (env.ALLOWED_EMAIL || '').trim().toLowerCase();
   const pw = (env.APP_PASSWORD || '').trim();
   let sent = '';
   try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
-  const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
   const emailOk = !!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow;
-  const authed = emailOk || (!!pw && eq(sent, pw));
+  const viaHeader = !emailOk && !!pw && !!sent && eq(sent, pw);
+  const viaCookie = !emailOk && !viaHeader && !!pw && await sessaoOk(cookieDe(request, SESS), pw);
+  const authed = emailOk || viaHeader || viaCookie;
 
-  // Limite de tentativas: 5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
-  // Precisa do KV ligado ao projeto com o nome LOCK. Sem ele, tudo funciona como antes (sem limite).
-  if (env.LOCK && pw && sent && !emailOk) {
-    const MAX = 5, WAIT = 900;
-    const lk = 'fail:' + (request.headers.get('CF-Connecting-IP') || 'desconhecido');
-    let n = 0;
-    try { n = parseInt(await env.LOCK.get(lk), 10) || 0; } catch {}
-    if (n >= MAX) return J({ error: 'Muitas tentativas de senha. Espere 15 minutos e tente de novo.' }, 429);
-    try {
-      if (!authed) await env.LOCK.put(lk, String(n + 1), { expirationTtl: WAIT });
-      else if (n > 0) await env.LOCK.delete(lk);
-    } catch {}
-  }
+  // Senha errada no cabeçalho conta para o limite de tentativas (acertar zera).
+  if (pw && sent && !emailOk && !viaCookie) { const lim = await limite(env, request, viaHeader); if (lim) return lim; }
 
   const path = [].concat(params.path || []).join('/');
   const url = new URL(request.url);
 
+  // Login e saída da sessão (não exigem estar autenticado)
+  if (path === 'login' && request.method === 'POST') {
+    if (!pw) return J({ error: allow ? 'Este app usa Cloudflare Access (ALLOWED_EMAIL): não há senha para digitar.' : 'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.' }, 400);
+    let b = {};
+    try { b = await request.json(); } catch {}
+    const ok = eq(String((b && b.password) || '').trim(), pw);
+    const lim = await limite(env, request, ok);
+    if (lim) return lim;
+    if (!ok) return J({ error: 'Senha incorreta.' }, 401);
+    return J({ ok: true }, 200, { 'Set-Cookie': setCookie(await novaSessao(pw), SESS_DIAS * 86400), 'Cache-Control': 'no-store' });
+  }
+  if (path === 'logout' && request.method === 'POST') return J({ ok: true }, 200, { 'Set-Cookie': setCookie('', 0), 'Cache-Control': 'no-store' });
+
   if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
   if (!authed) return J({ error: 'Não autorizado' }, 401);
+  // Cookie e Cloudflare Access são enviados sozinhos pelo navegador: para mudar algo (POST, PUT...) o app precisa mandar este cabeçalho,
+  // que um site de fora não consegue incluir. Quem usa o cabeçalho X-App-Password já prova que é o app.
+  if (!viaHeader && !['GET', 'HEAD'].includes(request.method) && request.headers.get('X-Requested-With') !== 'PocketCode')
+    return J({ error: 'Pedido recusado: falta o cabeçalho do app. Atualize a página (🔄) e tente de novo.' }, 403);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]) });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]), hosts: hostsLiberados(env), session: viaCookie });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
+    const sub = ghCaminho(url.pathname);
+    if (sub === null) return J({ message: 'Caminho inválido para o GitHub.' }, 400);
+    if (!ghPermitido(request.method, sub)) return J({ message: 'O proxy não permite esta chamada ao GitHub: ' + request.method + ' /' + sub.split('/').slice(0, 4).join('/') }, 403);
     const h = {
       Authorization: 'Bearer ' + env.GITHUB_TOKEN,
       Accept: request.headers.get('Accept') || 'application/vnd.github+json',
@@ -220,7 +320,9 @@ export async function onRequest({ request, env, params }) {
     const ct = request.headers.get('Content-Type');
     if (ct) h['Content-Type'] = ct;
     const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
-    const r = await fetch('https://api.github.com/' + path.slice(7) + url.search, { method: request.method, headers: h, body });
+    // atualizar branch à força (force:true) reescreve o histórico: o app nunca faz isso
+    if (request.method === 'PATCH' && /"force"\s*:\s*true/.test(body || '')) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
+    const r = await fetch('https://api.github.com/' + sub + url.search, { method: request.method, headers: h, body });
     const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
     const ex = r.headers.get('github-authentication-token-expiration');
     if (ex) rh['X-Token-Expiry'] = ex;
@@ -229,13 +331,13 @@ export async function onRequest({ request, env, params }) {
 
   if (path === 'models') {
     const provider = url.searchParams.get('provider');
-    const pr = pickProv(provider, { u: url.searchParams.get('u'), k: url.searchParams.get('k'), f: url.searchParams.get('f'), a: url.searchParams.get('a') });
+    const pr = pickProv(provider, { u: url.searchParams.get('u'), k: url.searchParams.get('k'), f: url.searchParams.get('f'), a: url.searchParams.get('a') }, env);
     if (pr.error) return J({ error: pr.error }, 400);
     const p = pr.p;
     const key = env[p.k];
     if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
     try {
-      const r = await fetch(modelsUrl(p), { headers: hdrs(p, key), signal: AbortSignal.timeout(55000) });
+      const r = await fetch(modelsUrl(p), { redirect: 'manual', headers: hdrs(p, key), signal: AbortSignal.timeout(55000) });
       const j = await r.json();
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
       if (p.f === 'gemini') {
@@ -258,7 +360,7 @@ export async function onRequest({ request, env, params }) {
     try { body = await request.json(); } catch { return J({ error: 'Pedido inválido.' }, 400); }
     const { provider, model, system, messages, stream, custom } = body || {};
     if (!Array.isArray(messages)) return J({ error: 'Pedido inválido: faltam as mensagens.' }, 400);
-    const pr = pickProv(provider, custom);
+    const pr = pickProv(provider, custom, env);
     if (pr.error) return J({ error: pr.error }, 400);
     const p = pr.p;
     const key = env[p.k];
@@ -266,7 +368,7 @@ export async function onRequest({ request, env, params }) {
     if (stream) return streamChat(p, key, model, system, messages);
     try {
       const q = buildReq(p, model, system, messages, false, 4096);
-      const r = await fetch(q.url, { method: 'POST', signal: AbortSignal.timeout(55000), headers: hdrs(p, key), body: JSON.stringify(q.body) });
+      const r = await fetch(q.url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(55000), headers: hdrs(p, key), body: JSON.stringify(q.body) });
       const j = await r.json();
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
       const x = fullText(p.f, j);
@@ -298,3 +400,4 @@ export async function onRequest({ request, env, params }) {
   }
   return J({ error: 'Rota não encontrada' }, 404);
 }
+
