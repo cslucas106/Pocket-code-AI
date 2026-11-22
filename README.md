@@ -97,7 +97,7 @@ README.md
 | `GET /api/models?provider=` | lista modelos do provedor |
 | `POST /api/chat` | envia a conversa ao provedor de IA; com `stream: true` devolve a resposta em tempo real (eventos `data: {...}`) |
 
-Todas as rotas exigem autenticação (veja abaixo).
+Todas as rotas exigem autenticação (veja abaixo). Com o KV `LOCK` ligado, depois de 5 senhas erradas seguidas o IP recebe erro `429` por 15 minutos (veja *Segurança*).
 
 ## Configuração
 
@@ -119,7 +119,8 @@ Todas as rotas exigem autenticação (veja abaixo).
 
 \* Obrigatória, a menos que você use `ALLOWED_EMAIL` com Cloudflare Access.
 
-4. Faça um **novo deploy** depois de salvar as variáveis.
+4. **(Recomendado) Limite de tentativas de senha.** Crie um KV em *Storage & Databases → KV → Create a namespace* (por exemplo `pocketcode-lock`) e ligue-o ao projeto em *Workers & Pages → seu projeto → Settings → Bindings → Add → KV namespace*, com **Variable name** exatamente `LOCK`. Sem esse KV o app funciona normalmente, só que sem limite de tentativas. O KV existe no plano grátis do Cloudflare.
+5. Faça um **novo deploy** depois de salvar as variáveis e o binding.
 
 ### 2. Token do GitHub
 Permissões de leitura e escrita em: **Contents**, **Pull requests** e **Pages**.
@@ -137,6 +138,7 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 ## Segurança
 - O app fica bloqueado até existir `APP_PASSWORD` ou `ALLOWED_EMAIL`.
 - A senha é enviada no cabeçalho `X-App-Password` e comparada no servidor.
+- **Limite de tentativas**: com o binding KV `LOCK` ligado, o proxy conta as senhas erradas por IP (chave `fail:<ip>`). Na 5ª senha errada seguida o IP é bloqueado por 15 minutos: qualquer chamada recebe `429`, mesmo com a senha certa. Acertar a senha antes disso zera a contagem. Quem entra por `ALLOWED_EMAIL` (Cloudflare Access) não é contado. Sem o KV, não há limite. O Cloudflare Access não foi usado porque exigia cartão de crédito, por isso a proteção é senha longa + este limite.
 - As chaves de API e o token do GitHub ficam só no Cloudflare.
 - O navegador guarda localmente: a senha do app, o repositório e a branch ativos, os arquivos selecionados, as preferências de modelo e o histórico dos chats de cada repositório.
 
@@ -149,3 +151,13 @@ Para criar repositórios, o acesso do token precisa ser **All repositories**: um
 - A contagem de tokens do aviso de contexto é uma estimativa (cerca de 4 caracteres por token).
 - Cada alteração em trechos é aplicada em um arquivo por vez (não há "enviar tudo num commit" para patches). Se duas respostas alteram o mesmo arquivo, aplique e envie a primeira antes de preparar a segunda.
 - A página inicial não se atualiza quando você muda algo direto no GitHub, aceita um PR ou desfaz um commit. Nesses casos, toque em **Site → Gerar página inicial**.
+- O limite de tentativas usa KV, que não é atômico: muitas tentativas disparadas exatamente ao mesmo tempo podem passar antes da contagem subir. Se o KV falhar (ou estourar a cota grátis de 1.000 gravações por dia), o proxy deixa passar sem limitar. A senha longa continua sendo a proteção principal.
+- Quando o limite bloqueia, o app mostra "Proxy /api não respondeu (código 429)". É o bloqueio funcionando; a mensagem ainda não foi deixada mais clara no `index.html`.
+
+## Para quem continuar este projeto (outra pessoa ou outra IA)
+
+- **Contexto do dono**: é iniciante e usa tudo pelo celular (Android, navegador Brave). Responda em português do Brasil, com passos curtos e simples, explicando os termos técnicos.
+- **Não reescreva do zero.** Faça mudanças pequenas e pontuais nos arquivos existentes.
+- **Arquivos do projeto**: só três (`index.html`, `functions/api/[[path]].js`, `README.md`). Ao enviar o proxy por upload no chat, o arquivo chega como `__path__.js` porque o envio não aceita colchetes; no repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
+- **Regra de manutenção**: em qualquer mudança significativa na estrutura (novo arquivo, nova rota do proxy, nova variável ou binding no Cloudflare, nova função grande no app), atualize este README na mesma entrega.
+- **Configurações que ficam só no Cloudflare** (não estão no código): segredos `APP_PASSWORD`, `GITHUB_TOKEN` e as chaves das IAs; binding KV `LOCK`.
