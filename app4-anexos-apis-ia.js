@@ -153,6 +153,21 @@ async function removeFiles(paths,what){
 }
 
 /* APIs */
+/* Painel de teste das IAs (Etapa 1): resumo por modelo a partir de TEL (app1). Tudo passa por esc(). */
+const telSeg=ms=>ms==null?'–':(ms/1000).toFixed(1).replace('.',',')+' s';
+const TELERR={cota:'cota',tempo:'tempo esgotado',vazia:'resposta vazia',chave:'chave/permissão',servidor:'servidor',pedido:'pedido recusado',outro:'outro'};
+function telHtml(){
+ const real=TEL.filter(x=>x.k!=='teste').length,tst=TEL.length-real,sm=telSum(TEL);
+ const cards=sm.map(x=>{
+  const er=Object.entries(x.err).map(([t,n])=>esc(TELERR[t]||t)+' '+n).join(', ');
+  const ex=[];
+  if(x.cut)ex.push('cortadas '+x.cut);
+  if(x.paN)ex.push('patch bateu '+x.paOk+'/'+x.paN);
+  if(x.vN)ex.push('verificação passou '+x.vOk+'/'+x.vN+' ('+(x.cor/x.vN).toFixed(1).replace('.',',')+' correção/entrega)');
+  return `<div class="hint" style="margin-top:10px"><b>${esc(x.p)}</b> · <code>${esc(x.m)}</code><br>${x.n} resposta(s) · sucesso <b>${x.rate}%</b> · 1º texto ${telSeg(x.m1)} · total ${telSeg(x.mt)} <small>(medianas)</small>${er?'<br>erros: '+er:''}${ex.length?'<br>'+ex.join(' · '):''}</div>`;
+ }).join('');
+ return `<div class="sec"><h3>📊 Teste das IAs</h3><div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst?' ('+tst+' teste(s) guardado(s))':''}.</div>${cards||'<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${TEL.length?'':' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${TEL.length?'':' disabled'}>🗑 Limpar registros</button></div>`;
+}
 function rSet(){
  const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
  $('#st').innerHTML=`<div class="sec"><h3>Atualizar o app</h3><div class="hint">Depois de subir arquivos no GitHub, espere cerca de 1 minuto e toque aqui para carregar a versão nova. É o mesmo que recarregar a página (útil no app instalado, que não tem barra de endereço). Os chats continuam salvos.</div><button class="btn ai" data-a="reload" style="width:100%;margin:10px 0 0">🔄 Atualizar agora</button></div><div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.':'<span style="color:#f0b429">Sem ALLOWED_EMAIL: qualquer pessoa com o link pode usar suas chaves. Ative o Cloudflare Access e defina ALLOWED_EMAIL.</span>'}</div><button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Definir senha do app</button></div>
@@ -160,7 +175,8 @@ function rSet(){
  `<div class="sec"><h3>Verificação por GitHub Actions ${pf.act===false?no:ok}</h3><div class="hint">O app dispara um workflow no repositório (testes, lint, build ou conferência de sintaxe), acompanha e mostra o resultado no chat. O botão <b>▶ Rodar verificação</b> aparece nos Pull Requests. Exige no token as permissões <b>Actions</b> e <b>Workflows</b> (leitura e escrita) e o arquivo <code>.github/workflows/pocketcode.yml</code>. Repositório público não gasta minutos; o privado tem uma cota mensal grátis. Pode ser interrompida no botão ⏹.</div><button class="btn ${pf.act===false?'gh2':'gh'}" data-a="actauto" style="width:100%;margin:10px 0 0">${pf.act===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button><button class="btn gh2" data-a="wfmake" style="width:100%;margin:10px 0 0">📄 Criar workflow modelo (por Pull Request)</button><div class="hint" style="margin-top:10px">Se a verificação falhar, o botão <b>🔧 Pedir à IA para corrigir</b> manda o erro à IA (até 2 pedidos por branch, cada um gasta uma resposta da cota). Ligando abaixo, o app faz esse pedido sozinho.</div><button class="btn ${pf.actfix===true?'gh':'gh2'}" data-a="actfixauto" style="width:100%;margin:10px 0 0">${pf.actfix===true?'Correção automática pela IA: ativada · tocar para desativar':'Correção automática pela IA: desativada · tocar para ativar'}</button></div>`+
  Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${esc(p.n)} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${esc(p.e)}</code>${p.c?' · formato '+esc((FMT[p.f]||FMT.openai).n)+' · '+esc((AUTHN[p.a||(FMT[p.f]||FMT.openai).a]||AUTHN.bearer).t):''}${p.c?(SRV.ai[k]?' · <a href="#" data-x="models" data-p="'+k+'">ver modelos</a>':' · falta adicionar esse segredo no Cloudflare')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-x="use" data-p="'+k+'">usar este</a>':'')+' · <a href="#" data-x="delai" data-p="'+k+'">remover</a>':' · <a href="'+p.u+'" target="_blank" rel="noopener">obter chave gratuita</a>'+(SRV.ai[k]?' · <a href="#" data-a="models" data-p="'+k+'">ver modelos</a>':'')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" data-a="use" data-p="'+k+'">usar este</a>':'')}</div></div>`).join('')+
  `<div class="sec"><h3>Outra IA</h3><div class="hint">Cadastre uma IA que não está na lista. Formatos aceitos: OpenAI (DeepSeek, xAI, Mistral, Together, Ollama, Azure…), Anthropic (Claude), Google Gemini e Cohere. Você escolhe também como a chave é enviada. A chave vai como segredo no Cloudflare, nunca neste app.</div><button class="btn gh" data-x="addai" style="width:100%;margin:10px 0 0">➕ Adicionar outra IA</button></div>`+
- `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
+ telHtml()+
+  `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
 /* IAs personalizadas: adicionar, remover, ver modelos e usar */
@@ -227,8 +243,15 @@ $('#st').addEventListener('click',e=>{
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 /* IA */
-async function aiOne(prov,msgs,sys,mdl,onT){
- const ac=new AbortController();let tm,acc='';aiAbort=ac;if(stopReq)ac.abort();
+/* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
+async function aiOne(prov,msgs,sys,mdl,onT,meta){
+ const t0=Date.now();
+ const rec=er=>{try{const id=telAdd({k:(meta&&meta.k)||'teste',p:(PROV[prov]||{}).n||String(prov),m:String(mdl||''),t1:onT&&aiT1?aiT1-t0:null,tt:Date.now()-t0,e:er?telErr(er):'',c:!er&&lastCut?1:0});if(meta)meta.tid=id}catch{}};
+ try{const t=await aiOne0(prov,msgs,sys,mdl,onT);rec(null);return t}
+ catch(e){rec(e);throw e}
+}
+async function aiOne0(prov,msgs,sys,mdl,onT){
+ aiT1=0;const ac=new AbortController();let tm,acc='';aiAbort=ac;if(stopReq)ac.abort();
  /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
  const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),onT?(acc?45000:120000):60000)};arm();
  if(onT){aiT0=Date.now();aiR=0}
@@ -236,7 +259,7 @@ async function aiOne(prov,msgs,sys,mdl,onT){
   const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
   if(onT&&r.ok&&r.body){
    const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false;
-   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.t){acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
+   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.t){if(!aiT1)aiT1=Date.now();acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
    for(;;){const{done,value}=await rd.read();if(done)break;const n0=acc.length;buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}if(acc.length>n0)arm()}
    ev(buf);
    /* resposta vazia: vira erro (e tenta uma IA reserva) em vez de aparecer "(sem resposta)" no chat */
@@ -248,21 +271,21 @@ async function aiOne(prov,msgs,sys,mdl,onT){
  }catch(e){ac.abort();if(e.name==='AbortError'&&stopReq)throw Object.assign(Error('Parado por você.'),{stopped:1});if(e.name==='AbortError')throw Error(acc?'A resposta parou de chegar (45s sem texto novo).':onT?'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.':'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
  finally{clearTimeout(tm)}
 }
-let lastCut=false,aiT0=0,aiR=0,aiAbort=null,stopReq=false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* aiT0: início da tentativa atual; aiR: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
+let lastCut=false,aiT0=0,aiT1=0,aiR=0,aiAbort=null,stopReq=false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* aiT0: início da tentativa atual; aiR: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
 const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
 /* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
    Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
 async function ai(msgs,sys,mdl,meta,onT){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
- try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT2)}
+ try{return await aiOne(pf.prov,msgs,sys,mdl||model(),onT2,meta)}
  catch(e){
   if(got||!meta||pf.auto===false||mdl||msgs.some(m=>m.images&&m.images.length)||!transient(e))throw e;
   for(const k of Object.keys(PROV)){
    if(k===pf.prov||!SRV.ai[k])continue;
    const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
    toast((PROV[pf.prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
-   try{const t=await aiOne(k,msgs,sys,m2,onT2);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
+   try{const t=await aiOne(k,msgs,sys,m2,onT2,meta);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
    break;
   }
   throw e;

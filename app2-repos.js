@@ -198,6 +198,7 @@ function tab(n){
  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+n));
  if(n==='chat')scrollEnd();
  if(n==='chats')rChats();
+ if(n==='set')rSet(); /* atualiza o painel de teste das IAs */
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $('#chips').innerHTML='<button id="planb" data-a="plan"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');

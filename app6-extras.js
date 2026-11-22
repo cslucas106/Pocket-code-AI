@@ -26,6 +26,13 @@ function bkRemind(){
   },4000);
  }catch{}
 }
+/* Painel de teste das IAs: exportar e limpar (os registros ficam em TEL, app1; não entram no backup dos chats) */
+function telExport(){
+ if(!TEL.length)return toast('Ainda não há registros.');
+ dl('pocketcode-teste-ias-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-tel',v:1,date:new Date().toISOString(),registros:TEL}));
+ toast(TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
+}
+function telClear(){if(!TEL.length)return;if(!confirm('Apagar os '+TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.'))return;TEL=[];telSave();rSet();toast('Registros apagados.')}
 const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
  if(busy)return toast('Espere a IA terminar antes de importar.');
@@ -220,6 +227,8 @@ document.addEventListener('click',async e=>{
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='newchat')newChat()
  else if(a==='bkexp')exportBackup()
+ else if(a==='telexp')telExport()
+ else if(a==='telclr')telClear()
  else if(a==='patch')preparePatch(b.dataset.k,b)
  else if(a==='mkrepo')mkRepo(b.dataset.k,b.dataset.v==='priv')
  else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)

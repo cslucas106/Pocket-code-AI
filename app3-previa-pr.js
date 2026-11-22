@@ -15,7 +15,7 @@ async function cont(){
   const sys=await buildSys(false,'');
   const hist=histOf();
   hist.push({role:'user',content:'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'});
-  const meta={};const t=await ai(hist,sys,undefined,meta,onT);
+  const meta={k:'cont'};const t=await ai(hist,sys,undefined,meta,onT);
   last.content=base+contFix(base,t);if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
  }catch(e){if(last.content!==base)last.cut=1;chat.push({role:'err',content:e.message})}
  clearTimeout(timer);contLive=false;

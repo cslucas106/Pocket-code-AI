@@ -48,6 +48,52 @@ function saveChat(){
  if(Sv(chatKey,b.slice(-20),1)){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
  return Sv(chatKey,b.slice(-20));
 }
+/* Etapa 1: painel de teste das IAs (telemetria local). Guarda no aparelho (chave 'tel', fora do backup) os últimos TELMAX registros de resposta:
+   k=tipo (chat, ler, corr, cont, teste), p=provedor, m=modelo, t1=ms até o 1º texto (só streaming), tt=ms total, e=tipo do erro, c=1 se cortada,
+   pa=patch ('ok'|'falhou'), ver=autoverificação ('ok'|'erro'|'nao'), cor=correções feitas. Nunca guarda texto do chat, código nem chaves. */
+const TELMAX=300;
+let TEL=L('tel',[]);if(!Array.isArray(TEL))TEL=[];
+TEL=TEL.filter(x=>x&&typeof x==='object'&&typeof x.id==='string').slice(-TELMAX);
+function telSave(){
+ try{localStorage.setItem('tel',JSON.stringify(TEL))}
+ catch{try{TEL.splice(0,Math.ceil(TEL.length/2));localStorage.setItem('tel',JSON.stringify(TEL))}catch{}} /* cheio: descarta a metade mais antiga; nunca atrapalha o chat */
+}
+function telAdd(r){
+ r.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);r.ts=Date.now();TEL.push(r);
+ while(TEL.length>TELMAX){const i=TEL.findIndex(x=>x.k==='teste');TEL.splice(i<0?0:i,1)} /* sobrando, sai primeiro o registro de teste mais antigo */
+ telSave();return r.id;
+}
+function telMark(id,o){const r=id&&TEL.find(x=>x.id===id);if(!r)return;Object.assign(r,o);telSave()}
+function telErr(e){
+ if(e&&e.stopped)return 'parado';
+ const m=String((e&&e.message)||''),s=e&&e.status;
+ if(/demorou|parou de chegar/i.test(m))return 'tempo';
+ if(/terminou sem escrever/i.test(m))return 'vazia';
+ if(s===429||/quota|rate.?limit|exhaust/i.test(m))return 'cota';
+ if(s===401||s===403)return 'chave';
+ if(s>=500)return 'servidor';
+ if(s>=400)return 'pedido';
+ return 'outro';
+}
+const telMed=a=>{if(!a.length)return null;const b=[...a].sort((x,y)=>x-y),n=b.length;return n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2};
+/* resumo por provedor+modelo. Registros de teste e respostas paradas por você ficam fora das contas. */
+function telSum(list){
+ const g={};
+ for(const r of list){
+  if(!r||r.k==='teste'||r.e==='parado')continue;
+  const key=r.p+'\n'+r.m,x=g[key]||(g[key]={p:r.p,m:r.m,n:0,ok:0,err:{},cut:0,t1:[],tt:[],paOk:0,paN:0,vOk:0,vN:0,cor:0});
+  x.n++;
+  if(r.e)x.err[r.e]=(x.err[r.e]||0)+1;
+  else{
+   if(r.c)x.cut++;else x.ok++;
+   if(typeof r.t1==='number')x.t1.push(r.t1);
+   if(typeof r.tt==='number')x.tt.push(r.tt);
+  }
+  if(r.pa){x.paN++;if(r.pa==='ok')x.paOk++}
+  if(r.ver==='ok'||r.ver==='erro'){x.vN++;if(r.ver==='ok')x.vOk++;x.cor+=+r.cor||0}
+ }
+ return Object.values(g).map(x=>({...x,rate:x.n?Math.round(100*x.ok/x.n):0,m1:telMed(x.t1),mt:telMed(x.tt)})).sort((a,b)=>b.n-a.n);
+}
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
