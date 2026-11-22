@@ -115,7 +115,8 @@ function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='b
  for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
 })();
 
-let pw=L('pw',''),askedPw=0;const H=()=>pw?{'X-App-Password':encodeURIComponent(pw)}:{};
+/* A senha do app não fica mais no aparelho: o login (senha.js) cria um cookie protegido no servidor. X-Requested-With prova ao proxy que o pedido veio do app. */
+let askedPw=0;const H=()=>({'X-Requested-With':'PocketCode'});
 let TEXP=L('texp','');
 function tokTime(){
  const m=String(TEXP).match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ?(UTC|[+-]\d{4})?/);
@@ -143,7 +144,7 @@ const offMsg=()=>SRV.locked?(SRV.setup?'Defina o segredo APP_PASSWORD no Cloudfl
 async function loadCfg(){
  try{const r=await fetch('/api/config',{headers:H()});if(!r.ok){SRV.err=r.status;throw 0}SRV={ai:{},...(await r.json()),ok:true}}catch{SRV.ok=false}
  syncCustom();
- if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;const v=prompt('Senha do app:');if(v){pw=v.trim();Sv('pw',pw);return loadCfg()}}
+ if(SRV.locked&&!SRV.setup&&!askedPw){askedPw=1;if(await loginFlow())return loadCfg()}
  if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
  hdr();rSet();if(SRV.ok&&SRV.github&&repo&&!free)loadTree();
 }

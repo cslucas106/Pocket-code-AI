@@ -49,7 +49,8 @@ document.addEventListener('click',async e=>{
  else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
- else if(a==='pw'){const v=prompt('Senha do app (a mesma de APP_PASSWORD):');if(v!==null){pw=v.trim();Sv('pw',pw);askedPw=1;loadCfg()}}
+ else if(a==='pw'){askedPw=1;if(await loginFlow())loadCfg()}
+ else if(a==='logout')logout()
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });
 

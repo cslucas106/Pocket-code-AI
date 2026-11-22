@@ -13,6 +13,12 @@ const AUTHN={
  'x-goog-api-key':{t:'x-goog-api-key',s:'Google Gemini'},
  'api-key':{t:'api-key',s:'Azure OpenAI'}
 };
+/* domínios liberados pelo proxy (lista vinda de /api/config): só avisa; quem decide é o servidor */
+const hostDe=u=>{try{return new URL(u).hostname.toLowerCase()}catch{return ''}};
+function hostLib(u){
+ if(!Array.isArray(SRV.hosts))return true;const h=hostDe(u);if(!h)return true;
+ return SRV.hosts.some(x=>x.startsWith('.')?h.endsWith(x)&&h.length>x.length:h===x);
+}
 /* completa o endereço do jeito que cada formato precisa */
 function fixAddr(f,u){
  u=u.trim().replace(/\/+$/,'');
@@ -42,7 +48,7 @@ function addAI3(n,id,f,u,m,a){
  if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
  const e='CUSTOM_'+id.toUpperCase()+'_KEY';
  pf.custom=[...(pf.custom||[]),{id,n,m,u,e,f,a}];Sv('pf',pf);syncCustom();rSet();
- alert('IA "'+n+'" cadastrada (formato '+FMT[f].n+', chave enviada em '+AUTHN[a].t+').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.');
+ alert('IA "'+n+'" cadastrada (formato '+FMT[f].n+', chave enviada em '+AUTHN[a].t+').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.'+(hostLib(u)?'':'\n\nATENÇÃO: o domínio '+hostDe(u)+' ainda não está liberado no proxy (proteção contra envio da chave para endereços desconhecidos). Crie também no Cloudflare a variável CUSTOM_HOSTS, tipo Texto, com o valor '+hostDe(u)+'.'));
 }
 function delAI(k){
  const p=PROV[k];if(!p||!p.c)return;
