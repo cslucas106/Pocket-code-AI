@@ -11,17 +11,17 @@ const PROV={
 };
 const CHIPS=['🐛 Revisar bugs|Revise os arquivos em contexto e liste bugs e riscos, com correções.','✨ Refatorar arquivo|Refatore o arquivo em contexto mantendo o comportamento, e explique as mudanças.','🚀 Criar nova feature|Crie uma nova feature: ','📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'];
 let pf=L('pf',{prov:'',models:{}}),SRV={github:false,protected:false,ai:{},ok:null};
-/* IAs personalizadas: o app guarda nome, endereço e modelo (pf.custom); a chave fica no Cloudflare como segredo CUSTOM_..._KEY.
+/* IAs personalizadas: o app guarda nome, endereço, modelo, formato (f) e autenticação (a) em pf.custom; a chave fica no Cloudflare como segredo CUSTOM_..._KEY.
    Cada uma entra em PROV com a chave 'c_<id>' e c:1, então o resto do app trata como qualquer provedor. */
 function mergeCustom(){
  for(const k of Object.keys(PROV))if(PROV[k].c)delete PROV[k];
- for(const c of (pf.custom||[]))PROV['c_'+c.id]={n:c.n,m:c.m,u:'',e:c.e,c:1,url:c.u};
+ for(const c of (pf.custom||[]))PROV['c_'+c.id]={n:c.n,m:c.m,u:'',e:c.e,c:1,url:c.u,f:c.f||'openai',a:c.a||''};
  if(pf.prov&&!PROV[pf.prov]){pf.prov='gemini';Sv('pf',pf)}
 }
 const syncCustom=()=>{mergeCustom();for(const k in PROV)if(PROV[k].c)SRV.ai[k]=(SRV.custom||[]).includes(PROV[k].e)};
 /* o que o proxy precisa saber sobre o provedor (corpo do /api/chat e consulta do /api/models) */
-const pbody=k=>{const p=PROV[k];return p&&p.c?{provider:'custom',custom:{u:p.url,k:p.e}}:{provider:k}};
-const pq=k=>{const p=PROV[k];return p&&p.c?'provider=custom&u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.e):'provider='+encodeURIComponent(k)};
+const pbody=k=>{const p=PROV[k];return p&&p.c?{provider:'custom',custom:{u:p.url,k:p.e,f:p.f||'openai',a:p.a||''}}:{provider:k}};
+const pq=k=>{const p=PROV[k];return p&&p.c?'provider=custom&u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.e)+'&f='+encodeURIComponent(p.f||'openai')+'&a='+encodeURIComponent(p.a||''):'provider='+encodeURIComponent(k)};
 mergeCustom();
 const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
 const ik=r=>'chats:'+(r||'');
