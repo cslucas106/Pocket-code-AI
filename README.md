@@ -17,6 +17,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## O que o app faz
 - **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto.
 - **Entrega de código por cards**: commit direto, Pull Request, vários arquivos num commit, ver mudanças (diff), prévia do app antes de enviar, desfazer commit e aceitar (merge) o PR.
+- **Memória do projeto (`PROJETO.md`)**: se existir um `PROJETO.md` na raiz do repositório ativo, o app o lê a cada pedido e o entrega à IA. A IA pode propor criar ou atualizar o arquivo; você revisa e aprova por Pull Request.
 - **Alterações em trechos (patch)**: a IA manda só o que muda, em vez do arquivo inteiro.
 - **Chat livre** sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML.
 - **Gerar imagem** (Cloudflare Workers AI), com download ou salvamento no repositório.
@@ -70,6 +71,7 @@ Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**.
 ## Limitações conhecidas
 - Imagens anexadas valem só para a mensagem em que foram enviadas; o histórico guarda apenas o texto. Modelos sem suporte a imagem retornam erro.
 - Só arquivos de texto são lidos e enviados à IA. Acima do limite de contexto (120.000 caracteres no Gemini, 40.000 nos demais) o arquivo é cortado e a IA é avisada.
+- O `PROJETO.md` é enviado à IA até 8.000 caracteres (o resto é cortado e a IA é avisada); mantenha-o curto. Ele é lido da branch ativa e não é usado no Chat livre.
 - A lista de arquivos mostra até 400 itens por vez (use a busca). A contagem de tokens é estimativa (~4 caracteres por token).
 - Os apps instalados abrem sem internet só depois de abertos online ao menos uma vez e mostram só o que foi guardado (APIs e CDN ainda não carregadas não funcionam offline). O ícone só é escolhido ao tornar o app instalável; para trocar depois, envie um PNG para a pasta do app e ajuste o `manifest.webmanifest`.
 - A identificação de imagem/vídeo usa o que o provedor informa (OpenRouter e Gemini informam bem) e, na falta, o nome do modelo (`media`, no proxy). Provedores que não informam (ex.: Groq) só são marcados pelo nome, então pode haver modelo sem marca ou com marca errada. Nada é confirmado por geração real.

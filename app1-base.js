@@ -98,4 +98,10 @@ async function loadTree(){
 }
 const readFile=async p=>(await gh(`/repos/${repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(branch)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text();
 const b64=s=>btoa(unescape(encodeURIComponent(s)));
+/* Memória do projeto: PROJETO.md na raiz da branch ativa (opcional). Devolve o texto, ou null se não existir (o app segue normal). */
+async function loadProjeto(){
+ if(free||!repo||!branch)return null;
+ if(tree.length&&!tree.some(f=>f.path==='PROJETO.md'))return null;
+ try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
+}
 
