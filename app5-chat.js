@@ -7,7 +7,7 @@ function md(t,mi){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
   if(!free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code);continue}
-  if(!free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code));continue}
+  if(!free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code);continue}
   if(!free&&/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
@@ -136,7 +136,7 @@ const PA={};
 function parsePatch(b){
  const pairs=[];let st=0,a=[],n=[];
  for(const l of b.split(/\r?\n/)){
-  if(st===0){if(/^<{7}\s*BUSCAR/i.test(l)){st=1;a=[];n=[]}}
+  if(st===0){if(/^<{7}/.test(l)){st=1;a=[];n=[]}} /* aceita qualquer rótulo depois de <<<<<<< (BUSCAR, SEARCH…) */
   else if(st===1){if(/^={7}\s*$/.test(l))st=2;else a.push(l)}
   else if(/^>{7}/.test(l)){pairs.push({a:a.join('\n'),n:n.join('\n')});st=0}
   else n.push(l);
@@ -166,8 +166,9 @@ function applyPairs(src,pairs){
  return {code:out};
 }
 const psig=(path,pairs)=>repo+'|'+branch+'|'+path+'|'+JSON.stringify(pairs);
-function patchCard(key,path,pairs){
- if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco.':'Alteração incompleta (a resposta pode ter sido cortada).'}</div></div>`}
+function patchCard(key,path,pairs,raw){
+ /* sem alterações reconhecidas: mostra as primeiras linhas do que a IA mandou, para dar para ver o que veio */
+ if(!pairs||!pairs.length){CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).':'Alteração incompleta (a resposta pode ter sido cortada).'}</div>${raw?`<pre>${esc(String(raw).split('\n').slice(0,10).join('\n'))}</pre>`:''}</div>`}
  const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
  CH[key]=pa?{path,code:pa.code}:{path,pairs};
  const ln=(t,sg,c)=>t===''?'':t.split('\n').slice(0,8).map(x=>`<span style="color:${c}">${sg} ${esc(x)}</span>`).join('\n')+(t.split('\n').length>8?'\n…':'')+'\n';
