@@ -43,6 +43,8 @@ function paintLive(){
  e.innerHTML=md(live+(openFence(live)?'\n```':''),'live');if(near)scrollEnd();
 }
 function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
+/* "pensando…" mostra os segundos da tentativa atual (aiT0, no app4) e avisa quando o proxy diz que a IA está raciocinando (aiR) */
+setInterval(()=>{const e=document.querySelector('#msgs .typing');if(!e||!busy||!aiT0)return;e.textContent='pensando… '+Math.max(0,Math.round((Date.now()-aiT0)/1000))+'s'+(Date.now()-aiR<8000?' · a IA está raciocinando':'')},1000);
 async function send(v0,show){
  const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
  const pm=chat[chat.length-1],planOn=!!pf.plan&&fromTa&&!free&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
