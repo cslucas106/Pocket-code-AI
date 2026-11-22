@@ -15,6 +15,20 @@ function pickProv(provider, c) {
   if (!CK.test(String((c && c.k) || ''))) return { error: 'Nome de segredo inválido (use CUSTOM_NOME_KEY).' };
   return { p: { k: c.k, u: u.href } };
 }
+// Identifica modelos que geram imagem/vídeo. Usa o que o provedor informa (modalidades de saída do OpenRouter,
+// métodos do Gemini, "type" de algumas APIs) e, na falta disso, o nome do modelo. Não gasta cota.
+const IMG = /imagen|dall-?e|flux|sdxl|stable-?diffusion|nano-banana|(^|[\/\-_.:])image([\/\-_.:\d]|$)/i;
+const VID = /(^|[\/\-_.:])(veo|sora|kling|luma|runway|wan|video|hailuo|seedance|pika)([\/\-_.:\d]|$)/i;
+// devolve {i:imagem, v:vídeo, c:serve para conversar} ou null se não for modelo de mídia
+function media(id, m) {
+  m = m || {};
+  const g = m.supportedGenerationMethods || [], om = (m.architecture && m.architecture.output_modalities) || [];
+  const i = IMG.test(id) || om.includes('image') || m.type === 'image';
+  const v = VID.test(id) || om.includes('video') || g.includes('predictLongRunning') || m.type === 'video';
+  if (!i && !v) return null;
+  const c = om.length ? om.includes('text') : g.length ? g.includes('generateContent') : !(m.type === 'image' || m.type === 'video');
+  return { i: +i, v: +v, c: +c };
+}
 const J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json' } });
 
 // Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
@@ -157,12 +171,17 @@ export async function onRequest({ request, env, params }) {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
         const j = await r.json();
         if (!r.ok) return J({ error: j.error?.message || 'Erro ' + r.status }, r.status);
-        return J({ models: (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')) });
+        const ms = (j.models || []).filter(m => { const g = m.supportedGenerationMethods || []; return g.includes('generateContent') || (/imagen|veo/i.test(m.name) && (g.includes('predict') || g.includes('predictLongRunning'))); });
+        const info = {};
+        ms.forEach(m => { const id = m.name.replace('models/', ''), x = media(id, m); if (x) info[id] = x; });
+        return J({ models: ms.map(m => m.name.replace('models/', '')), info });
       }
       const r = await fetch(p.u.replace('/chat/completions', '/models'), { headers: { Authorization: 'Bearer ' + key } });
       const j = await r.json();
       if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
-      return J({ models: (j.data || []).map(m => m.id).sort() });
+      const info = {};
+      (j.data || []).forEach(m => { const x = media(m.id, m); if (x) info[m.id] = x; });
+      return J({ models: (j.data || []).map(m => m.id).sort(), info });
     } catch (e) {
       return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);
     }
