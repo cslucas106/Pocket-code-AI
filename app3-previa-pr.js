@@ -8,7 +8,9 @@ async function cont(){
   const sys=await buildSys();
   const hist=chat.filter(m=>m.role!=='err').slice(-20).map(m=>({role:m.role,content:m.content}));
   hist.push({role:'user',content:'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'});
-  const meta={};const t=await ai(hist,sys,undefined,meta);
+  const meta={};let t=await ai(hist,sys,undefined,meta);
+  /* se a IA reabrir o bloco (```html) com o bloco ainda aberto, tira essa linha para não embaralhar os blocos */
+  if(openFence(last.content))t=t.replace(/^\s*```[a-z0-9_+-]+[^\n]*\n/i,'');
   last.content+=t;if(lastCut||openFence(last.content))last.cut=1;else delete last.cut;
  }catch(e){chat.push({role:'err',content:e.message})}
  busy=false;$('#snd').disabled=false;Sv(chatKey,chat.slice(-60));rChat();
