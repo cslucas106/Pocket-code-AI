@@ -35,6 +35,7 @@ function swChat(){CI=cidx(cr());const k=ck(cr(),CI.cur);if(k===chatKey)return;ch
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */
 let sndL=null;
 function setStop(on){
+ sr(on?'A IA está respondendo.':'Resposta concluída.');
  const b=$('#snd');if(sndL===null)sndL=[b.innerHTML,b.getAttribute('aria-label')];
  b.disabled=false;b.innerHTML=on?'⏹':sndL[0];
  if(on){b.setAttribute('aria-label','Parar');b.dataset.stop='1'}else{if(sndL[1]===null)b.removeAttribute('aria-label');else b.setAttribute('aria-label',sndL[1]);delete b.dataset.stop}

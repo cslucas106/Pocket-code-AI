@@ -5,7 +5,7 @@ function rChats(){
  if(!free&&!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
  CI=cidx(cr());
  el.innerHTML=CI.list.map(c=>{const m=L(ck(cr(),c.id),[]).filter(x=>x.role!=='err'&&x.role!=='info'),u=m.filter(x=>x.role==='user'&&!x.auto).pop(),pv=u?String(u.show||u.content).replace(/\s+/g,' ').slice(0,60):'vazio';
-  return `<div class="fi" data-a="openchat" data-id="${esc(c.id)}" style="cursor:pointer"><span class="fn"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></span><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat">⋯</button></div>`}).join('');
+  return `<div class="fi"><button class="fn" data-a="openchat" data-id="${esc(c.id)}"><b>${esc(c.name)}</b>${c.id===CI.cur?' <small style="color:var(--g2)">· aberto</small>':''}<br><small>${esc(pv)} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat ${esc(c.name)}">⋯</button></div>`}).join('');
 }
 function useChat(id){
  if(busy)return toast('Espere a IA terminar antes de trocar de chat.');
