@@ -123,6 +123,8 @@ declare global {
     hosts?: string[];
     /** o Cloudflare tem o KV LOCK: dá para listar e encerrar aparelhos */
     sessoes?: boolean;
+    /** a APP_PASSWORD tem menos de 16 caracteres (o painel avisa) */
+    senhaCurta?: boolean;
     [k: string]: any;
   }
 

@@ -602,7 +602,7 @@ const offMsg = () =>
       ? 'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.'
       : 'App bloqueado: toque em Definir senha na aba Ajustes.'
     : servidor.err == 429
-      ? 'Muitas senhas erradas seguidas: este aparelho foi bloqueado por 15 minutos. Espere e tente de novo.'
+      ? 'Muitas senhas erradas seguidas: este aparelho foi bloqueado por um tempo (15 minutos na 1ª vez, mais se continuar). Espere e tente de novo.'
       : 'Proxy /api não respondeu (código ' +
         (servidor.err || '?') +
         '). Confira a pasta functions/ e o deploy.';

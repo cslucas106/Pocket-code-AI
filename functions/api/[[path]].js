@@ -67,6 +67,7 @@ export async function onRequest({ request, env, params }) {
         hosts: hostsLiberados(env),
         session: true,
         segredoSessao: estadoSegredo(env),
+        senhaCurta: pw.length < 16,
         sessoes: !!env.LOCK
       },
       200,

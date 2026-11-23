@@ -728,8 +728,10 @@ const kvFalso = () => {
   return {
     m,
     get: async k => (m.has(k) ? m.get(k) : null),
-    put: async (k, v) => {
+    ttl: new Map(),
+    put: async function (k, v, o) {
       m.set(k, v);
+      if (o && o.expirationTtl) this.ttl.set(k, o.expirationTtl);
     },
     delete: async k => {
       m.delete(k);
@@ -893,6 +895,70 @@ test('limite de tentativas: 5 senhas erradas bloqueiam o IP (até com a senha ce
   assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 429);
 });
 
+test('limite de tentativas: o bloqueio cresce se o endereço insistir (15 min, 1 h, 4 h, 16 h, 24 h) e zera com a senha certa', async () => {
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, LOCK: kv };
+  const rodada = async () => {
+    kv.m.delete('fail:6.6.6.6'); // o bloqueio anterior "venceu"
+    for (let i = 0; i < 5; i++) await entrar(env, 'errada', '6.6.6.6');
+    const r = await entrar(env, SENHA, '6.6.6.6');
+    assert.equal(r.status, 429);
+    return [(await r.json()).error, kv.ttl.get('fail:6.6.6.6')];
+  };
+  assert.deepEqual(await rodada(), [
+    'Muitas tentativas de senha. Espere 15 minutos e tente de novo.',
+    900
+  ]);
+  assert.deepEqual(await rodada(), [
+    'Muitas tentativas de senha. Espere 1 hora e tente de novo.',
+    3600
+  ]);
+  assert.deepEqual(await rodada(), [
+    'Muitas tentativas de senha. Espere 4 horas e tente de novo.',
+    14400
+  ]);
+  assert.deepEqual(await rodada(), [
+    'Muitas tentativas de senha. Espere 16 horas e tente de novo.',
+    57600
+  ]);
+  assert.deepEqual(await rodada(), [
+    'Muitas tentativas de senha. Espere 24 horas e tente de novo.',
+    86400
+  ]);
+  assert.equal(kv.ttl.get('bloq:6.6.6.6'), 86400);
+  kv.m.delete('fail:6.6.6.6');
+  assert.equal((await entrar(env, SENHA, '6.6.6.6')).status, 200);
+  assert.equal(kv.m.has('bloq:6.6.6.6'), false, 'a senha certa zera a conta de bloqueios');
+});
+test('limite de tentativas: IPv6 conta pelo bloco /64 (trocar de endereço no mesmo bloco não escapa)', async () => {
+  assert.equal(P.ipChave('2001:db8:aa:1::5'), '2001:db8:aa:1::/64');
+  assert.equal(P.ipChave('2001:0db8:00aa:0001:ffff:1:2:3'), '2001:db8:aa:1::/64');
+  assert.equal(P.ipChave('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(P.ipChave('9.9.9.9'), '9.9.9.9');
+  assert.equal(P.ipChave(''), 'desconhecido');
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, LOCK: kv };
+  for (let i = 0; i < 5; i++) await entrar(env, 'errada', '2001:db8:aa:1::' + (i + 10));
+  assert.equal((await entrar(env, SENHA, '2001:db8:aa:1:ffff::99')).status, 429);
+  assert.equal(
+    (await entrar(env, SENHA, '2001:db8:aa:2::1')).status,
+    200,
+    'outro bloco segue livre'
+  );
+});
+test('config avisa quando a APP_PASSWORD é curta (menos de 16 caracteres)', async () => {
+  for (const [pw, curta] of [
+    ['curta-123', true],
+    [SENHA, false]
+  ]) {
+    const env = { APP_PASSWORD: pw };
+    const ck = cookieDoLogin(await entrar(env, pw));
+    assert.equal(
+      (await (await chamar(env, 'config', { cab: { Cookie: ck } })).json()).senhaCurta,
+      curta
+    );
+  }
+});
 test('só o cookie abre o app: o cabeçalho antigo X-App-Password e o e-mail do Cloudflare Access não entram mais', async () => {
   const env = { APP_PASSWORD: SENHA, ALLOWED_EMAIL: 'eu@exemplo.com', GITHUB_TOKEN: 't' };
   const tranc = { locked: true, setup: false };

@@ -171,22 +171,70 @@ function cookieDe(request, nome) {
 const setCookie = (v, age) =>
   SESS + '=' + v + '; Path=/api; Max-Age=' + age + '; HttpOnly; Secure; SameSite=Strict';
 
-// Limite de tentativas: 5 senhas erradas seguidas bloqueiam o IP por 15 minutos.
+// Limite de tentativas: 5 senhas erradas seguidas bloqueiam o endereço. O bloqueio cresce se o endereço insistir: 15 minutos na 1ª vez,
+// 1 hora na 2ª, 4 horas na 3ª, 16 horas na 4ª e 24 horas daí em diante (a conta de bloqueios dura 24 h e zera quando a senha certa entra).
+// IPv6 conta pelo bloco /64, porque uma casa ou um servidor costuma ter o bloco inteiro e trocar de endereço dentro dele é fácil.
 // Precisa do KV ligado ao projeto com o nome LOCK. Sem ele, tudo funciona como antes (sem limite). ok = a senha desta tentativa estava certa.
+// O KV não é atômico: muitas tentativas ao mesmo tempo podem passar antes da conta subir. A proteção principal é a senha longa.
+const TENT_MAX = 5,
+  TENT_ESPERA = 900,
+  TENT_TETO = 86400;
+/* endereço usado na conta: o IPv4 inteiro ou o bloco /64 do IPv6 */
+function ipChave(ip) {
+  ip = String(ip || '')
+    .trim()
+    .toLowerCase();
+  if (!ip) return 'desconhecido';
+  if (!ip.includes(':')) return ip;
+  const [a, b = ''] = ip.split('::'),
+    ga = a ? a.split(':') : [],
+    gb = b ? b.split(':') : [];
+  const grupos = [...ga, ...Array(Math.max(0, 8 - ga.length - gb.length)).fill('0'), ...gb];
+  return (
+    grupos
+      .slice(0, 4)
+      .map(g => g.replace(/^0+(?=.)/, ''))
+      .join(':') + '::/64'
+  );
+}
+/* segundos de bloqueio na vez número b (1, 2, 3...) */
+const tempoBloqueio = b => Math.min(TENT_TETO, TENT_ESPERA * 4 ** Math.max(0, b - 1));
+const tempoTxt = seg =>
+  seg >= 3600
+    ? seg / 3600 + (seg === 3600 ? ' hora' : ' horas')
+    : Math.round(seg / 60) + ' minutos';
 async function limite(env, request, ok) {
   if (!env.LOCK) return null;
-  const MAX = 5,
-    WAIT = 900;
-  const lk = 'fail:' + (request.headers.get('CF-Connecting-IP') || 'desconhecido');
-  let n = 0;
+  const ip = ipChave(request.headers.get('CF-Connecting-IP')),
+    lk = 'fail:' + ip,
+    bk = 'bloq:' + ip;
+  let n = 0,
+    b = 0;
   try {
     n = parseInt(await env.LOCK.get(lk), 10) || 0;
+    if (n >= TENT_MAX || (!ok && n + 1 >= TENT_MAX)) b = parseInt(await env.LOCK.get(bk), 10) || 0;
   } catch {}
-  if (n >= MAX)
-    return J({ error: 'Muitas tentativas de senha. Espere 15 minutos e tente de novo.' }, 429);
+  if (n >= TENT_MAX)
+    return J(
+      {
+        error:
+          'Muitas tentativas de senha. Espere ' +
+          tempoTxt(tempoBloqueio(Math.max(1, b))) +
+          ' e tente de novo.'
+      },
+      429
+    );
   try {
-    if (!ok) await env.LOCK.put(lk, String(n + 1), { expirationTtl: WAIT });
-    else if (n > 0) await env.LOCK.delete(lk);
+    if (!ok) {
+      if (n + 1 >= TENT_MAX) {
+        await env.LOCK.put(bk, String(b + 1), { expirationTtl: TENT_TETO });
+        await env.LOCK.put(lk, String(n + 1), { expirationTtl: tempoBloqueio(b + 1) });
+      } else await env.LOCK.put(lk, String(n + 1), { expirationTtl: TENT_ESPERA });
+    } else {
+      // senha certa: zera a conta de erros e a de bloqueios (login é raro: a sessão dura 30 dias)
+      if (n > 0) await env.LOCK.delete(lk);
+      await env.LOCK.delete(bk);
+    }
   } catch {}
   return null;
 }
@@ -279,6 +327,8 @@ export {
   cookieDe,
   setCookie,
   limite,
+  ipChave,
+  tempoBloqueio,
   rotaLogin,
   rotaSessoes
 };

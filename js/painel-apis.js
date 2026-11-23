@@ -214,12 +214,18 @@ function desenhaAjustes() {
   const off = servidor.ok === false || servidor.locked,
     ia = PROV[prefs.prov],
     iaOk = !!servidor.ai[prefs.prov];
-  const segr =
+  const segr = [
+    servidor.senhaCurta
+      ? 'A APP_PASSWORD tem menos de 16 caracteres: troque por uma frase longa no Cloudflare e faça novo deploy (senha curta é o que deixa adivinhar).'
+      : '',
     servidor.session && servidor.segredoSessao && servidor.segredoSessao !== 'ok'
       ? servidor.segredoSessao === 'curto'
         ? 'O SESSION_SECRET tem menos de 32 caracteres e foi ignorado. Use um texto aleatório maior.'
         : 'Recomendado: crie o segredo SESSION_SECRET (texto aleatório com 32 ou mais caracteres) no Cloudflare e faça novo deploy.'
-      : '';
+      : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
   const conTxt = off
     ? offMsg()
     : servidor.protected
