@@ -210,12 +210,20 @@ const GH_ROTAS = Object.fromEntries(Object.entries({
     GHR + '/actions/workflows/[\\w.-]+/dispatches'],
   PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
   PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],
-  // a branch principal (main/master) nunca é apagada por aqui
+  // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada)
   DELETE: [GHR + '/git/refs/heads/(?!(?:main|master)$).+']
 }).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))]));
 function ghPermitido(method, sub) {
   const l = GH_ROTAS[method === 'HEAD' ? 'GET' : method];
   return !!l && l.some(r => r.test(sub));
+}
+// true se o corpo de um PATCH pede force (qualquer valor "verdadeiro", como o GitHub aceitaria)
+const temForce = j => !!j && typeof j === 'object' && !Array.isArray(j) && !!j.force;
+// DELETE de branch: devolve {repo:'dono/nome', branch:'nome-da-branch'} (já decodificado) ou null se o caminho não for de branch
+function refApagada(sub) {
+  const m = /^repos\/([\w.-]+\/[\w.-]+)\/git\/refs\/heads\/(.+)$/.exec(sub);
+  if (!m) return null;
+  try { return { repo: m[1], branch: decodeURIComponent(m[2]) }; } catch { return null; }
 }
 // Caminho cru depois de /api/github/ (sem decodificar), recusando trechos vazios, "." e ".." e barras escondidas (%2F)
 function ghCaminho(pn) {
@@ -274,27 +282,19 @@ async function limite(env, request, ok) {
 }
 
 export async function onRequest({ request, env, params }) {
-  // Trava de segurança (fecha por padrão): sessão por cookie (login com a senha do app, APP_PASSWORD), o cabeçalho antigo X-App-Password
-  // (ainda aceito) ou e-mail via Cloudflare Access (ALLOWED_EMAIL).
-  const allow = (env.ALLOWED_EMAIL || '').trim().toLowerCase();
+  // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
+  // Não existem outras portas: o cabeçalho antigo X-App-Password e o e-mail do Cloudflare Access (ALLOWED_EMAIL) foram removidos. O e-mail
+  // vinha num cabeçalho comum (Cf-Access-Authenticated-User-Email), que qualquer um pode mandar se o Access não estiver mesmo na frente do app.
   const pw = (env.APP_PASSWORD || '').trim();
-  let sent = '';
-  try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
-  const emailOk = !!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow;
-  const viaHeader = !emailOk && !!pw && !!sent && eq(sent, pw);
   const chave = chaveSessao(env, pw);
-  const viaCookie = !emailOk && !viaHeader && !!pw && await sessaoOk(cookieDe(request, SESS), chave);
-  const authed = emailOk || viaHeader || viaCookie;
-
-  // Senha errada no cabeçalho conta para o limite de tentativas (acertar zera).
-  if (pw && sent && !emailOk && !viaCookie) { const lim = await limite(env, request, viaHeader); if (lim) return lim; }
+  const authed = !!pw && await sessaoOk(cookieDe(request, SESS), chave);
 
   const path = [].concat(params.path || []).join('/');
   const url = new URL(request.url);
 
   // Login e saída da sessão (não exigem estar autenticado)
   if (path === 'login' && request.method === 'POST') {
-    if (!pw) return J({ error: allow ? 'Este app usa Cloudflare Access (ALLOWED_EMAIL): não há senha para digitar.' : 'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.' }, 400);
+    if (!pw) return J({ error: 'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.' }, 400);
     let b = {};
     try { b = await request.json(); } catch {}
     const ok = eq(String((b && b.password) || '').trim(), pw);
@@ -305,14 +305,14 @@ export async function onRequest({ request, env, params }) {
   }
   if (path === 'logout' && request.method === 'POST') return J({ ok: true }, 200, { 'Set-Cookie': setCookie('', 0), 'Cache-Control': 'no-store' });
 
-  if (path === 'config' && !authed) return J({ locked: true, setup: !allow && !pw });
+  if (path === 'config' && !authed) return J({ locked: true, setup: !pw });
   if (!authed) return J({ error: 'Não autorizado' }, 401);
-  // Cookie e Cloudflare Access são enviados sozinhos pelo navegador: para mudar algo (POST, PUT...) o app precisa mandar este cabeçalho,
-  // que um site de fora não consegue incluir. Quem usa o cabeçalho X-App-Password já prova que é o app.
-  if (!viaHeader && !['GET', 'HEAD'].includes(request.method) && request.headers.get('X-Requested-With') !== 'PocketCode')
+  // O cookie é enviado sozinho pelo navegador: para mudar algo (POST, PUT...) o app precisa mandar este cabeçalho,
+  // que um site de fora não consegue incluir.
+  if (!['GET', 'HEAD'].includes(request.method) && request.headers.get('X-Requested-With') !== 'PocketCode')
     return J({ error: 'Pedido recusado: falta o cabeçalho do app. Atualize a página (🔄) e tente de novo.' }, 403);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]), hosts: hostsLiberados(env), session: viaCookie, segredoSessao: estadoSegredo(env) });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]), hosts: hostsLiberados(env), session: true, segredoSessao: estadoSegredo(env) });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
@@ -328,8 +328,26 @@ export async function onRequest({ request, env, params }) {
     const ct = request.headers.get('Content-Type');
     if (ct) h['Content-Type'] = ct;
     const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
-    // atualizar branch à força (force:true) reescreve o histórico: o app nunca faz isso
-    if (request.method === 'PATCH' && /"force"\s*:\s*true/.test(body || '')) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
+    // atualizar branch à força (force) reescreve o histórico: o app nunca faz isso. O corpo é lido como JSON (igual o GitHub lê), porque
+    // procurar o texto "force":true deixava passar formas equivalentes, como "\u0066orce":true (o mesmo campo escrito com código de letra).
+    if (request.method === 'PATCH') {
+      let j;
+      try { j = JSON.parse(body || '{}'); } catch { return J({ message: 'Corpo do pedido inválido (não é JSON).' }, 400); }
+      if (temForce(j)) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
+    }
+    // a branch principal do repositório (seja qual for o nome) nunca é apagada: o proxy pergunta ao GitHub qual é ela antes de repassar
+    if (request.method === 'DELETE') {
+      const alvo = refApagada(sub);
+      if (alvo) {
+        let principal;
+        try {
+          const ri = await fetch('https://api.github.com/repos/' + alvo.repo, { headers: { ...h, Accept: 'application/vnd.github+json' } });
+          if (ri.ok) principal = (await ri.json()).default_branch;
+        } catch {}
+        if (!principal) return J({ message: 'Não consegui conferir qual é a branch principal do repositório. Nada foi apagado; tente de novo.' }, 502);
+        if (alvo.branch === principal) return J({ message: 'O proxy não apaga a branch principal do repositório (' + principal + ').' }, 403);
+      }
+    }
     const r = await fetch('https://api.github.com/' + sub + url.search, { method: request.method, headers: h, body });
     const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
     const ex = r.headers.get('github-authentication-token-expiration');
