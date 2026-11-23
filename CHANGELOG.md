@@ -4,6 +4,12 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.4.1 — 23/11/2026
+
+### Correções
+- **🎬 Vídeo: números falados em partes.** "2 milhões e 500 mil" agora é conferido como 2.500.000, e não como "2 milhões" + "500 mil".
+- **"Mais de", "menos de", "quase" e "cerca de"** são entendidos: o número precisa ser verdade e perto do valor da tabela (para 2.428.708, "mais de 2 milhões e 400 mil" passa; "mais de 2 milhões e 500 mil" é barrado, porque é falso).
+
 ## 1.4.0 — 23/11/2026
 
 ### Novidades

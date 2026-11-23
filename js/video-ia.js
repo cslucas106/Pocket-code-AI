@@ -129,7 +129,7 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
     '1. Todo número da tabela vem das RESPOSTAS DAS FONTES da conversa. No campo "valor", copie o número exatamente como está na resposta, sem arredondar. Nunca use número de memória.',
     '2. Cada dado: id (letras e números, ex. pop2022), rotulo, rotuloCurto (até 18 letras, opcional), valor (número), unidade (ex. habitantes, %, R$, pessoas), casas (opcional: casas decimais para mostrar), fonte (instituição + pesquisa, ex. "IBGE · Censo 2022"), url (EXATAMENTE o endereço da resposta usada), data (período a que o dado se refere: 2022, 2024-10…).',
     '3. Contas (variação %, diferença, soma) viram dados com "calculo" usando os ids, ex. "(b - a) / a * 100", fonte "Cálculo com dados do …" e sem url.',
-    '4. Na narração e nos textos só aparecem números da tabela. Pode arredondar ao falar (203 milhões, 6,5%). Anos e contagens pequenas podem. Use vírgula decimal.',
+    '4. Na narração e nos textos só aparecem números da tabela. Pode arredondar ao falar (203 milhões, 6,5%, 2 milhões e 400 mil). Anos e contagens pequenas podem. Use vírgula decimal. "Mais de", "menos de" e "quase" só se for verdade e perto do valor (até 25%): para 2.428.708, "mais de 2 milhões e 400 mil" pode, "mais de 2 milhões e 500 mil" não.',
     '4b. Dados com "manual": true foram informados pelo usuário: use como estão (não mude valor, fonte nem data) e nunca marque outro dado como manual.',
     '5. O que o usuário pediu e NÃO está nas respostas: não invente. Liste em "faltando": [{"o_que":"…","motivo":"…"}] e faça o vídeo com o que tem.',
     rodadasRestantes > 0

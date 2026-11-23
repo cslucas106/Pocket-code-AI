@@ -145,7 +145,7 @@ function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
   return html`<div class="vns">${nums.map(n =>
     bateComTabela(n, dados)
       ? html`<span class="vs ok">${n.texto} · na tabela</span>`
-      : html`<span class="vs mal">${n.texto} · fora da tabela</span>`
+      : html`<span class="vs mal">${n.texto} · ${n.limite ? 'não confere' : 'fora da tabela'}</span>`
   )}</div>`;
 }
 

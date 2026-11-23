@@ -864,6 +864,24 @@ test('🎬 vídeo: dado informado pela pessoa passa sem fonte buscada, mas a IA 
   /* sem a cena usar, o manual entra na tabela do mesmo jeito */
   assert.equal(run(F, 'aplicaManuais({dados:[]}, _m).dados.length'), 1);
 });
+test('🎬 vídeo: número falado em partes e "mais de" são conferidos como uma coisa só', () => {
+  vmApp(`globalThis._d = [{rotulo:'Fortaleza', valor:2428708, fonte:'IBGE', data:'2022'}]`, F);
+  assert.equal(
+    run(F, 'numerosDoTexto("Com mais de 2 milhões e 500 mil habitantes")[0].valor'),
+    2500000
+  );
+  assert.ok(!run(F, 'bateComTabela(numerosDoTexto("mais de 2 milhões e 500 mil")[0], _d)'));
+  assert.ok(run(F, 'bateComTabela(numerosDoTexto("mais de 2 milhões e 400 mil")[0], _d)'));
+  assert.ok(run(F, 'bateComTabela(numerosDoTexto("2 milhões e 400 mil")[0], _d)'));
+  vmApp(
+    `globalThis._pf = {titulo:'F', formato:'vertical', dados:[{id:'f', rotulo:'Fortaleza', valor:2428708, unidade:'habitantes', fonte:'IBGE', url:'https://x.gov.br', data:'2022'}], cenas:[{tipo:'texto', texto:'F', narracao:'Com mais de 2 milhões e 500 mil habitantes.'}]}`,
+    F
+  );
+  assert.match(
+    run(F, 'validaPedido(_pf).erros.join("\\n")'),
+    /"mais de 2 milhões e 500 mil" não confere/
+  );
+});
 test('🎬 vídeo: contas da tabela sem eval (o CSP do app proíbe eval)', () => {
   assert.equal(run(F, 'calcula("(b - a) / a * 100", {a: 100, b: 110})'), 10);
   assert.equal(run(F, 'calcula("-(a + 2) * 3", {a: 1})'), -9);
