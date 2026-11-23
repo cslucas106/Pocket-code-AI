@@ -52,7 +52,7 @@ function botoesProjeto(key, files, h) {
       juntaHtml(
         html`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>`,
         html`<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button>`,
-        html`<button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`
+        html`<button class="btn gh2" data-a="ppr" data-k="${key}">🔀 Branch + PR</button>`
       )
   );
 }

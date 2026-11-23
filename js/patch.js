@@ -125,7 +125,7 @@ function patchCard(key, path, pairs, raw, h) {
         ? juntaHtml(
             html`${/\.(html?|css|m?js)$/i.test(path) ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">`,
             html`🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
-            html`<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
+            html`<button class="btn gh2" data-a="pr" data-k="${key}">🔀 Branch + PR</button>`
           )
         : html`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`,
     html`</div>`

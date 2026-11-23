@@ -417,7 +417,7 @@ function wfMake() {
       [
         'Este é o **workflow modelo** do PocketCode. Ele só roda quando você manda (botão **▶ Rodar verificação**) e não gasta minutos sozinho. ',
         'Confere a sintaxe dos `.js` (ou roda `lint`/`test`/`build` se há `package.json`) e roda os arquivos `*.test.js`. ',
-        'Toque em **Criar Branch + Abrir PR**, aceite o PR e depois rode a verificação. Se o repositório já tinha uma versão antiga, este PR a atualiza; ',
+        'Toque em **🔀 Branch + PR**, aceite o PR e depois rode a verificação. Se o repositório já tinha uma versão antiga, este PR a atualiza; ',
         'use branches criadas **depois** do merge.\n\n```file:'
       ].join('') +
       WFPATH +

@@ -177,7 +177,7 @@ function markdownParaHtml(t, mi) {
         juntaHtml(
           html`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>`,
           html`<button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
-          html`<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
+          html`<button class="btn gh2" data-a="pr" data-k="${key}">🔀 Branch + PR</button>`
         );
       out.push(
         html`<div class="card"><div class="cp">${path}</div><pre>${pv}</pre>`,

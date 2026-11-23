@@ -152,7 +152,7 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     '👁 Ver prévia',
     '🔍 Ver mudanças',
     'Fazer Commit na Branch',
-    'Criar Branch + Abrir PR'
+    '🔀 Branch + PR'
   ])
     await card.getByRole('button', { name: b }).waitFor();
   const p = alvo.ia.pedidos[0];

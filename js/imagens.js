@@ -91,14 +91,14 @@ const nomeArquivoImagem = p =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'imagem';
-/* Quem gera as imagens (prefs.img): 'gemini' (Nano Banana, usa a GEMINI_API_KEY; padrão quando ela existe) ou 'cloudflare'
-   (FLUX do Workers AI, grátis por dia). prefs.imgModelo troca o modelo de imagem do Gemini (padrão do proxy: gemini-3.1-flash-image). */
+/* Quem gera as imagens (prefs.img): 'cloudflare' (FLUX do Workers AI, grátis por dia; o padrão) ou 'gemini' (Nano Banana, usa a
+   GEMINI_API_KEY; só quando escolhido, porque no plano grátis do Google os modelos de imagem têm cota zero). Se o Gemini recusar por
+   cota, a imagem sai pelo Cloudflare sozinha, com um aviso. prefs.imgModelo troca o modelo de imagem do Gemini (padrão do proxy: gemini-3.1-flash-image). */
 const GEMINI_IMG = 'gemini-3.1-flash-image';
 /** @returns {'gemini'|'cloudflare'} */
 function geradorImagem() {
-  if (prefs.img === 'cloudflare' && servidor.image) return 'cloudflare';
   if (prefs.img === 'gemini' && servidor.imageGemini) return 'gemini';
-  return servidor.imageGemini ? 'gemini' : 'cloudflare';
+  return servidor.image || !servidor.imageGemini ? 'cloudflare' : 'gemini';
 }
 const geradorTxt = () =>
   geradorImagem() === 'gemini'
@@ -111,7 +111,7 @@ function escolheGerador(depois) {
       {
         t: '✨ Gemini · ' + (prefs.imgModelo || GEMINI_IMG),
         s: servidor.imageGemini
-          ? 'melhor qualidade; usa a cota da GEMINI_API_KEY (pode pedir faturamento no Google)'
+          ? 'melhor qualidade, mas no plano grátis do Google a cota de imagem é zero (precisa de faturamento); se recusar, o app usa o Cloudflare'
           : 'falta a GEMINI_API_KEY no Cloudflare',
         tg: geradorImagem() === 'gemini' ? [['em uso', 'ok']] : [],
         nop: !servidor.imageGemini,
@@ -151,6 +151,35 @@ function escolheGerador(depois) {
     }
   );
 }
+/** pede a imagem ao proxy; erro com .status quando o proxy recusa @param {string} p @param {'gemini'|'cloudflare'} via */
+async function pedeImagem(p, via) {
+  const limite = via === 'gemini' ? 100000 : 60000,
+    ac = new AbortController(),
+    tm = setTimeout(() => ac.abort(), limite);
+  try {
+    const r = await fetch('/api/image', {
+      method: 'POST',
+      signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
+      body: JSON.stringify({
+        prompt: p,
+        via,
+        ...(via === 'gemini' && prefs.imgModelo ? { modelo: prefs.imgModelo } : {})
+      })
+    });
+    const j = await r
+      .json()
+      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+    if (!r.ok) throw Object.assign(Error(j.error || String(r.status)), { status: r.status });
+    return j;
+  } catch (e) {
+    throw e.name === 'AbortError'
+      ? Error('A imagem demorou mais de ' + limite / 1000 + 's e foi cancelada. Tente de novo.')
+      : e;
+  } finally {
+    clearTimeout(tm);
+  }
+}
 async function geraImagem() {
   if (estado.busy) return toast('Espere a IA terminar a resposta atual.');
   if (servidor.ok === false || servidor.locked) return toast(offMsg(), 6000);
@@ -167,30 +196,17 @@ async function geraImagem() {
   $('#snd').disabled = true;
   desenhaChat();
   try {
-    const via = geradorImagem(),
-      limite = via === 'gemini' ? 100000 : 60000,
-      ac = new AbortController(),
-      tm = setTimeout(() => ac.abort(), limite);
     let j;
     try {
-      const r = await fetch('/api/image', {
-        method: 'POST',
-        signal: ac.signal,
-        headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
-        body: JSON.stringify({
-          prompt: p,
-          via,
-          ...(via === 'gemini' && prefs.imgModelo ? { modelo: prefs.imgModelo } : {})
-        })
-      });
-      j = await r.json().catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
-      if (!r.ok) throw Error(j.error || r.status);
+      j = await pedeImagem(p, geradorImagem());
     } catch (e) {
-      throw e.name === 'AbortError'
-        ? Error('A imagem demorou mais de ' + limite / 1000 + 's e foi cancelada. Tente de novo.')
-        : e;
-    } finally {
-      clearTimeout(tm);
+      /* Gemini sem cota (no plano grátis a de imagem é zero): tenta o Cloudflare, avisando */
+      if (geradorImagem() !== 'gemini' || e.status !== 429 || !servidor.image) throw e;
+      toast(
+        'O Gemini recusou por cota (no plano grátis ele não faz imagem). Gerando pelo Cloudflare…',
+        8000
+      );
+      j = await pedeImagem(p, 'cloudflare');
     }
     const id = 'g' + Date.now().toString(36);
     imagensGeradas[id] = { p, mime: j.mime || 'image/jpeg', data: j.image };
@@ -314,6 +330,7 @@ document.addEventListener('click', e => {
 });
 
 export {
+  pedeImagem,
   geradorImagem,
   geradorTxt,
   escolheGerador,

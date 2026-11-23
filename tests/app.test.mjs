@@ -709,22 +709,24 @@ test('📊 gasto por chat: soma enviados e recebidos de cada pedido, mostra em t
   vmApp('apagaGasto("chat:t/g")', F);
   assert.equal(run(F, 'gastoDe("chat:t/g")'), null);
 });
-test('gerador de imagens: Gemini quando há a chave (a não ser que a pessoa escolha o Cloudflare)', () => {
+test('gerador de imagens: Cloudflare por padrão; Gemini só se escolhido (ou se não há Cloudflare)', () => {
   vmApp(
     'Object.assign(servidor,{image:true,imageGemini:true}); delete prefs.img; delete prefs.imgModelo',
     F
   );
+  assert.equal(run(F, 'geradorImagem()'), 'cloudflare', 'o Gemini grátis não faz imagem');
+  vmApp('prefs.img="gemini"', F);
   assert.equal(run(F, 'geradorImagem()'), 'gemini');
   assert.equal(run(F, 'geradorTxt()'), 'Gemini (gemini-3.1-flash-image)');
-  vmApp('prefs.img="cloudflare"', F);
-  assert.equal(run(F, 'geradorImagem()'), 'cloudflare');
-  vmApp('prefs.img="gemini"; Object.assign(servidor,{imageGemini:false})', F);
+  vmApp('Object.assign(servidor,{imageGemini:false})', F);
   assert.equal(
     run(F, 'geradorImagem()'),
     'cloudflare',
     'sem a chave do Gemini, fica no Cloudflare'
   );
-  vmApp('delete prefs.img; Object.assign(servidor,{image:false,imageGemini:false})', F);
+  vmApp('delete prefs.img; Object.assign(servidor,{image:false,imageGemini:true})', F);
+  assert.equal(run(F, 'geradorImagem()'), 'gemini', 'sem o Cloudflare, usa o Gemini');
+  vmApp('Object.assign(servidor,{image:false,imageGemini:false})', F);
 });
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
