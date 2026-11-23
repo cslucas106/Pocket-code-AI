@@ -691,6 +691,24 @@ test('🧾 console da prévia: o quadro da prévia repassa console.log/warn/erro
     'sem aspas simples no shim'
   );
 });
+test('📊 gasto por chat: soma enviados e recebidos de cada pedido, mostra em tokens e apaga junto com o chat', () => {
+  vmApp('apagaGasto("chat:t/g")', F);
+  assert.equal(run(F, 'gastoDe("chat:t/g")'), null);
+  assert.equal(run(F, 'gastoCurto(gastoDe("chat:t/g"))'), '');
+  assert.equal(
+    run(F, 'tamanhoPedido([{role:"user",content:"abcd"},{role:"assistant",content:"ef"}], "123")'),
+    9
+  );
+  vmApp('somaGasto("chat:t/g", 40000, 8000); somaGasto("chat:t/g", 2000, 0)', F);
+  assert.deepEqual(run(F, 'gastoDe("chat:t/g")'), { e: 42000, r: 8000, n: 2 });
+  assert.equal(run(F, 'gastoCurto(gastoDe("chat:t/g"))'), '~12,5 mil tokens');
+  assert.match(
+    run(F, 'gastoTxt(gastoDe("chat:t/g"))'),
+    /^2 pedido\(s\) à IA · ~10,5 mil tokens enviados e ~2 mil recebidos/
+  );
+  vmApp('apagaGasto("chat:t/g")', F);
+  assert.equal(run(F, 'gastoDe("chat:t/g")'), null);
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(

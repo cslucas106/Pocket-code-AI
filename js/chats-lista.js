@@ -12,6 +12,7 @@ import {
   salvar,
   toast
 } from './base.js';
+import { gastoCurto, gastoDe, gastoTxt } from './gasto.js';
 import { chatApagar, chatEsperando, chatGravar, chatLer } from './armazem-chats.js';
 import { abreAba } from './cabecalho-abas.js';
 import { desenhaChat } from './chat-render.js';
@@ -87,11 +88,12 @@ function desenhaListaChats() {
         ? String(u.show || u.content)
             .replace(/\s+/g, ' ')
             .slice(0, 60)
-        : 'vazio';
+        : 'vazio',
+      gasto = gastoCurto(gastoDe(chaveChat(donoDosChats(), c.id)));
     return juntaHtml(
       html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b>`,
       html`${c.id === estado.listaChats.cur ? html` <small style="color:var(--g2)">· aberto</small>` : ''}<br>`,
-      html`<small>${pv} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
+      html`<small>${pv} · ${m.length} msg${gasto ? ' · ' + gasto : ''}</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
       html`⋯</button></div>`
     );
   })}`;
@@ -143,6 +145,11 @@ function chatMenu(id) {
     [
       { t: '✏️ Renomear', s: 'muda o nome deste chat', k: 'ren' },
       { t: '🗑 Apagar este chat', s: 'apaga só as mensagens dele', k: 'del' },
+      {
+        t: '📊 ' + (gastoCurto(gastoDe(chaveChat(donoDosChats(), id))) || 'Gasto: nada ainda'),
+        s: gastoTxt(gastoDe(chaveChat(donoDosChats(), id))),
+        nop: 1
+      },
       {
         t: '📝 Resumir no PROJETO.md',
         s: 'a IA propõe a atualização; você revisa por Pull Request',

@@ -16,6 +16,7 @@ import {
   telErr,
   toast
 } from './base.js';
+import { somaGasto, tamanhoPedido } from './gasto.js';
 async function pedeIaMedindo(prov, msgs, sys, mdl, onT, meta) {
   const t0 = Date.now();
   const rec = er => {
@@ -37,6 +38,16 @@ async function pedeIaMedindo(prov, msgs, sys, mdl, onT, meta) {
   try {
     const t = await pedeIaNaRede(prov, msgs, sys, mdl, onT);
     rec(null);
+    if (meta && meta.k !== 'teste')
+      try {
+        somaGasto(
+          estado.chatKey,
+          tamanhoPedido(msgs, sys),
+          String(t || '').length + pensamentoIa.length
+        );
+      } catch (e) {
+        logErr('gasto do chat', e);
+      }
     return t;
   } catch (e) {
     rec(e);

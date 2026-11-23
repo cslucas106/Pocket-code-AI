@@ -12,6 +12,7 @@ import {
   salvar,
   toast
 } from './base.js';
+import { apagaGasto } from './gasto.js';
 import { anunciaLeitorTela } from './acessibilidade.js';
 import { desenhaAnexos } from './anexos.js';
 import { chatEsperando, chatGravar, chatLer, saveChat } from './armazem-chats.js';
@@ -177,6 +178,7 @@ $('#clr').onclick = async () => {
     estado.chat = [];
     estado.statusCards = {};
     resApagar(estado.chatKey);
+    apagaGasto(estado.chatKey);
     chatGravar(estado.chatKey, estado.chat);
     desenhaChat();
   }

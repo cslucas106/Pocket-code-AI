@@ -21,6 +21,7 @@ import {
   toast,
   versaoCurta
 } from './base.js';
+import { apagaGasto } from './gasto.js';
 import { desenhaChat } from './chat-render.js';
 import { desenhaListaChats } from './chats-lista.js';
 const CHATMAX = 200; /* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja historicoParaIa no base.js) */
@@ -79,6 +80,7 @@ function chatGravar(k, v) {
 }
 function chatApagar(k) {
   if (!chatPronto) return;
+  apagaGasto(k);
   cacheChats.delete(k);
   chatAbas({ k, del: 1 });
   if (CHATLS) {
