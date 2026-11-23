@@ -1,23 +1,24 @@
-/* Aba APIs: tela de configuração, painel de teste das IAs e botão Atualizar app. */
+/* Aba Ajustes: resumo (conexão, GitHub, IA ativa), grupos que abrem (IAs e modelos, Como o agente trabalha, Dados e backup, Avançado),
+   painel de teste das IAs e botão Atualizar app. */
 import{$,ERRS,PROV,SRV,TELMAX,esc,estado,ganchos,offMsg,pf,telSum,tokExp}from'./base.js';
-import{CHATC,CHATLS,chatPronto,chatProtHtml}from'./armazem-chats.js';
+import{CHATC,CHATLS,CHATPER,chatPronto,chatProtHtml}from'./armazem-chats.js';
+import{TAMS,tamAtual}from'./tamanhos.js';
 import{hdr}from'./cabecalho-abas.js';
 import{pergunta}from'./dialogos.js';
 import{AUTHN,FMT,hostDe,hostLib}from'./ias-personalizadas.js';
 
 async function appReload(){if(estado.busy&&!await pergunta('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?',{sim:'Atualizar mesmo assim',perigo:true}))return;location.reload()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a="reload"]'))appReload()});
-/* APIs */
 /* Painel de teste das IAs (Etapa 1): resumo por modelo a partir de TEL (app1). Tudo passa por esc(). */
 const telSeg=ms=>ms==null?'–':(ms/1000).toFixed(1).replace('.',',')+' s';
 const TELERR={cota:'cota',tempo:'tempo esgotado',vazia:'resposta vazia',chave:'chave/permissão',servidor:'servidor',pedido:'pedido recusado',outro:'outro'};
-/* Últimos erros escondidos (logErr, base.js) e espaço usado pelo navegador */
+/* Últimos erros escondidos (logErr, base.js) e espaço usado no localStorage. Devolve só o miolo (o título fica no grupo Avançado). */
+function lsKb(){let kb=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);kb+=(k.length+(localStorage.getItem(k)||'').length)*2}}catch{}return Math.round(kb/1024)}
 function errsHtml(){
- let kb=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);kb+=(k.length+(localStorage.getItem(k)||'').length)*2}}catch{}
- kb=Math.round(kb/1024);const pc=Math.min(100,Math.round(kb/5120*100));
+ const kb=lsKb(),pc=Math.min(100,Math.round(kb/5120*100));
  const hh=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
  const li=ERRS.slice().reverse().map(e=>`<div class="hint" style="margin:6px 0"><b>${esc(hh(e.t))}</b> · ${esc(e.w)}<br><code>${esc(e.m)}</code></div>`).join('');
- return `<div class="sec"><h3>Últimos erros</h3><div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). Espaço usado no localStorage (preferências${CHATLS?' e chats':''}): <b style="color:${pc>=80?'var(--r)':'inherit'}">${kb} KB de ~5.000 KB (${pc}%)</b>${pc>=80?'. Perto do limite: exporte o backup e apague chats antigos.':'.'} ${!chatPronto?'Chats: carregando…':CHATLS?'<b style="color:#f0b429">Os chats estão no localStorage porque o IndexedDB não abriu neste navegador (modo privado?): o limite de ~5 MB continua valendo.</b>':'Chats: '+CHATC.size+', guardados no IndexedDB do navegador (sem esse limite).'}${chatPronto?chatProtHtml():''}</div>${li||'<div class="hint">Nenhum erro registrado.</div>'}${ERRS.length?'<button class="btn gh2" data-a="errclr" style="width:100%;margin:10px 0 0">Limpar lista</button>':''}</div>`;
+ return `<div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). Espaço usado no localStorage (preferências${CHATLS?' e chats':''}): <b style="color:${pc>=80?'var(--r)':'inherit'}">${kb} KB de ~5.000 KB (${pc}%)</b>${pc>=80?'. Perto do limite: exporte o backup e apague chats antigos.':'.'}</div>${li||'<div class="hint">Nenhum erro registrado.</div>'}${ERRS.length?'<button class="btn gh2" data-a="errclr" style="width:100%;margin:10px 0 0">Limpar lista</button>':''}`;
 }
 function telHtml(){
  const real=estado.TEL.filter(x=>x.k!=='teste').length,tst=estado.TEL.length-real,sm=telSum(estado.TEL);
@@ -29,19 +30,76 @@ function telHtml(){
   if(x.vN)ex.push('verificação passou '+x.vOk+'/'+x.vN+' ('+(x.cor/x.vN).toFixed(1).replace('.',',')+' correção/entrega)');
   return `<div class="hint" style="margin-top:10px"><b>${esc(x.p)}</b> · <code>${esc(x.m)}</code><br>${x.n} resposta(s) · sucesso <b>${x.rate}%</b> · 1º texto ${telSeg(x.m1)} · total ${telSeg(x.mt)} <small>(medianas)</small>${er?'<br>erros: '+er:''}${ex.length?'<br>'+ex.join(' · '):''}</div>`;
  }).join('');
- return `<div class="sec"><h3>📊 Teste das IAs</h3><div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst?' ('+tst+' teste(s) guardado(s))':''}.</div>${cards||'<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>🗑 Limpar registros</button></div>`;
+ return `<div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst?' ('+tst+' teste(s) guardado(s))':''}.</div>${cards||'<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>🗑 Limpar registros</button>`;
 }
+/* Peças da aba Ajustes.
+   Grupos e linhas que abrem são <details>; quais estão abertos fica em ABERTOS, porque rSet redesenha a aba inteira muitas vezes
+   (troca de provedor, token, chats…) e sem isso tudo fecharia a cada toque. */
+const ABERTOS=new Set();
+$('#st').addEventListener('toggle',e=>{const g=e.target.dataset&&e.target.dataset.g;if(!g)return;if(e.target.open)ABERTOS.add(g);else ABERTOS.delete(g)},true);
+const abre=g=>ABERTOS.has(g)?' open':'';
+const CHEV='<svg class="aj-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
+/* grupo: ícone, título, resumo de uma linha e o conteúdo */
+const grupo=(g,ic,t,res,miolo)=>`<details class="aj-g" data-g="${g}"${abre(g)}><summary><span class="aj-ic" aria-hidden="true">${ic}</span><span class="aj-tt"><b>${t}</b><small>${res}</small></span>${CHEV}</summary><div class="aj-in">${miolo}</div></details>`;
+/* linha que abre por dentro de um grupo (Teste das IAs, Últimos erros, Como configurar) */
+const sub=(g,t,res,miolo)=>`<details class="aj-sub" data-g="${g}"${abre(g)}><summary><span class="aj-tt"><b>${t}</b>${res?'<small>'+res+'</small>':''}</span>${CHEV}</summary><div class="aj-sin">${miolo}</div></details>`;
+/* interruptor: on = ligado; a = ação já tratada em cliques.js (só inverte a preferência) */
+const chave=(a,on,t,dica)=>`<div class="aj-row"><span class="aj-tt"><b>${t}</b><small>${dica}</small></span><button class="aj-sw" role="switch" aria-checked="${on}" aria-label="${t}" data-a="${a}"></button></div>`;
+const ponto=ok=>`<span class="dot${ok===true?' ok':ok==='av'?' av':ok===false?' no':''}" aria-hidden="true"></span>`;
+const lig=on=>on?'ligada':'desligada';
+
+/* card de um provedor: ativo (borda roxa), com chave (Usar) ou sem chave (tracejado, como ligar) */
+function provCard(k,p){
+ const tem=!!SRV.ai[k],ativo=k===pf.prov,mod=esc(pf.models[k]||p.m),x=p.c?'data-x':'data-a';
+ const acoes=[];
+ if(tem)acoes.push(`<button class="aj-lk" ${x}="models" data-p="${k}">Modelos</button>`);
+ if(tem&&!ativo)acoes.push(`<button class="aj-lk aj-pri" ${x}="use" data-p="${k}">Usar</button>`);
+ if(!tem&&!p.c)acoes.push(`<a class="aj-lk" href="${p.u}" target="_blank" rel="noopener">Como ligar</a>`);
+ if(p.c)acoes.push(`<button class="aj-lk aj-ruim" data-x="delai" data-p="${k}">Remover</button>`);
+ const extra=[];
+ if(!tem)extra.push(p.c?'Falta o segredo <code>'+esc(p.e)+'</code> no Cloudflare.':'Chave grátis; salve como <code>'+esc(p.e)+'</code> no Cloudflare.');
+ if(p.c){extra.push('Formato '+esc((FMT[p.f]||FMT.openai).n)+' · '+esc((AUTHN[p.a||(FMT[p.f]||FMT.openai).a]||AUTHN.bearer).t));if(!hostLib(p.url))extra.push('<span style="color:var(--r)">Domínio '+esc(hostDe(p.url))+' não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio.</span>')}
+ return `<div class="aj-prov${ativo?' ativo':''}${tem?'':' sem'}"><div class="aj-pl">${ponto(tem||null)}<span class="aj-tt"><b>${esc(p.n)}${ativo?' <em>ativo</em>':''}</b><small><code>${mod}</code></small></span>${acoes.join('')}</div>${extra.length?'<div class="hint">'+extra.join(' ')+'</div>':''}</div>`;
+}
+
 function rSet(){
- const ok='<span style="color:var(--g2)">conectado</span>',no='<span style="color:var(--r)">não configurado</span>';
- $('#st').innerHTML=`<div class="sec"><h3>Atualizar o app</h3><div class="hint">Depois de subir arquivos no GitHub, espere cerca de 1 minuto e toque aqui para carregar a versão nova. É o mesmo que recarregar a página (útil no app instalado, que não tem barra de endereço). Os chats continuam salvos.</div><button class="btn ai" data-a="reload" style="width:100%;margin:10px 0 0">🔄 Atualizar agora</button></div><div class="sec"><h3>Cloudflare ${SRV.ok===false||SRV.locked?no:ok}</h3><div class="hint">${SRV.ok===false||SRV.locked?esc(offMsg()):SRV.protected?'Acesso protegido por senha.'+(SRV.session&&SRV.segredoSessao&&SRV.segredoSessao!=='ok'?'<br><span style="color:#f0b429">'+(SRV.segredoSessao==='curto'?'O SESSION_SECRET tem menos de 32 caracteres e foi ignorado. Use um texto aleatório maior.':'Recomendado: crie o segredo SESSION_SECRET (texto aleatório com 32 ou mais caracteres) no Cloudflare e faça novo deploy.')+'</span>':''):'<span style="color:#f0b429">Proxy sem proteção: defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.</span>'}</div>${SRV.session?'<button class="btn gh2" data-a="logout" style="width:100%;margin:10px 0 0">Sair deste aparelho</button>':'<button class="btn ai" data-a="pw" style="width:100%;margin:10px 0 0">Digitar a senha do app</button>'}</div>
- <div class="sec"><h3>GitHub ${SRV.github?ok:no}</h3><div class="hint">Variável: <code>GITHUB_TOKEN</code></div>${tokExp()}<button class="btn gh" data-a="testgh" style="width:100%;margin:10px 0 0">Testar conexão</button></div><div class="sec"><h3>Troca automática de provedor ${pf.auto===false?no:ok}</h3><div class="hint">Se a cota acabar ou o modelo estiver sobrecarregado, o chat tenta outro provedor configurado. Disponíveis agora: ${esc(Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ')||'nenhum além do ativo')}. Mensagens com imagem não trocam de provedor.</div><button class="btn ${pf.auto===false?'gh2':'gh'}" data-a="auto" style="width:100%;margin:10px 0 0">${pf.auto===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div><div class="sec"><h3>Leitura automática de arquivos ${pf.ler===false?no:ok}</h3><div class="hint">O app envia à IA a lista de arquivos do repositório e a IA pode pedir os que precisa ler, em até 3 rodadas por mensagem (cada rodada gasta uma resposta da cota da IA). Você pode parar a qualquer momento no botão ⏹. Desativada, a IA só vê os arquivos marcados na aba Arquivos.</div><button class="btn ${pf.ler===false?'gh2':'gh'}" data-a="lerauto" style="width:100%;margin:10px 0 0">${pf.ler===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div><div class="sec"><h3>Autoverificação da prévia ${pf.chk===false?no:ok}</h3><div class="hint">Depois que a IA entrega HTML, CSS ou JavaScript, o app roda o app numa prévia escondida (isolada) e, se houver erro de JavaScript, pede a correção à IA, em até 2 correções (cada uma gasta uma resposta da cota). Só pega erros que acontecem ao abrir. Pode ser interrompida no botão ⏹.</div><button class="btn ${pf.chk===false?'gh2':'gh'}" data-a="chkauto" style="width:100%;margin:10px 0 0">${pf.chk===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button></div>`+
- `<div class="sec"><h3>Verificação por GitHub Actions ${pf.act===false?no:ok}</h3><div class="hint">O app dispara um workflow no repositório (testes, lint, build ou conferência de sintaxe), acompanha e mostra o resultado no chat. O botão <b>▶ Rodar verificação</b> aparece nos Pull Requests. Exige no token as permissões <b>Actions</b> e <b>Workflows</b> (leitura e escrita) e o arquivo <code>.github/workflows/pocketcode.yml</code>. Repositório público não gasta minutos; o privado tem uma cota mensal grátis. Pode ser interrompida no botão ⏹.</div><button class="btn ${pf.act===false?'gh2':'gh'}" data-a="actauto" style="width:100%;margin:10px 0 0">${pf.act===false?'Desativada · tocar para ativar':'Ativada · tocar para desativar'}</button><button class="btn gh2" data-a="wfmake" style="width:100%;margin:10px 0 0">📄 Criar workflow modelo (por Pull Request)</button><div class="hint" style="margin-top:10px">Se a verificação falhar, o botão <b>🔧 Pedir à IA para corrigir</b> manda o erro à IA (até 2 pedidos por branch, cada um gasta uma resposta da cota). Ligando abaixo, o app faz esse pedido sozinho.</div><button class="btn ${pf.actfix===true?'gh':'gh2'}" data-a="actfixauto" style="width:100%;margin:10px 0 0">${pf.actfix===true?'Correção automática pela IA: ativada · tocar para desativar':'Correção automática pela IA: desativada · tocar para ativar'}</button></div>`+
- 
- 
- Object.entries(PROV).map(([k,p])=>`<div class="sec"><h3>${esc(p.n)} ${SRV.ai[k]?ok:no}${k===pf.prov?' · ativo':''}</h3><label>Modelo</label><input type="text" data-k="${k}" aria-label="Modelo de ${esc(p.n)}" value="${esc(pf.models[k]||p.m)}" style="font-family:var(--mono)"><div class="hint">Variável: <code>${esc(p.e)}</code>${p.c?' · formato '+esc((FMT[p.f]||FMT.openai).n)+' · '+esc((AUTHN[p.a||(FMT[p.f]||FMT.openai).a]||AUTHN.bearer).t):''}${p.c?(SRV.ai[k]?' · <a href="#" role="button" data-x="models" data-p="'+k+'">ver modelos</a>':' · falta adicionar esse segredo no Cloudflare')+(hostLib(p.url)?'':' · <span style="color:var(--r)">domínio '+esc(hostDe(p.url))+' não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio</span>')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" role="button" data-x="use" data-p="'+k+'">usar este</a>':'')+' · <a href="#" role="button" data-x="delai" data-p="'+k+'">remover</a>':' · <a href="'+p.u+'" target="_blank" rel="noopener">obter chave gratuita</a>'+(SRV.ai[k]?' · <a href="#" role="button" data-a="models" data-p="'+k+'">ver modelos</a>':'')+(SRV.ai[k]&&k!==pf.prov?' · <a href="#" role="button" data-a="use" data-p="'+k+'">usar este</a>':'')}</div></div>`).join('')+
- `<div class="sec"><h3>Outra IA</h3><div class="hint">Cadastre uma IA que não está na lista. Formatos aceitos: OpenAI (DeepSeek, xAI, Mistral, Together, Ollama, Azure…), Anthropic (Claude), Google Gemini e Cohere. Você escolhe também como a chave é enviada. A chave vai como segredo no Cloudflare, nunca neste app.</div><button class="btn gh" data-x="addai" style="width:100%;margin:10px 0 0">➕ Adicionar outra IA</button></div>`+
- telHtml()+errsHtml()+
-  `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
+ const off=SRV.ok===false||SRV.locked,ia=PROV[pf.prov],iaOk=!!SRV.ai[pf.prov];
+ const segr=SRV.session&&SRV.segredoSessao&&SRV.segredoSessao!=='ok'?(SRV.segredoSessao==='curto'?'O SESSION_SECRET tem menos de 32 caracteres e foi ignorado. Use um texto aleatório maior.':'Recomendado: crie o segredo SESSION_SECRET (texto aleatório com 32 ou mais caracteres) no Cloudflare e faça novo deploy.'):'';
+ const conTxt=off?esc(offMsg()):SRV.protected?'Protegida por senha'+(SRV.session?' · sessão ativa':''):'Sem senha: defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy';
+ const conOk=off?false:SRV.protected&&!segr?true:'av';
+ const resumo=`<div class="aj-card">
+<div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>Conexão</b><small>${conTxt}</small></span>${!SRV.session&&!off?'<button class="aj-lk aj-pri" data-a="pw">Entrar</button>':''}</div>${segr?'<div class="hint" style="color:#f0b429">'+segr+'</div>':''}
+<div class="aj-row">${ponto(!!SRV.github)}<span class="aj-tt"><b>GitHub</b><small>${SRV.github?'Token <code>GITHUB_TOKEN</code> configurado':'Falta o segredo <code>GITHUB_TOKEN</code> no Cloudflare'}</small></span>${SRV.github?'<button class="aj-lk" data-a="testgh">Testar</button>':''}</div>${tokExp()}
+<div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b><small>${ia?esc(ia.n)+' · <code>'+esc(pf.models[pf.prov]||ia.m)+'</code>':'nenhuma'}${iaOk?'':' · sem chave'}</small></span></div></div>`;
+
+ const lista=Object.entries(PROV),comChave=lista.filter(([k])=>SRV.ai[k]).length;
+ const outros=Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ');
+ const gIas=grupo('ias','🤖','IAs e modelos',`${comChave} de ${lista.length} com chave · troca automática ${lig(pf.auto!==false)}`,
+  lista.map(([k,p])=>provCard(k,p)).join('')+
+  chave('auto',pf.auto!==false,'Troca automática de provedor','Cota acabou ou modelo lotado: tenta '+esc(outros||'outro provedor (nenhum outro com chave agora)')+'. Mensagem com imagem não troca.')+
+  `<div class="aj-bts"><button class="btn gh2" data-x="addai">➕ Adicionar outra IA</button>${iaOk?`<button class="btn gh2" ${ia&&ia.c?'data-x':'data-a'}="models" data-p="${pf.prov}">✅ Testar modelos</button>`:''}</div><div class="hint">Outra IA: formatos OpenAI (DeepSeek, xAI, Mistral, Ollama…), Anthropic, Gemini e Cohere. A chave fica como segredo no Cloudflare, nunca neste app.</div>`);
+
+ const tam=TAMS[tamAtual()].n;
+ const gAg=grupo('agente','⚙️','Como o agente trabalha',`Leitura ${lig(pf.ler!==false)} · autoverificação ${lig(pf.chk!==false)} · ${esc(tam)}`,
+  chave('lerauto',pf.ler!==false,'Leitura automática de arquivos','A IA pede os arquivos que precisa ler (até 3 rodadas; cada uma gasta cota). Desligada, só vê os marcados.')+
+  chave('chkauto',pf.chk!==false,'Autoverificação da prévia','Roda o app escondido e pede correção se der erro ao abrir (até 2; cada uma gasta cota).')+
+  `<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b><small>${esc(tam)} · ${esc(TAMS[tamAtual()].s)}</small></span>${CHEV}</button>`);
+
+ const nch=chatPronto?CHATC.size:'…',prot=CHATPER==='sim'?'ativa':CHATPER==='nao'?'comum':CHATPER==='sem'?'não há':'…';
+ const gDados=grupo('dados','💾','Dados e backup',`${nch} chat(s) · proteção ${prot}`,
+  `<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div><b style="color:${CHATPER==='sim'?'var(--g2)':CHATPER==='nao'?'#f0b429':'inherit'}">${prot}</b><small>Proteção</small></div></div>`+
+  `<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto?'carregando…':CHATLS?'<b style="color:#f0b429">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>':'no IndexedDB do navegador, sem o limite de 5 MB'}). Limpar os dados do navegador apaga tudo: faça backup.${chatPronto?chatProtHtml():''}</div>`+
+  `<div class="aj-bts"><button class="btn gh" data-a="bkexp">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp">⬆️ Importar</button></div><div class="hint">O arquivo .json vai para Downloads. Não inclui senha nem chaves.</div>`);
+
+ const gAv=grupo('avancado','🛠','Avançado','GitHub Actions, teste das IAs, erros'+(ERRS.length?' ('+ERRS.length+')':''),
+  chave('actauto',pf.act!==false,'Verificação por GitHub Actions','Aparece no card do Pull Request quando a IA sugerir. Exige permissões Actions e Workflows no token.')+
+  (pf.act!==false?chave('actfixauto',pf.actfix===true,'Correção automática pela IA','Se a verificação falhar, manda o erro à IA sozinho (até 2 por branch; gasta cota).')+'<button class="btn gh2" data-a="wfmake">📄 Criar workflow modelo</button>':'')+
+  sub('tel','📊 Teste das IAs',estado.TEL.length?estado.TEL.length+' registro(s)':'sem registros',telHtml())+
+  sub('erros','Últimos erros',ERRS.length?ERRS.length+' erro(s)':'nenhum',errsHtml())+
+  sub('como','Como configurar','',`<div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app. O workflow de verificação fica em <code>.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`)+
+  (SRV.session?'<button class="btn aj-sair" data-a="logout">Sair deste aparelho</button>':''));
+
+ $('#st').innerHTML=`<div class="aj-top"><h2>Ajustes</h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; os chats continuam)">↻ Atualizar app</button></div>`+resumo+gIas+gAg+gDados+gAv;
  hdr();
 }
 

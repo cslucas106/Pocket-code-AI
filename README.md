@@ -24,7 +24,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 1. Conecte este repositório ao **Cloudflare Pages** (sem framework, sem build, saída `/`).
 2. Cadastre como *Secret*: `APP_PASSWORD` (frase longa, 16 caracteres ou mais), `SESSION_SECRET` (texto aleatório de 32 caracteres ou mais), `GITHUB_TOKEN` e pelo menos uma chave de IA (por exemplo `GEMINI_API_KEY`).
-3. Faça um novo deploy, abra o app e digite a senha na janela que aparece (ou na aba **APIs**).
+3. Faça um novo deploy, abra o app e digite a senha na janela que aparece (ou na aba **Ajustes**).
 
 Passo a passo completo, permissões do token e recursos opcionais: [GUIA-COMPLETO.md](GUIA-COMPLETO.md).
 
