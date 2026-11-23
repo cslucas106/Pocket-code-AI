@@ -1,5 +1,12 @@
 /* Tornar um app gerado instalável no celular (PWA dos apps do usuário). */
 /* Tornar um app instalável no celular (PWA) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+import{$,gh,logErr,publicar,readFile,toast}from'./base.js';
+import{pickFile}from'./anexos.js';
+import{commitTree}from'./arquivos.js';
+import{pergunta}from'./dialogos.js';
+import{APPIDX}from'./pagina-inicial.js';
+import{sheet}from'./sheet.js';
 function pwaPick(){
  const d=[...new Set(tree.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
  if(!d.length)return toast('Nenhum app encontrado (uma pasta com index.html).',6000);
@@ -79,3 +86,5 @@ async function pwaApp(d,btn,imgFile){
  finally{if(btn)btn.disabled=false}
 }
 
+export{pwaPick,pwaIcon,PWA_SW_OLD,PWA_SW,pwaSwKind,pwaAsk,pwaLoad,pwaImg,pwaApp};
+publicar({pwaPick,pwaIcon,PWA_SW_OLD,PWA_SW,pwaSwKind,pwaAsk,pwaLoad,pwaImg,pwaApp});

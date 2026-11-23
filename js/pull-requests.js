@@ -1,4 +1,10 @@
 /* Pull Requests: previewPR, mergePR, closePR, prMenu, openPRs. */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, pf, repo (estado do app); hdr (cabecalho-abas.js); showPreview (previa.js). */
+import{$,Sv,gh,loadTree,logErr,publicar,toast}from'./base.js';
+import{avisoTxt}from'./avisos-sensiveis.js';
+import{pergunta}from'./dialogos.js';
+import{actStartPR}from'./github-actions.js';
+import{closeSh,sheet}from'./sheet.js';
 async function previewPR(p){
  try{
   toast('Carregando prévia…',60000);
@@ -46,3 +52,5 @@ async function openPRs(){
  }catch(e){closeSh();toast(e.message)}
 }
 
+export{previewPR,mergePR,closePR,prMenu,openPRs};
+publicar({previewPR,mergePR,closePR,prMenu,openPRs});

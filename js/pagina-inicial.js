@@ -1,5 +1,11 @@
 /* Página inicial (lista de apps), GitHub Pages e menu Site. */
 /* Página inicial (lista de apps) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+import{$,b64,esc,gh,logErr,publicar,readFile,toast}from'./base.js';
+import{pergunta}from'./dialogos.js';
+import{pagesBase}from'./entrega-projeto.js';
+import{pwaPick}from'./pwa-apps.js';
+import{sheet}from'./sheet.js';
 const HOMEMARK='pocketcode-home',APPIDX=/^[^/.][^/]*\/index\.html$/i;
 const newAppDir=paths=>paths.filter(p=>APPIDX.test(p)).map(p=>p.split('/')[0]).find(d=>!tree.some(f=>f.path.startsWith(d+'/')))||'';
 const pwaBtn=d=>d?'<button class="btn gh2" data-a="pwa" data-d="'+esc(d)+'">📲 Tornar instalável no celular</button>':'';
@@ -43,3 +49,6 @@ function siteSheet(){
  const b=pagesBase(),dirs=[...new Set(tree.filter(f=>f.path.includes('/')).map(f=>f.path.split('/')[0]))];
  sheet('Site do repositório',[{t:'Abrir site (raiz)',s:b,u:b},...dirs.map(d=>({t:'Abrir '+d+'/',s:b+d+'/',u:b+d+'/'})),{t:'📋 Gerar página inicial',s:'index.html na raiz com links dos apps',k:'_home'},{t:'📲 Tornar um app instalável…',s:'ícone e tela cheia no celular',k:'_pwa'},{t:'Ativar GitHub Pages',s:'publica a branch '+branch,k:'_on'},{t:'Ver status do Pages',s:'',k:'_st'}],i=>{if(i.u)window.open(i.u,'_blank');else if(i.k==='_home')genHome();else if(i.k==='_pwa')pwaPick();else if(i.k==='_on')enablePages();else statusPages()});
 }
+
+export{HOMEMARK,APPIDX,newAppDir,pwaBtn,homeBtn,genHome,enablePages,statusPages,siteSheet};
+publicar({HOMEMARK,APPIDX,newAppDir,pwaBtn,homeBtn,genHome,enablePages,statusPages,siteSheet});

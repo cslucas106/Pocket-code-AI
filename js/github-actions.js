@@ -2,6 +2,9 @@
 /* Etapa 4: GitHub Actions. O app dispara o workflow WFPATH (ele só roda quando você manda), acompanha a execução (no máximo ACTT; o ⏹ interrompe),
    mostra o resultado no chat e, se falhou, pode mandar o erro à IA (no máximo ACTMAX pedidos por branch enquanto o app está aberto).
    A correção chega como card normal: nada vai ao GitHub sem você aprovar. O resultado fica no chat como mensagem 'info' com act (botões em actBtns). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, branch, busy, chat, free, pf, repo (estado do app); hdr, tab (cabecalho-abas.js); stopReq (chamada-ia.js); send, setStop (chat-envio.js); rChat (chat-render.js); stopped (leitura-auto.js). */
+import{$,Sv,esc,gh,loadTree,logErr,publicar,toast}from'./base.js';
+import{saveChat}from'./armazem-chats.js';
 const WFPATH='.github/workflows/pocketcode.yml',WFFILE='pocketcode.yml',ACTT=300000,ACTMAX=2,ACTLOG=6000;
 const WFTXT=`name: PocketCode verificação
 # Só roda quando o PocketCode manda (botão "Rodar verificação"). Não gasta minutos sozinho.
@@ -168,3 +171,6 @@ function wfMake(){
  chat.push({role:'assistant',content:'Este é o **workflow modelo** do PocketCode. Ele só roda quando você manda (botão **▶ Rodar verificação**) e não gasta minutos sozinho. Confere a sintaxe dos `.js` (ou roda `lint`/`test`/`build` se há `package.json`) e roda os arquivos `*.test.js`. Toque em **Criar Branch + Abrir PR**, aceite o PR e depois rode a verificação. Se o repositório já tinha uma versão antiga, este PR a atualiza; use branches criadas **depois** do merge.\n\n```file:'+WFPATH+'\n'+WFTXT.replace(/\n$/,'')+'\n```'});
  saveChat();tab('chat');rChat();
 }
+
+export{WFPATH,WFFILE,ACTT,ACTMAX,ACTLOG,WFTXT,actTry,actBz,actOn,actDir,actBtn,cleanAct,actBtns,actWait,actErr,actReport,actRun,actFix,actStartPR,wfMake};
+publicar({WFPATH,WFFILE,ACTT,ACTMAX,ACTLOG,WFTXT,actOn,actDir,actBtn,cleanAct,actBtns,actWait,actErr,actReport,actRun,actFix,actStartPR,wfMake,get actTry(){return actTry},set actTry(v){actTry=v}, get actBz(){return actBz},set actBz(v){actBz=v}});

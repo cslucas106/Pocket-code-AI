@@ -1,4 +1,11 @@
 /* Novo repositório e branches (newRepo, openBranches, delBranches). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, busy, ctx, free, repo (estado do app); hdr (cabecalho-abas.js); swChat (chat-envio.js); undoLast (continuar-desfazer.js). */
+import{Sv,exitFree,gh,loadTree,publicar,toast}from'./base.js';
+import{escolhe,pedeTexto,pergunta}from'./dialogos.js';
+import{enablePages}from'./pagina-inicial.js';
+import{openPRs}from'./pull-requests.js';
+import{openRepos}from'./repos-menu.js';
+import{closeSh,sheet}from'./sheet.js';
 async function newRepo(){
  if(busy)return toast('Espere a IA terminar antes de criar outro repositório.');
  const n=await pedeTexto('Nome do novo repositório:','meus-apps',{sim:'Continuar'});if(!n||!n.trim())return;
@@ -26,3 +33,6 @@ async function delBranches(){
   },true)
  }catch(e){closeSh();toast(e.message)}
 }
+
+export{newRepo,openBranches,delBranches};
+publicar({newRepo,openBranches,delBranches});

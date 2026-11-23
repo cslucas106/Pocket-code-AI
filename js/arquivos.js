@@ -1,5 +1,10 @@
 /* Arquivos do repositório: renomear e apagar. */
 /* Arquivos: renomear e apagar */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, ctx, repo, tree (estado do app); editFile (editor-manual.js); rFiles (lista-arquivos.js). */
+import{Sv,gh,publicar,toast}from'./base.js';
+import{pedeTexto,pergunta}from'./dialogos.js';
+import{APPIDX,genHome}from'./pagina-inicial.js';
+import{sheet}from'./sheet.js';
 async function commitTree(entries,msg){
  const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();
  const base=await(await gh(`/repos/${repo}/git/commits/${ref.object.sha}`)).json();
@@ -40,3 +45,6 @@ async function removeFiles(paths,what){
   if(paths.some(x=>APPIDX.test(x)))await genHome(null,true,'Apagado: '+what+'. ');
  }catch(e){toast(e.message,8000)}
 }
+
+export{commitTree,fileMenu,renameFile,removeFiles};
+publicar({commitTree,fileMenu,renameFile,removeFiles});

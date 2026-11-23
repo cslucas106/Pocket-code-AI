@@ -533,32 +533,72 @@ test('cards: arquivo e projeto sensíveis mostram o aviso; arquivo normal não',
   assert.ok(!/class="warn"/.test(md('```file: app/index.html\n<p>a</p>\n```\n```file: app/style.css\nbody{}\n```', false)));
   assert.ok(!/class="warn"/.test(md('```file: .github/workflows/ci.yml\non: push\n```', true)), 'no Chat livre não há card');
 });
+/* Fronteiras simuladas para testar fluxos inteiros (os arquivos já são módulos e chamam gh/pergunta direto, então o teste não troca
+   essas funções): a rede (fetch, que o gh usa) e a tela (as janelas do dialogos.js são respondidas sozinhas).
+   responde(texto, temCampo) devolve: true = botão principal; 'texto' = digita e confirma; número = toca na opção; outra coisa = Cancelar. */
+function janelasAuto(ctx, responde) {
+  const { abertas, doc } = domFalso(), vistas = [], orig = ctx.document;
+  doc.body.appendChild = d => { d.isConnected = true; abertas.push(d); setTimeout(() => {
+    const t = (/class="dlg-t"[^>]*>([\s\S]*?)<\/div>/.exec(d.innerHTML) || [])[1] || '';
+    const texto = t.replace(/<br>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+    const campo = d.innerHTML.includes('dlg-i'); vistas.push({ texto, campo });
+    const r = responde(texto, campo), clique = (i, cancelar) => d.form.onclick({ target: { closest: () => ({ type: 'button', dataset: { i: String(i) }, classList: { contains: c => !!cancelar && c === 'dlg-c' } }) } });
+    if (r === true) d.form.onsubmit({ preventDefault() {} });
+    else if (typeof r === 'string') { d.inp.value = r; d.form.onsubmit({ preventDefault() {} }); }
+    else if (typeof r === 'number') { if (r === 0) d.form.onsubmit({ preventDefault() {} }); else clique(r); }
+    else clique(0, true);
+  }, 0); };
+  doc.querySelector = q => orig.querySelector(q);   // o resto da tela (ex.: #toast) continua o de mentira de sempre
+  ctx.document = doc;
+  return { vistas, fim: () => { ctx.document = orig; } };
+}
+/* fetch falso: rota(url, opções) devolve {status?, json} ou lança erro; anota as chamadas */
+function redeFalsa(ctx, rota) {
+  const orig = ctx.fetch, chamadas = [];
+  ctx.fetch = async (url, o = {}) => {
+    chamadas.push({ url: String(url), metodo: o.method || 'GET', corpo: o.body });
+    const r = await rota(String(url), o) || {}; const st = r.status || 200;
+    return { ok: st < 400, status: st, headers: { get: () => null }, json: async () => r.json, text: async () => JSON.stringify(r.json) };
+  };
+  return { chamadas, fim: () => { ctx.fetch = orig; } };
+}
+const comGitHub = (ctx, f) => { vm.runInContext('SRV={ok:true,github:true,ai:{}}', ctx); return Promise.resolve(f()).finally(() => vm.runInContext('SRV={github:false,protected:false,ai:{},ok:null}', ctx)); };
+
 test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu para conferir e fica normal nos demais casos', async () => {
-  const ghOrig = F.gh, confOrig = F.pergunta;
   const pr = { title: 'Mudança', head: { ref: 'ai/x', repo: { full_name: 'a/b' } }, base: { ref: 'main' } };
-  const montar = arquivos => async p => ({ json: async () => { if (/\/files/.test(p)) { if (arquivos === 'erro') throw new Error('falhou'); return arquivos.map(filename => ({ filename })); } return pr; } });
-  const perguntar = async arquivos => { F.gh = montar(arquivos); let msg = ''; F.pergunta = async m => { msg = m; return false; }; await vm.runInContext('mergePR(7)', F); return msg; };
+  const perguntar = async arquivos => {
+    const rede = redeFalsa(F, url => /\/files/.test(url) ? (arquivos === 'erro' ? { status: 500, json: { message: 'falhou' } } : { json: arquivos.map(filename => ({ filename })) }) : { json: pr });
+    const jan = janelasAuto(F, () => false);   // Cancelar: nada é aceito
+    try { await vm.runInContext('mergePR(7)', F); } finally { rede.fim(); jan.fim(); }
+    assert.ok(!rede.chamadas.some(c => c.metodo === 'PUT'), 'cancelar não faz o merge');
+    return jan.vistas.map(v => v.texto).join('|');
+  };
   try {
     vm.runInContext('repo="a/b"', F);
-    const a = await perguntar(['index.html', '.github/workflows/ci.yml']);
-    assert.match(a, /ATENÇÃO/); assert.match(a, /\.github\/workflows\/ci\.yml/); assert.match(a, /Aceitar o PR #7/);
-    assert.ok(!a.includes('index.html'));
-    const b = await perguntar(['index.html', 'css/style.css']);
-    assert.ok(!/ATENÇÃO|Não consegui/.test(b)); assert.match(b, /^Aceitar o PR #7/);
-    const c = await perguntar('erro');
-    assert.match(c, /Não consegui conferir/); assert.match(c, /Aceitar o PR #7/);
-  } finally { F.gh = ghOrig; F.pergunta = confOrig; vm.runInContext('repo=""', F); }
+    await comGitHub(F, async () => {
+      const a = await perguntar(['index.html', '.github/workflows/ci.yml']);
+      assert.match(a, /ATENÇÃO/); assert.match(a, /\.github\/workflows\/ci\.yml/); assert.match(a, /Aceitar o PR #7/);
+      assert.ok(!a.includes('index.html'));
+      const b = await perguntar(['index.html', 'css/style.css']);
+      assert.ok(!/ATENÇÃO|Não consegui/.test(b)); assert.match(b, /^Aceitar o PR #7/);
+      const c = await perguntar('erro');
+      assert.match(c, /Não consegui conferir/); assert.match(c, /Aceitar o PR #7/);
+    });
+  } finally { vm.runInContext('repo=""', F); }
 });
 test('commit direto: pede confirmação se o arquivo é sensível; PR e arquivo normal não pedem', async () => {
-  const confOrig = F.pergunta, promptOrig = F.pedeTexto, msgs = [];
-  F.pergunta = async m => { msgs.push(m); return false; }; F.pedeTexto = async () => null;   // recusa tudo: nada chega a ir ao GitHub
+  const jan = janelasAuto(F, () => false);   // recusa tudo: nada chega a ir ao GitHub
+  const rede = redeFalsa(F, () => ({ json: {} }));
   try {
     vm.runInContext('repo="a/b";branch="main";CH.t1={path:".github/workflows/ci.yml",code:"x"};CH.t2={path:"index.html",code:"x"};CH.t3={files:[{path:"a/index.html",code:"x"},{path:"a/deploy.sh",code:"x"}]};CH.t4={files:[{path:"a/index.html",code:"x"}]}', F);
     for (const c of ['apply("t1","commit")', 'apply("t1","pr")', 'apply("t2","commit")', 'applyProject("t3","commit")', 'applyProject("t3","pr")', 'applyProject("t4","commit")']) await vm.runInContext(c, F);
+    const msgs = jan.vistas.filter(v => !v.campo).map(v => v.texto);   // confirmações (as janelas com campo pedem a mensagem do commit)
     assert.equal(msgs.length, 2);
     assert.match(msgs[0], /ci\.yml/); assert.match(msgs[0], /commit direto/);
     assert.match(msgs[1], /deploy\.sh/); assert.ok(!msgs[1].includes('index.html'));
-  } finally { F.pergunta = confOrig; F.pedeTexto = promptOrig; vm.runInContext('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
+    assert.equal(jan.vistas.filter(v => v.campo).length, 4, 'os outros 4 pedem a mensagem do commit (e foram cancelados)');
+    assert.equal(rede.chamadas.length, 0);
+  } finally { jan.fim(); rede.fim(); vm.runInContext('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
 });
 
 
@@ -616,17 +656,15 @@ test('dialogos: pergunta, pedeTexto, escolhe e avisa devolvem o mesmo que confir
   } finally { F.document = docOrig; }
 });
 test('novo repositório: a escolha é Privado/Público, e cancelar não cria nada', async () => {
-  const orig = { pedeTexto: F.pedeTexto, escolhe: F.escolhe, gh: F.gh }, criados = [];
-  F.pedeTexto = async () => 'meu app';
-  F.gh = async (p, o) => { criados.push(JSON.parse(o.body)); throw new Error('parar aqui'); };
-  try {
-    F.escolhe = async () => null; await vm.runInContext('newRepo()', F);
-    assert.equal(criados.length, 0);
-    F.escolhe = async () => 1; await vm.runInContext('newRepo()', F);
-    assert.deepEqual(JSON.parse(JSON.stringify(criados)), [{ name: 'meu-app', private: false, auto_init: true }]);
-    F.escolhe = async () => 0; await vm.runInContext('newRepo()', F);
-    assert.equal(criados[1].private, true);
-  } finally { Object.assign(F, orig); }
+  const criar = async escolha => {
+    const jan = janelasAuto(F, (t, campo) => campo ? 'meu app' : /público ou privado/.test(t) ? escolha : false);
+    const rede = redeFalsa(F, (url, o) => ({ status: 422, json: { message: 'parar aqui' } }));   // o GitHub recusa: o app só mostra o erro
+    try { await comGitHub(F, () => vm.runInContext('newRepo()', F)); } finally { jan.fim(); rede.fim(); }
+    return rede.chamadas.filter(c => c.metodo === 'POST').map(c => JSON.parse(c.corpo));
+  };
+  assert.deepEqual(await criar(null), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(await criar(1))), [{ name: 'meu-app', private: false, auto_init: true }]);
+  assert.equal((await criar(0))[0].private, true);
 });
 
 /* ---------- Chats no IndexedDB (armazem-chats.js) ---------- */

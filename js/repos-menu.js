@@ -1,5 +1,9 @@
 /* Chat livre e menu de repositórios (setFree, openRepos). */
 /* Chat livre: o primeiro item do menu de repositórios leva para a conversa sem GitHub */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, branch, busy, ctx, free, repo (estado do app); hdr, tab (cabecalho-abas.js); swChat (chat-envio.js); rFiles (lista-arquivos.js). */
+import{Sv,exitFree,gh,loadTree,publicar,toast}from'./base.js';
+import{newRepo,openBranches}from'./branches.js';
+import{sheet}from'./sheet.js';
 function setFree(on){
  if(busy)return toast('Espere a IA terminar antes de trocar de modo.');
  if(on===free)return;
@@ -16,3 +20,6 @@ async function openRepos(){
   sheet('Repositórios (ou digite dono/nome e Enter)',[freeIt(),...backIt(),{t:'+ Criar novo repositório',s:'cria no GitHub já com README',nw:1},...a.map(r=>({t:r.full_name,s:(r.private?'privado · ':'')+r.default_branch,d:r.default_branch}))],pick,'manual')
  }catch(e){sheet('Repositórios',[freeIt(),...backIt(),{t:'Não consegui listar os repositórios',s:e.message,nop:1}],pick)}
 }
+
+export{setFree,freeIt,backIt,openRepos};
+publicar({setFree,freeIt,backIt,openRepos});

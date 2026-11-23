@@ -90,22 +90,22 @@ js/dialogos.js              (módulo) janelas próprias no lugar de confirm/prom
 js/avisos-sensiveis.js       (módulo) aviso de arquivos sensíveis (SENS, sensivel, sensiveis, avisoSens, avisoTxt)
 js/sheet.js                 (módulo) janela de escolha (sheet, closeSh)
 js/senha.js                 login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
-js/repos-menu.js            Chat livre e menu de repositórios (setFree, openRepos)
-js/entrega-projeto.js       site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject, lastPR
-js/pagina-inicial.js        página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
-js/branches.js              novo repositório e branches (newRepo, openBranches, delBranches)
+js/repos-menu.js            (módulo) Chat livre e menu de repositórios (setFree, openRepos)
+js/entrega-projeto.js       (módulo) site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject, lastPR
+js/pagina-inicial.js        (módulo) página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
+js/branches.js              (módulo) novo repositório e branches (newRepo, openBranches, delBranches)
 js/modelos-ia.js            escolha e teste de provedor/modelo (testModel, testAll, pickModel), marcas imagem/vídeo (mediaScan)
 js/cabecalho-abas.js        cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (rFiles)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
 js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia: o botão 👁 dos cards junta os .css/.js que a página usa e não vieram na resposta (chat aberto, depois branch, com os patch: seguintes)
-js/diff.js                  ver mudanças (diffLines, diffHtml, showDiff)
+js/diff.js                  (módulo) ver mudanças (diffLines, diffHtml, showDiff)
 js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
-js/pull-requests.js         Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
-js/github-actions.js        GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
-js/anexos.js                anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
+js/pull-requests.js         (módulo) Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
+js/github-actions.js        (módulo) GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
+js/anexos.js                (módulo) anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
 js/imagens.js               gerar imagem (genImage, gimgCard, gdl, gsave, IndexedDB: gput/gload/gget)
-js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
+js/arquivos.js              (módulo) renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
 js/painel-apis.js           aba APIs (rSet), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    IAs personalizadas (FMT, AUTHN, fixAddr, addAI/addAI2/addAI3, delAI) e cliques da aba APIs
 js/chamada-ia.js            chamada à IA (aiOne = medição, aiOne0 = rede, ai = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
@@ -124,9 +124,9 @@ js/patch.js                 alterações em trechos (parsePatch, findFuzzy, appl
 js/patch-diagnostico.js     patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
 js/backup.js                backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
 js/editor-manual.js         editar arquivo na mão
-js/pwa-apps.js              app instalável (PWA) dos apps gerados
+js/pwa-apps.js              (módulo) app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
-js/commit-pr.js             commit/PR (apply)
+js/commit-pr.js             (módulo) commit/PR (apply)
 js/cliques.js               tratamento dos cliques data-a de todo o app
 js/acessibilidade.js       acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
 js/iniciar.js               início do app (última linha; carregar por último)
@@ -148,13 +148,15 @@ ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do 
 
 ## Módulos (transição em andamento)
 
-O app está passando, por grupos, de scripts comuns (que dividem tudo pelo objeto global e dependem da ordem do `index.html`) para **módulos** (`import`/`export`: cada arquivo diz de onde vem o que usa). Grupos: 1. **base** (✅ feito: base.js, armazem-chats.js, dialogos.js, avisos-sensiveis.js, sheet.js); 2. GitHub; 3. IA; 4. telas; 5. limpeza final.
+O app está passando, por grupos, de scripts comuns (que dividem tudo pelo objeto global e dependem da ordem do `index.html`) para **módulos** (`import`/`export`: cada arquivo diz de onde vem o que usa). Grupos: 1. **base** (✅ feito: base.js, armazem-chats.js, dialogos.js, avisos-sensiveis.js, sheet.js); 2. **GitHub** (✅ feito: repos-menu.js, branches.js, entrega-projeto.js, commit-pr.js, pull-requests.js, github-actions.js, arquivos.js, anexos.js, diff.js, pagina-inicial.js, pwa-apps.js); 3. IA; 4. telas; 5. limpeza final.
 
 Como os dois tipos convivem:
 - No `index.html`, módulo = `<script type="module">` e script comum = `<script defer>`. Os dois rodam juntos, **na ordem da lista**, depois que a página carrega. Sem `defer`, um script comum rodaria antes dos módulos e quebraria (um teste impede isso).
 - **Ponte** (`publicar`, base.js): os scripts comuns só enxergam o objeto global, então cada módulo, no fim, faz `export{...}` **e** `publicar({...})` com os mesmos nomes. Variável que muda (`let`) é publicada com getter/setter: num script comum, `chat=[]` troca a variável do módulo.
 - Um módulo enxerga tudo o que os scripts comuns declaram (funções e `let`/`const` de topo), mas só **na hora do uso**, nunca ao carregar. O cabeçalho de cada módulo lista o que ele usa de arquivos que ainda não são módulos.
 - **Estado compartilhado** (`repo`, `branch`, `chat`, `chatKey`, `busy`, `CH`, `CS`, `CB`, `tree`, `CI`, `free`, `ctx`, `pf`, `SRV`...): declarado no base.js e usado pelo nome em qualquer arquivo (pela ponte). Módulos não o importam: `import` deixa a variável só para leitura, e o app troca esses valores em vários lugares.
+- Variável de um módulo que **outro arquivo troca** (ex.: `lastPR`, `imgs`) é usada pelo nome, pela ponte, e não por `import` (o `import` é só leitura).
+- **Testes de fluxo** não trocam funções dos módulos (quem importa `gh` ou `pergunta` direto não veria a troca): simulam só as fronteiras, a rede (`redeFalsa`, troca o `fetch`) e a tela (`janelasAuto`, responde as janelas do dialogos.js). Veja os testes de `mergePR`, commit direto e novo repositório.
 - Módulo é sempre "modo estrito": atribuir a uma variável que não existe vira erro (num script comum criaria uma global sem avisar).
 
 **Para converter um arquivo (ou grupo):** 1) troque `defer` por `type="module"` no `index.html`; 2) no topo, `import{...}from'./outro.js'` do que vem de módulos; 3) no fim, `export{...}` e `publicar({...})` do que ele oferece (getter/setter para `let` que outros arquivos trocam); 4) liste no cabeçalho o que ele usa de scripts comuns; 5) rode `node --experimental-vm-modules --test`; 6) teste no navegador (o fluxo completo: mandar mensagem, card, commit, recarregar). **Arquivo novo: já nasce módulo.** Quando todos forem módulos, a ponte e o `defer` saem (grupo 5).
