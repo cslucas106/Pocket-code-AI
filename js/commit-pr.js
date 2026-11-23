@@ -22,11 +22,13 @@ function mostraStatusCard(k, h) {
  */
 async function commitDoCard(k, mode, auto) {
   const c = estado.cards[k];
-  if (!c) return;
+  if (!c || !c.path) return;
+  const path = c.path,
+    code = c.code || '';
   if (estado.busy && k !== 'ed') return toast('Espere a IA terminar a resposta atual.');
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
   if (mode !== 'pr' && !auto && k !== 'ed') {
-    const av = avisoTxt([c.path]);
+    const av = avisoTxt([path]);
     if (
       av &&
       !(await pergunta(av + '\n\nFazer o commit direto na branch mesmo assim?', {
@@ -38,7 +40,7 @@ async function commitDoCard(k, mode, auto) {
   }
   const msg =
     auto ||
-    (await pedeTexto('Mensagem do commit:', c.msg || 'AI: atualizar ' + c.path, {
+    (await pedeTexto('Mensagem do commit:', c.msg || 'AI: atualizar ' + path, {
       sim: mode === 'pr' ? 'Criar PR' : 'Fazer commit'
     }));
   if (msg === null) return;
@@ -55,10 +57,7 @@ async function commitDoCard(k, mode, auto) {
       ).json();
       target =
         'ai/' +
-        c.path
-          .split('/')
-          .pop()
-          .replace(/[^\w.-]/g, '-') +
+        (path.split('/').pop() || 'arquivo').replace(/[^\w.-]/g, '-') +
         '-' +
         Date.now().toString(36);
       await gh(`/repos/${estado.repo}/git/refs`, {
@@ -67,21 +66,21 @@ async function commitDoCard(k, mode, auto) {
       });
     }
     mostraStatusCard(k, 'Enviando commit…');
-    const sha = await ghSha(c.path, target);
+    const sha = await ghSha(path, target);
     const put = await (
-      await gh(`/repos/${estado.repo}/contents/${encodeURI(c.path)}`, {
+      await gh(`/repos/${estado.repo}/contents/${encodeURI(path)}`, {
         method: 'PUT',
         body: JSON.stringify({
           message: msg,
-          content: b64(c.code),
+          content: b64(code),
           branch: target,
           ...(sha ? { sha } : {})
         })
       })
     ).json();
-    const nd = newAppDir([c.path]);
-    if (!estado.tree.some(f => f.path === c.path)) {
-      estado.tree.push({ path: c.path, type: 'blob' });
+    const nd = newAppDir([path]);
+    if (!estado.tree.some(f => f.path === path)) {
+      estado.tree.push({ path, type: 'blob' });
       desenhaArquivos();
     }
     if (mode === 'pr') {
@@ -102,7 +101,7 @@ async function commitDoCard(k, mode, auto) {
           html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
           html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
           html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
-          html`✖ Fechar sem aceitar</button>${actBtn(target, [c.path])}`
+          html`✖ Fechar sem aceitar</button>${actBtn(target, [path])}`
         )
       );
     } else
@@ -110,7 +109,7 @@ async function commitDoCard(k, mode, auto) {
         k,
         juntaHtml(
           html`<span style="color:var(--g2)">Commit feito em</span> <code>${estado.branch}</code>`,
-          html`${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
+          html`${siteLink([path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
           html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
         )
       );

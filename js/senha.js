@@ -77,14 +77,14 @@ async function loginFlow() {
       } catch {} /* a senha nunca mais fica guardada */
     if (r.ok) return true;
     if (r.st !== 401) {
-      toast(r.msg, 6000);
+      toast(r.msg || 'Não deu para entrar.', 6000);
       return false;
     }
   }
   const v = await askPw();
   if (!v) return false;
   const r = await doLogin(v);
-  if (!r.ok) toast(r.msg, 6000);
+  if (!r.ok) toast(r.msg || 'Não deu para entrar.', 6000);
   return r.ok;
 }
 /* encerra a sessão deste aparelho (apaga o cookie no servidor) */

@@ -36,7 +36,7 @@ function exportBackup() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (/^chats:/.test(k)) data[k] = carregar(k, null);
+      if (k && /^chats:/.test(k)) data[k] = carregar(k, null);
     }
   } catch {} /* listas de chats: localStorage */
   const n = Object.keys(data).filter(k => k.startsWith('chat:')).length;

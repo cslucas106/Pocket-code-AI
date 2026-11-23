@@ -27,15 +27,17 @@ document.addEventListener('click', async e => {
     /** @type {HTMLElement} */ (e.target).closest('[data-a]')
   );
   if (!b) return;
-  const a = b.dataset.a;
-  if (a === 'commit' || a === 'pr') commitDoCard(b.dataset.k, a);
-  else if (a === 'pcommit' || a === 'ppr') applyProject(b.dataset.k, a === 'ppr' ? 'pr' : 'commit');
+  /* data-* do botão (o HTML do app sempre põe os que cada ação usa) */
+  const ds = /** @type {Record<string, string>} */ (b.dataset);
+  const a = ds.a;
+  if (a === 'commit' || a === 'pr') commitDoCard(ds.k, a);
+  else if (a === 'pcommit' || a === 'ppr') applyProject(ds.k, a === 'ppr' ? 'pr' : 'commit');
   else if (a === 'cont') cont();
   else if (a === 'home') genHome(b);
   else if (a === 'undo')
     undoCommit(
-      b.dataset.sha,
-      b.dataset.br,
+      ds.sha,
+      ds.br,
       () => {
         const st = b.closest('.st');
         if (st) {
@@ -66,17 +68,17 @@ document.addEventListener('click', async e => {
     prefs.actfix = prefs.actfix !== true;
     salvar('pf', prefs);
     desenhaAjustes();
-  } else if (a === 'actrun') actRun(b.dataset.br, b.dataset.dir);
-  else if (a === 'actfix') actFix(+b.dataset.run, b.dataset.br, b.dataset.dir);
+  } else if (a === 'actrun') actRun(ds.br, ds.dir);
+  else if (a === 'actfix') actFix(+ds.run, ds.br, ds.dir);
   else if (a === 'wfmake') wfMake();
-  else if (a === 'prev') preview(b.dataset.k);
+  else if (a === 'prev') preview(ds.k);
   else if (a === 'mergepr')
     mergePR(
-      +b.dataset.n,
+      +ds.n,
       () => {
         const st = b.closest('.st');
         if (st) {
-          const h = html`<span style="color:var(--g2)">PR #${b.dataset.n} aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>`;
+          const h = html`<span style="color:var(--g2)">PR #${ds.n} aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>`;
           st.innerHTML = h;
           estado.statusCards[st.id.slice(2)] = h;
         }
@@ -84,20 +86,20 @@ document.addEventListener('click', async e => {
       b
     );
   else if (a === 'closepr') {
-    if (await closePR({ number: +b.dataset.n })) {
+    if (await closePR({ number: +ds.n })) {
       const st = b.closest('.st');
       if (st) {
-        const h = html`<span style="color:var(--g2)">PR #${b.dataset.n} fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>`;
+        const h = html`<span style="color:var(--g2)">PR #${ds.n} fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>`;
         st.innerHTML = h;
         estado.statusCards[st.id.slice(2)] = h;
       }
     }
   } else if (a === 'rmimg') {
-    estado.imgs.splice(+b.dataset.i, 1);
+    estado.imgs.splice(+ds.i, 1);
     desenhaAnexos();
   } else if (a === 'fmenu') {
     e.preventDefault();
-    fileMenu(b.dataset.p);
+    fileMenu(ds.p);
   } else if (a === 'newchat') newChat();
   else if (a === 'bkexp') exportBackup();
   else if (a === 'telexp') telExport();
@@ -115,28 +117,28 @@ document.addEventListener('click', async e => {
         : 'O navegador não liberou a proteção agora. Instalar o app na tela inicial costuma ajudar.',
       7000
     );
-  } else if (a === 'patch') preparePatch(b.dataset.k, b);
-  else if (a === 'mkrepo') mkRepo(b.dataset.k, b.dataset.v === 'priv');
-  else if (a === 'openrepo') openRepo(b.dataset.r, b.dataset.b);
+  } else if (a === 'patch') preparePatch(ds.k, b);
+  else if (a === 'mkrepo') mkRepo(ds.k, ds.v === 'priv');
+  else if (a === 'openrepo') openRepo(ds.r, ds.b);
   else if (a === 'bkimp') importBackup();
-  else if (a === 'pwa') pwaAsk(b.dataset.d, b);
+  else if (a === 'pwa') pwaAsk(ds.d, b);
   else if (a === 'tam') escolherTamanho();
   else if (a === 'ate') ateToggle();
   else if (a === 'cmds') cmdMenu();
-  else if (a === 'ateprev') previewPR({ number: +b.dataset.n, head: { ref: b.dataset.br } });
-  else if (a === 'cmdusar') cmdUsar(b.dataset.i);
+  else if (a === 'ateprev') previewPR({ number: +ds.n, head: { ref: ds.br } });
+  else if (a === 'cmdusar') cmdUsar(ds.i);
   else if (a === 'resauto') {
     prefs.res = prefs.res === false;
     salvar('pf', prefs);
     desenhaAjustes();
-  } else if (a === 'openchat') useChat(b.dataset.id);
+  } else if (a === 'openchat') useChat(ds.id);
   else if (a === 'chatmenu') {
     e.preventDefault();
-    chatMenu(b.dataset.id);
-  } else if (a === 'diff') showDiff(b.dataset.k);
+    chatMenu(ds.id);
+  } else if (a === 'diff') showDiff(ds.k);
   else if (a === 'copy') {
     try {
-      await navigator.clipboard.writeText(estado.blocosCodigo[b.dataset.n]);
+      await navigator.clipboard.writeText(estado.blocosCodigo[ds.n]);
       b.textContent = 'Copiado';
       setTimeout(() => (b.textContent = 'Copiar'), 1200);
     } catch {
@@ -144,13 +146,13 @@ document.addEventListener('click', async e => {
     }
   } else if (a === 'use') {
     e.preventDefault();
-    prefs.prov = b.dataset.p;
+    prefs.prov = ds.p;
     salvar('pf', prefs);
     desenhaCabecalho();
     desenhaAjustes();
   } else if (a === 'models') {
     e.preventDefault();
-    prefs.prov = b.dataset.p;
+    prefs.prov = ds.p;
     salvar('pf', prefs);
     desenhaCabecalho();
     pickModel();
@@ -158,7 +160,7 @@ document.addEventListener('click', async e => {
     estado.askedPw = 1;
     if (await loginFlow()) loadCfg();
   } else if (a === 'logout') logout();
-  else if (a === 'sessend') encerraSessao(b.dataset.id);
+  else if (a === 'sessend') encerraSessao(ds.id);
   else if (a === 'sessout') encerraOutras();
   else if (a === 'sessrel') recarregaSessoes();
   else if (a === 'testgh') {

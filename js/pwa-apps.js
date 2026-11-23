@@ -21,7 +21,7 @@ function pwaPick() {
 function pwaIcon(sz, ch) {
   const c = document.createElement('canvas');
   c.width = c.height = sz;
-  const x = c.getContext('2d'),
+  const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),
     g = x.createLinearGradient(0, 0, sz, sz);
   g.addColorStop(0, '#10b981');
   g.addColorStop(1, '#6366f1');
@@ -91,7 +91,7 @@ function pwaLoad(file) {
 function pwaImg(im, sz) {
   const c = document.createElement('canvas');
   c.width = c.height = sz;
-  const x = c.getContext('2d'),
+  const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),
     w = im.naturalWidth || im.width,
     h = im.naturalHeight || im.height,
     m = Math.min(w, h);

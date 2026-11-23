@@ -176,7 +176,7 @@ function semAbertura(s) {
   s = String(s || '');
   const i = s.indexOf('</think>');
   if (i < 0 || s.slice(0, i).includes('<think>')) return null;
-  return [s.slice(0, i + 8) + /^\s*/.exec(s.slice(i + 8))[0], s.slice(0, i)];
+  return [s.slice(0, i + 8) + (/^\s*/.exec(s.slice(i + 8)) || [''])[0], s.slice(0, i)];
 }
 /* resposta vazia: o motivo que o provedor deu (fr) vira uma explicação */
 function vazia(fr) {

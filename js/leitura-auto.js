@@ -54,7 +54,9 @@ const LERTXT =
   ' rodadas. A busca vê só a branch: o que foi entregue no chat e ainda não foi enviado não aparece nela. Quando já tiver o que precisa, responda normalmente.';
 function fileList() {
   const lim = ctxLista(),
-    ok = estado.tree.filter(f => !NOISE.test(f.path) && !BINEXT.test(f.path) && !(f.size > LERBIG));
+    ok = estado.tree.filter(
+      f => !NOISE.test(f.path) && !BINEXT.test(f.path) && !((f.size || 0) > LERBIG)
+    );
   let s = '',
     n = 0;
   for (const f of ok) {
@@ -146,7 +148,7 @@ const busCache =
 async function buscaCodigo(qs) {
   const want = qs.slice(0, BUSN);
   let fs = estado.tree.filter(
-    f => !NOISE.test(f.path) && !BINEXT.test(f.path) && !(f.size > BUSFMAX)
+    f => !NOISE.test(f.path) && !BINEXT.test(f.path) && !((f.size || 0) > BUSFMAX)
   );
   if (want.every(x => x.em)) fs = fs.filter(f => want.some(x => f.path.startsWith(x.em)));
   const sel = [];
@@ -317,8 +319,8 @@ async function lerFetch(want, sent) {
       skip.push(p + ' (não é arquivo de texto)');
       continue;
     }
-    if (f.size > LERBIG) {
-      skip.push(p + ' (grande demais: ' + Math.round(f.size / 1024) + ' KB)');
+    if ((f.size || 0) > LERBIG) {
+      skip.push(p + ' (grande demais: ' + Math.round((f.size || 0) / 1024) + ' KB)');
       continue;
     }
     if (estado.ctx.includes(p)) {

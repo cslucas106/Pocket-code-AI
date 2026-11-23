@@ -20,7 +20,7 @@ function pickFile(accept, multi, cb) {
   i.type = 'file';
   i.accept = accept;
   i.multiple = !!multi;
-  i.onchange = () => cb([...i.files]);
+  i.onchange = () => cb([...(i.files || [])]);
   i.click();
 }
 function shrink(file) {
@@ -32,7 +32,13 @@ function shrink(file) {
         c = document.createElement('canvas');
       c.width = Math.round(im.width * k);
       c.height = Math.round(im.height * k);
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      /** @type {CanvasRenderingContext2D} */ (c.getContext('2d')).drawImage(
+        im,
+        0,
+        0,
+        c.width,
+        c.height
+      );
       URL.revokeObjectURL(u);
       const d = c.toDataURL('image/jpeg', 0.85);
       res({ mime: 'image/jpeg', data: d.split(',')[1], url: d, name: file.name });

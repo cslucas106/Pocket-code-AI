@@ -32,11 +32,11 @@ const $ = (/** @type {string} */ s) => /** @type {any} */ (document.querySelecto
  * @template T
  * @param {string} k chave
  * @param {T} [d] padrão
- * @returns {T}
+ * @returns {any} o valor guardado (de qualquer forma) ou d
  */
 const carregar = (k, d) => {
   try {
-    const v = JSON.parse(localStorage.getItem(k));
+    const v = JSON.parse(localStorage.getItem(k) || 'null');
     return v ?? d;
   } catch {
     return d;
@@ -187,7 +187,7 @@ const consultaProvedor = k => {
   const p = PROV[k];
   return p && p.c
     ? 'provider=custom&u=' +
-        encodeURIComponent(p.url) +
+        encodeURIComponent(p.url || '') +
         '&k=' +
         encodeURIComponent(p.e) +
         '&f=' +
@@ -258,6 +258,7 @@ function blocos(t) {
   t = String(t || '');
   const out = [];
   let pos = 0,
+    /** @type {any} bloco aberto: {info, a, ls} (ao fechar ganha b, ok e code) */
     cur = null,
     prof = 0;
   const fim = (b, ok) => {

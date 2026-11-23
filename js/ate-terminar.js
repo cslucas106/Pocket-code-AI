@@ -67,6 +67,7 @@ async function ateLoop(pedido, i0) {
     sens: new Set(),
     raiz: new Set(),
     verif: '',
+    /** @type {{s: string, t: string}[] | null} lista de tarefas mais recente */
     tar: null,
     rd: 1
   };

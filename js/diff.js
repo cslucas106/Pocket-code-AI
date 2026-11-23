@@ -99,7 +99,7 @@ async function showDiff(k) {
     for (const f of fl) {
       let old = null;
       try {
-        old = await readFile(f.path);
+        old = await readFile(String(f.path));
       } catch (e) {
         if (!/not found/i.test(e.message)) throw e;
       }

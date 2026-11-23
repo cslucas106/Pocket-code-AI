@@ -35,7 +35,7 @@ function janela(texto, o) {
       ),
       html`<button class="btn gh2 dlg-c" type="button">${o.nao || 'Cancelar'}</button></form>`
     );
-    const f = d.querySelector('form'),
+    const f = /** @type {HTMLFormElement} */ (d.querySelector('form')),
       inp = /** @type {HTMLInputElement} */ (d.querySelector('.dlg-i'));
     if (inp) inp.value = o.padrao == null ? '' : String(o.padrao);
     const fim = i => {
@@ -53,7 +53,7 @@ function janela(texto, o) {
         /** @type {HTMLElement} */ (e.target).closest('button')
       );
       if (!b || b.type === 'submit') return;
-      fim(b.classList.contains('dlg-c') ? null : +b.dataset.i);
+      fim(b.classList.contains('dlg-c') ? null : +(b.dataset.i ?? 0));
     };
     d.onclick = e => {
       if (e.target === d) fim(null);

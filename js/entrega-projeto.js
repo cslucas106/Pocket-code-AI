@@ -58,11 +58,12 @@ function botoesProjeto(key, files, h) {
 }
 async function applyProject(k, mode, auto) {
   const c = estado.cards[k];
-  if (!c) return;
+  if (!c || !c.files) return;
+  const files = c.files;
   if (estado.busy) return toast('Espere a IA terminar a resposta atual.');
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
   if (mode !== 'pr' && !auto) {
-    const av = avisoTxt(c.files.map(f => f.path));
+    const av = avisoTxt(files.map(f => f.path));
     if (
       av &&
       !(await pergunta(av + '\n\nFazer o commit direto na branch mesmo assim?', {
@@ -74,7 +75,7 @@ async function applyProject(k, mode, auto) {
   }
   const msg =
     auto ||
-    (await pedeTexto('Mensagem do commit:', 'AI: ' + c.files.length + ' arquivos', {
+    (await pedeTexto('Mensagem do commit:', 'AI: ' + files.length + ' arquivos', {
       sim: mode === 'pr' ? 'Criar PR' : 'Fazer commit'
     }));
   if (msg === null) return;
@@ -94,7 +95,7 @@ async function applyProject(k, mode, auto) {
         method: 'POST',
         body: JSON.stringify({
           base_tree: base.tree.sha,
-          tree: c.files.map(f => ({ path: f.path, mode: '100644', type: 'blob', content: f.code }))
+          tree: files.map(f => ({ path: f.path, mode: '100644', type: 'blob', content: f.code }))
         })
       })
     ).json();
@@ -104,7 +105,7 @@ async function applyProject(k, mode, auto) {
         body: JSON.stringify({ message: msg, tree: tr.sha, parents: [ref.object.sha] })
       })
     ).json();
-    const paths = c.files.map(f => f.path),
+    const paths = files.map(f => f.path),
       nd = newAppDir(paths);
     if (mode === 'pr') {
       const target =

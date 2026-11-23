@@ -40,16 +40,13 @@ const ATETXT =
 function parseTarefas(t) {
   const m = /```tarefas[ \t]*\n([\s\S]*?)(```|$)/i.exec(String(t || ''));
   if (!m) return null;
-  const a = m[1]
-    .split('\n')
-    .map(l => {
-      const x = /^\s*(?:[-*]\s*|\d+[.)]\s*)?\[([^\]]?)\]\s*(.+)$/.exec(l);
-      if (x)
-        return { s: /[xX✓✔]/.test(x[1]) ? 'ok' : /[>~]/.test(x[1]) ? 'faz' : '', t: x[2].trim() };
-      const y = l.trim().replace(/^(?:[-*]\s*|\d+[.)]\s*)/, '');
-      return y ? { s: '', t: y } : null;
-    })
-    .filter(Boolean);
+  const a = m[1].split('\n').flatMap(l => {
+    const x = /^\s*(?:[-*]\s*|\d+[.)]\s*)?\[([^\]]?)\]\s*(.+)$/.exec(l);
+    if (x)
+      return [{ s: /[xX✓✔]/.test(x[1]) ? 'ok' : /[>~]/.test(x[1]) ? 'faz' : '', t: x[2].trim() }];
+    const y = l.trim().replace(/^(?:[-*]\s*|\d+[.)]\s*)/, '');
+    return y ? [{ s: '', t: y }] : [];
+  });
   return a.length ? a : null;
 }
 const ICO = { ok: '✅', faz: '⏳', '': '⬜' };

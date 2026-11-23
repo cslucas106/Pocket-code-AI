@@ -7,6 +7,7 @@ import { previaCompleta, showPreview } from './previa.js';
 async function preview(k) {
   const c = estado.cards[k];
   if (!c) return;
+  /** @type {{files: any[], notas: string[]}} */
   let r = { files: c.files || [{ path: c.path, code: c.code }], notas: [] };
   try {
     r = await previaCompleta(r.files);
@@ -27,7 +28,7 @@ document.addEventListener('click', e => {
     /** @type {HTMLElement} */ (e.target).closest('[data-a="cprev"]')
   );
   if (!b) return;
-  const code = estado.blocosCodigo[+b.dataset.n];
+  const code = estado.blocosCodigo[+(b.dataset.n ?? -1)];
   if (code) showPreview([{ path: 'index.html', code }]);
 });
 /* ⛶ Tela cheia da prévia: a janela da prévia (#pvw) ocupa a tela toda, sem a barra "Prévia · …" e sem as barras do celular; um ✕

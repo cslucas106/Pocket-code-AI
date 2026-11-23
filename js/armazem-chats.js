@@ -131,10 +131,12 @@ const idbReq = r =>
     r.onerror = () => no(r.error || Error('falha no IndexedDB'));
   });
 const idbFim = tx =>
-  new Promise((ok, no) => {
-    tx.oncomplete = () => ok();
-    tx.onerror = tx.onabort = () => no(tx.error || Error('transação cancelada'));
-  });
+  /** @type {Promise<void>} */ (
+    new Promise((ok, no) => {
+      tx.oncomplete = () => ok();
+      tx.onerror = tx.onabort = () => no(tx.error || Error('transação cancelada'));
+    })
+  );
 function chatAbrirDb() {
   return new Promise((ok, no) => {
     let q;
@@ -154,11 +156,12 @@ function chatAbrirDb() {
   });
 }
 const chatsNoLS = () => {
+  /** @type {string[]} */
   const o = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (ehChat(k)) o.push(k);
+      if (k && ehChat(k)) o.push(k);
     }
   } catch {}
   return o;

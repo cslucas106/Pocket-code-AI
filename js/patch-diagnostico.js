@@ -326,7 +326,7 @@ async function preparePatch(k, btn) {
     mostraStatusCard(k, 'Lendo ' + c.path + '…');
     let src;
     try {
-      src = await readFile(c.path);
+      src = await readFile(String(c.path));
     } catch (e) {
       if (/not found/i.test(e.message))
         return bad('O arquivo ' + c.path + ' não existe na branch ' + estado.branch + '.');

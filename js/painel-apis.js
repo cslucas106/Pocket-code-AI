@@ -53,7 +53,7 @@ function lsKb() {
   let kb = 0;
   try {
     for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+      const k = localStorage.key(i) || '';
       kb += (k.length + (localStorage.getItem(k) || '').length) * 2;
     }
   } catch {}
