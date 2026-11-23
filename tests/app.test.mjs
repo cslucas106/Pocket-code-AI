@@ -1056,6 +1056,11 @@ test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, 
     assert.deepEqual(tg('g-ok'), ['✅ testado']);
     assert.deepEqual(tg('g-sem'), ['sem cota no último teste']);
     assert.deepEqual(run(F, `etiquetas("groq","x",{},"")`).map(x => x[0]), ['livre com limite']);
+    // falhou por outro motivo: etiqueta com o motivo e vai para o fim (antes dos sem cota)
+    vmApp('pf.falha={gemini:{"g-a":"servidor"}}', F);
+    assert.deepEqual(tg('g-a'), ['não respondeu: servidor']);
+    assert.deepEqual(run(F, `separa("gemini",["g-sem","g-a","g-b"],{},"")`).vis, ['g-b', 'g-a', 'g-sem']);
+    vmApp('anota("gemini","g-a","")', F); assert.deepEqual(tg('g-a'), [], 'respondeu depois: o motivo some');
     // Testar todos: onde há preço, só os livres; senão, todos os visíveis
     assert.deepEqual(run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`), ['a/gratis']);
     assert.deepEqual(run(F, `paraTestar("gemini",["g-a","text-embedding-004","g-b"],{})`), ['g-a', 'g-b']);
