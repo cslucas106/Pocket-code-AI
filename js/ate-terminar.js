@@ -5,17 +5,18 @@
    nunca são enviados sozinhos. Durante o modo, a branch ativa passa a ser a de trabalho (leitura, busca e patch veem o que já foi enviado);
    no fim volta para a original. */
 import {
-  servidor,
-  salvar,
   blocos,
-  esc,
   estado,
   ganchos,
   gh,
   historicoParaIa,
+  html,
+  juntaHtml,
   loadTree,
   prefs,
   readFile,
+  salvar,
+  servidor,
   toast
 } from './base.js';
 import { sensivel } from './avisos-sensiveis.js';
@@ -82,14 +83,9 @@ const ICO = { ok: '✅', faz: '⏳', '': '⬜' };
 function tarefasCard(code) {
   const a = parseTarefas('```tarefas\n' + code + '\n```') || [],
     ok = a.filter(x => x.s === 'ok').length;
-  return (
-    `<div class="card tarefas"><div class="cp">📋 Tarefas · ${ok} de ${a.length}</div><div class="tl">` +
-    a
-      .slice(0, 20)
-      .map(x => `<div class="${x.s || 'nao'}">${ICO[x.s]} ${esc(x.t)}</div>`)
-      .join('') +
-    '</div></div>'
-  );
+  return html`<div class="card tarefas"><div class="cp">📋 Tarefas · ${ok} de ${a.length}</div><div class="tl">${a
+    .slice(0, 20)
+    .map(x => html`<div class="${x.s || 'nao'}">${ICO[x.s]} ${x.t}</div>`)}</div></div>`;
 }
 const tarefasTxt = a => (a ? a.map(x => ICO[x.s] + ' ' + x.t).join('\n') : '');
 
@@ -690,17 +686,18 @@ function ateBtns(m, i) {
   const p = cleanPr(m.pr);
   if (!p) return '';
   const k = 'ate' + i,
-    d = estado.busy ? ' disabled' : '';
+    d = estado.busy ? html` disabled` : '';
   const link = p.url
-    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>`
+    ? html`<a href="${p.url}" target="_blank" rel="noopener">PR #${p.n}</a>`
     : 'PR #' + p.n;
-  const padrao =
-    `<div>${link} · <code>${esc(p.br)}</code></div>` +
-    `<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${esc(p.br)}"${d}>👁 Ver prévia</button>` +
-    `<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>` +
-    `<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>` +
-    actBtn(p.br, p.ps);
-  return `<div class="st" id="s-${k}">${estado.statusCards[k] || padrao}</div>`;
+  const padrao = juntaHtml(
+    html`<div>${link} · <code>${p.br}</code></div>`,
+    html`<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>👁 Ver prévia</button>`,
+    html`<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>`,
+    html`<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>`,
+    actBtn(p.br, p.ps)
+  );
+  return html`<div class="st" id="s-${k}">${estado.statusCards[k] || padrao}</div>`;
 }
 /* chip 🔁 acima da caixa de texto */
 function rAte() {

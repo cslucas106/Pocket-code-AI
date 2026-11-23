@@ -636,7 +636,7 @@ async function sessaoDoPedido(env, request, chave) {
   try {
     if (!s.id) {
       const corte = +(await env.LOCK.get(SESS_CORTE)) || 0;
-      return corte && s.exp - SESS_DIAS * 864e5 < corte ? null : s;
+      return corte && s.exp - SESS_DIAS * 864e5 <= corte ? null : s; // <= : cookie criado no mesmo milissegundo do corte também cai
     }
     const v = await env.LOCK.get(SESS_KV + s.id);
     if (!v) return null;

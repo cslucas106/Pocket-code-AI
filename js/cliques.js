@@ -1,5 +1,5 @@
 /* Tratamento central dos cliques (data-a) de todo o app. */
-import { ERRS, salvar, estado, gh, loadCfg, prefs, toast } from './base.js';
+import { ERRS, estado, gh, html, loadCfg, prefs, salvar, toast } from './base.js';
 import { desenhaAnexos } from './anexos.js';
 import { chatProteger } from './armazem-chats.js';
 import { fileMenu } from './arquivos.js';
@@ -39,7 +39,7 @@ document.addEventListener('click', async e => {
       () => {
         const st = b.closest('.st');
         if (st) {
-          const h = '<span style="color:var(--g2)">Commit desfeito.</span>';
+          const h = html`<span style="color:var(--g2)">Commit desfeito.</span>`;
           st.innerHTML = h;
           estado.statusCards[st.id.slice(2)] = h;
         }
@@ -76,10 +76,7 @@ document.addEventListener('click', async e => {
       () => {
         const st = b.closest('.st');
         if (st) {
-          const h =
-            '<span style="color:var(--g2)">PR #' +
-            b.dataset.n +
-            ' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';
+          const h = html`<span style="color:var(--g2)">PR #${b.dataset.n} aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>`;
           st.innerHTML = h;
           estado.statusCards[st.id.slice(2)] = h;
         }
@@ -90,10 +87,7 @@ document.addEventListener('click', async e => {
     if (await closePR({ number: +b.dataset.n })) {
       const st = b.closest('.st');
       if (st) {
-        const h =
-          '<span style="color:var(--g2)">PR #' +
-          b.dataset.n +
-          ' fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>';
+        const h = html`<span style="color:var(--g2)">PR #${b.dataset.n} fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>`;
         st.innerHTML = h;
         estado.statusCards[st.id.slice(2)] = h;
       }

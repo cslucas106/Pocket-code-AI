@@ -1,7 +1,7 @@
 /* Quando o patch não bate: diagnóstico, motivo e novo pedido à IA. */
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
-import { ctxLim, esc, estado, readFile, telMark, toast } from './base.js';
+import { ctxLim, estado, html, juntaHtml, readFile, telMark, toast } from './base.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { patchesPreparados, applyPairs, findFuzzy, patchCard, assinaturaPatch } from './patch.js';
 import { abreAba } from './cabecalho-abas.js';
@@ -262,12 +262,12 @@ function fixMsg(path, m, src, pairs, lvl, d, key) {
   };
 }
 /* texto e botão do card quando o patch não bate */
-function failHtml(m, src, d, lvl, big) {
+function failHtml(m, src, d, lvl, big, k) {
   if (!src || !d)
-    return `<span style="color:var(--r)">${esc(m)}</span><button class="btn ai" data-pa="again" data-k="@K">🔁 Pedir os trechos de novo</button>`;
-  const mot = d.items.map(it => '• ' + esc(motivoTxt(it))).join('<br>');
+    return html`<span style="color:var(--r)">${m}</span><button class="btn ai" data-pa="again" data-k="${k}">🔁 Pedir os trechos de novo</button>`;
+  const mot = d.items.map((it, n) => html`${n ? html`<br>` : ''}• ${motivoTxt(it)}`);
   const bate = d.okI.length
-    ? `<div class="hint">${d.okI.length > 1 ? 'Batem sem problema: alterações ' : 'Bate sem problema: alteração '}${d.okI.join(', ')}.</div>`
+    ? html`<div class="hint">${d.okI.length > 1 ? 'Batem sem problema: alterações ' : 'Bate sem problema: alteração '}${d.okI.join(', ')}.</div>`
     : '';
   const nx =
     lvl === 1
@@ -285,10 +285,10 @@ function failHtml(m, src, d, lvl, big) {
       : lvl === 2
         ? '🔁 Pedir de novo, com mais contexto'
         : '📄 Pedir o arquivo inteiro';
-  return (
-    `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">` +
-    `${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div>` +
-    `<button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`
+  return juntaHtml(
+    html`<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">`,
+    html`${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div>`,
+    html`<button class="btn ai" data-pa="again" data-k="${k}">${lb}</button>`
   );
 }
 document.addEventListener('click', e => {
@@ -320,7 +320,7 @@ async function preparePatch(k, btn) {
       lvl = src ? Math.min((PTRY[key] || 0) + 1, big ? 2 : 3) : 0,
       d = src ? diagPatch(src, c.pairs, r) : null;
     PFIX[k] = fixMsg(c.path, m, src, c.pairs, lvl, d, key);
-    mostraStatusCard(k, failHtml(m, src, d, lvl, big).replace(/@K/g, k));
+    mostraStatusCard(k, failHtml(m, src, d, lvl, big, k));
   };
   try {
     mostraStatusCard(k, 'Lendo ' + c.path + '…');
@@ -345,7 +345,7 @@ async function preparePatch(k, btn) {
     const el = document.getElementById('pc-' + k);
     if (el) el.outerHTML = patchCard(k, c.path, c.pairs);
   } catch (e) {
-    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
   } finally {
     if (btn) btn.disabled = false;
   }

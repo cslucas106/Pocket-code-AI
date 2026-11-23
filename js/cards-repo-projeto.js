@@ -1,23 +1,23 @@
 /* Cards de memória do projeto (PROJETO.md) e de criação de repositório pela IA. */
 /* Criar repositório pedindo à IA */
 /* Card da memória do projeto: só Pull Request (nunca commit direto). Reaproveita commitDoCard(k,'pr') e showDiff(k) */
-import { salvar, esc, estado, exitFree, gh, loadTree, toast } from './base.js';
+import { estado, exitFree, gh, html, juntaHtml, loadTree, salvar, toast } from './base.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { HOLD } from './entrega-projeto.js';
 import { swChat } from './chat-envio.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 function memCard(key, code, h) {
-  if (h) return `<div class="card"><div class="cp">📝 PROJETO.md</div>${HOLD}</div>`;
+  if (h) return html`<div class="card"><div class="cp">📝 PROJETO.md</div>${HOLD}</div>`;
   if (!code.trim())
-    return `<div class="card"><div class="cp">📝 PROJETO.md</div><div class="st">Bloco vazio: nada para atualizar.</div></div>`;
+    return html`<div class="card"><div class="cp">📝 PROJETO.md</div><div class="st">Bloco vazio: nada para atualizar.</div></div>`;
   estado.cards[key] = { path: 'PROJETO.md', code };
   const ls = code.split('\n'),
     pv = ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '');
-  return (
-    `<div class="card"><div class="cp">📝 Memória do projeto · PROJETO.md</div><pre>${esc(pv)}</pre>` +
-    `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div><button class="btn gh2" data-a="diff" data-k="${key}">` +
-    `🔍 Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button>` +
-    `</div>`
+  return juntaHtml(
+    html`<div class="card"><div class="cp">📝 Memória do projeto · PROJETO.md</div><pre>${pv}</pre>`,
+    html`<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div><button class="btn gh2" data-a="diff" data-k="${key}">`,
+    html`🔍 Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button>`,
+    html`</div>`
   );
 }
 function repoCard(key, name, desc, h) {
@@ -28,7 +28,7 @@ function repoCard(key, name, desc, h) {
     .slice(0, 100);
   if (!nm) {
     estado.cards[key] = {};
-    return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>';
+    return html`<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>`;
   }
   estado.cards[key] = {
     rn: nm,
@@ -36,15 +36,17 @@ function repoCard(key, name, desc, h) {
       .trim()
       .slice(0, 300)
   };
-  return (
-    `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>` +
-    (estado.cards[key].rd ? `<div class="st">${esc(estado.cards[key].rd)}</div>` : '') +
-    `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
-    (h
+  return juntaHtml(
+    html`<div class="card"><div class="cp">📁 Novo repositório · ${nm}</div>`,
+    estado.cards[key].rd ? html`<div class="st">${estado.cards[key].rd}</div>` : '',
+    html`<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>`,
+    h
       ? HOLD
-      : `<button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button>` +
-        `<button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button>`) +
-    `</div>`
+      : juntaHtml(
+          html`<button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button>`,
+          html`<button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button>`
+        ),
+    html`</div>`
   );
 }
 async function mkRepo(k, priv) {
@@ -72,8 +74,7 @@ async function mkRepo(k, priv) {
     ok = true;
     mostraStatusCard(
       k,
-      `<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private ? 'privado' : 'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch || 'main')}">` +
-        `Abrir este repositório</button>`
+      html`<span style="color:var(--g2)">Criado:</span> <code>${r.full_name}</code> (${r.private ? 'privado' : 'público'})<button class="btn gh" data-a="openrepo" data-r="${r.full_name}" data-b="${r.default_branch || 'main'}">Abrir este repositório</button>`
     );
   } catch (e) {
     const m = /not accessible|forbidden|403/i.test(e.message)
@@ -81,7 +82,7 @@ async function mkRepo(k, priv) {
       : /creation failed|already|422/i.test(e.message)
         ? 'Não deu para criar: talvez já exista um repositório com esse nome.'
         : e.message;
-    mostraStatusCard(k, `<span style="color:var(--r)">${esc(m)}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--r)">${m}</span>`);
   }
   if (!ok) btns.forEach(b => (b.disabled = false));
 }

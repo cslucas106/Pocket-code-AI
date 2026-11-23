@@ -2,13 +2,14 @@
 /* Chats (vários por repositório) */
 import {
   $,
-  salvar,
-  indiceChats,
   chaveChat,
-  donoDosChats,
-  esc,
-  estado,
   chaveIndiceChats,
+  donoDosChats,
+  estado,
+  html,
+  indiceChats,
+  juntaHtml,
+  salvar,
   toast
 } from './base.js';
 import { chatApagar, chatEsperando, chatGravar, chatLer } from './armazem-chats.js';
@@ -25,29 +26,27 @@ function desenhaListaChats() {
       ? estado.repo.split('/')[1] || estado.repo
       : '';
   if (!estado.free && !estado.repo) {
-    el.innerHTML = '<div class="em">Escolha um repositório no topo para ver os chats.</div>';
+    el.innerHTML = html`<div class="em">Escolha um repositório no topo para ver os chats.</div>`;
     return;
   }
   estado.listaChats = indiceChats(donoDosChats());
-  el.innerHTML = estado.listaChats.list
-    .map(c => {
-      const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
-          x => x.role !== 'err' && x.role !== 'info'
-        ),
-        u = m.filter(x => x.role === 'user' && !x.auto).pop(),
-        pv = u
-          ? String(u.show || u.content)
-              .replace(/\s+/g, ' ')
-              .slice(0, 60)
-          : 'vazio';
-      return (
-        `<div class="fi"><button class="fn" data-a="openchat" data-id="${esc(c.id)}"><b>${esc(c.name)}</b>` +
-        `${c.id === estado.listaChats.cur ? ' <small style="color:var(--g2)">· aberto</small>' : ''}<br>` +
-        `<small>${esc(pv)} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat ${esc(c.name)}">` +
-        `⋯</button></div>`
-      );
-    })
-    .join('');
+  el.innerHTML = html`${estado.listaChats.list.map(c => {
+    const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
+        x => x.role !== 'err' && x.role !== 'info'
+      ),
+      u = m.filter(x => x.role === 'user' && !x.auto).pop(),
+      pv = u
+        ? String(u.show || u.content)
+            .replace(/\s+/g, ' ')
+            .slice(0, 60)
+        : 'vazio';
+    return juntaHtml(
+      html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b>`,
+      html`${c.id === estado.listaChats.cur ? html` <small style="color:var(--g2)">· aberto</small>` : ''}<br>`,
+      html`<small>${pv} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
+      html`⋯</button></div>`
+    );
+  })}`;
 }
 function useChat(id) {
   if (chatEsperando()) return;

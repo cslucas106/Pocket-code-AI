@@ -1,13 +1,15 @@
 /* Commit e Pull Request dos arquivos entregues pela IA: mostraStatusCard, commitDoCard. */
 /* Commit / PR */
-import { b64, esc, estado, gh, ghSha, toast } from './base.js';
+import { b64, estado, gh, ghSha, html, juntaHtml, toast } from './base.js';
 import { avisoTxt } from './avisos-sensiveis.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { siteLink } from './entrega-projeto.js';
 import { actBtn } from './github-actions.js';
 import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
 import { desenhaArquivos } from './lista-arquivos.js';
+/* status de um card (texto comum entra escapado; HTML só se vier de html``) */
 function mostraStatusCard(k, h) {
+  h = html`${h}`;
   estado.statusCards[k] = h;
   const e = document.getElementById('s-' + k);
   if (e) e.innerHTML = h;
@@ -96,20 +98,24 @@ async function commitDoCard(k, mode, auto) {
       ).json();
       mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">` +
-          `#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">` +
-          `Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">` +
-          `✖ Fechar sem aceitar</button>${actBtn(target, [c.path])}`
+        juntaHtml(
+          html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
+          html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
+          html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
+          html`✖ Fechar sem aceitar</button>${actBtn(target, [c.path])}`
+        )
       );
     } else
       mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">Commit feito em</span> <code>${esc(estado.branch)}</code>` +
-          `${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">` +
-          `↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        juntaHtml(
+          html`<span style="color:var(--g2)">Commit feito em</span> <code>${estado.branch}</code>`,
+          html`${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
+          html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        )
       );
   } catch (e) {
-    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }

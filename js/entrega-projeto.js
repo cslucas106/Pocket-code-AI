@@ -1,5 +1,5 @@
 /* Site publicado, card de projeto novo e applyProject. */
-import { esc, estado, gh, toast } from './base.js';
+import { estado, gh, html, juntaHtml, toast } from './base.js';
 import { avisoSens, avisoTxt } from './avisos-sensiveis.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
@@ -21,45 +21,39 @@ function siteUrl(paths) {
   return r ? b + r.replace(/index\.html$/, '') : b + paths[0];
 }
 const siteLink = p =>
-  estado.repo
-    ? ` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`
-    : '';
+  estado.repo ? html` · <a href="${siteUrl(p)}" target="_blank" rel="noopener">Abrir site</a>` : '';
 /* aviso no lugar dos botões enquanto a IA ainda está escrevendo (usado também no app5) */
-const HOLD = '<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>';
+const HOLD = html`<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>`;
 /* no lugar dos botões de commit nas respostas do modo 🔁 Até terminar (o app envia sozinho; o PR aparece no fim) */
-const ATEHOLD =
-  '<div class="hint">🔁 O modo Até terminar envia estes arquivos sozinho para a branch de trabalho; o Pull Request aparece no fim.</div>';
+const ATEHOLD = html`<div class="hint">🔁 O modo Até terminar envia estes arquivos sozinho para a branch de trabalho; o Pull Request aparece no fim.</div>`;
 function projCard(files, mi, h) {
   const key = mi + '_p';
   estado.cards[key] = { files };
-  return (
-    `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>` +
-    files
-      .map(f => {
-        const ls = f.code.split('\n');
-        return (
-          `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : ''))}</pre>` +
-          `</details>`
-        );
-      })
-      .join('') +
-    avisoSens(files.map(f => f.path)) +
-    `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
-    (h === true ? HOLD : botoesProjeto(key, files, h)) +
-    `</div>`
+  return juntaHtml(
+    html`<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`,
+    files.map(f => {
+      const ls = f.code.split('\n');
+      return html`<details><summary class="dt">${f.path}</summary><pre>${ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '')}</pre></details>`;
+    }),
+    avisoSens(files.map(f => f.path)),
+    html`<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>`,
+    h === true ? HOLD : botoesProjeto(key, files, h),
+    html`</div>`
   );
 }
 /* botões do card de projeto (vários arquivos); h = texto no lugar dos botões enquanto a resposta chega */
 function botoesProjeto(key, files, h) {
   const previa = files.some(f => /\.(html?|css|m?js)$/i.test(f.path))
-    ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
+    ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
     : '';
-  return (
-    previa +
-    (h ||
-      `<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>` +
-        `<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button>` +
-        `<button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`)
+  return juntaHtml(
+    previa,
+    h ||
+      juntaHtml(
+        html`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>`,
+        html`<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button>`,
+        html`<button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`
+      )
   );
 }
 async function applyProject(k, mode, auto) {
@@ -132,10 +126,12 @@ async function applyProject(k, mode, auto) {
       ).json();
       mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">` +
-          `#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">` +
-          `Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">` +
-          `✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
+        juntaHtml(
+          html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
+          html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
+          html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
+          html`✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
+        )
       );
     } else {
       await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`, {
@@ -144,10 +140,12 @@ async function applyProject(k, mode, auto) {
       });
       mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>` +
-          `${esc(estado.branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>` +
-          `<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(estado.branch)}">` +
-          `↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        juntaHtml(
+          html`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>`,
+          html`${estado.branch}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`,
+          html`<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${estado.branch}">`,
+          html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        )
       );
     }
     paths.forEach(p => {
@@ -155,7 +153,7 @@ async function applyProject(k, mode, auto) {
     });
     desenhaArquivos();
   } catch (e) {
-    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }

@@ -9,7 +9,18 @@
    Se o IndexedDB não abrir (alguns modos privados), o app continua usando o localStorage como antes (CHATLS = true).
    Outra aba aberta do app recebe as mudanças pelo BroadcastChannel e redesenha o chat, se for o mesmo e ela não estiver ocupada.
    API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
-import { $, carregar, salvar, chaveChat, estado, versaoCurta, logErr, toast } from './base.js';
+import {
+  $,
+  carregar,
+  chaveChat,
+  estado,
+  html,
+  juntaHtml,
+  logErr,
+  salvar,
+  toast,
+  versaoCurta
+} from './base.js';
 import { desenhaChat } from './chat-render.js';
 import { desenhaListaChats } from './chats-lista.js';
 const CHATMAX = 200; /* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja historicoParaIa no base.js) */
@@ -277,12 +288,12 @@ async function chatProteger(pedir) {
 /* texto para a aba Ajustes (Últimos erros) */
 function chatProtHtml() {
   if (CHATPER === 'sim')
-    return ' Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).';
+    return html` Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).`;
   if (CHATPER === 'nao')
-    return (
-      ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; ' +
-      'instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">' +
-      'Pedir proteção</button>'
+    return juntaHtml(
+      html` Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; `,
+      html`instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">`,
+      html`Pedir proteção</button>`
     );
   if (CHATPER === 'sem') return ' Proteção: este navegador não oferece (faça backups).';
   return '';

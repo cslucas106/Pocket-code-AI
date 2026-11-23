@@ -1,6 +1,6 @@
 /* Anexos: imagens para a IA e upload de arquivos para o repositório. */
 /* Anexos: imagens para a IA e upload para o repositório */
-import { $, estado, gh, ghSha, toast } from './base.js';
+import { $, estado, gh, ghSha, html, toast } from './base.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { desenhaArquivos } from './lista-arquivos.js';
@@ -10,12 +10,10 @@ estado.imgs = [];
 function desenhaAnexos() {
   const e = $('#prev');
   e.classList.toggle('on', estado.imgs.length > 0);
-  e.innerHTML = estado.imgs
-    .map(
-      (m, i) =>
-        `<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem ${i + 1}">×</button></div>`
-    )
-    .join('');
+  e.innerHTML = html`${estado.imgs.map(
+    (m, i) =>
+      html`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem ${i + 1}">×</button></div>`
+  )}`;
 }
 function pickFile(accept, multi, cb) {
   const i = document.createElement('input');

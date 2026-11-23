@@ -1,5 +1,5 @@
 /* Textos de boas-vindas e desenho do chat na tela (msgHtml, desenhaChat). */
-import { $, chatName, esc, estado } from './base.js';
+import { $, chatName, estado, html, juntaHtml } from './base.js';
 import { contLive } from './continuar-desfazer.js';
 import { actBtns, actBz } from './github-actions.js';
 import { ateBtns } from './ate-terminar.js';
@@ -28,53 +28,55 @@ const FREESYS = [
 let ultimaRespostaIa =
   -1; /* índice da última resposta da IA (md usa para saber qual mensagem está sendo continuada) */
 /* HTML de uma mensagem do chat; o cont() (app3) usa direto para atualizar só a mensagem que está sendo continuada */
+/* texto puro com as quebras de linha virando <br> */
+const comQuebras = t =>
+  String(t)
+    .split('\n')
+    .map((linha, n) => (n ? html`<br>${linha}` : linha));
 function msgHtml(m, i, lastA) {
-  return m.role === 'assistant'
-    ? (m.th ? pensou(m.th, false, 'th-' + i) : '') +
-        markdownParaHtml(m.content, i) +
-        (m.gimg ? cardImagem(m) : '') +
-        (m.via
-          ? '<div class="hint">↪ Respondido por ' +
-            esc(m.via) +
-            ' porque o provedor principal falhou.</div>'
-          : '') +
-        (m.cut && i === lastA
-          ? '<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"' +
-            (estado.busy ? ' disabled' : '') +
-            '>▶ Continuar resposta</button>'
-          : '')
-    : m.role === 'user'
-      ? '<p>' +
-        esc(m.show || m.content).replace(/\n/g, '<br>') +
-        '</p>' +
-        (m.img ? '<div class="hint">📎 ' + m.img + ' imagem(ns) enviada(s)</div>' : '')
-      : m.role === 'info'
-        ? '<div class="hint">' +
-          esc(m.content).replace(/\n/g, '<br>') +
-          '</div>' +
-          actBtns(m) +
-          ateBtns(m, i)
-        : esc(m.content);
+  if (m.role === 'assistant')
+    return juntaHtml(
+      m.th ? pensou(m.th, false, 'th-' + i) : '',
+      markdownParaHtml(m.content, i),
+      m.gimg ? cardImagem(m) : '',
+      m.via
+        ? html`<div class="hint">↪ Respondido por ${m.via} porque o provedor principal falhou.</div>`
+        : '',
+      m.cut && i === lastA
+        ? html`<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"${estado.busy ? html` disabled` : ''}>▶ Continuar resposta</button>`
+        : ''
+    );
+  if (m.role === 'user')
+    return juntaHtml(
+      html`<p>${comQuebras(m.show || m.content)}</p>`,
+      m.img ? html`<div class="hint">📎 ${m.img} imagem(ns) enviada(s)</div>` : ''
+    );
+  if (m.role === 'info')
+    return juntaHtml(
+      html`<div class="hint">${comQuebras(m.content)}</div>`,
+      actBtns(m),
+      ateBtns(m, i)
+    );
+  return html`${m.content}`;
 }
 function desenhaChat() {
   estado.cards = {};
   estado.blocosCodigo = [];
   const lastA = estado.chat.map(m => m.role).lastIndexOf('assistant');
   ultimaRespostaIa = lastA;
-  $('#msgs').innerHTML =
-    `<div class="who">PocketCode AI${(estado.free || estado.repo) && estado.listaChats.list.length > 1 ? ' · ' + esc(chatName()) : ''}</div>` +
-    `<div class="msg">${markdownParaHtml(estado.free ? WELCOME_FREE : WELCOME, 'w')}</div>` +
-    estado.chat
-      .map(
-        (m, i) =>
-          `<div class="msg ${m.role === 'user' ? 'user' : m.role === 'err' ? 'err' : ''}">${msgHtml(m, i, lastA)}</div>`
-      )
-      .join('') +
-    (estado.busy && !contLive && !actBz
+  $('#msgs').innerHTML = juntaHtml(
+    html`<div class="who">PocketCode AI${(estado.free || estado.repo) && estado.listaChats.list.length > 1 ? ' · ' + chatName() : ''}</div>`,
+    html`<div class="msg">${markdownParaHtml(estado.free ? WELCOME_FREE : WELCOME, 'w')}</div>`,
+    estado.chat.map(
+      (m, i) =>
+        html`<div class="msg ${m.role === 'user' ? 'user' : m.role === 'err' ? 'err' : ''}">${msgHtml(m, i, lastA)}</div>`
+    ),
+    estado.busy && !contLive && !actBz
       ? estado.live
-        ? '<div class="msg" id="live">' + markdownParaHtml(estado.live, 'live') + '</div>'
-        : '<div class="typing">pensando…</div>'
-      : '');
+        ? html`<div class="msg" id="live">${markdownParaHtml(estado.live, 'live')}</div>`
+        : html`<div class="typing">pensando…</div>`
+      : ''
+  );
   scrollEnd();
 }
 

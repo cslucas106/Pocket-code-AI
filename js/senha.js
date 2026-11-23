@@ -1,7 +1,17 @@
 /* Senha do app: login por cookie. A senha só viaja uma vez (POST /api/login); o servidor devolve uma sessão protegida (HttpOnly, que o JavaScript não lê)
    e a senha não fica guardada no aparelho. Quem tinha a senha antiga salva (localStorage 'pw') é migrado sozinho: ela é usada uma vez e apagada. */
 /* janela de senha (campo de senha com "mostrar"); devolve o texto ou null se cancelar */
-import { cabecalhosApp, carregar, esc, estado, ganchos, loadCfg, logErr, toast } from './base.js';
+import {
+  cabecalhosApp,
+  carregar,
+  estado,
+  ganchos,
+  html,
+  juntaHtml,
+  loadCfg,
+  logErr,
+  toast
+} from './base.js';
 import { pergunta } from './dialogos.js';
 function askPw() {
   return new Promise(res => {
@@ -10,13 +20,14 @@ function askPw() {
     d.setAttribute('role', 'dialog');
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', 'pwd-t');
-    d.innerHTML =
-      '<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. ' +
-      'Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small>' +
-      '<input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app">' +
-      '<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">' +
-      'Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button>' +
-      '</form>';
+    d.innerHTML = juntaHtml(
+      html`<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. `,
+      html`Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small>`,
+      html`<input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app">`,
+      html`<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">`,
+      html`Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button>`,
+      html`</form>`
+    );
     document.body.appendChild(d);
     const i = /** @type {HTMLInputElement} */ (d.querySelector('#pwd-i')),
       end = v => {
@@ -124,37 +135,35 @@ function haQuanto(t) {
 /** miolo da seção "Aparelhos conectados" (servidor.sessoes = o Cloudflare tem o KV LOCK) */
 function sessoesHtml(temKv) {
   if (!temKv)
-    return (
-      '<div class="hint">Para ver e encerrar aparelhos à distância, ligue o KV <code>LOCK</code> no Cloudflare ' +
-      '(o mesmo do limite de tentativas; veja o passo 4 da Configuração no guia). Sem ele, a única forma de derrubar ' +
-      'um aparelho é trocar a <code>APP_PASSWORD</code> ou o <code>SESSION_SECRET</code>.</div>'
+    return juntaHtml(
+      html`<div class="hint">Para ver e encerrar aparelhos à distância, ligue o KV <code>LOCK</code> no Cloudflare `,
+      html`(o mesmo do limite de tentativas; veja o passo 4 da Configuração no guia). Sem ele, a única forma de derrubar `,
+      html`um aparelho é trocar a <code>APP_PASSWORD</code> ou o <code>SESSION_SECRET</code>.</div>`
     );
   if (!sessoes) {
     carregaSessoes();
-    return '<div class="hint">Carregando…</div>';
+    return html`<div class="hint">Carregando…</div>`;
   }
-  if (sessoes.erro)
-    return '<div class="hint" style="color:var(--r)">' + esc(sessoes.erro) + '</div>';
-  const linhas = sessoes.sessoes
-    .map(
-      x =>
-        `<div class="aj-row"><span class="aj-tt"><b>${esc(x.aparelho)}${x.atual ? ' <em>este aparelho</em>' : ''}</b>` +
-        `<small>último uso ${haQuanto(x.uso)} · entrou ${haQuanto(x.criada)}${x.pais ? ' · ' + esc(x.pais) : ''}</small></span>` +
-        (x.atual
-          ? ''
-          : `<button class="aj-lk aj-ruim" data-a="sessend" data-id="${esc(x.id)}">Encerrar</button>`) +
-        `</div>`
+  if (sessoes.erro) return html`<div class="hint" style="color:var(--r)">${sessoes.erro}</div>`;
+  const linhas = sessoes.sessoes.map(x =>
+    juntaHtml(
+      html`<div class="aj-row"><span class="aj-tt"><b>${x.aparelho}${x.atual ? html` <em>este aparelho</em>` : ''}</b>`,
+      html`<small>último uso ${haQuanto(x.uso)} · entrou ${haQuanto(x.criada)}${x.pais ? ' · ' + x.pais : ''}</small></span>`,
+      x.atual
+        ? ''
+        : html`<button class="aj-lk aj-ruim" data-a="sessend" data-id="${x.id}">Encerrar</button>`,
+      html`</div>`
     )
-    .join('');
+  );
   const outros = sessoes.sessoes.filter(x => !x.atual).length;
-  return (
-    (linhas || '<div class="hint">Nenhuma sessão registrada ainda.</div>') +
-    (sessoes.antiga
-      ? '<div class="hint">Este aparelho entrou antes da lista existir; ele aparece aqui na próxima vez que o app abrir.</div>'
-      : '') +
-    `<div class="aj-bts"><button class="btn gh2" data-a="sessout"${outros ? '' : ' disabled'}>Encerrar todos os outros</button>` +
-    `<button class="btn gh2" data-a="sessrel">↻ Atualizar lista</button></div>` +
-    '<div class="hint">O aparelho encerrado volta a pedir a senha (o Cloudflare leva até 1 minuto para valer em todo lugar).</div>'
+  return juntaHtml(
+    linhas.length ? linhas : html`<div class="hint">Nenhuma sessão registrada ainda.</div>`,
+    sessoes.antiga
+      ? html`<div class="hint">Este aparelho entrou antes da lista existir; ele aparece aqui na próxima vez que o app abrir.</div>`
+      : '',
+    html`<div class="aj-bts"><button class="btn gh2" data-a="sessout"${outros ? '' : html` disabled`}>Encerrar todos os outros</button>`,
+    html`<button class="btn gh2" data-a="sessrel">↻ Atualizar lista</button></div>`,
+    html`<div class="hint">O aparelho encerrado volta a pedir a senha (o Cloudflare leva até 1 minuto para valer em todo lugar).</div>`
   );
 }
 async function encerraSessao(id) {

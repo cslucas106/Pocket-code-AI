@@ -4,15 +4,16 @@
    A correção chega como card normal: nada vai ao GitHub sem você aprovar. O resultado fica no chat como mensagem 'info' com act (botões em actBtns). */
 import {
   $,
-  servidor,
-  salvar,
-  esc,
   estado,
   gh,
   ghAll,
+  html,
+  juntaHtml,
   loadTree,
   logErr,
   prefs,
+  salvar,
+  servidor,
   toast
 } from './base.js';
 import { saveChat } from './armazem-chats.js';
@@ -126,7 +127,7 @@ const actDir = ps => {
 };
 const actBtn = (br, paths) =>
   actOn() && br
-    ? `<button class="btn ai" data-a="actrun" data-br="${esc(br)}" data-dir="${esc(actDir(paths))}">▶ Rodar verificação (Actions)</button>`
+    ? html`<button class="btn ai" data-a="actrun" data-br="${br}" data-dir="${actDir(paths)}">▶ Rodar verificação (Actions)</button>`
     : '';
 const cleanAct = a => ({
   ...(+a.run > 0 ? { run: +a.run } : {}),
@@ -143,41 +144,21 @@ const cleanAct = a => ({
 function actBtns(m) {
   const a = m.act;
   if (!a || typeof a !== 'object') return '';
-  const d = estado.busy ? ' disabled' : '';
-  return (
-    (a.url && /^https:\/\/github\.com\//.test(a.url)
-      ? '<div class="hint"><a href="' +
-        esc(a.url) +
-        '" target="_blank" rel="noopener">↗ Ver no GitHub</a></div>'
-      : '') +
-    (a.mk
-      ? '<button class="btn gh" data-a="wfmake"' + d + '>📄 Criar workflow modelo</button>'
-      : '') +
-    (a.end && a.fail && a.run && a.br
-      ? '<button class="btn ai" data-a="actfix" data-run="' +
-        esc(a.run) +
-        '" data-br="' +
-        esc(a.br) +
-        '" data-dir="' +
-        esc(a.dir || '.') +
-        '"' +
-        d +
-        '>🔧 Pedir à IA para corrigir</button>'
-      : '') +
-    (a.old
-      ? '<button class="btn gh" data-a="wfmake"' +
-        d +
-        '>📄 Atualizar workflow (para rodar testes)</button>'
-      : '') +
-    (a.end && a.br && !a.mk
-      ? '<button class="btn gh2" data-a="actrun" data-br="' +
-        esc(a.br) +
-        '" data-dir="' +
-        esc(a.dir || '.') +
-        '"' +
-        d +
-        '>▶ Rodar de novo</button>'
-      : '')
+  const d = estado.busy ? html` disabled` : '';
+  return juntaHtml(
+    a.url && /^https:\/\/github\.com\//.test(a.url)
+      ? html`<div class="hint"><a href="${a.url}" target="_blank" rel="noopener">↗ Ver no GitHub</a></div>`
+      : '',
+    a.mk ? html`<button class="btn gh" data-a="wfmake"${d}>📄 Criar workflow modelo</button>` : '',
+    a.end && a.fail && a.run && a.br
+      ? html`<button class="btn ai" data-a="actfix" data-run="${a.run}" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>🔧 Pedir à IA para corrigir</button>`
+      : '',
+    a.old
+      ? html`<button class="btn gh" data-a="wfmake"${d}>📄 Atualizar workflow (para rodar testes)</button>`
+      : '',
+    a.end && a.br && !a.mk
+      ? html`<button class="btn gh2" data-a="actrun" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>▶ Rodar de novo</button>`
+      : ''
   );
 }
 const actWait = async ms => {

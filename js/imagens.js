@@ -3,13 +3,14 @@
 import {
   $,
   cabecalhosApp,
-  servidor,
-  esc,
   estado,
   gh,
   ghSha,
+  html,
+  juntaHtml,
   logErr,
   offMsg,
+  servidor,
   toast
 } from './base.js';
 import { saveChat } from './armazem-chats.js';
@@ -145,13 +146,13 @@ function cardImagem(m) {
       });
     }
     return imagensCarregando[m.gimg] === 2
-      ? '<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>'
-      : '<div class="hint">Carregando imagem…</div>';
+      ? html`<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>`
+      : html`<div class="hint">Carregando imagem…</div>`;
   }
-  return (
-    `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px">` +
-    `<div class="st" id="s-${m.gimg}">${estado.statusCards[m.gimg] || ''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">` +
-    `⬇️ Baixar</button>${estado.free ? '' : `<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`
+  return juntaHtml(
+    html`<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${g.p}" style="width:100%;display:block;border-radius:8px">`,
+    html`<div class="st" id="s-${m.gimg}">${estado.statusCards[m.gimg] || ''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">`,
+    html`⬇️ Baixar</button>${estado.free ? '' : html`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`
   );
 }
 const extensaoImagem = g => (g.mime === 'image/png' ? '.png' : '.jpg');
@@ -218,12 +219,14 @@ async function salvaImagemNoRepo(id, btn) {
     }
     mostraStatusCard(
       id,
-      `<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>` +
-        `${esc(estado.branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">` +
-        `↩ Desfazer este commit</button>`
+      juntaHtml(
+        html`<span style="color:var(--g2)">Salvo em</span> <code>${path}</code> (commit em <code>`,
+        html`${estado.branch}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
+        html`↩ Desfazer este commit</button>`
+      )
     );
   } catch (e) {
-    mostraStatusCard(id, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(id, html`<span style="color:var(--r)">${e.message}</span>`);
   } finally {
     if (btn) btn.disabled = false;
   }

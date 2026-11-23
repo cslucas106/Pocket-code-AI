@@ -87,6 +87,38 @@ const esc = s =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+/* ---------- HTML seguro: html`...` e bruto() ----------
+   Todo HTML do app é montado com a tag html`...`. Cada ${valor} entra ESCAPADO (texto puro), então texto da IA, do GitHub ou de um
+   erro nunca vira HTML, mesmo que alguém esqueça de tratar. Entram sem escapar só:
+   - o resultado de outro html`...` (dá para aninhar: html`<div>${cond ? html`<b>x</b>` : ''}</div>`);
+   - listas: ${itens.map(i => html`<li>${i}</li>`)} (cada item segue as mesmas regras; não use .join(''));
+   - juntaHtml(a, b, c): junta pedaços (no lugar de a + b + c, que viraria texto comum);
+   - bruto(texto): HTML que o próprio app montou por outro caminho e já é seguro (ex.: Markdown já escapado). Use pouco e comente o porquê.
+   null e undefined viram nada (true/false viram o texto, como num template comum: bom para aria-checked="${on}"). O resultado é um objeto HtmlSeguro, que funciona como texto (innerHTML, +, .includes...).
+   Atenção: somar com + ou usar .join('') devolve texto comum, que outro html`...` escaparia de novo (aparece o código na tela):
+   use juntaHtml(...) ou a lista direto. Só o innerHTML final pode receber texto somado.
+   Para o TypeScript, html e bruto devolvem string (o objeto se comporta como uma). */
+class HtmlSeguro extends String {}
+/** @param {any} v @returns {string} */
+const parteHtml = v =>
+  v == null
+    ? ''
+    : v instanceof HtmlSeguro
+      ? String(v)
+      : Array.isArray(v)
+        ? v.map(parteHtml).join('')
+        : esc(v);
+/** monta HTML escapando cada ${valor} (veja acima) @type {(partes: TemplateStringsArray, ...valores: any[]) => string} */
+const html = (partes, ...valores) => {
+  let s = partes[0];
+  for (let i = 0; i < valores.length; i++) s += parteHtml(valores[i]) + partes[i + 1];
+  return /** @type {any} */ (new HtmlSeguro(s));
+};
+/** junta pedaços de HTML (cada um segue as regras do html`...`), no lugar de somar com + @type {(...partes: any[]) => string} */
+const juntaHtml = (...partes) =>
+  /** @type {any} */ (new HtmlSeguro(partes.map(parteHtml).join('')));
+/** marca como HTML já seguro (sem escapar) um texto que o app montou; use pouco @type {(s: any) => string} */
+const bruto = s => /** @type {any} */ (new HtmlSeguro(s == null ? '' : String(s)));
 /** provedores de IA do menu: os embutidos e, com c:1, os personalizados (mergeCustom) @type {Record<string, Provedor>} */
 const PROV = {
   gemini: {
@@ -499,17 +531,10 @@ function tokTime() {
 function tokExp() {
   if (!tokenExpiraEm) return '';
   const t = tokTime();
-  if (isNaN(t)) return '<div class="hint">Validade do token: ' + esc(tokenExpiraEm) + '</div>';
+  if (isNaN(t)) return html`<div class="hint">Validade do token: ${tokenExpiraEm}</div>`;
   const d = Math.ceil((t - Date.now()) / 864e5),
     c = d <= 14 ? 'var(--r)' : d <= 30 ? '#f0b429' : 'var(--g2)';
-  return (
-    '<div class="hint" style="color:' +
-    c +
-    '">Token expira em ' +
-    new Date(t).toLocaleDateString('pt-BR') +
-    (d >= 0 ? ' (' + d + ' dia' + (d === 1 ? '' : 's') + ')' : ' (já expirou)') +
-    '</div>'
-  );
+  return html`<div class="hint" style="color:${c}">Token expira em ${new Date(t).toLocaleDateString('pt-BR')}${d >= 0 ? ' (' + d + ' dia' + (d === 1 ? '' : 's') + ')' : ' (já expirou)'}</div>`;
 }
 /* Proxy (as chaves ficam no Cloudflare) */
 /**
@@ -682,6 +707,9 @@ export {
   ERRMAX,
   logErr,
   esc,
+  html,
+  juntaHtml,
+  bruto,
   PROV,
   CHIPS,
   mergeCustom,

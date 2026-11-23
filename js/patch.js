@@ -1,6 +1,6 @@
 /* Alterações em trechos (patch): leitura e aplicação. */
 /* Alterações em trechos (patch): a IA manda só o que muda */
-import { esc, estado } from './base.js';
+import { estado, html, juntaHtml } from './base.js';
 import { avisoSens } from './avisos-sensiveis.js';
 import { HOLD } from './entrega-projeto.js';
 const patchesPreparados = {};
@@ -91,14 +91,14 @@ function applyPairs(src, pairs) {
 const assinaturaPatch = (path, pairs) =>
   estado.repo + '|' + estado.branch + '|' + path + '|' + JSON.stringify(pairs);
 function patchCard(key, path, pairs, raw, h) {
-  if (h === true) return `<div class="card"><div class="cp">🩹 ${esc(path)}</div>${HOLD}</div>`;
+  if (h === true) return html`<div class="card"><div class="cp">🩹 ${path}</div>${HOLD}</div>`;
   /* sem alterações reconhecidas: mostra as primeiras linhas do que a IA mandou, para dar para ver o que veio */
   if (!pairs || !pairs.length) {
     estado.cards[key] = { path };
-    return (
-      `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">` +
-      `${pairs ? 'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).' : 'Alteração incompleta (a resposta pode ter sido cortada).'}</div>` +
-      `${raw ? `<pre>${esc(String(raw).split('\n').slice(0, 10).join('\n'))}</pre>` : ''}</div>`
+    return juntaHtml(
+      html`<div class="card" id="pc-${key}"><div class="cp">🩹 ${path}</div><div class="st">`,
+      html`${pairs ? 'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).' : 'Alteração incompleta (a resposta pode ter sido cortada).'}</div>`,
+      html`${raw ? html`<pre>${String(raw).split('\n').slice(0, 10).join('\n')}</pre>` : ''}</div>`
     );
   }
   const pa =
@@ -106,33 +106,29 @@ function patchCard(key, path, pairs, raw, h) {
       ? patchesPreparados[key]
       : null;
   estado.cards[key] = pa ? { path, code: pa.code } : { path, pairs };
-  const ln = (t, sg, c) =>
-    t === ''
-      ? ''
-      : t
-          .split('\n')
-          .slice(0, 8)
-          .map(x => `<span style="color:${c}">${sg} ${esc(x)}</span>`)
-          .join('\n') +
-        (t.split('\n').length > 8 ? '\n…' : '') +
-        '\n';
-  const pv = pairs
-    .map(
-      (p, i) =>
-        `<div class="hint" style="padding:6px 10px 0">Alteração ${i + 1}</div><pre>${ln(p.a, '-', 'var(--r)')}${ln(p.n, '+', 'var(--g2)')}</pre>`
-    )
-    .join('');
-  return (
-    `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>` +
-    `${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
-    (typeof h === 'string'
+  /* linhas de um lado da alteração (até 8), cada uma colorida; separadas por quebra de linha dentro do <pre> */
+  const ln = (t, sg, c) => {
+    if (t === '') return '';
+    const ls = t.split('\n');
+    return html`${ls.slice(0, 8).map((x, n) => html`${n ? '\n' : ''}<span style="color:${c}">${sg} ${x}</span>`)}${ls.length > 8 ? '\n…' : ''}\n`;
+  };
+  const pv = pairs.map(
+    (p, i) =>
+      html`<div class="hint" style="padding:6px 10px 0">Alteração ${i + 1}</div><pre>${ln(p.a, '-', 'var(--r)')}${ln(p.n, '+', 'var(--g2)')}</pre>`
+  );
+  return juntaHtml(
+    html`<div class="card" id="pc-${key}"><div class="cp">🩹 ${path} · ${pairs.length} alteração(ões)</div>`,
+    html`${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>`,
+    h && h !== true /* texto no lugar dos botões (ex.: modo Até terminar) */
       ? h
       : pa
-        ? `${/\.(html?|css|m?js)$/i.test(path) ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">` +
-          `🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>` +
-          `<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
-        : `<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`) +
-    `</div>`
+        ? juntaHtml(
+            html`${/\.(html?|css|m?js)$/i.test(path) ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">`,
+            html`🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
+            html`<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
+          )
+        : html`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`,
+    html`</div>`
   );
 }
 

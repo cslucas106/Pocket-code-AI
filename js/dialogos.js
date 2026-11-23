@@ -7,7 +7,7 @@
    perigo:true pinta o botão principal de vermelho (apagar, desfazer...). O foco, o fundo inativo e o Esc são cuidados pelo
    acessibilidade.js, que trata toda janela com a classe .dlg (Esc = botão .dlg-c, o de cancelar). */
 /* MÓDULO (sem dependências além do base.js). */
-import { esc } from './base.js';
+import { html, juntaHtml } from './base.js';
 let dlgN = 0;
 /* base das quatro: devolve {i: índice do botão (null = cancelou), v: texto do campo} */
 function janela(texto, o) {
@@ -20,34 +20,21 @@ function janela(texto, o) {
     d.setAttribute('role', 'dialog');
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', id);
-    d.innerHTML =
-      '<form><div class="dlg-t" id="' +
-      id +
-      '" tabindex="-1">' +
-      esc(texto).replace(/\n/g, '<br>') +
-      '</div>' +
-      (o.campo
-        ? '<input type="text" class="dlg-i" aria-labelledby="' +
-          id +
-          '" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">'
-        : '') +
-      bs
-        .map(
-          (b, n) =>
-            '<button class="btn ' +
-            (n ? 'gh2' : o.perigo ? 'dlg-p' : 'ai') +
-            '" type="' +
-            (n ? 'button' : 'submit') +
-            '" data-i="' +
-            n +
-            '">' +
-            esc(b) +
-            '</button>'
-        )
-        .join('') +
-      '<button class="btn gh2 dlg-c" type="button">' +
-      esc(o.nao || 'Cancelar') +
-      '</button></form>';
+    d.innerHTML = juntaHtml(
+      html`<form><div class="dlg-t" id="${id}" tabindex="-1">`,
+      String(texto)
+        .split('\n')
+        .map((linha, n) => (n ? html`<br>${linha}` : linha)),
+      html`</div>`,
+      o.campo
+        ? html`<input type="text" class="dlg-i" aria-labelledby="${id}" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">`
+        : '',
+      bs.map(
+        (b, n) =>
+          html`<button class="btn ${n ? 'gh2' : o.perigo ? 'dlg-p' : 'ai'}" type="${n ? 'button' : 'submit'}" data-i="${n}">${b}</button>`
+      ),
+      html`<button class="btn gh2 dlg-c" type="button">${o.nao || 'Cancelar'}</button></form>`
+    );
     const f = d.querySelector('form'),
       inp = /** @type {HTMLInputElement} */ (d.querySelector('.dlg-i'));
     if (inp) inp.value = o.padrao == null ? '' : String(o.padrao);

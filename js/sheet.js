@@ -1,11 +1,18 @@
 /* Janela de escolha (sheet). */
 /* MÓDULO (sem dependências além do base.js). */
-import { $, esc } from './base.js';
+import { $, html, juntaHtml } from './base.js';
 /* Sheet. Cada item: t (título), s (linha de baixo), tg (etiquetas [texto, classe]: ok, ruim, uso), nop (não dá para escolher), k (código). */
 /* um item da lista (botão) */
 const itemHtml = (i, n) =>
-  `<button class="it ${i.nop ? 'off' : ''}" data-n="${n}"${i.nop ? ' aria-disabled="true"' : ''}>` +
-  `<b>${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`;
+  juntaHtml(
+    html`<button class="it ${i.nop ? 'off' : ''}" data-n="${n}"${i.nop ? html` aria-disabled="true"` : ''}>`,
+    html`<b>${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</button>`
+  );
+/* etiquetas de um item: [texto, classe] */
+const etiquetas = i =>
+  i.tg && i.tg.length
+    ? html`<span class="tgs">${i.tg.map(([t, c]) => html`<span class="tg ${c || ''}">${t}</span>`)}</span>`
+    : '';
 function closeSh() {
   $('#sh').classList.remove('on');
 }
@@ -16,12 +23,10 @@ function sheet(title, items, pick, filter) {
   f.value = '';
   const draw = () => {
     const q = f.value.toLowerCase();
-    $('#sh-l').innerHTML =
-      items
-        .map((i, n) => [i, n])
-        .filter(([i]) => i.t.toLowerCase().includes(q))
-        .map(([i, n]) => itemHtml(i, n))
-        .join('') || '<div class="em">Nada encontrado</div>';
+    const lista = items.map((i, n) => [i, n]).filter(([i]) => i.t.toLowerCase().includes(q));
+    $('#sh-l').innerHTML = lista.length
+      ? html`${lista.map(([i, n]) => itemHtml(i, n))}`
+      : html`<div class="em">Nada encontrado</div>`;
   };
   f.oninput = draw;
   f.onkeydown = e => {
@@ -63,17 +68,19 @@ function sheetVarios(title, items, rotulo, acao) {
   const draw = () => {
     const v = vis(),
       todas = v.length && v.every(([, n]) => sel.has(n));
-    $('#sh-l').innerHTML =
-      `<div class="shv-bar"><button class="lk" data-v="todas">${todas ? 'Desmarcar todas' : 'Marcar todas'}${f.value ? ' (filtradas)' : ''}</button>` +
-      `<span class="hint">${sel.size} marcada(s)</span></div>` +
-      (v
-        .map(
-          ([i, n]) =>
-            `<button class="it shv${sel.has(n) ? ' sel' : ''}" data-n="${n}" role="checkbox" aria-checked="${sel.has(n)}">` +
-            `<b>${sel.has(n) ? '☑' : '☐'} ${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`
-        )
-        .join('') || '<div class="em">Nada encontrado</div>') +
-      `<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : ' disabled'}>${esc(rotulo(sel.size))}</button>`;
+    $('#sh-l').innerHTML = juntaHtml(
+      html`<div class="shv-bar"><button class="lk" data-v="todas">${todas ? 'Desmarcar todas' : 'Marcar todas'}${f.value ? ' (filtradas)' : ''}</button>`,
+      html`<span class="hint">${sel.size} marcada(s)</span></div>`,
+      v.length
+        ? v.map(([i, n]) =>
+            juntaHtml(
+              html`<button class="it shv${sel.has(n) ? ' sel' : ''}" data-n="${n}" role="checkbox" aria-checked="${sel.has(n)}">`,
+              html`<b>${sel.has(n) ? '☑' : '☐'} ${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</button>`
+            )
+          )
+        : html`<div class="em">Nada encontrado</div>`,
+      html`<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`
+    );
   };
   f.oninput = draw;
   f.onkeydown = null;

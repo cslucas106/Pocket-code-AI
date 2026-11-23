@@ -1,7 +1,7 @@
 /* ⚡ Comandos seus: atalhos com nome (ex.: /deploy) e o texto que vai para a IA. Ficam em prefs.cmds ([{n,t}], no aparelho).
    Aparecem como chips (tocar põe o texto na caixa) e também funcionam digitados: "/deploy" ou "/deploy mais detalhes" no começo da
    mensagem vira o texto do comando (+ o resto). O chip ⚡ abre a lista para criar, editar e apagar. */
-import { $, salvar, esc, prefs, toast } from './base.js';
+import { $, html, juntaHtml, prefs, salvar, toast } from './base.js';
 import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { grow } from './chat-envio.js';
@@ -42,15 +42,14 @@ function desenhaComandos() {
   ch.querySelectorAll('.cmd').forEach(b => b.remove());
   const ref = document.getElementById('ateb'),
     frag = document.createElement('div');
-  frag.innerHTML =
-    cmds()
-      .map(
-        (c, i) =>
-          `<button class="cmd" data-a="cmdusar" data-i="${i}" aria-label="Comando /${esc(c.n)}">⚡ /${esc(c.n)}</button>`
-      )
-      .join('') +
-    (`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: criar, editar ou apagar">` +
-      `⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`);
+  frag.innerHTML = juntaHtml(
+    cmds().map(
+      (c, i) =>
+        html`<button class="cmd" data-a="cmdusar" data-i="${i}" aria-label="Comando /${c.n}">⚡ /${c.n}</button>`
+    ),
+    html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: criar, editar ou apagar">`,
+    html`⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`
+  );
   const after = ref && ref.nextSibling;
   [...frag.children].forEach(b => ch.insertBefore(b, after || null));
 }

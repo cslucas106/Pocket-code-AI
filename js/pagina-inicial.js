@@ -1,6 +1,6 @@
 /* Página inicial (lista de apps), GitHub Pages e menu Site. */
 /* Página inicial (lista de apps) */
-import { $, b64, esc, estado, gh, logErr, readFile, toast } from './base.js';
+import { $, b64, estado, gh, html, logErr, readFile, toast } from './base.js';
 import { pergunta } from './dialogos.js';
 import { pagesBase } from './entrega-projeto.js';
 import { pwaPick } from './pwa-apps.js';
@@ -15,12 +15,10 @@ const newAppDir = paths =>
     .find(d => !estado.tree.some(f => f.path.startsWith(d + '/'))) || '';
 const pwaBtn = d =>
   d
-    ? '<button class="btn gh2" data-a="pwa" data-d="' +
-      esc(d) +
-      '">📲 Tornar instalável no celular</button>'
+    ? html`<button class="btn gh2" data-a="pwa" data-d="${d}">📲 Tornar instalável no celular</button>`
     : '';
 const homeBtn = d =>
-  d ? '<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>' : '';
+  d ? html`<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>` : '';
 async function genHome(btn, auto, pre) {
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
   if (btn) btn.disabled = true;
@@ -64,7 +62,8 @@ async function genHome(btn, auto, pre) {
       }
       items.push({ d, ti });
     }
-    const html =
+    /* a página que vai para o repositório (texto comum: é o conteúdo do arquivo) */
+    const pagina =
       '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">' +
       '\n<meta name="generator" content="' +
       HOMEMARK +
@@ -72,26 +71,17 @@ async function genHome(btn, auto, pre) {
         '\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n') +
       (items.length
         ? items
-            .map(
-              i =>
-                '<a href="' +
-                encodeURI(i.d) +
-                '/">' +
-                esc(i.ti) +
-                '<small>' +
-                esc(i.d) +
-                '/</small></a>'
-            )
+            .map(i => html`<a href="${encodeURI(i.d)}/">${i.ti}<small>${i.d}/</small></a>`)
             .join('\n')
         : '<p>Nenhum app ainda.</p>') +
       '\n</main>\n</body>\n</html>\n';
-    if (auto && cur === html) return;
+    if (auto && cur === pagina) return;
     if (!auto) toast('Enviando a página inicial…', 60000);
     await gh(`/repos/${estado.repo}/contents/index.html`, {
       method: 'PUT',
       body: JSON.stringify({
         message: 'AI: página inicial com ' + items.length + ' app(s)',
-        content: b64(html),
+        content: b64(pagina),
         branch: estado.branch,
         ...(old ? { sha: old.sha } : {})
       })

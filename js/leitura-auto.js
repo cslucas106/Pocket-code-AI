@@ -4,10 +4,10 @@ import {
   ctxBusca,
   ctxLim,
   ctxLista,
-  esc,
   estado,
   gh,
   historicoParaIa,
+  html,
   prefs,
   readFile
 } from './base.js';
@@ -248,20 +248,14 @@ function buscarCard(code) {
     .split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  return (
-    `<div class="card"><div class="cp">🔍 A IA pediu para buscar (${a.length})</div><pre>` +
-    `${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`
-  );
+  return html`<div class="card"><div class="cp">🔍 A IA pediu para buscar (${a.length})</div><pre>${a.slice(0, 8).join('\n')}${a.length > 8 ? '\n…' : ''}</pre></div>`;
 }
 function lerCard(code) {
   const a = code
     .split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  return (
-    `<div class="card"><div class="cp">🔎 A IA pediu para ler (${a.length})</div><pre>` +
-    `${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`
-  );
+  return html`<div class="card"><div class="cp">🔎 A IA pediu para ler (${a.length})</div><pre>${a.slice(0, 8).join('\n')}${a.length > 8 ? '\n…' : ''}</pre></div>`;
 }
 /* busca os arquivos pedidos no GitHub, só os que existem na lista, são texto e cabem no orçamento da rodada (o mesmo limite de contexto de um arquivo) */
 async function lerFetch(want, sent) {

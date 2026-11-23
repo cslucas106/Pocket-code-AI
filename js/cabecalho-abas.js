@@ -2,14 +2,15 @@
 import {
   $,
   CHIPS,
-  PROV,
-  servidor,
-  salvar,
-  esc,
   estado,
   ganchos,
+  html,
+  juntaHtml,
   model,
   prefs,
+  PROV,
+  salvar,
+  servidor,
   toast
 } from './base.js';
 import { rAte } from './ate-terminar.js';
@@ -97,9 +98,10 @@ function abreAba(n) {
 /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
   b => (b.onclick = () => abreAba(b.dataset.tab))
 );
-$('#chips').innerHTML =
-  '<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button>' +
-  CHIPS.map((c, i) => `<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').innerHTML = juntaHtml(
+  html`<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button>`,
+  CHIPS.map((c, i) => html`<button data-c="${i}">${c.split('|')[0]}</button>`)
+);
 $('#chips').onclick = e => {
   const b = e.target.closest('[data-c]');
   if (!b) return;

@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { literais } from './literais.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
@@ -577,6 +578,105 @@ test('esc: escapa & < > " e \'', () => {
   // aspas simples também: um atributo escrito com '...' não pode ser fechado pelo texto
   F.__e = "x' onmouseover='alert(1)";
   assert.equal(run(F, 'esc(__e)'), 'x&#39; onmouseover=&#39;alert(1)');
+});
+/* Teste-guarda do HTML: todo HTML do app é montado com html`` (base.js), que escapa o que vem de fora. Aqui se conta, em cada arquivo,
+   os textos fixos com cara de HTML que NÃO estão num html`` e os usos de esc(). Os que sobraram são de propósito: páginas inteiras que
+   viram arquivo (página inicial, PWA), a moldura da prévia e do diff, e textos para a IA que citam <script>, <head> ou <think>.
+   Se este teste falhar num arquivo seu, monte o HTML com html`...` (veja o comentário no base.js) em vez de somar textos ou usar esc(). */
+const HTML_A_MAO = {
+  'ate-terminar.js': 1, // texto para a IA (cita <script>)
+  'chamada-ia.js': 2, // procura <think> na resposta
+  'chat-render.js': 1, // texto para a IA (cita <head>)
+  'diff.js': 4, // moldura fixa da página do diff
+  'markdown.js': 6, // <code>/<b>/<a> do Markdown (já escapado antes) e <think>
+  'pagina-inicial.js': 6, // a página inicial que vira arquivo no repositório
+  'previa.js': 3, // documento da prévia isolada
+  'prompts.js': 1, // texto para a IA
+  'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
+  'tamanhos.js': 1 // texto para a IA
+};
+const ESC_PERMITIDO = { 'base.js': 1, 'markdown.js': 1 };
+test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora dos casos conhecidos', () => {
+  const tag = /<\/?[a-zA-Z!][\w-]*[\s>/]/;
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js'))) {
+    const src = ler('js/' + f);
+    const amao = literais(src).filter(x => !x.html && tag.test(x.texto));
+    assert.ok(
+      amao.length <= (HTML_A_MAO[f] || 0),
+      `${f}: HTML montado sem html\`\` → ${amao.map(x => JSON.stringify(x.texto.slice(0, 60))).join(', ')}`
+    );
+    const escs = (src.replace(/\/\*[\s\S]*?\*\//g, '').match(/(^|[^\w.$])esc\(/g) || []).length;
+    assert.ok(
+      escs <= (ESC_PERMITIDO[f] || 0),
+      `${f}: usa esc(); dentro de html\`\` o valor já é escapado`
+    );
+  }
+});
+test('literais (ajuda do teste-guarda): entende templates aninhados, regex e comentários', () => {
+  const l = literais(
+    "const a = html`<b>${x ? `<i>` : '<u>'}</b>`; // '<s>'\n/* `<q>` */ const r = /`<p>`/g; const s = \"<em>\";"
+  );
+  assert.deepEqual(
+    l.map(x => [x.tipo, x.html, x.texto]),
+    [
+      ['`', false, '<i>'],
+      ["'", false, '<u>'],
+      ['`', true, '<b>${}</b>'],
+      ['"', false, '<em>']
+    ]
+  );
+});
+test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
+  F.__src = 'linha 1\nlinha <2> & "3"\n';
+  const h = run(
+    F,
+    'failHtml("x", __src, diagPatch(__src, [{a:"nada <b>", n:"y"}, {a:"linha 1", n:"z"}]), 1, false, "4_1")'
+  );
+  assert.match(h, /Não consegui aplicar a alteração/);
+  assert.match(h, /data-pa="again" data-k="4_1">🔁 Pedir os trechos de novo</);
+  assert.match(h, /Bate sem problema: alteração 2\./);
+  assert.ok(!/<b>"|nada <b>/.test(h), 'o texto da IA não vira HTML');
+  assert.equal(
+    run(F, 'failHtml("erro <i>", "", null, 0, false, "k")'),
+    '<span style="color:var(--r)">erro &lt;i&gt;</span><button class="btn ai" data-pa="again" data-k="k">🔁 Pedir os trechos de novo</button>'
+  );
+});
+test('html``: escapa cada valor; aninhado, listas e bruto() entram como HTML', () => {
+  F.__e = '<img src=x onerror="a(\'1\')">';
+  assert.equal(
+    run(F, 'html`<b title="${__e}">${__e}</b>`'),
+    '<b title="&lt;img src=x onerror=&quot;a(&#39;1&#39;)&quot;&gt;">&lt;img src=x onerror=&quot;a(&#39;1&#39;)&quot;&gt;</b>'
+  );
+  assert.equal(
+    run(F, 'html`<p>${1 > 0 ? html`<i>${"<x>"}</i>` : ""}</p>`'),
+    '<p><i>&lt;x&gt;</i></p>'
+  );
+  assert.equal(
+    run(F, 'html`<ul>${["a", "<b>"].map(t => html`<li>${t}</li>`)}</ul>`'),
+    '<ul><li>a</li><li>&lt;b&gt;</li></ul>'
+  );
+  assert.equal(
+    run(F, 'html`<ul>${["<b>", 2]}</ul>`'),
+    '<ul>&lt;b&gt;2</ul>',
+    'lista de textos: cada um escapado'
+  );
+  assert.equal(run(F, 'html`${null}${undefined}${0}`'), '0');
+  assert.equal(
+    run(F, 'html`<b aria-checked="${false}">${true}</b>`'),
+    '<b aria-checked="false">true</b>'
+  );
+  assert.equal(
+    run(F, 'juntaHtml(html`<p>`, "<x>", [html`<i>`, "&"], html`</p>`)'),
+    '<p>&lt;x&gt;<i>&amp;</p>',
+    'juntaHtml: mesmas regras do html``'
+  );
+  assert.equal(run(F, 'html`<p>${bruto("<b>ok</b>")}</p>`'), '<p><b>ok</b></p>');
+  assert.equal(run(F, 'html`a` + "<b>"'), 'a<b>', 'funciona como texto comum');
+  assert.equal(
+    run(F, 'html`<p>${html`<i>` + "x"}</p>`'),
+    '<p>&lt;i&gt;x</p>',
+    'somado com + volta a ser texto comum'
+  );
 });
 
 /* ---------- Acessibilidade: todo botão só com ícone e todo campo do index.html tem nome ---------- */
@@ -1252,6 +1352,7 @@ function janelasAuto(ctx, responde) {
         .replace(/&lt;/g, '<')
         .replace(/&gt;/g, '>')
         .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
         .replace(/&amp;/g, '&');
       const campo = d.innerHTML.includes('dlg-i');
       vistas.push({ texto, campo });
@@ -1421,6 +1522,14 @@ function domFalso() {
       dataset: {},
       attrs: {},
       isConnected: false,
+      // como no navegador, o innerHTML guarda texto (o app manda HtmlSeguro, que vira texto aqui)
+      _h: '',
+      set innerHTML(v) {
+        this._h = String(v);
+      },
+      get innerHTML() {
+        return this._h;
+      },
       setAttribute(k, v) {
         this.attrs[k] = v;
       },

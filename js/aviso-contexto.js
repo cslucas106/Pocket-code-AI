@@ -1,6 +1,6 @@
 /* Aviso de tamanho do contexto (aba Arquivos): ctxInfo. */
 /* Aviso de tamanho do contexto (aba Arquivos) */
-import { $, PROV, ctxLim, ctxTok, esc, estado, milTxt, model, prefs } from './base.js';
+import { $, ctxLim, ctxTok, estado, html, juntaHtml, milTxt, model, prefs, PROV } from './base.js';
 function ctxInfo() {
   const e = $('#cx');
   if (!e) return;
@@ -29,30 +29,20 @@ function ctxInfo() {
     k = milTxt;
   e.style.display = 'block';
   e.style.color = tk > y[1] ? 'var(--r)' : tk > y[0] ? '#f0b429' : 'var(--g2)';
-  e.innerHTML =
-    '📏 ' +
-    estado.ctx.length +
-    ' arquivo(s) marcado(s): cerca de ' +
-    k(tot) +
-    ' caracteres (~' +
-    k(tk) +
-    ' tokens)' +
-    (tk > y[1]
+  const pesado =
+    tk > y[1]
       ? '. Muito pesado: pode estourar a cota.'
       : tk > y[0]
         ? '. Já está pesado: desmarque o que não precisa.'
-        : '') +
-    (cut
-      ? '<br>' + cut + ' arquivo(s) passam de ' + k(lim) + ' caracteres e serão cortados.'
-      : '') +
-    (unk ? '<br>' + unk + ' arquivo(s) sem tamanho conhecido (toque em ↻).' : '') +
-    '<br><span style="color:var(--m)">Limite por arquivo em ' +
-    esc((PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model()) +
-    ': ' +
-    k(lim) +
-    ' caracteres' +
-    (jan ? ' (janela de ' + k(jan) + ' tokens)' : ' (janela do modelo ainda não informada)') +
-    '. Os marcados são enviados de novo a cada mensagem.</span>';
+        : '';
+  e.innerHTML = juntaHtml(
+    html`📏 ${estado.ctx.length} arquivo(s) marcado(s): cerca de ${k(tot)} caracteres (~${k(tk)} tokens)${pesado}`,
+    cut ? html`<br>${cut} arquivo(s) passam de ${k(lim)} caracteres e serão cortados.` : '',
+    unk ? html`<br>${unk} arquivo(s) sem tamanho conhecido (toque em ↻).` : '',
+    html`<br><span style="color:var(--m)">Limite por arquivo em ${(PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model()}: `,
+    html`${k(lim)} caracteres${jan ? ' (janela de ' + k(jan) + ' tokens)' : ' (janela do modelo ainda não informada)'}`,
+    html`. Os marcados são enviados de novo a cada mensagem.</span>`
+  );
 }
 
 export { ctxInfo };

@@ -1,14 +1,15 @@
 /* Resposta ao vivo, envio de mensagens (send), troca de chat e botão ⏹ (setStop, stopAi). */
 import {
   $,
-  salvar,
   chatName,
-  indiceChats,
   chaveChat,
+  chaveIndiceChats,
   donoDosChats,
   estado,
   historicoParaIa,
-  chaveIndiceChats,
+  indiceChats,
+  juntaHtml,
+  salvar,
   toast
 } from './base.js';
 import { anunciaLeitorTela } from './acessibilidade.js';
@@ -46,15 +47,17 @@ function paintLive() {
   }
   const m = $('#msgs'),
     near = m.scrollHeight - m.scrollTop - m.clientHeight < 120;
-  e.innerHTML =
-    (pensamentoIa
+  e.innerHTML = juntaHtml(
+    pensamentoIa
       ? pensou(
           pensamentoIa,
           !estado.live,
           'live-th',
           inicioTentativa ? Math.max(0, Math.round((Date.now() - inicioTentativa) / 1000)) : null
         )
-      : '') + markdownParaHtml(estado.live, 'live');
+      : '',
+    markdownParaHtml(estado.live, 'live')
+  );
   e.querySelectorAll('details[open]>pre,details[open]>.pens-t').forEach(p => {
     p.scrollTop = p.scrollHeight;
   });

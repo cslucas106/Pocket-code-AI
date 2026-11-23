@@ -1,6 +1,6 @@
 /* Ver mudanças (diff) antes do commit: diffLines, diffHtml, showDiff. */
 /* Ver mudanças (diff) antes do commit */
-import { $, esc, estado, readFile, toast } from './base.js';
+import { $, estado, html, juntaHtml, readFile, toast } from './base.js';
 import { avisoSens } from './avisos-sensiveis.js';
 const emLinhas = s => {
   const l = String(s).split(/\r?\n/);
@@ -53,23 +53,15 @@ function diffLines(a, b) {
 function diffHtml(path, old, code) {
   const nw = emLinhas(code);
   if (old === null)
-    return (
-      '<h3>' +
-      esc(path) +
-      ' <span style="color:#3fb950">· arquivo novo · ' +
-      nw.length +
-      ' linhas</span></h3>' +
-      nw
-        .slice(0, 60)
-        .map(x => '<div class="l a">+ ' + esc(x) + '</div>')
-        .join('') +
-      (nw.length > 60 ? '<div class="g">… mais ' + (nw.length - 60) + ' linhas</div>' : '')
+    return juntaHtml(
+      html`<h3>${path} <span style="color:#3fb950">· arquivo novo · ${nw.length} linhas</span></h3>`,
+      nw.slice(0, 60).map(x => html`<div class="l a">+ ${x}</div>`),
+      nw.length > 60 ? html`<div class="g">… mais ${nw.length - 60} linhas</div>` : ''
     );
   const d = diffLines(emLinhas(old), nw),
     ad = d.filter(x => x[0] === '+').length,
     rm = d.filter(x => x[0] === '-').length;
-  if (!ad && !rm)
-    return '<h3>' + esc(path) + ' <span style="color:#8b949e">· sem mudanças</span></h3>';
+  if (!ad && !rm) return html`<h3>${path} <span style="color:#8b949e">· sem mudanças</span></h3>`;
   const keep = new Array(d.length).fill(false),
     rows = [];
   let gap = false;
@@ -83,29 +75,17 @@ function diffHtml(path, old, code) {
       return;
     }
     if (gap) {
-      rows.push('<div class="g">…</div>');
+      rows.push(html`<div class="g">…</div>`);
       gap = false;
     }
     rows.push(
-      '<div class="l ' +
-        (x[0] === '+' ? 'a' : x[0] === '-' ? 'd' : '') +
-        '">' +
-        x[0] +
-        ' ' +
-        esc(x[1]) +
-        '</div>'
+      html`<div class="l ${x[0] === '+' ? 'a' : x[0] === '-' ? 'd' : ''}">${x[0]} ${x[1]}</div>`
     );
   });
-  return (
-    '<h3>' +
-    esc(path) +
-    ' <span style="color:#3fb950">+' +
-    ad +
-    '</span> <span style="color:#f85149">−' +
-    rm +
-    '</span></h3>' +
-    rows.slice(0, 800).join('') +
-    (rows.length > 800 ? '<div class="g">… mostrando as primeiras 800 linhas</div>' : '')
+  return juntaHtml(
+    html`<h3>${path} <span style="color:#3fb950">+${ad}</span> <span style="color:#f85149">−${rm}</span></h3>`,
+    rows.slice(0, 800),
+    rows.length > 800 ? html`<div class="g">… mostrando as primeiras 800 linhas</div>` : ''
   );
 }
 async function showDiff(k) {
@@ -115,7 +95,7 @@ async function showDiff(k) {
   const fl = c.files || [{ path: c.path, code: c.code }];
   toast('Comparando com a branch ' + estado.branch + '…', 60000);
   try {
-    let body = avisoSens(fl.map(f => f.path));
+    const partes = [avisoSens(fl.map(f => f.path))];
     for (const f of fl) {
       let old = null;
       try {
@@ -123,7 +103,7 @@ async function showDiff(k) {
       } catch (e) {
         if (!/not found/i.test(e.message)) throw e;
       }
-      body += diffHtml(f.path, old, f.code);
+      partes.push(diffHtml(f.path, old, f.code));
     }
     $('#toast').style.display = 'none';
     estado.pvErrs = [];
@@ -135,8 +115,8 @@ async function showDiff(k) {
       '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
       '<style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style>' +
       '</head><body>' +
-      body +
-      '</body></html>';
+      juntaHtml(...partes) +
+      '</body></html>'; /* moldura fixa (sem nada de fora) + o corpo montado com html`` */
     $('#pvw').classList.add('on');
   } catch (e) {
     toast(e.message, 8000);
