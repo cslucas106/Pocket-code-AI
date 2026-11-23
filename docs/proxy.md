@@ -1,5 +1,7 @@
 # Rotas do proxy (`functions/api/[[path]].js`)
 
+O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assunto fica num arquivo de `functions/_proxy/`: login, sessões e aparelhos em `sessao.js`, `/api/github/*` em `github.js`, `/api/models`, `/api/chat` e `/api/image` em `ia.js`. Arquivo de `_proxy/` não exporta `onRequest`, então o Cloudflare não cria rota para ele (conferido com `wrangler pages functions build`: a única rota é `/api/*`).
+
 | Rota | Função |
 |---|---|
 | `POST /api/login` | corpo `{password}`. Senha certa: devolve `{ok:true}` e o cookie de sessão `pc_session` (`HttpOnly; Secure; SameSite=Strict; Path=/api`, 30 dias, assinado com HMAC-SHA256 pela chave de `chaveSessao(env, pw)`: `SESSION_SECRET` + `APP_PASSWORD` quando `SESSION_SECRET` tem 32+ caracteres (assim um cookie copiado não permite adivinhar a senha offline), ou só `APP_PASSWORD` se não houver segredo; trocar um dos dois no Cloudflare encerra todas as sessões). Errada: 401. Conta no limite de tentativas (KV `LOCK`) |

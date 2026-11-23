@@ -13,7 +13,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
                                                                  └─►  APIs de IA
 ```
 
-- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `css/style.css`, os arquivos da pasta `js/`) e o proxy seguro (`functions/api/[[path]].js`). Cada commit neste repositório refaz o deploy.
+- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `css/style.css`, os arquivos da pasta `js/`) e o proxy seguro (`functions/api/[[path]].js`, que usa as partes de `functions/_proxy/`). Cada commit neste repositório refaz o deploy.
 - **GitHub** guarda os projetos que a IA cria; o **GitHub Pages** publica esses projetos.
 
 ## O que o app faz

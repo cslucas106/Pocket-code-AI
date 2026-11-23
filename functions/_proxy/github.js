@@ -1,0 +1,186 @@
+/* Proxy do GitHub: lista fechada de chamadas (GH_ROTAS), bloqueios (force, branch principal) e redirecionamentos sem vazar o token.
+   Usado pelo roteador functions/api/[[path]].js. */
+import { J } from './resposta.js';
+
+// O proxy usa o seu token, então só repassa as chamadas que o app realmente usa (método + caminho). Todo o resto (apagar repositório,
+// mudar configurações, colaboradores, segredos, webhooks...) é recusado com 403. Se criar uma função nova que chame outra rota, acrescente-a aqui.
+const GHR = 'repos/[\\w.-]+/[\\w.-]+';
+const GH_ROTAS = Object.fromEntries(
+  Object.entries({
+    GET: [
+      'user',
+      'user/repos',
+      GHR,
+      GHR + '/branches',
+      GHR + '/git/trees/.+',
+      GHR + '/contents/.+',
+      GHR + '/git/ref/heads/.+',
+      GHR + '/git/commits/[0-9a-f]{7,40}',
+      GHR + '/pulls',
+      GHR + '/pulls/\\d+',
+      GHR + '/pulls/\\d+/files',
+      GHR + '/pages',
+      GHR + '/actions/runs/\\d+',
+      GHR + '/actions/runs/\\d+/jobs',
+      GHR + '/actions/jobs/\\d+/logs',
+      GHR + '/actions/workflows/[\\w.-]+',
+      GHR + '/actions/workflows/[\\w.-]+/runs'
+    ],
+    POST: [
+      'user/repos',
+      GHR + '/git/trees',
+      GHR + '/git/commits',
+      GHR + '/git/refs',
+      GHR + '/git/blobs',
+      GHR + '/pulls',
+      GHR + '/pages',
+      GHR + '/actions/workflows/[\\w.-]+/dispatches'
+    ],
+    PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
+    PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],
+    // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada)
+    DELETE: [GHR + '/git/refs/heads/(?!(?:main|master)$).+']
+  }).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))])
+);
+function ghPermitido(method, sub) {
+  const l = GH_ROTAS[method === 'HEAD' ? 'GET' : method];
+  return !!l && l.some(r => r.test(sub));
+}
+// true se o corpo de um PATCH pede force (qualquer valor "verdadeiro", como o GitHub aceitaria)
+const temForce = j => !!j && typeof j === 'object' && !Array.isArray(j) && !!j.force;
+// DELETE de branch: devolve {repo:'dono/nome', branch:'nome-da-branch'} (já decodificado) ou null se o caminho não for de branch
+function refApagada(sub) {
+  const m = /^repos\/([\w.-]+\/[\w.-]+)\/git\/refs\/heads\/(.+)$/.exec(sub);
+  if (!m) return null;
+  try {
+    return { repo: m[1], branch: decodeURIComponent(m[2]) };
+  } catch {
+    return null;
+  }
+}
+// Chamada ao GitHub seguindo os redirecionamentos à mão (até 3). O token (Authorization) só vai para o próprio api.github.com:
+// o log do Actions, por exemplo, redireciona para um endereço temporário de outro domínio, que já traz a permissão no próprio link,
+// e não deve receber o token. Só https. 301/302/303 viram GET sem corpo (como o navegador faz); 307/308 repetem o pedido.
+const GH_API = 'api.github.com',
+  GH_SALTOS = 3;
+async function ghBuscar(url, init, h) {
+  let r = await fetch(url, { ...init, headers: h, redirect: 'manual' });
+  for (let n = 0; n < GH_SALTOS; n++) {
+    const onde = r.headers.get('Location');
+    if (r.status < 300 || r.status > 399 || !onde) return r;
+    let dest;
+    try {
+      dest = new URL(onde, url);
+    } catch {
+      return r;
+    }
+    if (dest.protocol !== 'https:') return r;
+    const repete = r.status === 307 || r.status === 308,
+      cab = { ...h };
+    if (dest.hostname !== GH_API) {
+      delete cab.Authorization;
+      delete cab['X-GitHub-Api-Version'];
+    }
+    if (!repete) delete cab['Content-Type'];
+    url = dest.href;
+    r = await fetch(url, {
+      method: repete ? init.method || 'GET' : 'GET',
+      headers: cab,
+      body: repete ? init.body : undefined,
+      redirect: 'manual'
+    });
+  }
+  return r;
+}
+// Caminho cru depois de /api/github/ (sem decodificar), recusando trechos vazios, "." e ".." e barras escondidas (%2F)
+function ghCaminho(pn) {
+  const m = /^\/api\/github\/(.+)$/.exec(pn);
+  if (!m) return null;
+  for (const s of m[1].split('/')) {
+    let d;
+    try {
+      d = decodeURIComponent(s);
+    } catch {
+      return null;
+    }
+    if (!s || d === '.' || d === '..' || /[\\\/\x00-\x1f]/.test(d)) return null;
+  }
+  return m[1];
+}
+
+/* /api/github/* (já autenticado): confere o caminho e repassa ao GitHub com o token */
+async function rotaGitHub(request, env, url) {
+  if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
+  const sub = ghCaminho(url.pathname);
+  if (sub === null) return J({ message: 'Caminho inválido para o GitHub.' }, 400);
+  if (!ghPermitido(request.method, sub))
+    return J(
+      {
+        message:
+          'O proxy não permite esta chamada ao GitHub: ' +
+          request.method +
+          ' /' +
+          sub.split('/').slice(0, 4).join('/')
+      },
+      403
+    );
+  const h = {
+    Authorization: 'Bearer ' + env.GITHUB_TOKEN,
+    Accept: request.headers.get('Accept') || 'application/vnd.github+json',
+    'User-Agent': 'pocketcode-ai',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  const ct = request.headers.get('Content-Type');
+  if (ct) h['Content-Type'] = ct;
+  const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
+  // atualizar branch à força (force) reescreve o histórico: o app nunca faz isso. O corpo é lido como JSON (igual o GitHub lê), porque
+  // procurar o texto "force":true deixava passar formas equivalentes, como "\u0066orce":true (o mesmo campo escrito com código de letra).
+  if (request.method === 'PATCH') {
+    let j;
+    try {
+      j = JSON.parse(body || '{}');
+    } catch {
+      return J({ message: 'Corpo do pedido inválido (não é JSON).' }, 400);
+    }
+    if (temForce(j)) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
+  }
+  // a branch principal do repositório (seja qual for o nome) nunca é apagada: o proxy pergunta ao GitHub qual é ela antes de repassar
+  if (request.method === 'DELETE') {
+    const alvo = refApagada(sub);
+    if (alvo) {
+      let principal;
+      try {
+        const ri = await ghBuscar(
+          'https://api.github.com/repos/' + alvo.repo,
+          {},
+          { ...h, Accept: 'application/vnd.github+json' }
+        );
+        if (ri.ok) principal = (await ri.json()).default_branch;
+      } catch {}
+      if (!principal)
+        return J(
+          {
+            message:
+              'Não consegui conferir qual é a branch principal do repositório. Nada foi apagado; tente de novo.'
+          },
+          502
+        );
+      if (alvo.branch === principal)
+        return J(
+          { message: 'O proxy não apaga a branch principal do repositório (' + principal + ').' },
+          403
+        );
+    }
+  }
+  const r = await ghBuscar(
+    'https://api.github.com/' + sub + url.search,
+    { method: request.method, body },
+    h
+  );
+  const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
+  const ex = r.headers.get('github-authentication-token-expiration');
+  if (ex) rh['X-Token-Expiry'] = ex;
+  return new Response(r.body, { status: r.status, headers: rh });
+}
+
+export { GH_ROTAS, ghPermitido, temForce, refApagada, ghBuscar, ghCaminho, rotaGitHub };

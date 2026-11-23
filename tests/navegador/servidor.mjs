@@ -4,7 +4,6 @@
    alvo = {github, ia}: cada teste troca alvo.github e alvo.ia por novos, e o servidor usa sempre os atuais. */
 import http from 'node:http';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -96,10 +95,10 @@ const TIPOS = {
 };
 
 export async function iniciaServidor(alvo) {
-  /* o proxy é um módulo; copiado para .mjs para o Node carregar como módulo, sem mexer no arquivo original */
-  const tmp = path.join(os.tmpdir(), 'pc-proxy-e2e-' + process.pid + '.mjs');
-  fs.writeFileSync(tmp, fs.readFileSync(path.join(RAIZ, 'functions/api/[[path]].js'), 'utf8'));
-  const { onRequest } = await import(pathToFileURL(tmp).href + '?' + Date.now());
+  /* o proxy de verdade: o roteador importa os módulos de functions/_proxy/ (o Node 22 reconhece o import/export sozinho) */
+  const { onRequest } = await import(
+    pathToFileURL(path.join(RAIZ, 'functions/api/[[path]].js')).href
+  );
   /* KV de mentira (o LOCK do Cloudflare): limite de tentativas e aparelhos conectados */
   const kv = new Map();
   const LOCK = {
@@ -181,9 +180,6 @@ export async function iniciaServidor(alvo) {
       globalThis.fetch = fetchOrig;
       await new Promise(r => srv.close(r));
       srv.closeAllConnections?.();
-      try {
-        fs.unlinkSync(tmp);
-      } catch {}
     }
   };
 }

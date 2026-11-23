@@ -11,16 +11,20 @@ import { literais } from './literais.mjs';
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
-/* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
-const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(
-  tmp,
-  ler('functions/api/[[path]].js') +
-    '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe, janela };\n'
-);
-const P = await import(pathToFileURL(tmp).href);
-fs.rmSync(tmp, { force: true });
+/* ---------- Proxy: os módulos de functions/_proxy/ (e o roteador em functions/api/[[path]].js) carregados de verdade ---------- */
+const doProxy = async p => import(pathToFileURL(path.join(RAIZ, p)).href);
+const P = {
+  ...(await doProxy('functions/_proxy/ia.js')),
+  ...(await doProxy('functions/_proxy/github.js')),
+  ...(await doProxy('functions/_proxy/sessao.js')),
+  ...(await doProxy('functions/api/[[path]].js'))
+};
 
+test('proxy: as partes de functions/_proxy/ não exportam onRequest (não viram rota do site)', () => {
+  for (const f of fs.readdirSync(path.join(RAIZ, 'functions/_proxy')))
+    assert.ok(!/export[^;]*\bonRequest/.test(ler('functions/_proxy/' + f)), f);
+  assert.equal(typeof P.onRequest, 'function');
+});
 test('pickProv: provedores fixos', () => {
   assert.equal(P.pickProv('gemini', {}, {}).p.f, 'gemini');
   assert.equal(P.pickProv('groq', {}, {}).p.f, 'openai');

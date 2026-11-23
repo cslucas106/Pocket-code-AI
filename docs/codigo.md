@@ -61,7 +61,8 @@ js/commit-pr.js             commit/PR (commitDoCard)
 js/cliques.js               tratamento dos cliques data-a de todo o app
 js/acessibilidade.js       acessibilidade (anunciaLeitorTela: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
 js/iniciar.js               início do app (última linha; carregar por último)
-functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
+functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions): só confere a sessão e o cabeçalho do app, responde /api/config e encaminha
+functions/_proxy/           partes do proxy (não viram rota, porque não exportam onRequest): sessao.js (login, cookie, limite de tentativas, aparelhos), github.js (lista fechada GH_ROTAS, force, branch principal, ghBuscar), ia.js (provedores, formatos, streaming, modelos, imagem), resposta.js (J)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, markdownParaHtml, esc, html``, teste-guarda do HTML; carrega todos os scripts na ordem do index.html)
 tests/literais.mjs          ajuda do teste-guarda: lista os textos fixos de um arquivo JS (entende templates aninhados, regex e comentários)
 .github/workflows/testes.yml  roda a sintaxe (`node --check`), os testes de lógica e os testes no navegador a cada commit; na main, publica no Cloudflare Pages (wrangler) só se todos passarem

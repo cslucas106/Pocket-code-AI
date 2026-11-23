@@ -40,7 +40,7 @@ jobs:
       # sem formatar; para arrumar, rode no computador: npx prettier@3 --write "js/*.js"
       - name: Conferir a formatação (só aviso)
         run: |
-          npx --yes prettier@3.10.1 --check 'js/*.js' 'functions/api/[[path]].js' sw.js previa-quadro.js 'tests/**/*.mjs' \
+          npx --yes prettier@3.10.1 --check 'js/*.js' 'functions/**/*.js' sw.js previa-quadro.js 'tests/**/*.mjs' \
             || echo "::warning::Há arquivos fora da formatação do Prettier (veja acima). Não impede o deploy."
 
   # O app inteiro num Chrome de verdade, com tela de celular: login, menus, chat com resposta aos poucos, card, commit, desfazer,
