@@ -17,39 +17,40 @@
 <body>
 <div id="app">
 <header>
-  <button class="rb" id="repoBtn"><i class="ic">&lt;&gt;</i><div class="tx"><b id="repoT">Escolher Repo</b><em id="brT">⎇ sem branch</em></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
-  <button class="pill" id="pill"><i class="dot" id="pdot"></i><div class="tx"><small id="pv"></small><b id="pm"></b></div><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="rb" id="repoBtn" aria-haspopup="dialog"><i class="ic" aria-hidden="true">&lt;&gt;</i><div class="tx"><b id="repoT">Escolher Repo</b><em id="brT">⎇ sem branch</em></div><svg class="chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill" id="pill" aria-haspopup="dialog" aria-label="Trocar a IA e o modelo"><i class="dot" id="pdot" aria-hidden="true"></i><div class="tx"><small id="pv"></small><b id="pm"></b></div><svg class="chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
 </header>
 <main>
   <section class="view on" id="v-chat">
-    <div class="bar"><span class="s"><i class="dot ok"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
-    <div class="scroll" id="msgs"></div>
+    <div class="bar"><span class="s"><i class="dot ok" aria-hidden="true"></i><span id="ready">Agente pronto</span> <span class="u" id="cn"></span></span><button class="lk" id="clr">Limpar</button></div>
+    <div class="scroll" id="msgs" role="log" aria-live="off" aria-label="Conversa com a IA"></div>
     <div class="chips" id="chips"></div>
     <div class="prev" id="prev"></div>
-    <div class="comp"><button class="att" id="gimg" aria-label="Gerar imagem" style="font-size:18px">🖼️</button><button class="att" id="att" aria-label="Anexar arquivos"><svg viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
+    <div class="comp"><button class="att" id="gimg" aria-label="Gerar imagem" style="font-size:18px">🖼️</button><button class="att" id="att" aria-label="Anexar arquivos"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12l-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button><textarea id="ta" rows="1" aria-label="Mensagem para a IA" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
   </section>
   <section class="view" id="v-chats">
     <div class="bar"><span>Chats de <b id="cr"></b></span><button class="lk" data-a="newchat">+ Novo chat</button></div>
     <div class="scroll" id="cl"></div>
   </section>
   <section class="view" id="v-files">
-    <div class="bar"><input type="search" id="q" placeholder="Buscar arquivos…"><button class="lk" id="reload">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
+    <div class="bar"><input type="search" id="q" aria-label="Buscar arquivos" placeholder="Buscar arquivos…"><button class="lk" id="reload" aria-label="Recarregar a lista de arquivos" title="Recarregar a lista de arquivos">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
     <div id="cx"></div>
     <div class="scroll" id="fl"></div>
   </section>
   <section class="view" id="v-set"><div class="scroll" id="st"></div></section>
 </main>
-<nav>
-  <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
-  <button data-tab="chats"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Chats</button>
-  <button data-tab="files"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
-  <button data-tab="set"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
+<nav aria-label="Seções do app">
+  <button data-tab="chat" class="on" aria-current="page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Agente</button>
+  <button data-tab="chats"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Chats</button>
+  <button data-tab="files"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Arquivos</button>
+  <button data-tab="set"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>APIs</button>
 </nav>
 </div>
-<div id="sh"><div id="shb"><div id="sh-t"></div><input type="search" id="sh-q" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
-<div id="pvw"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
-<div id="edw"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
-<div id="toast"></div>
+<div id="sh"><div id="shb" role="dialog" aria-modal="true" aria-labelledby="sh-t" tabindex="-1"><div id="sh-t"></div><input type="search" id="sh-q" aria-label="Filtrar a lista" placeholder="Filtrar…"><div id="sh-l"></div></div></div>
+<div id="pvw" role="dialog" aria-modal="true" aria-label="Prévia do app"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
+<div id="edw" role="dialog" aria-modal="true" aria-label="Editor de arquivo"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" aria-label="Texto do arquivo" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
+<div id="sr" class="sr" role="status" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <!-- A ORDEM DOS SCRIPTS IMPORTA: um arquivo só usa o que foi definido nos anteriores. -->
 <script src="js/base.js"></script>
 <script src="js/sheet.js"></script>
@@ -91,6 +92,7 @@
 <script src="js/aviso-contexto.js"></script>
 <script src="js/commit-pr.js"></script>
 <script src="js/cliques.js"></script>
+<script src="js/acessibilidade.js"></script>
 <script src="js/iniciar.js"></script>
 </body>
 </html>
