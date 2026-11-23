@@ -33,23 +33,26 @@ const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length
 const FREE='_livre';let free=L('free',false);
 const exitFree=()=>{if(free){free=false;Sv('free',false)}};
 let CI=cidx(free?FREE:L('repo',''));
-let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=L(ck(free?FREE:L('repo',''),CI.cur),null);
+/* chat começa vazio: as mensagens são carregadas do IndexedDB (armazem-chats.js) e postas aqui por chatInicial(), chamado pelo iniciar.js */
+let repo=L('repo',''),branch=L('branch',''),ctx=L('ctx',[]),chat=[];
 const cr=()=>free?FREE:repo;/* dono dos chats: '_livre' ou o repositório */
 let chatKey=ck(cr(),CI.cur);
-if(chat===null){const first=chatKey===ck(repo);chat=first?L('chat',[]):[];Sv(chatKey,chat);if(first){try{localStorage.removeItem('chat')}catch{}}}
 const chatName=()=>(CI.list.find(c=>c.id===CI.cur)||{}).name||'';
 let tree=[],CH={},CB=[],CS={},busy=false;
 /* versão curta de uma resposta antiga: blocos de código com mais de 8 linhas viram uma linha de aviso (economiza limite da IA e espaço salvo) */
 const lite=t=>String(t).replace(/```([^\n]*)\n([\s\S]*?)```/g,(m,info,code)=>{const n=code.replace(/\n$/,'').split('\n').length;if(n<=8)return m;const f=info.trim().match(/^(file|patch|repo):\s*(.+)$/i);return '[trecho de código antigo omitido pelo app: '+(f?f[1].toLowerCase()+' '+f[2].trim()+', ':'')+n+' linhas]'});
 /* histórico enviado à IA: últimas 20 mensagens; só a última resposta da IA vai inteira (as antigas ficam resumidas) */
 const histOf=()=>{const a=chat.filter(m=>m.role!=='err'&&m.role!=='info').slice(-20),li=a.map(m=>m.role).lastIndexOf('assistant');return a.map((m,i)=>({role:m.role,content:m.role==='assistant'&&i!==li?lite(m.content):m.content}))};
-/* salva o chat atual; se o armazenamento estiver cheio, tenta uma versão mais leve e depois uma mais curta */
+/* salva o chat atual (armazem-chats.js: IndexedDB; ou localStorage, se o IndexedDB não abriu). No localStorage cheio, tenta uma versão mais
+   leve e depois uma mais curta. Antes de os chats carregarem não grava nada (chatGravar devolve false), para não apagar o chat guardado. */
 function saveChat(){
- const a=chat.slice(-60);if(Sv(chatKey,a,1))return true;
+ if(!chatPronto)return false;
+ const a=chat.slice(-CHATMAX);if(chatGravar(chatKey,a))return true;
  const n=a.length,b=a.map((m,i)=>m.role==='assistant'&&i<n-4?{...m,content:lite(m.content)}:m);
- if(Sv(chatKey,b,1)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
- if(Sv(chatKey,b.slice(-20),1)){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
- return Sv(chatKey,b.slice(-20));
+ if(chatGravar(chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
+ if(chatGravar(chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
+ toast('Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',8000);
+ return false;
 }
 /* Etapa 1: painel de teste das IAs (telemetria local). Guarda no aparelho (chave 'tel', fora do backup) os últimos TELMAX registros de resposta:
    k=tipo (chat, ler, corr, cont, teste), p=provedor, m=modelo, t1=ms até o 1º texto (só streaming), tt=ms total, e=tipo do erro, c=1 se cortada,

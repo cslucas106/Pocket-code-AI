@@ -604,3 +604,190 @@ test('novo repositório: a escolha é Privado/Público, e cancelar não cria nad
     assert.equal(criados[1].private, true);
   } finally { Object.assign(F, orig); }
 });
+
+/* ---------- Chats no IndexedDB (armazem-chats.js) ---------- */
+/* IndexedDB de mentira, só com o que o app usa. Como o de verdade: put() copia o valor na hora; os pedidos respondem depois (microtarefa)
+   e a transação termina depois de todos eles. falha: 'abrir' (open lança erro) ou 'gravar' (transações de escrita falham). */
+function idbFalso({ falha } = {}) {
+  const dados = new Map(); let criado = false;
+  const depois = f => Promise.resolve().then(f);
+  const pedido = fn => { const r = { onsuccess: null, onerror: null }; depois(() => { try { r.result = fn(); r.onsuccess && r.onsuccess(); } catch (e) { r.error = e; r.onerror && r.onerror(); } }); return r; };
+  const ordem = () => [...dados.keys()].sort();
+  const db = {
+    objectStoreNames: { contains: () => criado },
+    createObjectStore() { criado = true; },
+    transaction(nome, modo) {
+      const tx = { oncomplete: null, onerror: null, onabort: null, error: null };
+      const escrita = modo === 'readwrite', quebra = escrita && falha === 'gravar';
+      const ops = [];
+      setTimeout(() => {
+        if (quebra) { tx.error = new Error('QuotaExceededError'); tx.onerror && tx.onerror(); tx.onabort && tx.onabort(); return; }
+        for (const op of ops) op(); tx.oncomplete && tx.oncomplete();
+      }, 0);
+      tx.objectStore = () => ({
+        put(v, k) { const c = structuredClone(v); ops.push(() => dados.set(k, c)); return { }; },
+        delete(k) { ops.push(() => dados.delete(k)); return { }; },
+        getAllKeys: () => pedido(() => ordem()),
+        getAll: () => pedido(() => ordem().map(k => structuredClone(dados.get(k))))
+      });
+      return tx;
+    }
+  };
+  return {
+    dados,
+    open() {
+      if (falha === 'abrir') throw new Error('SecurityError');
+      const r = { result: db };
+      depois(() => { if (!criado) r.onupgradeneeded && r.onupgradeneeded(); r.onsuccess && r.onsuccess(); });
+      return r;
+    }
+  };
+}
+/* app "novo" (como abrir o app de novo): carrega todos os scripts, menos o iniciar.js, num contexto próprio */
+function appNovo({ ls = {}, idb, bc } = {}) {
+  const ctx = novoFront();
+  for (const [k, v] of Object.entries(ls)) ctx.localStorage.setItem(k, v && v.cru ? v.cru : JSON.stringify(v));   // {cru:'...'} = texto gravado do jeito que está
+  ctx.indexedDB = idb; if (bc) ctx.BroadcastChannel = bc;
+  for (const s of scripts) if (s !== 'js/iniciar.js') vm.runInContext(ler(s), ctx, { filename: s });
+  return ctx;
+}
+const esperar = () => new Promise(r => setTimeout(r, 5));
+const lsChaves = ctx => { const o = []; for (let i = 0; i < ctx.localStorage.length; i++) o.push(ctx.localStorage.key(i)); return o.sort(); };
+const MSG = t => [{ role: 'user', content: t }, { role: 'assistant', content: 'ok ' + t }];
+
+test('chats: na 1ª abertura os chats saem do localStorage e vão para o IndexedDB (o resto fica)', async () => {
+  const idb = idbFalso();
+  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chat:eu/app#c2': MSG('dois'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }, { id: 'c2', name: 'Chat 2' }], cur: 'c1' }, 'chat:_livre': MSG('livre'), pf: { prov: 'gemini', models: {} }, 'chat:quebrado': { cru: '{nao é json' } } });
+  assert.equal(run(A, 'chatGravar("chat:x",[])'), false, 'antes de carregar não grava nada');
+  await vm.runInContext('carregarChats()', A);
+  assert.equal(run(A, 'CHATLS'), false);
+  assert.deepEqual([...idb.dados.keys()].sort(), ['chat:_livre', 'chat:eu/app', 'chat:eu/app#c2']);
+  assert.deepEqual(idb.dados.get('chat:eu/app#c2'), MSG('dois'));
+  assert.deepEqual(lsChaves(A).filter(k => k !== 'errs'), ['chat:quebrado', 'chats:eu/app', 'pf', 'repo'], 'só os chats copiados saem; listas, preferências e texto estragado ficam');
+  vm.runInContext('chatInicial()', A);
+  assert.deepEqual(run(A, 'chat'), MSG('um'), 'abre o chat atual');
+  assert.deepEqual(run(A, 'chatChaves().sort()'), ['chat:_livre', 'chat:eu/app', 'chat:eu/app#c2']);
+});
+
+test('chats: gravar e apagar vão para o IndexedDB; ler devolve cópia; reabrir o app mostra o mesmo', async () => {
+  const idb = idbFalso();
+  const A = appNovo({ idb, ls: { repo: 'eu/app' } });
+  await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
+  assert.deepEqual(run(A, 'chat'), []);
+  vm.runInContext('chat.push({role:"user",content:"oi",f:()=>1,u:undefined});saveChat()', A);
+  vm.runInContext('chatLer(chatKey).push({role:"user",content:"não pode entrar"})', A);   // mexer na cópia lida não muda o guardado
+  await esperar();
+  assert.deepEqual(idb.dados.get('chat:eu/app'), [{ role: 'user', content: 'oi' }], 'grava como o JSON gravava (sem função e undefined)');
+  assert.equal(run(A, 'chatLer(chatKey).length'), 1);
+  // 200 mensagens guardadas por chat (antes eram 60)
+  vm.runInContext('chat=[];for(let i=0;i<250;i++)chat.push({role:"user",content:"m"+i});saveChat()', A);
+  await esperar();
+  assert.equal(idb.dados.get('chat:eu/app').length, 200); assert.equal(idb.dados.get('chat:eu/app')[0].content, 'm50');
+  vm.runInContext('chatGravar("chat:eu/app#c9",[{role:"user",content:"x"}]);chatApagar("chat:eu/app#c9")', A);
+  await esperar();
+  assert.ok(!idb.dados.has('chat:eu/app#c9'));
+  const B = appNovo({ idb, ls: { repo: 'eu/app' } });   // abrir o app de novo
+  await vm.runInContext('carregarChats()', B); vm.runInContext('chatInicial()', B);
+  assert.equal(run(B, 'chat.length'), 200);
+});
+
+test('chats: sobra no localStorage não passa por cima do IndexedDB; chat só do localStorage é importado', async () => {
+  const idb = idbFalso();
+  idb.dados.set('chat:eu/app', MSG('novo'));
+  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('velho'), 'chat:eu/app#c3': MSG('só aqui') } });
+  await vm.runInContext('carregarChats()', A);
+  assert.deepEqual(idb.dados.get('chat:eu/app'), MSG('novo'));
+  assert.deepEqual(idb.dados.get('chat:eu/app#c3'), MSG('só aqui'));
+  assert.deepEqual(lsChaves(A).filter(k => !/^(errs|chats:)/.test(k)), ['repo']);
+});
+
+test('chats: se o IndexedDB não abre, tudo continua no localStorage como antes', async () => {
+  const A = appNovo({ idb: idbFalso({ falha: 'abrir' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
+  await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
+  assert.equal(run(A, 'CHATLS'), true);
+  assert.deepEqual(run(A, 'chat'), MSG('um'));
+  vm.runInContext('chat.push({role:"user",content:"dois"});saveChat()', A);
+  assert.equal(JSON.parse(A.localStorage.getItem('chat:eu/app')).length, 3);
+  vm.runInContext('chatApagar("chat:eu/app")', A);
+  assert.equal(A.localStorage.getItem('chat:eu/app'), null);
+  assert.match(run(A, 'ERRS.map(e=>e.w).join()'), /IndexedDB/);
+  // sem IndexedDB nenhum (navegador antigo) é igual
+  const B = appNovo({ idb: undefined, ls: { 'chat:a/b': MSG('x') } });
+  await vm.runInContext('carregarChats()', B);
+  assert.equal(run(B, 'CHATLS'), true); assert.deepEqual(run(B, 'chatChaves()'), ['chat:a/b']);
+});
+
+test('chats: se a migração falha, nada sai do localStorage', async () => {
+  const A = appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
+  await vm.runInContext('carregarChats()', A);
+  assert.equal(run(A, 'CHATLS'), true);
+  assert.deepEqual(JSON.parse(A.localStorage.getItem('chat:eu/app')), MSG('um'));
+});
+
+test('chats: gravação recusada pelo navegador vira erro registrado (e o chat continua na tela)', async () => {
+  const A = appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app' } });   // abre e lê normal; só gravar falha (ex.: disco cheio)
+  await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
+  assert.equal(run(A, 'CHATLS'), false);
+  await esperar();   // a 1ª gravação (chat vazio do chatInicial) também falha
+  const antes = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w)).length');
+  const avisos = []; A.toast = m => avisos.push(m); vm.runInContext('chatFalhaT=0', A);
+  vm.runInContext('chat.push({role:"user",content:"oi"});saveChat()', A);
+  await esperar();
+  const errs = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w))');
+  assert.equal(errs.length - antes, 1, 'um registro por gravação (onerror e onabort juntos contam uma vez)'); assert.match(errs.at(-1).m, /Quota/);
+  assert.match(avisos.join(), /Exporte o backup/);
+  assert.equal(run(A, 'chat.length'), 1);
+});
+
+test('chats: backup exporta os chats do IndexedDB e importa de volta', async () => {
+  const idb = idbFalso();
+  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' } } });
+  await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
+  let arq = null; A.dl = (nome, texto) => { arq = JSON.parse(texto); };
+  vm.runInContext('exportBackup()', A);
+  assert.deepEqual(Object.keys(arq.data).sort(), ['chat:eu/app', 'chats:eu/app']);
+  assert.deepEqual(arq.data['chat:eu/app'], MSG('um'));
+  assert.equal(run(A, 'bkChats()'), 1);
+  // importar num app vazio
+  const idb2 = idbFalso();
+  const B = appNovo({ idb: idb2, ls: { repo: 'eu/app' } });
+  await vm.runInContext('carregarChats()', B); vm.runInContext('chatInicial()', B);
+  B.pergunta = async () => true;
+  B.pickFile = (a, m, cb) => { B.__cb = cb; };
+  vm.runInContext('importBackup()', B);
+  await B.__cb([{ text: async () => JSON.stringify(arq) }]);
+  await esperar();
+  assert.deepEqual(idb2.dados.get('chat:eu/app'), MSG('um'));
+  assert.deepEqual(run(B, 'chat'), MSG('um'));
+});
+
+test('chats: a outra aba aberta recebe a mudança e redesenha o mesmo chat', async () => {
+  const canais = [];
+  class BC { constructor() { canais.push(this); } postMessage(m) { const c = structuredClone(m); for (const o of canais) if (o !== this && o.onmessage) o.onmessage({ data: c }); } }
+  const idb = idbFalso();
+  const A = appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }), B = appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
+  for (const x of [A, B]) { await vm.runInContext('carregarChats()', x); vm.runInContext('chatInicial()', x); }
+  let desenhou = 0; B.rChat = () => { desenhou++; };
+  vm.runInContext('chat.push({role:"user",content:"da aba A"});saveChat()', A);
+  assert.deepEqual(run(B, 'chat'), [{ role: 'user', content: 'da aba A' }]); assert.equal(desenhou, 1);
+  // B ocupada (IA respondendo): guarda a cópia, mas não troca o chat da tela
+  vm.runInContext('busy=true', B);
+  vm.runInContext('chat.push({role:"user",content:"mais"});saveChat()', A);
+  assert.equal(run(B, 'chat.length'), 1); assert.equal(run(B, 'chatLer(chatKey).length'), 2); assert.equal(desenhou, 1);
+  vm.runInContext('busy=false;chatApagar("chat:eu/app")', A);
+  assert.equal(run(B, 'chatLer("chat:eu/app")'), null);
+});
+
+test('chats: antes de carregar, enviar, limpar e trocar de chat esperam (não apagam o chat guardado)', async () => {
+  const idb = idbFalso(); idb.dados.set('chat:eu/app', MSG('guardado'));
+  const A = appNovo({ idb, ls: { repo: 'eu/app' } });
+  const avisos = []; A.toast = m => avisos.push(m);
+  assert.equal(run(A, 'saveChat()'), false);
+  assert.equal(run(A, 'chatEsperando()'), true); assert.match(avisos[0], /Carregando os chats/);
+  await vm.runInContext('send("oi")', A);
+  assert.equal(run(A, 'chat.length'), 0, 'send não roda antes de carregar');
+  await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
+  assert.deepEqual(idb.dados.get('chat:eu/app'), MSG('guardado'));
+  assert.deepEqual(run(A, 'chat'), MSG('guardado'));
+  assert.equal(run(A, 'chatEsperando()'), false);
+});
