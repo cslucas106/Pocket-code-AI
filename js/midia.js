@@ -110,7 +110,7 @@ function telaVoz() {
           srt
             ? html`<a class="vbx" href="${srt.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>💬 legendas.srt</span></a>`
             : ''
-        }</div></div>`
+        }</div><button class="btn gh2 perigo" data-m="apagaVoz">🗑 Excluir esta narração</button></div>`
       : ''
   );
 }
@@ -290,6 +290,13 @@ async function cliqueMidia(/** @type {Event} */ e) {
   }
   if (a === 'narra') return narra();
   if (a === 'seguir') return retomaVoz();
+  if (a === 'apagaVoz') {
+    if (await excluiRelease(M.voz.rel, /** @type {HTMLButtonElement} */ (b))) {
+      M.voz = { voz: M.voz.voz };
+      guarda();
+      desenhaMidia();
+    }
+  }
 }
 
 /* ---------- Galeria ---------- */

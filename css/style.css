@@ -168,9 +168,9 @@ textarea,input[type=text],input[type=search],input[type=password]{border-color:#
 #pvw:fullscreen #pvsair,#pvw:-webkit-full-screen #pvsair{display:block;position:absolute;top:calc(6px + env(safe-area-inset-top));right:6px;z-index:2;width:36px;height:36px;border-radius:50%;background:#000a;color:#fff;font-size:16px;border:1px solid #fff5}
 #pvfs{font-size:18px;padding:4px 10px}
 /* Aba Ajustes (painel-apis.js): resumo, grupos que abrem, interruptores e cards de provedor */
-#st .aj-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 12px}
-#st .aj-top h2{margin:0;font-size:22px}
-#st .aj-ver{font-size:12px;font-weight:400;color:var(--m);margin-left:6px}
+#st .aj-top,#vs .aj-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 12px}
+#st .aj-top h2,#vs .aj-top h2{margin:0;font-size:22px}
+#st .aj-ver,#vs .aj-ver{font-size:12px;font-weight:400;color:var(--m);margin-left:6px}
 .aj-lk{flex:none;min-height:36px;border:1px solid var(--b);border-radius:8px;padding:6px 12px;color:#58a6ff;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
 .aj-lk.aj-pri{border-color:var(--i);color:#a5a7ff;background:#6366f11a}
 .aj-lk.aj-ruim{color:#ff7b72}

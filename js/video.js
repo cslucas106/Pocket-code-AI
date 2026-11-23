@@ -12,6 +12,7 @@ import {
   salvar,
   servidor,
   toast,
+  versaoTxt,
   b64
 } from './base.js';
 import { geradorImagem, pedeImagem } from './imagens.js';
@@ -893,18 +894,20 @@ function desenhaFontes() {
 async function desenhaAjustesVideo() {
   const r = (await repoVideos().catch(() => '')) || '';
   const vel = prefs.vVel || '+0%';
-  $('#vs').innerHTML = html`<div class="sec"><h3>📁 Repositório dos vídeos</h3>
+  $('#vs').innerHTML =
+    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver">${versaoTxt()}</small></h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova)">↻ Atualizar app</button></div>
+<div class="sec"><h3>📁 Repositório dos vídeos</h3>
 <input type="text" id="vrepo" aria-label="Repositório dos vídeos (dono/nome)" value="${prefs.vRepo || r}" placeholder="dono/meus-videos" autocapitalize="off" autocomplete="off" spellcheck="false">
 <div class="vcs"><button class="lk" data-vs="salvaRepo">Salvar</button><button class="lk" data-vs="confere">Conferir</button></div>
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
 <div class="sec"><h3>🎙️ Voz padrão</h3><div class="vcs">${VOZES.map(
-    v =>
-      html`<button class="vc${(prefs.vVoz || VOZES[0]) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZES[0]) === v}">${NOMES_VOZ[v]}</button>`
-  )}</div>
+      v =>
+        html`<button class="vc${(prefs.vVoz || VOZES[0]) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZES[0]) === v}">${NOMES_VOZ[v]}</button>`
+    )}</div>
 <label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
-    x =>
-      html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
-  )}</div></div>
+      x =>
+        html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
+    )}</div></div>
 <button class="btn gh2" data-vs="gerais">⚙️ Ajustes gerais do app (IAs, senha, GitHub)</button>`;
 }
 async function cliqueAjustesVideo(/** @type {Event} */ e) {

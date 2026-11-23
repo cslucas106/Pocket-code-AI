@@ -551,4 +551,15 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   );
   await pg.context().setOffline(false);
   await texto('#mm', 'Narração pronta', 40000);
+  /* 🗑 na própria tela da narração pronta: some o Release, a tag e a pasta audios/<nome>/ */
+  await pg.locator('[data-m=apagaVoz]').click();
+  await pg.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await pg
+    .locator('#mm h3', { hasText: 'Narração pronta' })
+    .waitFor({ state: 'detached', timeout: 15000 });
+  assert.equal(alvo.github.releases.length, 0);
+  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')), ['README.md']);
+  /* Ajustes do Vídeo/Mídia também têm ↻ Atualizar app */
+  await pg.locator('nav button[data-tab=vset]').click();
+  assert.ok(await pg.locator('#vs [data-a=reload]').isVisible());
 });

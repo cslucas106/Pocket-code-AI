@@ -4,6 +4,12 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.7.2 — 23/11/2026
+
+### Novidades
+- **🗑 Excluir esta narração** na própria tela da narração pronta (modo Mídia > Voz).
+- **↻ Atualizar app** também nos Ajustes do Vídeo e da Mídia (antes só nos Ajustes do Código e do Chat livre).
+
 ## 1.7.1 — 23/11/2026
 
 ### Correções
