@@ -112,7 +112,9 @@ function perfil(id){
 }
 /* limite de contexto de arquivos: 120.000 caracteres só se a IA ativa E todos os perfis definidos (com a fila ligada) forem o Gemini embutido; senão 40.000 */
 const gemCtx=()=>pf.prov==='gemini'&&(!pf.fila||PERFIS.every(id=>{const p=perfil(id);return !p||p.k==='gemini'}));
-function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
+/* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
+function toast(m,ms=3200){const t=$('#toast');$('#toast-t').textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
+document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#toast-x')){clearTimeout(toast.t);$('#toast').style.display='none'}});
 
 /* PWA: manifest.webmanifest, ícones PNG e sw.js são arquivos reais na raiz (index.html liga o manifesto) */
 if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>logErr('service worker',e)));

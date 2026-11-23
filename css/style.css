@@ -128,3 +128,8 @@ textarea,input[type=text],input[type=search],input[type=password]{border-color:#
 .dlg-i{width:100%;background:var(--bg);border:1px solid #6e7681;border-radius:8px;padding:12px;outline:none;color:var(--t);font-size:16px}
 .dlg .btn{width:100%;margin:0}
 .dlg .btn.dlg-p{background:#b62324;color:#fff}
+
+/* ✕ do aviso rápido (toast) */
+#toast{padding-right:40px}
+#toast-x{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:32px;height:32px;color:#fff;opacity:.75;font-size:15px;line-height:32px;text-align:center}
+#toast-x:hover,#toast-x:focus-visible{opacity:1}
