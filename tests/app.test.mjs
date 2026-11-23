@@ -137,31 +137,55 @@ test('cookieDe: acha o cookie certo', () => {
 
 /* ---------- Front: carrega os scripts na ordem do index.html, num Node sem navegador ---------- */
 const dummy = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : dummy(), apply: () => dummy(), construct: () => dummy(), set: () => true });
+/* document de mentira: tudo é "qualquer coisa" (dummy), menos o #toast, que guarda os avisos mostrados (ctx.__toasts) */
+function docFalso(toasts) {
+  const el = { style: {}, set textContent(v) { toasts.push(String(v)); }, get textContent() { return toasts.at(-1) || ''; } };
+  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast' ? el : dummy()) : dummy(), set: () => true });
+}
 function novoFront() {
-  const store = new Map();
+  const store = new Map(), toasts = [];
   const ctx = {
     console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},   /* timers falsos: o app cria alguns ao carregar e o Node não terminaria */
     URL, Blob, btoa, atob, encodeURIComponent, decodeURIComponent, encodeURI, escape, unescape, Date, JSON, Math,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size } },
-    document: dummy(), navigator: {}, location: { href: 'http://x/', hash: '' }, addEventListener() {}, indexedDB: dummy(),
+    document: docFalso(toasts), __toasts: toasts, navigator: {}, location: { href: 'http://x/', hash: '' }, addEventListener() {}, indexedDB: dummy(),
     fetch: async () => ({ ok: false, status: 500, json: async () => ({}), text: async () => '', headers: { get: () => null } })
   };
   ctx.window = ctx; vm.createContext(ctx);
   return ctx;
 }
-const scripts = [...ler('index.html').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
+/* scripts do index.html, na ordem: type="module" = módulo (import/export); defer = script comum (transição, veja ARQUITETURA.md) */
+const tags = [...ler('index.html').matchAll(/<script ([^>]*?)src="([^"]+)"><\/script>/g)].map(m => ({ src: m[2], mod: /type="module"/.test(m[1]), defer: /\bdefer\b/.test(m[1]) }));
+const scripts = tags.map(t => t.src);
+if (typeof vm.SourceTextModule !== 'function') throw new Error('Os testes carregam os módulos do app: rode com  node --experimental-vm-modules --test');
+/* carrega o app num contexto (como o navegador): módulos de verdade (vm.SourceTextModule: import errado já falha aqui) e scripts comuns,
+   na ordem do index.html. iniciar.js fica de fora (ele liga o app). Devolve a lista de falhas. */
+async function carregarApp(ctx) {
+  const mods = new Map(), falhas = [];
+  const pegar = p => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(ler(p), { context: ctx, identifier: p })); return mods.get(p); };
+  for (const t of tags) {
+    if (t.src === 'js/iniciar.js') continue;
+    try {
+      if (!t.mod) { vm.runInContext(ler(t.src), ctx, { filename: t.src }); continue; }
+      const m = pegar(t.src);
+      if (m.status === 'unlinked') await m.link((spec, quem) => pegar(path.posix.join(path.posix.dirname(quem.identifier), spec)));
+      if (m.status === 'linked') await m.evaluate();
+      if (m.status === 'errored') throw m.error;
+    } catch (e) { falhas.push(t.src + ': ' + e.message); }
+  }
+  return falhas;
+}
 /* devolve cópia simples (JSON) dos objetos, porque objetos criados dentro do vm têm outro "protótipo" e o assert.deepEqual reclamaria */
 const run = (ctx, code) => { const v = vm.runInContext(code, ctx); return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; };
 const F = novoFront();
-const falhas = [];
-for (const s of scripts) {
-  if (s === 'js/iniciar.js') continue;                         // liga o app: não roda nos testes
-  try { vm.runInContext(ler(s), F, { filename: s }); } catch (e) { falhas.push(s + ': ' + e.message); }
-}
+const falhas = await carregarApp(F);
 
 test('front: todos os scripts do index.html existem e carregam na ordem, sem erro', () => {
   assert.ok(scripts.length > 30);
   assert.ok(scripts.at(-1) === 'js/iniciar.js', 'iniciar.js deve ser o último');
+  // sem defer, um script comum rodaria ANTES dos módulos (que sempre esperam a página carregar) e não acharia o que eles publicam
+  for (const t of tags) assert.ok(t.mod || t.defer, t.src + ' precisa de type="module" ou defer');
+  assert.equal(ler('index.html').match(/<script\b/g).length, tags.length, 'todo <script> do index.html tem src (sem código solto)');
   assert.deepEqual(falhas, []);
 });
 test('front: todo arquivo de js/ está no index.html (e vice-versa)', () => {
@@ -644,11 +668,11 @@ function idbFalso({ falha } = {}) {
   };
 }
 /* app "novo" (como abrir o app de novo): carrega todos os scripts, menos o iniciar.js, num contexto próprio */
-function appNovo({ ls = {}, idb, bc } = {}) {
+async function appNovo({ ls = {}, idb, bc } = {}) {
   const ctx = novoFront();
   for (const [k, v] of Object.entries(ls)) ctx.localStorage.setItem(k, v && v.cru ? v.cru : JSON.stringify(v));   // {cru:'...'} = texto gravado do jeito que está
   ctx.indexedDB = idb; if (bc) ctx.BroadcastChannel = bc;
-  for (const s of scripts) if (s !== 'js/iniciar.js') vm.runInContext(ler(s), ctx, { filename: s });
+  const f = await carregarApp(ctx); if (f.length) throw new Error(f.join('; '));
   return ctx;
 }
 const esperar = () => new Promise(r => setTimeout(r, 5));
@@ -657,7 +681,7 @@ const MSG = t => [{ role: 'user', content: t }, { role: 'assistant', content: 'o
 
 test('chats: na 1ª abertura os chats saem do localStorage e vão para o IndexedDB (o resto fica)', async () => {
   const idb = idbFalso();
-  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chat:eu/app#c2': MSG('dois'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }, { id: 'c2', name: 'Chat 2' }], cur: 'c1' }, 'chat:_livre': MSG('livre'), pf: { prov: 'gemini', models: {} }, 'chat:quebrado': { cru: '{nao é json' } } });
+  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chat:eu/app#c2': MSG('dois'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }, { id: 'c2', name: 'Chat 2' }], cur: 'c1' }, 'chat:_livre': MSG('livre'), pf: { prov: 'gemini', models: {} }, 'chat:quebrado': { cru: '{nao é json' } } });
   assert.equal(run(A, 'chatGravar("chat:x",[])'), false, 'antes de carregar não grava nada');
   await vm.runInContext('carregarChats()', A);
   assert.equal(run(A, 'CHATLS'), false);
@@ -671,7 +695,7 @@ test('chats: na 1ª abertura os chats saem do localStorage e vão para o Indexed
 
 test('chats: gravar e apagar vão para o IndexedDB; ler devolve cópia; reabrir o app mostra o mesmo', async () => {
   const idb = idbFalso();
-  const A = appNovo({ idb, ls: { repo: 'eu/app' } });
+  const A = await appNovo({ idb, ls: { repo: 'eu/app' } });
   await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
   assert.deepEqual(run(A, 'chat'), []);
   vm.runInContext('chat.push({role:"user",content:"oi",f:()=>1,u:undefined});saveChat()', A);
@@ -686,7 +710,7 @@ test('chats: gravar e apagar vão para o IndexedDB; ler devolve cópia; reabrir 
   vm.runInContext('chatGravar("chat:eu/app#c9",[{role:"user",content:"x"}]);chatApagar("chat:eu/app#c9")', A);
   await esperar();
   assert.ok(!idb.dados.has('chat:eu/app#c9'));
-  const B = appNovo({ idb, ls: { repo: 'eu/app' } });   // abrir o app de novo
+  const B = await appNovo({ idb, ls: { repo: 'eu/app' } });   // abrir o app de novo
   await vm.runInContext('carregarChats()', B); vm.runInContext('chatInicial()', B);
   assert.equal(run(B, 'chat.length'), 200);
 });
@@ -694,7 +718,7 @@ test('chats: gravar e apagar vão para o IndexedDB; ler devolve cópia; reabrir 
 test('chats: sobra no localStorage não passa por cima do IndexedDB; chat só do localStorage é importado', async () => {
   const idb = idbFalso();
   idb.dados.set('chat:eu/app', MSG('novo'));
-  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('velho'), 'chat:eu/app#c3': MSG('só aqui') } });
+  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('velho'), 'chat:eu/app#c3': MSG('só aqui') } });
   await vm.runInContext('carregarChats()', A);
   assert.deepEqual(idb.dados.get('chat:eu/app'), MSG('novo'));
   assert.deepEqual(idb.dados.get('chat:eu/app#c3'), MSG('só aqui'));
@@ -702,7 +726,7 @@ test('chats: sobra no localStorage não passa por cima do IndexedDB; chat só do
 });
 
 test('chats: se o IndexedDB não abre, tudo continua no localStorage como antes', async () => {
-  const A = appNovo({ idb: idbFalso({ falha: 'abrir' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
+  const A = await appNovo({ idb: idbFalso({ falha: 'abrir' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
   await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
   assert.equal(run(A, 'CHATLS'), true);
   assert.deepEqual(run(A, 'chat'), MSG('um'));
@@ -712,25 +736,25 @@ test('chats: se o IndexedDB não abre, tudo continua no localStorage como antes'
   assert.equal(A.localStorage.getItem('chat:eu/app'), null);
   assert.match(run(A, 'ERRS.map(e=>e.w).join()'), /IndexedDB/);
   // sem IndexedDB nenhum (navegador antigo) é igual
-  const B = appNovo({ idb: undefined, ls: { 'chat:a/b': MSG('x') } });
+  const B = await appNovo({ idb: undefined, ls: { 'chat:a/b': MSG('x') } });
   await vm.runInContext('carregarChats()', B);
   assert.equal(run(B, 'CHATLS'), true); assert.deepEqual(run(B, 'chatChaves()'), ['chat:a/b']);
 });
 
 test('chats: se a migração falha, nada sai do localStorage', async () => {
-  const A = appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
+  const A = await appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
   await vm.runInContext('carregarChats()', A);
   assert.equal(run(A, 'CHATLS'), true);
   assert.deepEqual(JSON.parse(A.localStorage.getItem('chat:eu/app')), MSG('um'));
 });
 
 test('chats: gravação recusada pelo navegador vira erro registrado (e o chat continua na tela)', async () => {
-  const A = appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app' } });   // abre e lê normal; só gravar falha (ex.: disco cheio)
+  const A = await appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app' } });   // abre e lê normal; só gravar falha (ex.: disco cheio)
   await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
   assert.equal(run(A, 'CHATLS'), false);
   await esperar();   // a 1ª gravação (chat vazio do chatInicial) também falha
   const antes = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w)).length');
-  const avisos = []; A.toast = m => avisos.push(m); vm.runInContext('chatFalhaT=0', A);
+  const avisos = A.__toasts; avisos.length = 0; vm.runInContext('chatFalhaT=0', A);   // avisos (toast) que apareceram na tela
   vm.runInContext('chat.push({role:"user",content:"oi"});saveChat()', A);
   await esperar();
   const errs = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w))');
@@ -741,7 +765,7 @@ test('chats: gravação recusada pelo navegador vira erro registrado (e o chat c
 
 test('chats: backup exporta os chats do IndexedDB e importa de volta', async () => {
   const idb = idbFalso();
-  const A = appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' } } });
+  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' } } });
   await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
   let arq = null; A.dl = (nome, texto) => { arq = JSON.parse(texto); };
   vm.runInContext('exportBackup()', A);
@@ -750,7 +774,7 @@ test('chats: backup exporta os chats do IndexedDB e importa de volta', async () 
   assert.equal(run(A, 'bkChats()'), 1);
   // importar num app vazio
   const idb2 = idbFalso();
-  const B = appNovo({ idb: idb2, ls: { repo: 'eu/app' } });
+  const B = await appNovo({ idb: idb2, ls: { repo: 'eu/app' } });
   await vm.runInContext('carregarChats()', B); vm.runInContext('chatInicial()', B);
   B.pergunta = async () => true;
   B.pickFile = (a, m, cb) => { B.__cb = cb; };
@@ -765,7 +789,7 @@ test('chats: a outra aba aberta recebe a mudança e redesenha o mesmo chat', asy
   const canais = [];
   class BC { constructor() { canais.push(this); } postMessage(m) { const c = structuredClone(m); for (const o of canais) if (o !== this && o.onmessage) o.onmessage({ data: c }); } }
   const idb = idbFalso();
-  const A = appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }), B = appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
+  const A = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }), B = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
   for (const x of [A, B]) { await vm.runInContext('carregarChats()', x); vm.runInContext('chatInicial()', x); }
   let desenhou = 0; B.rChat = () => { desenhou++; };
   vm.runInContext('chat.push({role:"user",content:"da aba A"});saveChat()', A);
@@ -780,8 +804,8 @@ test('chats: a outra aba aberta recebe a mudança e redesenha o mesmo chat', asy
 
 test('chats: antes de carregar, enviar, limpar e trocar de chat esperam (não apagam o chat guardado)', async () => {
   const idb = idbFalso(); idb.dados.set('chat:eu/app', MSG('guardado'));
-  const A = appNovo({ idb, ls: { repo: 'eu/app' } });
-  const avisos = []; A.toast = m => avisos.push(m);
+  const A = await appNovo({ idb, ls: { repo: 'eu/app' } });
+  const avisos = A.__toasts; avisos.length = 0;   // avisos (toast) que apareceram na tela
   assert.equal(run(A, 'saveChat()'), false);
   assert.equal(run(A, 'chatEsperando()'), true); assert.match(avisos[0], /Carregando os chats/);
   await vm.runInContext('send("oi")', A);
@@ -797,7 +821,7 @@ test('proteção dos chats (navigator.storage.persist): só pede quando há o qu
     const s = { pedidos: 0, persisted: async () => ja, persist: async () => { s.pedidos++; if (quebra) throw new Error('falhou'); return aceita; } };
     return s;
   };
-  const abrir = async (ls, st) => { const A = appNovo({ idb: idbFalso(), ls }); A.navigator = st === undefined ? {} : { storage: st }; await vm.runInContext('carregarChats()', A); return A; };
+  const abrir = async (ls, st) => { const A = await appNovo({ idb: idbFalso(), ls }); A.navigator = st === undefined ? {} : { storage: st }; await vm.runInContext('carregarChats()', A); return A; };
   // sem chat com mensagem: não pede (não incomoda à toa)
   let s = storage(), A = await abrir({ repo: 'eu/app' }, s);
   assert.equal(await vm.runInContext('chatProteger()', A), 'nao'); assert.equal(s.pedidos, 0);

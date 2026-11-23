@@ -1,3 +1,11 @@
+/* Base do app (MÓDULO): utilidades ($, L, Sv, esc, toast, logErr), provedores de IA, chaves dos chats, painel de teste das IAs,
+   chamadas ao GitHub pelo proxy (gh, readFile...) e o ESTADO compartilhado do app (repo, branch, chat, busy...).
+
+   TRANSIÇÃO PARA MÓDULOS (veja ARQUITETURA.md, "Módulos"): só parte dos arquivos já é módulo. Os que ainda são scripts comuns só
+   enxergam o que está no objeto global, então o fim deste arquivo exporta tudo (export) E publica no objeto global (publicar).
+   O estado (let) é publicado com getter/setter: num script comum, "chat=[]" troca a variável daqui.
+   Usa de arquivos que ainda não são módulos (chamadas só em tempo de uso, nunca ao carregar):
+   hdr (cabecalho-abas.js), rFiles (lista-arquivos.js), rSet (painel-apis.js), loginFlow (senha.js). */
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
 let svWarn=0;
@@ -43,17 +51,6 @@ let tree=[],CH={},CB=[],CS={},busy=false;
 const lite=t=>String(t).replace(/```([^\n]*)\n([\s\S]*?)```/g,(m,info,code)=>{const n=code.replace(/\n$/,'').split('\n').length;if(n<=8)return m;const f=info.trim().match(/^(file|patch|repo):\s*(.+)$/i);return '[trecho de código antigo omitido pelo app: '+(f?f[1].toLowerCase()+' '+f[2].trim()+', ':'')+n+' linhas]'});
 /* histórico enviado à IA: últimas 20 mensagens; só a última resposta da IA vai inteira (as antigas ficam resumidas) */
 const histOf=()=>{const a=chat.filter(m=>m.role!=='err'&&m.role!=='info').slice(-20),li=a.map(m=>m.role).lastIndexOf('assistant');return a.map((m,i)=>({role:m.role,content:m.role==='assistant'&&i!==li?lite(m.content):m.content}))};
-/* salva o chat atual (armazem-chats.js: IndexedDB; ou localStorage, se o IndexedDB não abriu). No localStorage cheio, tenta uma versão mais
-   leve e depois uma mais curta. Antes de os chats carregarem não grava nada (chatGravar devolve false), para não apagar o chat guardado. */
-function saveChat(){
- if(!chatPronto)return false;
- const a=chat.slice(-CHATMAX);if(chatGravar(chatKey,a))return true;
- const n=a.length,b=a.map((m,i)=>m.role==='assistant'&&i<n-4?{...m,content:lite(m.content)}:m);
- if(chatGravar(chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
- if(chatGravar(chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
- toast('Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',8000);
- return false;
-}
 /* Etapa 1: painel de teste das IAs (telemetria local). Guarda no aparelho (chave 'tel', fora do backup) os últimos TELMAX registros de resposta:
    k=tipo (chat, ler, corr, cont, teste), p=provedor, m=modelo, t1=ms até o 1º texto (só streaming), tt=ms total, e=tipo do erro, c=1 se cortada,
    pa=patch ('ok'|'falhou'), ver=autoverificação ('ok'|'erro'|'nao'), cor=correções feitas. Nunca guarda texto do chat, código nem chaves. */
@@ -165,3 +162,24 @@ async function loadProjeto(){
  try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
 }
 
+/* Publica no objeto global (window) o que um módulo exporta, para os arquivos que ainda são scripts comuns. Propriedade com get/set
+   (estado) continua ligada à variável do módulo. Sai quando todos os arquivos forem módulos. */
+function publicar(o){for(const k of Object.keys(o))Object.defineProperty(globalThis,k,{...Object.getOwnPropertyDescriptor(o,k),enumerable:true,configurable:true})}
+
+export{publicar,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,
+ TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,PERFIS,perfil,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,
+ svWarn,ERRS,pf,SRV,free,CI,repo,branch,ctx,chat,chatKey,tree,CH,CB,CS,busy,TEL,askedPw,TEXP};
+publicar({$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,
+ TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,PERFIS,perfil,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto});
+/* estado compartilhado do app: ler e trocar pelo nome, em qualquer arquivo */
+publicar({
+ get svWarn(){return svWarn},set svWarn(v){svWarn=v}, get ERRS(){return ERRS},set ERRS(v){ERRS=v},
+ get pf(){return pf},set pf(v){pf=v}, get SRV(){return SRV},set SRV(v){SRV=v},
+ get free(){return free},set free(v){free=v}, get CI(){return CI},set CI(v){CI=v},
+ get repo(){return repo},set repo(v){repo=v}, get branch(){return branch},set branch(v){branch=v},
+ get ctx(){return ctx},set ctx(v){ctx=v}, get chat(){return chat},set chat(v){chat=v},
+ get chatKey(){return chatKey},set chatKey(v){chatKey=v}, get tree(){return tree},set tree(v){tree=v},
+ get CH(){return CH},set CH(v){CH=v}, get CB(){return CB},set CB(v){CB=v}, get CS(){return CS},set CS(v){CS=v},
+ get busy(){return busy},set busy(v){busy=v}, get TEL(){return TEL},set TEL(v){TEL=v},
+ get askedPw(){return askedPw},set askedPw(v){askedPw=v}, get TEXP(){return TEXP},set TEXP(v){TEXP=v}
+});
