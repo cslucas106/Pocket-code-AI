@@ -231,8 +231,15 @@ function ghCaminho(pn) {
 
 // ---------- Sessão por cookie ----------
 // Depois de acertar a senha em POST /api/login, o servidor entrega um cookie HttpOnly (o JavaScript do app não consegue ler) assinado
-// com HMAC a partir da própria APP_PASSWORD: trocar a senha no Cloudflare encerra todas as sessões. Dura 30 dias.
-const SESS = 'pc_session', SESS_DIAS = 30;
+// com HMAC-SHA256. Dura 30 dias. A chave da assinatura vem de chaveSessao(): com SESSION_SECRET (32+ caracteres, texto aleatório) ela é
+// SESSION_SECRET + APP_PASSWORD, então quem copiar um cookie não consegue descobrir a senha por tentativa offline (falta o segredo) e
+// trocar a APP_PASSWORD ou o SESSION_SECRET encerra todas as sessões. Sem SESSION_SECRET (ou com menos de 32 caracteres) a chave é só a
+// APP_PASSWORD, como nas versões antigas: funciona, mas uma senha curta pode ser adivinhada a partir de um cookie copiado.
+const SESS = 'pc_session', SESS_DIAS = 30, SEG_MIN = 32;
+const segredoSessao = env => String((env && env.SESSION_SECRET) || '').trim();
+const chaveSessao = (env, pw) => { const s = segredoSessao(env); return s.length >= SEG_MIN ? s + '\n' + pw : pw; };
+// estado do SESSION_SECRET para o painel do app: 'ok' (em uso), 'curto' (existe mas tem menos de 32 caracteres, ignorado) ou 'nenhum'
+const estadoSegredo = env => { const n = segredoSessao(env).length; return n >= SEG_MIN ? 'ok' : n ? 'curto' : 'nenhum'; };
 const eq = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 async function assina(pw, msg) {
   const te = new TextEncoder();
@@ -275,7 +282,8 @@ export async function onRequest({ request, env, params }) {
   try { sent = decodeURIComponent(request.headers.get('X-App-Password') || ''); } catch {}
   const emailOk = !!allow && (request.headers.get('Cf-Access-Authenticated-User-Email') || '').toLowerCase() === allow;
   const viaHeader = !emailOk && !!pw && !!sent && eq(sent, pw);
-  const viaCookie = !emailOk && !viaHeader && !!pw && await sessaoOk(cookieDe(request, SESS), pw);
+  const chave = chaveSessao(env, pw);
+  const viaCookie = !emailOk && !viaHeader && !!pw && await sessaoOk(cookieDe(request, SESS), chave);
   const authed = emailOk || viaHeader || viaCookie;
 
   // Senha errada no cabeçalho conta para o limite de tentativas (acertar zera).
@@ -293,7 +301,7 @@ export async function onRequest({ request, env, params }) {
     const lim = await limite(env, request, ok);
     if (lim) return lim;
     if (!ok) return J({ error: 'Senha incorreta.' }, 401);
-    return J({ ok: true }, 200, { 'Set-Cookie': setCookie(await novaSessao(pw), SESS_DIAS * 86400), 'Cache-Control': 'no-store' });
+    return J({ ok: true }, 200, { 'Set-Cookie': setCookie(await novaSessao(chave), SESS_DIAS * 86400), 'Cache-Control': 'no-store' });
   }
   if (path === 'logout' && request.method === 'POST') return J({ ok: true }, 200, { 'Set-Cookie': setCookie('', 0), 'Cache-Control': 'no-store' });
 
@@ -304,7 +312,7 @@ export async function onRequest({ request, env, params }) {
   if (!viaHeader && !['GET', 'HEAD'].includes(request.method) && request.headers.get('X-Requested-With') !== 'PocketCode')
     return J({ error: 'Pedido recusado: falta o cabeçalho do app. Atualize a página (🔄) e tente de novo.' }, 403);
   if (path === 'config')
-    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]), hosts: hostsLiberados(env), session: viaCookie });
+    return J({ github: !!env.GITHUB_TOKEN, protected: true, image: !!env.AI, ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])), custom: Object.keys(env).filter(k => CK.test(k) && env[k]), hosts: hostsLiberados(env), session: viaCookie, segredoSessao: estadoSegredo(env) });
 
   if (path.startsWith('github/')) {
     if (!env.GITHUB_TOKEN) return J({ message: 'GITHUB_TOKEN não configurado no Cloudflare.' }, 400);
