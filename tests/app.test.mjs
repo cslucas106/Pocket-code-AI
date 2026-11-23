@@ -331,6 +331,7 @@ function novoFront() {
     setInterval: () => 0,
     clearInterval() {} /* timers falsos: o app cria alguns ao carregar e o Node não terminaria */,
     URL,
+    URLSearchParams,
     Blob,
     btoa,
     atob,
@@ -628,6 +629,35 @@ test('literais (ajuda do teste-guarda): entende templates aninhados, regex e com
       ['`', true, '<b>${}</b>'],
       ['"', false, '<em>']
     ]
+  );
+});
+test('🎤 ditado: junta o texto já escrito com a frase ditada', () => {
+  assert.equal(run(F, 'juntaDitado("", " oi ")'), 'oi');
+  assert.equal(run(F, 'juntaDitado("Faça", "um botão")'), 'Faça um botão');
+  assert.equal(run(F, 'juntaDitado("Faça ", "um botão")'), 'Faça um botão');
+  assert.equal(run(F, 'juntaDitado("Faça", "  ")'), 'Faça');
+  assert.equal(run(F, 'juntaDitado(null, "x")'), 'x');
+});
+test('compartilhar: título, texto e link chegam pelo endereço (sem repetir) e viram o texto do campo', () => {
+  assert.equal(run(F, 'textoCompartilhado("")'), '');
+  assert.equal(
+    run(
+      F,
+      'textoCompartilhado("?titulo=Erro&texto=TypeError%3A%20x%20is%20null&link=https%3A%2F%2Fex.com")'
+    ),
+    'Erro\nTypeError: x is null\nhttps://ex.com'
+  );
+  assert.equal(
+    run(F, 'textoCompartilhado("?texto=veja%20https%3A%2F%2Fex.com&link=https%3A%2F%2Fex.com")'),
+    'veja https://ex.com',
+    'link que já está no texto não repete'
+  );
+  const m = JSON.parse(ler('manifest.webmanifest'));
+  assert.deepEqual(m.share_target.params, { title: 'titulo', text: 'texto', url: 'link' });
+  assert.match(
+    ler('_headers'),
+    /microphone=\(self\)/,
+    'o ditado precisa do microfone liberado para o próprio app'
   );
 });
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {

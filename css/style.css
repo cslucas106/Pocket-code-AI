@@ -58,6 +58,9 @@ details pre{border-bottom:1px solid var(--b)}
 .comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
 .att{flex:none;width:44px;height:44px;border:1px solid var(--b);border-radius:12px;display:grid;place-items:center;background:var(--c)}
 .att svg{width:20px;height:20px;fill:none;stroke:var(--m);stroke-width:2}
+.att.mic[hidden]{display:none}
+.att.mic.gravando{border-color:var(--r);background:#f8514922}
+.att.mic.gravando svg{stroke:var(--r)}
 textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:10px 12px;outline:none;min-height:44px}
 textarea:focus,input:focus{border-color:var(--i)}
 .send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--g);color:#fff;font-size:18px}
