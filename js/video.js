@@ -189,6 +189,24 @@ ${campo('mfL', 'Link da fonte (opcional, https)', 'https://…', f.url)}
 <div class="vcs"><button class="btn gh" data-v="manualOk">Adicionar e ajustar o roteiro</button><button class="btn gh2" data-v="manualX">Cancelar</button></div></div>`;
 }
 
+/* As 3 aberturas que a IA propôs: tocar numa troca o título, o subtítulo e a narração da cena 1 */
+function telaGanchos(/** @type {any} */ p, /** @type {any[]} */ dados) {
+  const g = V.ganchos || [],
+    c0 = (p.cenas || [])[0];
+  if (g.length < 2 || !c0 || c0.tipo !== 'titulo') return '';
+  return html`<div class="sec"><h3>🪝 Escolha a abertura</h3><p class="hint">A IA propôs ${g.length} começos para o vídeo. Toque no que prende mais a atenção.</p>${g.map(
+    (/** @type {any} */ x, /** @type {number} */ i) => {
+      const on = c0.titulo === x.titulo && c0.narracao === x.narracao;
+      const fora = numerosDoTexto([x.titulo, x.subtitulo, x.narracao].join(' · ')).some(
+        n => !bateComTabela(n, dados)
+      );
+      return html`<button class="vgancho${on ? ' on' : ''}" data-v="gancho" data-i="${i}" aria-pressed="${on}"><b>${on ? '✅ ' : ''}${x.titulo || 'Abertura ' + (i + 1)}</b>${
+        x.subtitulo ? html`<small>${x.subtitulo}</small>` : ''
+      }<span>🗣️ ${x.narracao}</span>${fora ? html`<span class="vs mal">tem número fora da tabela</span>` : ''}</button>`;
+    }
+  )}</div>`;
+}
+
 function telaRevisao() {
   const p = V.pedido || { dados: [], cenas: [] };
   const dados = (p.dados || []).filter((/** @type {any} */ d) => d && typeof d.valor === 'number');
@@ -210,6 +228,7 @@ function telaRevisao() {
 <div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button><button class="lk" data-v="outraFonte">Procurar em outra fonte</button></div></div>`
       : '',
     V.form ? formManual() : '',
+    telaGanchos(p, dados),
     html`<div class="sec"><h3>📊 Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}
 <button class="lk" data-v="manual" data-i="-1">➕ Adicionar um dado meu</button></div>`,
     html`<div class="sec"><h3>🎞️ Roteiro (${(p.cenas || []).length} cenas)</h3>${(
@@ -373,6 +392,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
     V.respostas = r.respostas;
     V.faltando = r.faltando;
     V.faltaOk = false;
+    V.ganchos = r.ganchos || [];
     confere();
     V.fase = 'revisao';
   } catch (e) {
@@ -408,6 +428,7 @@ async function corrigir(/** @type {string} */ instrucao) {
       avisoMontar
     );
     V.pedido = r.pedido;
+    if ((r.ganchos || []).length) V.ganchos = r.ganchos;
     if (r.faltando.length) {
       V.faltando = r.faltando;
       V.faltaOk = false;
@@ -659,6 +680,17 @@ async function cliqueVideo(/** @type {Event} */ e) {
     );
   }
   if (a === 'corrigir') return corrigir('');
+  if (a === 'gancho') {
+    const g = (V.ganchos || [])[Number(b.dataset.i)],
+      c0 = V.pedido && (V.pedido.cenas || [])[0];
+    if (!g || !c0) return;
+    const cenas = [...V.pedido.cenas];
+    cenas[0] = { ...c0, titulo: g.titulo, subtitulo: g.subtitulo, narracao: g.narracao };
+    V.pedido = { ...V.pedido, cenas };
+    confere();
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'manual') {
     const i = Number(b.dataset.i);
     const f = i >= 0 && V.faltando && V.faltando[i];

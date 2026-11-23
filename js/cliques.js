@@ -3,7 +3,9 @@ import { ERRS, estado, gh, html, loadCfg, prefs, salvar, toast } from './base.js
 import { desenhaAnexos } from './anexos.js';
 import { chatProteger } from './armazem-chats.js';
 import { fileMenu } from './arquivos.js';
-import { exportBackup, importBackup, telClear, telExport } from './backup.js';
+import { baixaArquivo, exportBackup, importBackup, telClear, telExport } from './backup.js';
+import { copiaMensagem, editaMensagem } from './chat-envio.js';
+import { alternaBloco } from './markdown.js';
 import { escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
 import { mkRepo, openRepo } from './cards-repo-projeto.js';
 import { chatMenu, newChat, useChat } from './chats-lista.js';
@@ -140,6 +142,14 @@ document.addEventListener('click', async e => {
     e.preventDefault();
     chatMenu(ds.id);
   } else if (a === 'diff') showDiff(ds.k);
+  else if (a === 'cbtog') alternaBloco(b);
+  else if (a === 'cbdl') {
+    const code = estado.blocosCodigo[+ds.n];
+    if (code == null) return;
+    baixaArquivo(ds.f || 'codigo.txt', code, 'text/plain;charset=utf-8');
+    toast('Arquivo baixado: ' + (ds.f || 'codigo.txt') + '. Procure na pasta Downloads.', 5000);
+  } else if (a === 'msgcopy') copiaMensagem(ds.i, b);
+  else if (a === 'msgedit') editaMensagem(ds.i);
   else if (a === 'copy') {
     try {
       await navigator.clipboard.writeText(estado.blocosCodigo[ds.n]);

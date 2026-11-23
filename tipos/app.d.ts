@@ -90,6 +90,8 @@ declare global {
     zero?: Record<string, string[]>;
     /** motivo de falha no último teste: provedor → modelo → motivo */
     falha?: Record<string, Record<string, string>>;
+    /** tempo da resposta no último teste (ms): provedor → modelo → ms */
+    ms?: Record<string, Record<string, number>>;
     /** janela de contexto (tokens): provedor → modelo → tokens */
     ctx?: Record<string, Record<string, number>>;
     /** quando a lista de modelos foi buscada, por provedor */

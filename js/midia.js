@@ -37,6 +37,13 @@ import {
 } from './video-github.js';
 
 const TEXTO_MAX = 3000;
+/** Tira indicações entre colchetes ([raivoso], [sussurrando]): as vozes do Edge não têm emoção e liam o colchete em voz alta. */
+const semColchetes = (/** @type {string} */ t) =>
+  String(t || '')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .trim();
 /** @type {any} */
 const M = carregar('mid', null) || {};
 M.aba = M.aba || 'img';
@@ -73,6 +80,7 @@ function telaVoz() {
   return juntaHtml(
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
 <div class="hint">Até ${TEXTO_MAX} letras. Vozes do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
+<div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
 <label>Voz</label><div class="vcs">${VOZES.map(
       x =>
         html`<button class="vc${voz === x ? ' on' : ''}" data-m="voz" data-x="${x}" aria-pressed="${voz === x}">${NOMES_VOZ[x]}</button>`
@@ -145,8 +153,16 @@ async function geraImg() {
 
 async function narra() {
   leCampos();
-  const texto = String(M.voz.texto || '').trim();
-  if (!texto) return toast('Escreva o texto primeiro.');
+  const original = String(M.voz.texto || '').trim(),
+    texto = semColchetes(original);
+  if (!texto)
+    return toast(
+      original
+        ? 'Só sobraram indicações entre colchetes: escreva o texto.'
+        : 'Escreva o texto primeiro.'
+    );
+  if (texto !== original)
+    toast('Tirei as indicações entre [colchetes]: a voz não interpreta emoção.', 6000);
   if (texto.length > TEXTO_MAX)
     return toast('Texto longo demais (máximo ' + TEXTO_MAX + ' letras).');
   if (ocupado) return;
@@ -299,4 +315,4 @@ $('#mm').addEventListener('input', () => {
 });
 if (M.voz.fase === 'gerando' && !M.voz.run) M.voz.fase = '';
 
-export { desenhaMidia, desenhaGaleria };
+export { desenhaMidia, desenhaGaleria, semColchetes };

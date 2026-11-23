@@ -33,6 +33,14 @@ const comQuebras = t =>
   String(t)
     .split('\n')
     .map((linha, n) => (n ? html`<br>${linha}` : linha));
+/* 📋 Copiar em toda mensagem da IA e minha; ✏️ Editar e reenviar só nas que eu escrevi (não nas que o app mandou sozinho) */
+const editavel = m => m.role === 'user' && !m.auto && (!m.show || /^\//.test(m.show));
+const barraMsg = (m, i) =>
+  html`<div class="mbar"><button class="mbt" data-a="msgcopy" data-i="${i}" aria-label="Copiar a mensagem">📋 Copiar</button>${
+    editavel(m)
+      ? html`<button class="mbt" data-a="msgedit" data-i="${i}"${estado.busy ? html` disabled` : ''}>✏️ Editar e reenviar</button>`
+      : ''
+  }</div>`;
 function msgHtml(m, i, lastA) {
   if (m.role === 'assistant')
     return juntaHtml(
@@ -44,12 +52,14 @@ function msgHtml(m, i, lastA) {
         : '',
       m.cut && i === lastA
         ? html`<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"${estado.busy ? html` disabled` : ''}>▶ Continuar resposta</button>`
-        : ''
+        : '',
+      barraMsg(m, i)
     );
   if (m.role === 'user')
     return juntaHtml(
       html`<p>${comQuebras(m.show || m.content)}</p>`,
-      m.img ? html`<div class="hint">📎 ${m.img} imagem(ns) enviada(s)</div>` : ''
+      m.img ? html`<div class="hint">📎 ${m.img} imagem(ns) enviada(s)</div>` : '',
+      barraMsg(m, i)
     );
   if (m.role === 'info')
     return juntaHtml(
@@ -80,4 +90,4 @@ function desenhaChat() {
   scrollEnd();
 }
 
-export { WELCOME, WELCOME_FREE, FREESYS, ultimaRespostaIa, msgHtml, desenhaChat };
+export { WELCOME, WELCOME_FREE, FREESYS, ultimaRespostaIa, editavel, msgHtml, desenhaChat };

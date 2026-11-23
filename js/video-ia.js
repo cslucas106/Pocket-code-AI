@@ -138,7 +138,7 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
       ? `6. Se precisar buscar mais antes de escrever, responda só {"mais_buscas":[{"url":"…","para":"…"}]} (até ${BUSCAS_MAX}, só nas fontes liberadas). Você ainda pode fazer isso ${rodadasRestantes} vez(es).`
       : '6. Não há mais buscas: escreva com o que tem.',
     '',
-    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"faltando":[…]}.',
+    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"faltando":[…]}.',
     'Tipos de cena:',
     '- {"tipo":"titulo","titulo","subtitulo"}: abertura, de preferência uma pergunta-gancho.',
     '- {"tipo":"numero","dado":"id","titulo"(opcional)}: um número forte.',
@@ -149,10 +149,13 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
     '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil; cada dado com "uf" = sigla, ex. "CE".',
     '- {"tipo":"icones","dado":"id","titulo"}: uma porcentagem de 0 a 100 (dado com unidade "%"), mostrada em 100 bonequinhos.',
     '- {"tipo":"texto","texto"}: frase de impacto ou conclusão.',
+    'Em "dados" e "dado" das cenas vão SÓ os ids da tabela, como texto: "dados":["pop2010","pop2022"]. Nunca objetos.',
     '',
     'DIREÇÃO (pense como quem edita vídeo curto, não slide):',
     '- Uma ideia por cena: "narracao" com UMA frase curta (2 a 4 segundos falando, até 200 letras). Frase longa vira 2 ou 3 cenas.',
     '- Nunca duas cenas seguidas do mesmo tipo. Comece com gancho e termine com conclusão curta.',
+    '- A voz não tem emoção: não escreva indicações de tom entre colchetes ([animado], [sussurrando]) nem emojis na narração.',
+    '- "ganchos": 3 aberturas diferentes para a cena 1, cada {"titulo","subtitulo","narracao"}: uma pergunta, um número surpreendente da tabela e um desafio ou curiosidade. Mesmas regras dos números. A cena 1 usa o primeiro gancho.',
     '- Escreva o número na narração da MESMA cena que mostra esse número: a animação começa quando a voz fala o número.',
     '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
     o.fundos
@@ -230,7 +233,8 @@ async function montaRoteiro(o, aviso, anteriores = []) {
     return {
       pedido: completa(j, o),
       respostas,
-      faltando: Array.isArray(j.faltando) ? j.faltando : []
+      faltando: Array.isArray(j.faltando) ? j.faltando : [],
+      ganchos: limpaGanchos(j.ganchos)
     };
   }
 }
@@ -250,6 +254,20 @@ async function buscaTodas(lista, respostas, aviso) {
   }
 }
 
+const soId = (/** @type {any} */ x) =>
+  x && typeof x === 'object' && typeof x.id === 'string' ? x.id : x;
+
+/** As 3 aberturas que a IA propôs (gancho = {titulo, subtitulo, narracao}); o que vier torto fica de fora. */
+const limpaGanchos = (/** @type {any} */ g) =>
+  (Array.isArray(g) ? g : [])
+    .filter(x => x && typeof x === 'object' && typeof x.narracao === 'string' && x.narracao.trim())
+    .slice(0, 3)
+    .map(x => ({
+      titulo: String(x.titulo || '').slice(0, 120),
+      subtitulo: String(x.subtitulo || '').slice(0, 160),
+      narracao: String(x.narracao).slice(0, 600)
+    }));
+
 /* O que o usuário escolheu na tela vale mais que o que a IA pôs */
 const completa = (j, o) => ({
   versao: 1,
@@ -264,6 +282,9 @@ const completa = (j, o) => ({
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
       const { imagem, ...resto } = c; // o nome do arquivo de imagem é o app que põe, na hora de gerar
+      // a IA às vezes manda o dado inteiro em vez do id: fica só o id (senão aparecia "[object Object]")
+      if (Array.isArray(resto.dados)) resto.dados = resto.dados.map(soId);
+      if (resto.dado != null) resto.dado = soId(resto.dado);
       // só as primeiras FUNDOS_MAX descrições de fundo valem, e só com a opção ligada
       if (!o.fundos || l.slice(0, i).filter(x => x && x.fundo).length >= FUNDOS_MAX)
         delete resto.fundo;
@@ -298,7 +319,11 @@ async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) 
       { k: 'video' }
     )
   );
-  return { pedido: completa(j, o), faltando: Array.isArray(j.faltando) ? j.faltando : [] };
+  return {
+    pedido: completa(j, o),
+    faltando: Array.isArray(j.faltando) ? j.faltando : [],
+    ganchos: limpaGanchos(j.ganchos)
+  };
 }
 
 /**
@@ -353,6 +378,8 @@ export {
   numerosDaFonte,
   valorNaFonte,
   extraiJson,
+  limpaGanchos,
+  completa,
   montaRoteiro,
   corrigeRoteiro,
   aplicaManuais,

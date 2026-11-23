@@ -20,9 +20,9 @@ import { pergunta } from './dialogos.js';
 import { cleanAct } from './github-actions.js';
 import { cleanPr } from './ate-terminar.js';
 import { desenhaAjustes } from './painel-apis.js';
-function baixaArquivo(name, text) {
+function baixaArquivo(name, text, tipo = 'application/json') {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([text], { type: tipo }));
   a.download = name;
   document.body.appendChild(a);
   a.click();

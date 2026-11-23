@@ -98,7 +98,19 @@ function custo(k, m, inf) {
 const semCota = (k, m) => ((prefs.cota || {})[k] || []).includes(m);
 /* motivo da falha no último teste que não foi cota (telErr: servidor, tempo, vazia, chave, pedido, outro) ou '' */
 const falhou = (k, m) => ((prefs.falha || {})[k] || {})[m] || '';
-/* separa a lista: vis (aparece) e esc (escondidos), já ordenados */
+/* tempo da resposta no último teste (ms) e os ⚡ mais rápidos (até 3 entre os que responderam, só com 4 ou mais testados) */
+const tempo = (k, m) => ((prefs.ms || {})[k] || {})[m] || 0;
+const segTxt = ms => (ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s';
+function rapidos(k) {
+  const okl = (prefs.ok || {})[k] || [],
+    t = okl.filter(m => tempo(k, m)).sort((a, b) => tempo(k, a) - tempo(k, b));
+  return t.length >= 4 ? t.slice(0, 3) : [];
+}
+const anotaTempo = (k, m, ms) => {
+  prefs.ms = prefs.ms || {};
+  (prefs.ms[k] = prefs.ms[k] || {})[m] = Math.round(ms);
+};
+/* separa a lista: vis (aparece) e esc (escondidos), já ordenados (entre os que responderam, o mais rápido primeiro) */
 function separa(k, list, inf, atual) {
   const okl = (prefs.ok || {})[k] || [];
   const peso = m =>
@@ -118,7 +130,12 @@ function separa(k, list, inf, atual) {
   const ord = a =>
     a
       .map((m, n) => [m, n])
-      .sort((x, y) => peso(x[0]) - peso(y[0]) || x[1] - y[1])
+      .sort(
+        (x, y) =>
+          peso(x[0]) - peso(y[0]) ||
+          (peso(x[0]) === 1 ? (tempo(k, x[0]) || 9e9) - (tempo(k, y[0]) || 9e9) : 0) ||
+          x[1] - y[1]
+      )
       .map(x => x[0]);
   return {
     vis: ord(list.filter(m => !motivoEscondido(k, m, inf, list) || m === atual)),
@@ -134,7 +151,11 @@ function etiquetas(k, m, inf, atual) {
   if (zero(k, m)) tg.push(['sem plano grátis', 'ruim']);
   else if (semCota(k, m)) tg.push(['sem cota no último teste', 'ruim']);
   else if (falhou(k, m)) tg.push(['não respondeu: ' + (TELERR[falhou(k, m)] || falhou(k, m)), '']);
-  else if (okl.includes(m)) tg.push(['✅ testado', 'ok']);
+  else if (okl.includes(m)) {
+    tg.push(['✅ testado', 'ok']);
+    if (rapidos(k).includes(m)) tg.push(['⚡ rápido · ' + segTxt(tempo(k, m)), 'ok']);
+    else if (tempo(k, m)) tg.push(['respondeu em ' + segTxt(tempo(k, m)), '']);
+  }
   if (c === 'livre') tg.push(['livre', 'ok']);
   else if (c === 'pago') tg.push(['pago', 'ruim']);
   else if (c === 'limite') tg.push(['livre com limite', 'ok']);
@@ -161,10 +182,12 @@ async function testModel() {
     m = model();
   toast('Testando ' + m + '…', 60000);
   try {
+    const t0 = performance.now();
     const t = await pedeIa(
       [{ role: 'user', content: 'Responda apenas: ok' }],
       'Responda de forma curta.'
     );
+    anotaTempo(k, m, performance.now() - t0);
     marca(k, m, 'ok');
     tira(k, m, 'cota');
     tira(k, m, 'zero');
@@ -240,11 +263,13 @@ async function testAll() {
   for (let i = 0; i < list.length; i++) {
     toast('Testando ' + (i + 1) + '/' + list.length + ': ' + list[i], 60000);
     try {
+      const t0 = performance.now();
       await pedeIa(
         [{ role: 'user', content: 'Responda apenas: ok' }],
         'Responda de forma curta.',
         list[i]
       );
+      anotaTempo(k, list[i], performance.now() - t0);
       good.push(list[i]);
     } catch (e) {
       const t = telErr(e);
@@ -275,7 +300,7 @@ async function testAll() {
       (cota.length ? ' · ' + cota.length + ' sem cota' : '') +
       (semGratis.length ? ' · ' + semGratis.length + ' sem plano grátis (escondidos)' : '') +
       (Object.keys(falha).length ? ' · ' + Object.keys(falha).length + ' com outro erro' : '') +
-      '. Os que responderam aparecem primeiro.',
+      '. Os que responderam aparecem primeiro, do mais rápido ao mais lento (⚡ = os 3 mais rápidos).',
     8000
   );
 }
@@ -295,6 +320,11 @@ async function pickModel(todos) {
     usar = todos ? [...vis, ...esc] : vis;
   const n = paraTestar(k, list, inf).length;
   const items = [
+    {
+      t: '💡 Como ler os nomes',
+      s: 'flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste',
+      nop: 1
+    },
     ...(erro
       ? [
           {
@@ -361,6 +391,7 @@ export {
   anota,
   separa,
   etiquetas,
+  rapidos,
   listaModelos,
   guardaCtx,
   ctxSync,

@@ -23,7 +23,7 @@ js/repos-menu.js            Chat livre e menu de repositórios (setFree, openRep
 js/entrega-projeto.js       site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject
 js/pagina-inicial.js        página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
 js/branches.js              novo repositório e branches (newRepo, openBranches, delBranches)
-js/modelos-ia.js            escolha e teste de provedor/modelo (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll)
+js/modelos-ia.js            escolha e teste de provedor/modelo (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll; tempo da resposta em prefs.ms e ⚡ rapidos)
 js/cabecalho-abas.js        cabeçalho (desenhaCabecalho), abas (abreAba), botão 📐 Tamanho (desenhaBotaoTamanho, escolherTamanho)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (desenhaArquivos)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
@@ -38,10 +38,10 @@ js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, re
 js/painel-apis.js           aba Ajustes (desenhaAjustes, grupos que abrem, ABERTOS), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    IAs personalizadas (FORMATOS_IA, AUTENTICACOES_IA, fixAddr, adicionaIaPersonalizada/addAI2/addAI3, removeIaPersonalizada) e cliques da aba Ajustes
 js/chamada-ia.js            chamada à IA (pedeIaMedindo = medição, pedeIaNaRede = rede, pedeIa = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
-js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml) e scrollEnd
+js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml), bloco de código comum recolhido (blocoCodigo, alternaBloco, nomeDoBloco) e scrollEnd
 js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, desenhaChat)
 js/prompts.js               instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
-js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
+js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat), botão ⏹ (setStop, stopAi) e 📋/✏️ das mensagens (copiaMensagem, editaMensagem)
 js/armazem-chats.js         mensagens dos chats no IndexedDB (cacheChats em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
 js/chats-lista.js           aba Chats: vários chats por repositório (desenhaListaChats, useChat, newChat, chatMenu) e 🔍 busca nas mensagens (buscaNoChat)
 js/ate-tarefas.js           🔁 Até terminar, parte 1: limites (ATEMAX, CORTEMAX, PEDMAX), texto para a IA (ATETXT), fim da tarefa (FIMRE) e lista de tarefas (parseTarefas, tarefasCard, tarefasTxt)

@@ -4,6 +4,19 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.6.0 — 23/11/2026
+
+### Novidades
+- **📋 Copiar e ✏️ Editar mensagens.** Toda mensagem do chat (da IA e sua) tem **📋 Copiar**, que leva o texto inteiro (o da IA em Markdown). Nas suas, **✏️ Editar e reenviar** devolve o texto para o campo: a mensagem e o que veio depois saem do chat, você muda e envia de novo.
+- **Blocos de código longos recolhidos.** Código com mais de 8 linhas aparece recolhido, com **Mostrar tudo** / **Recolher**. **Copiar** e **👁 Prévia** ficam sempre no topo do bloco e, no Chat livre, também **⬇️ Baixar** (salva com o nome e a extensão certos, ex. `codigo-1.html`).
+- **🎬 Vídeo: escolha a abertura.** A IA propõe 3 começos (uma pergunta, um número forte e uma curiosidade) e você toca no que prende mais. O que tiver número fora da tabela aparece marcado.
+- **Modelos de IA mais fáceis de escolher.** No menu de modelos (canto de cima), uma linha explica os nomes (flash/mini = rápido, pro = mais inteligente, número maior = mais novo). O **Testar todos** agora mede o tempo de resposta: os que responderam aparecem do mais rápido ao mais lento, com **⚡** nos 3 mais rápidos.
+
+### Correções
+- **🎬 Vídeo: "[object Object]".** Quando a IA mandava o dado inteiro no lugar do id numa cena, o app usa só o id; se ainda vier errado, a conferência explica o que fazer.
+- **🎬 Vídeo: números que não são dado** deixaram de ser barrados: "século 19", ordinais (1º, 2ª) e décadas ("anos 90", "anos 1990", "década de 80"). Idade, temperatura e ano solto continuam sendo conferidos.
+- **🎙️ Voz sem emoção.** As vozes do Edge não interpretam tom: indicações entre colchetes, como `[raivoso]`, eram lidas em voz alta. Agora saem do texto antes de narrar (na tela de Voz e na narração dos vídeos), com um aviso na tela de Voz.
+
 ## 1.5.0 — 23/11/2026
 
 ### Novidades

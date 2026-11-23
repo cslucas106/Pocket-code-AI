@@ -67,6 +67,106 @@ function escrevendo(nome, code, ativo, w) {
     html`</details>`
   );
 }
+/* Bloco de código comum (fora dos cards de arquivo): Copiar, 👁 Prévia e ⬇️ Baixar (só no Chat livre, onde não tem commit) sempre no topo;
+   com mais de LINHAS_RECOLHE linhas ele aparece recolhido, com "Mostrar tudo" embaixo. Os abertos ficam em CB_ABERTO (o chat é redesenhado o tempo todo). */
+const LINHAS_RECOLHE = 8;
+const CB_ABERTO = new Set();
+/* extensão do arquivo baixado: pelo nome no info ("index.html", "html:jogo.html"), pela linguagem ou pelo começo do código */
+const EXT = {
+  html: 'html',
+  htm: 'html',
+  css: 'css',
+  js: 'js',
+  javascript: 'js',
+  jsx: 'jsx',
+  mjs: 'mjs',
+  ts: 'ts',
+  typescript: 'ts',
+  tsx: 'tsx',
+  json: 'json',
+  py: 'py',
+  python: 'py',
+  sh: 'sh',
+  bash: 'sh',
+  shell: 'sh',
+  zsh: 'sh',
+  md: 'md',
+  markdown: 'md',
+  java: 'java',
+  kotlin: 'kt',
+  kt: 'kt',
+  c: 'c',
+  cpp: 'cpp',
+  'c++': 'cpp',
+  cs: 'cs',
+  csharp: 'cs',
+  go: 'go',
+  rust: 'rs',
+  rs: 'rs',
+  php: 'php',
+  rb: 'rb',
+  ruby: 'rb',
+  sql: 'sql',
+  xml: 'xml',
+  svg: 'svg',
+  yaml: 'yml',
+  yml: 'yml',
+  csv: 'csv',
+  lua: 'lua',
+  swift: 'swift',
+  dart: 'dart',
+  toml: 'toml',
+  ini: 'ini',
+  txt: 'txt',
+  text: 'txt'
+};
+function nomeDoBloco(info, code, n) {
+  const i = String(info || '').trim();
+  const nome = /([\w.-]+\.[a-z0-9]{1,8})$/i.exec(i.replace(/^[a-z]+:/i, ''));
+  if (nome) return nome[1];
+  const ext =
+    EXT[i.toLowerCase()] ||
+    (/^\s*(<!doctype html|<html[\s>])/i.test(code)
+      ? 'html'
+      : /^\s*[{[]/.test(code)
+        ? 'json'
+        : 'txt');
+  return 'codigo-' + (n + 1) + '.' + ext;
+}
+function blocoCodigo(info, code, nb, chave, hold) {
+  const pv =
+    !hold &&
+    (/^(html?|file:.*\.html?)$/i.test(info) || /^\s*(<!doctype html|<html[\s>])/i.test(code));
+  const linhas = code.split('\n').length,
+    longo = linhas > LINHAS_RECOLHE,
+    aberto = CB_ABERTO.has(chave);
+  return juntaHtml(
+    html`<div class="cb"><div><span>${info || 'código'}</span><span class="cbb">`,
+    pv ? html`<button class="cpy" data-a="cprev" data-n="${nb}">👁 Prévia</button>` : '',
+    estado.free
+      ? html`<button class="cpy" data-a="cbdl" data-n="${nb}" data-f="${nomeDoBloco(info, code, nb)}">⬇️ Baixar</button>`
+      : '',
+    html`<button class="cpy" data-a="copy" data-n="${nb}">Copiar</button></span></div>`,
+    html`<pre${longo && !aberto ? html` class="rec"` : ''}>${code}</pre>`,
+    longo
+      ? html`<button class="cbmais" data-a="cbtog" data-w="${chave}" data-l="${linhas}" aria-expanded="${aberto}">${aberto ? 'Recolher ▲' : 'Mostrar tudo (' + linhas + ' linhas) ▼'}</button>`
+      : '',
+    html`</div>`
+  );
+}
+/* abre/fecha um bloco recolhido sem redesenhar o chat (não pula a rolagem) */
+function alternaBloco(b) {
+  const w = b.dataset.w,
+    pre = b.parentElement && b.parentElement.querySelector('pre');
+  if (!w || !pre) return;
+  const abrir = !CB_ABERTO.has(w);
+  if (abrir) CB_ABERTO.add(w);
+  else CB_ABERTO.delete(w);
+  pre.classList.toggle('rec', !abrir);
+  b.setAttribute('aria-expanded', String(abrir));
+  b.textContent = abrir ? 'Recolher ▲' : 'Mostrar tudo (' + b.dataset.l + ' linhas) ▼';
+  if (!abrir) b.parentElement.scrollIntoView({ block: 'nearest' });
+}
 function markdownParaHtml(t, mi) {
   t = String(t || '');
   let pre = '';
@@ -95,7 +195,8 @@ function markdownParaHtml(t, mi) {
     files = [],
     am = typeof mi === 'number' && estado.chat[mi] && estado.chat[mi].ate,
     hold = mi === 'live' || (contLive && mi === ultimaRespostaIa) || (am ? ATEHOLD : false),
-    grp = !estado.free && ks.filter(k => /^file:/i.test(k.info)).length > 1;
+    grp = !estado.free && ks.filter(k => /^file:/i.test(k.info)).length > 1,
+    cb = 0;
   for (let bi = 0; bi < ks.length; bi++) {
     const k = ks[bi];
     out.push(textoParaHtml(semLista(t.slice(last, k.a))));
@@ -188,12 +289,8 @@ function markdownParaHtml(t, mi) {
       );
     } else {
       estado.blocosCodigo.push(code);
-      const pv =
-        !hold &&
-        (/^(html?|file:.*\.html?)$/i.test(info) || /^\s*(<!doctype html|<html[\s>])/i.test(code));
       out.push(
-        html`<div class="cb"><div><span>${info || 'código'}</span><button class="cpy" data-a="copy" data-n="${estado.blocosCodigo.length - 1}">`,
-        html`Copiar</button></div><pre>${code}</pre>${pv ? html`<button class="btn ai" data-a="cprev" data-n="${estado.blocosCodigo.length - 1}">👁 Ver prévia</button>` : ''}</div>`
+        blocoCodigo(info, code, estado.blocosCodigo.length - 1, 'cb-' + mi + '-' + cb++, hold)
       );
     }
   }
@@ -205,4 +302,17 @@ function scrollEnd() {
   m.scrollTop = m.scrollHeight;
 }
 
-export { ABRE, pensou, escrevendo, formataTrecho, textoParaHtml, markdownParaHtml, scrollEnd };
+export {
+  ABRE,
+  CB_ABERTO,
+  LINHAS_RECOLHE,
+  pensou,
+  escrevendo,
+  formataTrecho,
+  textoParaHtml,
+  markdownParaHtml,
+  nomeDoBloco,
+  blocoCodigo,
+  alternaBloco,
+  scrollEnd
+};

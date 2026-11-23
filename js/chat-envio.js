@@ -212,6 +212,57 @@ function setStop(on) {
     delete b.dataset.stop;
   }
 }
+/* texto que o 📋 Copiar leva: o da IA em Markdown (sem o raciocínio <think>), o meu como eu escrevi */
+function textoDaMensagem(m) {
+  if (!m) return '';
+  if (m.role === 'assistant')
+    return String(m.content || '')
+      .replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
+      .trim();
+  return String(m.show || m.content || '');
+}
+async function copiaMensagem(i, b) {
+  const t = textoDaMensagem(estado.chat[+i]);
+  if (!t) return;
+  try {
+    await navigator.clipboard.writeText(t);
+    b.textContent = '✅ Copiado';
+    setTimeout(() => (b.textContent = '📋 Copiar'), 1500);
+  } catch {
+    toast('Não foi possível copiar');
+  }
+}
+/* ✏️ Editar e reenviar: a mensagem e tudo o que veio depois saem do chat e o texto volta para o campo, para mudar e tocar em enviar */
+async function editaMensagem(i) {
+  i = +i;
+  const m = estado.chat[i];
+  if (!m || m.role !== 'user') return;
+  if (estado.busy) return toast('Espere a resposta terminar (ou toque em ⏹).');
+  if (chatEsperando()) return;
+  const depois = estado.chat.length - i - 1;
+  if (
+    !(await pergunta(
+      depois
+        ? 'Editar esta mensagem? Ela e tudo o que veio depois saem do chat (' +
+            depois +
+            ' mensagem' +
+            (depois === 1 ? '' : 's') +
+            '), e o texto volta para o campo para você mudar e reenviar.' +
+            (estado.free ? '' : ' Commits já feitos continuam no GitHub.')
+        : 'Editar esta mensagem? Ela sai do chat e o texto volta para o campo para você mudar e reenviar.',
+      { sim: 'Editar' }
+    ))
+  )
+    return;
+  estado.chat = estado.chat.slice(0, i);
+  saveChat();
+  desenhaChat();
+  const ta = /** @type {HTMLTextAreaElement} */ ($('#ta'));
+  ta.value = textoDaMensagem(m);
+  grow();
+  ta.focus();
+  if (m.img) toast('As imagens anexadas não voltam: anexe de novo se precisar.', 6000);
+}
 function stopAi() {
   if (!estado.busy) return;
   estado.stopReq = true;
@@ -220,4 +271,17 @@ function stopAi() {
   toast('Parando…');
 }
 
-export { liveT, paintLive, onLive, send, grow, swChat, botaoEnviarOriginal, setStop, stopAi };
+export {
+  liveT,
+  paintLive,
+  onLive,
+  send,
+  grow,
+  swChat,
+  botaoEnviarOriginal,
+  setStop,
+  stopAi,
+  textoDaMensagem,
+  copiaMensagem,
+  editaMensagem
+};

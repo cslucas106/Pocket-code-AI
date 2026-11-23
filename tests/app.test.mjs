@@ -3810,3 +3810,130 @@ test('Até terminar: app na raiz de um repositório de vários apps é recusado 
     vmApp('tree=[];repo="";branch="";Object.assign(servidor,{github:false,ok:null})', F);
   }
 });
+
+/* ---------- 1.6.0: fáceis da lista de pendências ---------- */
+test('vídeo: ordinais, séculos e décadas não são conferidos como dado; o resto continua', () => {
+  for (const t of [
+    'no século 19',
+    'nos séculos 18 e 19',
+    'o 1º lugar e a 2ª vez',
+    'nos anos 90',
+    'nos anos 1990 e 2000',
+    'na década de 80'
+  ]) {
+    F.__m = t;
+    assert.equal(run(F, 'numerosDoTexto(__m).length'), 0, t);
+  }
+  for (const t of ['tinha 90 anos', 'fez 30°C', 'em 1904', 'anos 90 mil']) {
+    F.__m = t;
+    assert.equal(run(F, 'numerosDoTexto(__m).length'), 1, t);
+  }
+});
+test('vídeo: "dados" da cena com objeto vira id (completa) e a regra dá erro claro', () => {
+  F.__m = {
+    titulo: 'x',
+    dados: [],
+    cenas: [
+      { tipo: 'barras', dados: [{ id: 'a' }, 'b'], narracao: 'oi' },
+      { tipo: 'numero', dado: { id: 'c' } }
+    ]
+  };
+  const p = run(F, 'completa(__m,{formato:"vertical",voz:"v"})');
+  assert.deepEqual(p.cenas[0].dados, ['a', 'b']);
+  assert.equal(p.cenas[1].dado, 'c');
+  const erros = run(
+    F,
+    'validaPedido({titulo:"t",formato:"vertical",dados:[],cenas:[{tipo:"barras",dados:[{id:"a"},{id:"b"}],narracao:"x"}]}).erros.join("\\n")'
+  );
+  assert.match(erros, /só o id do dado/);
+  assert.doesNotMatch(erros, /object Object/);
+});
+test('vídeo: ganchos — só os 3 primeiros bem formados', () => {
+  F.__m = [
+    { titulo: 'A?', narracao: 'Você sabia?' },
+    'lixo',
+    { titulo: 'sem narração' },
+    { titulo: 'B', subtitulo: 's', narracao: 'Dois' },
+    { titulo: 'C', narracao: 'Três' },
+    { titulo: 'D', narracao: 'Quatro' }
+  ];
+  const g = run(F, 'limpaGanchos(__m)');
+  assert.deepEqual(
+    g.map(x => x.titulo),
+    ['A?', 'B', 'C']
+  );
+  assert.equal(g[1].subtitulo, 's');
+  assert.deepEqual(run(F, 'limpaGanchos(null)'), []);
+});
+test('mídia: indicações entre colchetes saem do texto da narração', () => {
+  F.__m = '[raivoso] Eu não vou  parar [grita] de beber!\n[pausa] Fim.';
+  assert.equal(run(F, 'semColchetes(__m)'), 'Eu não vou parar de beber!\nFim.');
+  assert.equal(run(F, 'semColchetes("[só isso]")'), '');
+});
+test('chat: bloco de código longo aparece recolhido; Baixar só no Chat livre; Prévia no topo', () => {
+  const longo = Array.from({ length: 12 }, (_, i) => 'linha' + i).join('\n');
+  F.__m = 'Veja:\n```html\n<!doctype html>\n' + longo + '\n```';
+  let h = run(F, 'free=false;markdownParaHtml(__m,77)');
+  assert.match(h, /<pre class="rec">/);
+  assert.match(h, /data-a="cbtog"[^>]*data-l="13"/);
+  assert.match(h, /Mostrar tudo \(13 linhas\)/);
+  assert.doesNotMatch(h, /data-a="cbdl"/);
+  assert.ok(
+    h.indexOf('data-a="cprev"') < h.indexOf('<pre'),
+    'Prévia fica no topo, antes do código'
+  );
+  h = run(F, 'free=true;markdownParaHtml(__m,77)');
+  assert.match(h, /data-a="cbdl"[^>]*data-f="codigo-\d+\.html"/);
+  vmApp('free=false', F);
+  F.__m = 'x\n```js\nlet a=1\n```';
+  assert.doesNotMatch(run(F, 'markdownParaHtml(__m,78)'), /class="rec"|cbtog/);
+});
+test('chat: nome do arquivo baixado', () => {
+  assert.equal(run(F, 'nomeDoBloco("python","print(1)",0)'), 'codigo-1.py');
+  assert.equal(run(F, 'nomeDoBloco("html:jogo.html","<p>",2)'), 'jogo.html');
+  assert.equal(run(F, 'nomeDoBloco("","<!DOCTYPE html><p>",4)'), 'codigo-5.html');
+  assert.equal(run(F, 'nomeDoBloco("abc","oi",0)'), 'codigo-1.txt');
+});
+test('chat: 📋 Copiar em toda mensagem; ✏️ Editar só nas que eu escrevi', () => {
+  F.__m = { role: 'user', content: 'oi' };
+  let h = run(F, 'msgHtml(__m,3,-1)');
+  assert.match(h, /data-a="msgcopy" data-i="3"/);
+  assert.match(h, /data-a="msgedit" data-i="3"/);
+  F.__m = { role: 'user', content: 'prompt enorme', show: '🔧 GitHub Actions falhou' };
+  assert.doesNotMatch(run(F, 'msgHtml(__m,3,-1)'), /msgedit/);
+  F.__m = { role: 'user', content: 'texto do comando', show: '/teste' };
+  assert.match(run(F, 'msgHtml(__m,3,-1)'), /msgedit/);
+  F.__m = { role: 'user', content: 'x', auto: 1 };
+  assert.doesNotMatch(run(F, 'msgHtml(__m,3,-1)'), /msgedit/);
+  F.__m = { role: 'assistant', content: 'resposta' };
+  h = run(F, 'msgHtml(__m,4,4)');
+  assert.match(h, /msgcopy/);
+  assert.doesNotMatch(h, /msgedit/);
+  F.__m = { role: 'assistant', content: '<think>hmm</think>\n**Oi**' };
+  assert.equal(run(F, 'textoDaMensagem(__m)'), '**Oi**');
+  F.__m = { role: 'user', content: 'expandido', show: '/cmd' };
+  assert.equal(run(F, 'textoDaMensagem(__m)'), '/cmd');
+});
+test('modelos: tempo do teste — ⚡ nos 3 mais rápidos e o mais rápido primeiro', () => {
+  vmApp(
+    'prefs.ok={zz:["a","b","c","d","e"]};prefs.ms={zz:{a:3000,b:900,c:1500,d:5000,e:1200}};prefs.cota={};prefs.falha={};prefs.zero={}',
+    F
+  );
+  try {
+    assert.deepEqual(run(F, 'rapidos("zz")'), ['b', 'e', 'c']);
+    assert.match(JSON.stringify(run(F, 'etiquetas("zz","b",{},"")')), /⚡ rápido · 0,9 s/);
+    assert.match(JSON.stringify(run(F, 'etiquetas("zz","d",{},"")')), /respondeu em 5 s/);
+    assert.deepEqual(run(F, 'separa("zz",["a","b","c","d","e"],{},"").vis'), [
+      'b',
+      'e',
+      'c',
+      'a',
+      'd'
+    ]);
+    // com menos de 4 testados não marca ⚡ (não dá para comparar)
+    vmApp('prefs.ok={zz:["a","b"]}', F);
+    assert.deepEqual(run(F, 'rapidos("zz")'), []);
+  } finally {
+    vmApp('delete prefs.ok.zz;delete prefs.ms.zz', F);
+  }
+});
