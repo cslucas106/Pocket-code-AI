@@ -4,6 +4,7 @@ async function preview(k){
  const c=CH[k];if(!c)return;
  let r={files:c.files||[{path:c.path,code:c.code}],notas:[]};
  try{r=await previaCompleta(r.files)}catch(e){logErr('prévia: juntar arquivos',e)}
+ if(!r.files.some(x=>/\.html?$/i.test(x.path)))return toast('Não achei o index.html que usa esses arquivos (nem no chat nem na branch).',7000);
  showPreview(r.files);
  if(r.notas.length)toast('Prévia: juntei '+r.notas.join(', ')+'.',8000);
 }
