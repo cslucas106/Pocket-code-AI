@@ -40,7 +40,7 @@ function chatMenu(id){
    if(estado.CI.list.length<2)return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.',6000);
    if(estado.busy&&id===estado.CI.cur)return toast('Espere a IA terminar antes de apagar este chat.');
    if(!await pergunta('Apagar o chat "'+c.name+'"? As mensagens dele serão perdidas.',{sim:'Apagar chat',perigo:true}))return;
-   chatApagar(ck(cr(),id));try{localStorage.removeItem('sum:'+ck(cr(),id))}catch{}
+   chatApagar(ck(cr(),id));try{localStorage.removeItem('sum:'+ck(cr(),id));localStorage.removeItem('res:'+ck(cr(),id))}catch{}
    estado.CI.list=estado.CI.list.filter(x=>x.id!==id);
    if(estado.CI.cur===id){estado.CI.cur=estado.CI.list[0].id;estado.chatKey=ck(cr(),estado.CI.cur);estado.chat=chatLer(estado.chatKey)||[];estado.CS={};estado.live=''}
    Sv(ik(cr()),estado.CI);rChats();rChat();

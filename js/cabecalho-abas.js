@@ -1,6 +1,7 @@
 /* Cabeçalho (hdr), abas (tab), atalhos e botões de plano (rPlan). */
 import{$,CHIPS,PROV,SRV,Sv,esc,estado,ganchos,model,pf,toast}from'./base.js';
 import{rAte}from'./ate-terminar.js';
+import{rCmds}from'./comandos.js';
 import{sheet}from'./sheet.js';
 import{TAMS,tamAtual}from'./tamanhos.js';
 import{ctxInfo}from'./aviso-contexto.js';
@@ -20,8 +21,8 @@ function hdr(){
  $('#ready').textContent=SRV.ok===false?'Proxy offline':estado.free?(SRV.ai[pf.prov]?'Chat livre pronto':'Configure em Ajustes'):SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configure em Ajustes';
  /* no Chat livre não há arquivos, atalhos de código nem plano */
  document.querySelectorAll('nav button[data-tab="files"]').forEach(b=>b.style.display=estado.free?'none':'');
- /* no Chat livre os atalhos e os planos não valem: só o 📐 Tamanho fica */
- $('#chips').querySelectorAll('button').forEach(x=>{x.style.display=estado.free&&x.id!=='tamb'?'none':''});
+ /* no Chat livre os atalhos de código e o 🔁 não valem: ficam o 📐 Tamanho e os ⚡ comandos seus */
+ $('#chips').querySelectorAll('button').forEach(x=>{x.style.display=estado.free&&x.id!=='tamb'&&!x.classList.contains('cmd')?'none':''});
  $('#ta').placeholder=estado.free?'Converse com a IA…':'Peça uma alteração, novo arquivo ou revisão';
  ctxInfo();
 }
@@ -45,7 +46,7 @@ function escolherTamanho(){
  const at=tamAtual();
  sheet('Tamanho dos apps que a IA cria',Object.entries(TAMS).map(([k,x])=>({t:(k===at?'✓ ':'')+x.n,s:x.s,k})),it=>{pf.tam=it.k;Sv('pf',pf);rPlan();ganchos.rSet();toast('Tamanho dos apps: '+TAMS[it.k].n+'. Vale para os próximos pedidos'+(it.k==='livre'?' (a IA decide).':'.'),6000)});
 }
-rPlan();rAte();
+rPlan();rAte();rCmds();
 
 export{hdr,tab,rPlan,escolherTamanho};
 /* a base chama hdr por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */

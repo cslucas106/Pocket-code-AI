@@ -85,6 +85,7 @@ function rSet(){
  const gAg=grupo('agente','⚙️','Como o agente trabalha',`Leitura ${lig(pf.ler!==false)} · autoverificação ${lig(pf.chk!==false)} · ${esc(tam)}`,
   chave('lerauto',pf.ler!==false,'Leitura automática de arquivos','A IA pede os arquivos que precisa ler (até 3 rodadas; cada uma gasta cota). Desligada, só vê os marcados.')+
   chave('chkauto',pf.chk!==false,'Autoverificação da prévia','Roda o app escondido e pede correção se der erro ao abrir (até 2; cada uma gasta cota).')+
+  chave('resauto',pf.res!==false,'Resumo automático de conversa longa','A IA só vê as últimas 20 mensagens. Passou disso, o app resume o começo e manda junto (1 resposta a mais a cada ~3 mensagens).')+
   `<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b><small>${esc(tam)} · ${esc(TAMS[tamAtual()].s)}</small></span>${CHEV}</button>`);
 
  const nch=chatPronto?CHATC.size:'…',prot=CHATPER==='sim'?'ativa':CHATPER==='nao'?'comum':CHATPER==='sem'?'não há':'…';

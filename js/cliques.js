@@ -9,6 +9,7 @@ import{mkRepo,openRepo}from'./cards-repo-projeto.js';
 import{chatMenu,newChat,useChat}from'./chats-lista.js';
 import{ateToggle}from'./ate-terminar.js';
 import{apply}from'./commit-pr.js';
+import{menu as cmdMenu,usar as cmdUsar}from'./comandos.js';
 import{cont,undoCommit}from'./continuar-desfazer.js';
 import{showDiff}from'./diff.js';
 import{applyProject}from'./entrega-projeto.js';
@@ -54,6 +55,9 @@ document.addEventListener('click',async e=>{
  else if(a==='pwa')pwaAsk(b.dataset.d,b)
  else if(a==='tam')escolherTamanho()
  else if(a==='ate')ateToggle()
+ else if(a==='cmds')cmdMenu()
+ else if(a==='cmdusar')cmdUsar(b.dataset.i)
+ else if(a==='resauto'){pf.res=pf.res===false;Sv('pf',pf);rSet()}
  else if(a==='openchat')useChat(b.dataset.id)
  else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
  else if(a==='diff')showDiff(b.dataset.k)

@@ -1269,3 +1269,50 @@ test('ateLoop: resposta sem arquivos na 1ª rodada fica como resposta normal; se
     assert.equal(g.prs.length, 1); assert.equal(info.pr.n, 7);
   } finally { fimAte(g); }
 });
+
+/* ---------- ⚡ Comandos seus ---------- */
+test('comandos: /nome vira o texto do comando (+ o resto); nome é normalizado; desconhecido fica como está', () => {
+  vmApp('pf.cmds=[{n:"deploy",t:"Publique o app e confira o site."},{n:"revisar-jogo",t:"Revise o jogo."}]', F);
+  assert.equal(run(F, 'expande("/deploy")'), 'Publique o app e confira o site.');
+  assert.equal(run(F, 'expande("/Deploy  na pasta x\\ne y")'), 'Publique o app e confira o site.\n\nna pasta x\ne y');
+  assert.equal(run(F, 'expande("/revisar-jogo")'), 'Revise o jogo.');
+  assert.equal(run(F, 'expande("/outro")'), null); assert.equal(run(F, 'expande("faça /deploy")'), null);
+  assert.equal(run(F, 'nomeOk("/Revisão Jogo!")'), 'revisao-jogo');
+  vmApp('pf.cmds=undefined', F);
+  assert.equal(run(F, 'expande("/deploy")'), null);
+});
+
+/* ---------- 🧠 Resumo automático ---------- */
+test('resumo automático: passa de 20 mensagens → resume o que ficou de fora (com folga), manda no prompt e soma ao resumo seguinte', async () => {
+  const pedidos = [];
+  F.AbortController = AbortController; F.TextDecoder = TextDecoder;
+  const rede = redeFalsa(F, (url, o) => { if (url.startsWith('/api/chat')) { const c = JSON.parse(o.body); pedidos.push(c); return { json: { text: '- resumo ' + pedidos.length } }; } return { status: 404, json: {} }; });
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";free=false;repo="";chatKey="chat:teste-res"', F);
+  const conversa = n => Array.from({ length: n }, (_, i) => i % 2 ? { role: 'assistant', content: 'resposta ' + i } : { role: 'user', content: 'pedido ' + i });
+  try {
+    F.__c = conversa(20); vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), false, 'cabe inteira: nada a fazer'); assert.equal(pedidos.length, 0);
+    F.__c = [...conversa(22), { role: 'info', content: 'x' }, { role: 'err', content: 'y' }]; vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), true);
+    const r1 = run(F, 'resLer()');
+    assert.equal(r1.n, 8, '2 de fora + folga de 6'); assert.equal(r1.t, '- resumo 1');
+    const c1 = pedidos[0].messages[0].content;
+    assert.match(c1, /USUÁRIO: pedido 0[\s\S]*AGENTE: resposta 7/); assert.doesNotMatch(c1, /pedido 8/);
+    assert.match(pedidos[0].system, /Você resume conversas/);
+    assert.match(run(F, 'resumoTxt()'), /RESUMO AUTOMÁTICO[\s\S]*- resumo 1/);
+    // ainda dentro da folga: não chama a IA
+    F.__c = conversa(26); vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), false); assert.equal(pedidos.length, 1);
+    // passou da folga: soma ao resumo anterior
+    F.__c = conversa(30); vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), true);
+    const c2 = pedidos[1].messages[0].content;
+    assert.match(c2, /Resumo que já existia[\s\S]*- resumo 1/); assert.match(c2, /USUÁRIO: pedido 8/); assert.doesNotMatch(c2, /pedido 0\n/);
+    assert.equal(run(F, 'resLer()').n, 16);
+    // desligado: não resume nem manda
+    vmApp('pf.res=false', F); assert.equal(run(F, 'resumoTxt()'), '');
+    vmApp('pf.res=undefined', F);
+    // chat limpo: o resumo velho não vale
+    vmApp('chat=[]', F); assert.equal(run(F, 'resLer()'), null);
+  } finally { rede.fim(); vmApp('resApagar("chat:teste-res");chat=[];Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});

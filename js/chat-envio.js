@@ -8,6 +8,8 @@ import{ai,aiAbort,aiR,aiT0,aiTh}from'./chamada-ia.js';
 import{rChat}from'./chat-render.js';
 import{pergunta}from'./dialogos.js';
 import{ATETXT,ateLoop,ateOn}from'./ate-terminar.js';
+import{expande}from'./comandos.js';
+import{resApagar,resumoAuto}from'./resumo-auto.js';
 import{aMsg,lerLoop,packAuto}from'./leitura-auto.js';
 import{md,pensou,scrollEnd}from'./markdown.js';
 import{hiddenRun}from'./previa.js';
@@ -25,11 +27,14 @@ function onLive(t){estado.live=t;clearTimeout(onLive.t);const n=Date.now();if(n-
 /* "pensando…" mostra os segundos da tentativa atual (aiT0, no app4) e avisa quando o proxy diz que a IA está raciocinando (aiR) */
 setInterval(()=>{const e=document.querySelector('#msgs .typing');if(!e||!estado.busy||!aiT0)return;e.textContent='pensando… '+Math.max(0,Math.round((Date.now()-aiT0)/1000))+'s'+(Date.now()-aiR<8000?' · a IA está raciocinando':'')},1000);
 async function send(v0,show,extra){
- const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||estado.busy||chatEsperando())return;
+ const fromTa=typeof v0!=='string',v1=(fromTa?$('#ta').value:v0).trim();if(!v1||estado.busy||chatEsperando())return;
+ /* ⚡ comando seu digitado (/nome): vai o texto do comando; na tela fica o que você digitou */
+ const cx=fromTa?expande(v1):null,v=cx||v1;if(cx&&!show)show=v1;
  const im=fromTa?estado.imgs:[];if(fromTa){estado.imgs=[];$('#ta').value=''}rPrev();grow();estado.chat.push({role:'user',content:v,...(show?{show}:{}),...(extra||{}),...(im.length?{img:im.length}:{})});
  if(fromTa&&(estado.free||estado.repo)&&estado.chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=estado.CI.list.find(x=>x.id===estado.CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(cr()),estado.CI)}}
  estado.busy=true;estado.stopReq=false;setStop(true);rChat();
  try{
+  if(!(extra&&extra.auto))await resumoAuto();
   const ate=ateOn()&&!(extra&&extra.auto),i0=estado.chat.length-1; /* 🔁 Até terminar: só em mensagem escrita pelo usuário */
   const sys=await buildSys(v)+(ate?ATETXT:'');
   if(cutFiles.length){estado.chat.push({role:'err',content:cutWarn()});rChat()}
@@ -42,7 +47,7 @@ async function send(v0,show,extra){
 $('#snd').onclick=()=>$('#snd').dataset.stop?stopAi():send();
 function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 $('#ta').oninput=grow;
-$('#clr').onclick=async()=>{if(chatEsperando())return;if(await pergunta('Limpar o histórico deste chat?',{sim:'Limpar',perigo:true})){estado.chat=[];estado.CS={};chatGravar(estado.chatKey,estado.chat);rChat()}};
+$('#clr').onclick=async()=>{if(chatEsperando())return;if(await pergunta('Limpar o histórico deste chat?',{sim:'Limpar',perigo:true})){estado.chat=[];estado.CS={};resApagar(estado.chatKey);chatGravar(estado.chatKey,estado.chat);rChat()}};
 /* ao trocar de repositório, carrega a conversa daquele projeto */
 function swChat(){estado.CI=cidx(cr());const k=ck(cr(),estado.CI.cur);if(k===estado.chatKey)return;estado.chatKey=k;estado.chat=chatLer(estado.chatKey)||[];estado.CS={};estado.live='';rChat()}
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */
