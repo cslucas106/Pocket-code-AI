@@ -525,3 +525,30 @@ test('Galeria: salva a imagem no GitHub (imagens/<nome>/) e exclui do aparelho e
   await texto('#mg', 'Nenhuma imagem ainda', 15000);
   assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')), ['README.md']);
 });
+
+test('Mídia > Voz: sem internet no meio da narração o app espera e continua (não dá "Failed to fetch")', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  alvo.github.demora = 4;
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('[data-m=aba][data-x=voz]').click();
+  await pg.locator('#mtexto').fill('[animado] Bom dia, pessoal.');
+  await pg.locator('[data-m=narra]').click();
+  await texto('#mm', 'Gerando a narração', 15000);
+  /* o pedido foi para audios/<nome>/pedido.json, sem o [colchete] */
+  const arq = Object.keys(alvo.github.arvoreDe('main')).find(k =>
+    /^audios\/bom-dia-pessoal-\d{8}-\d{4}\/pedido\.json$/.test(k)
+  );
+  assert.ok(arq, Object.keys(alvo.github.arvoreDe('main')).join(', '));
+  assert.equal(JSON.parse(alvo.github.arvoreDe('main')[arq]).texto, 'Bom dia, pessoal.');
+  await pg.context().setOffline(true);
+  await pg.waitForTimeout(9000);
+  assert.equal(
+    await pg.locator('#mm .warn.vmal').count(),
+    0,
+    'sem erro enquanto está sem internet'
+  );
+  await pg.context().setOffline(false);
+  await texto('#mm', 'Narração pronta', 40000);
+});

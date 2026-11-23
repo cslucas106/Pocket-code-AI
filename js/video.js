@@ -29,6 +29,7 @@ import {
 import {
   acompanha,
   apagaItem,
+  ehRede,
   arquivo,
   cancela,
   confereRepo,
@@ -317,6 +318,9 @@ function telaPronto() {
 function telaErro() {
   return juntaHtml(
     html`<div class="warn vmal"><b>Não deu certo.</b><br>${V.msg || 'Erro desconhecido.'}</div>`,
+    V.run && !V.rel
+      ? html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
+      : '',
     V.run
       ? html`<a class="btn gh2" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver o que aconteceu no GitHub</a>`
       : '',
@@ -342,6 +346,8 @@ function desenhaVideo() {
   if (!el) return;
   if (V.fase === 'buscando' && !ocupado) V.fase = V.pedido ? 'revisao' : 'pedido';
   el.innerHTML = (TELAS[V.fase] || telaPedido)();
+  /* voltou ao app com um vídeo sendo feito (o celular tinha parado a página): volta a acompanhar sozinho */
+  if (V.fase === 'gerando' && V.run && !ocupado && servidor.github) setTimeout(continuar, 0);
   if (!repoConferido && V.fase === 'pedido' && servidor.github) {
     repoConferido = true;
     confereRepo()
@@ -538,7 +544,7 @@ async function gerar(/** @type {any} */ pedido, repete = false, prefixo = 'video
   } catch (e) {
     logErr('gerar vídeo', e);
     V.fase = 'erro';
-    V.msg = String((e && e.message) || e);
+    V.msg = msgErro(e);
   } finally {
     ocupado = false;
     guarda();
@@ -580,16 +586,23 @@ async function seguir() {
   toast('Vídeo pronto! 🎬', 6000);
 }
 
+/* mensagem do erro: sem internet (ou app minimizado) o vídeo continua sendo feito no GitHub */
+const msgErro = (/** @type {any} */ e) =>
+  ehRede(e) && V.run
+    ? 'Perdi a conexão com o GitHub (celular sem internet ou app minimizado por muito tempo). O vídeo continua sendo feito lá: toque em Continuar acompanhando.'
+    : String((e && e.message) || e);
+
 async function continuar() {
   if (ocupado || !V.run) return;
   ocupado = true;
   parar = false;
+  V.fase = 'gerando';
   desenhaVideo();
   try {
     await seguir();
   } catch (e) {
     V.fase = 'erro';
-    V.msg = String((e && e.message) || e);
+    V.msg = msgErro(e);
   } finally {
     ocupado = false;
     guarda();

@@ -258,7 +258,16 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       });
       return new Response(null, { status: 204 });
     }
-    if ((x = /^actions\/runs\/(\d+)$/.exec(r))) return J(execucoes.find(e => e.id === +x[1]) || {});
+    if ((x = /^actions\/runs\/(\d+)$/.exec(r))) {
+      const e = execucoes.find(e2 => e2.id === +x[1]);
+      if (!e) return J({});
+      /* api.demora = N: as N primeiras olhadas mostram a execução ainda rodando */
+      if (api.demora > 0) {
+        api.demora--;
+        return J({ ...e, status: 'in_progress', conclusion: null });
+      }
+      return J(e);
+    }
     if ((x = /^actions\/runs\/(\d+)\/jobs$/.exec(r)))
       return J({
         jobs: [
@@ -294,5 +303,18 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     return J({ message: 'Rota não simulada: ' + m + ' ' + r }, 501);
   }
 
-  return { nome, responder, pedidos, refs, pulls, arvoreDe, commits, execucoes, releases, tags };
+  const api = {
+    nome,
+    responder,
+    pedidos,
+    refs,
+    pulls,
+    arvoreDe,
+    commits,
+    execucoes,
+    releases,
+    tags,
+    demora: 0
+  };
+  return api;
 }

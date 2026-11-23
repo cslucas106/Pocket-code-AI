@@ -4,6 +4,12 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.7.1 — 23/11/2026
+
+### Correções
+- **🎬🎙️ "Failed to fetch" ao minimizar o app.** Com o app minimizado (ou sem internet) o celular congela a página, e o acompanhamento do vídeo ou da narração dava erro, mesmo com o GitHub trabalhando normalmente. Agora ele espera o app voltar à tela e continua sozinho; só desiste depois de uns 3 minutos seguidos sem internet com o app aberto. Se mesmo assim der erro, aparece **Continuar acompanhando**.
+- **Narração travada na instalação.** No repositório dos vídeos, a instalação das ferramentas (ffmpeg, vozes) agora tem tempo máximo e repete até 3 vezes quando os servidores do GitHub demoram (uma narração ficou mais de 8 minutos parada ali).
+
 ## 1.7.0 — 23/11/2026
 
 ### Novidades

@@ -4001,3 +4001,9 @@ test('vídeos: pasta de cada item, nome a partir da tag do Release e linha tirad
     '# T\n\n- [video-a-12](https://github.com/e/m/releases/tag/video-a-12) · y\n'
   );
 });
+test('vídeo/voz: erro de rede (app minimizado, sem internet) é diferente de erro do GitHub', () => {
+  assert.equal(run(F, 'ehRede(new TypeError("Failed to fetch"))'), true);
+  assert.equal(run(F, 'ehRede(new Error("Load failed"))'), true);
+  assert.equal(run(F, 'ehRede(Object.assign(new Error("GitHub: Not Found"), {st: 404}))'), false);
+  assert.equal(run(F, 'ehRede(new Error("O repositório não existe"))'), false);
+});

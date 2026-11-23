@@ -31,6 +31,7 @@ import { NOMES_VOZ, excluiRelease } from './video.js';
 import {
   WF_VOZ,
   acompanha,
+  ehRede,
   apagaImagemNoGitHub,
   arquivo,
   confereRepo,
@@ -100,6 +101,9 @@ function telaVoz() {
         }`
       : html`<button class="btn ai" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
     v.fase === 'erro' ? html`<div class="warn vmal">${v.msg}</div>` : '',
+    v.fase === 'erro' && v.run && !v.rel && !ocupado
+      ? html`<button class="btn gh2" data-m="seguir">Continuar acompanhando</button>`
+      : '',
     mp3
       ? html`<div class="sec"><h3>✅ Narração pronta</h3><audio class="vplay" controls preload="metadata" src="${mp3.browser_download_url}"></audio>
 <div class="varqs"><a class="vbx" href="${mp3.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>🎙️ narracao.mp3</span></a>${
@@ -111,9 +115,34 @@ function telaVoz() {
   );
 }
 
+/* sem internet (ou app minimizado) a narração continua sendo feita no GitHub */
+const msgErroVoz = (/** @type {any} */ e) =>
+  ehRede(e) && M.voz.run
+    ? 'Perdi a conexão com o GitHub (celular sem internet ou app minimizado por muito tempo). A narração continua sendo feita lá: toque em Continuar acompanhando.'
+    : String((e && e.message) || e);
+
+/** Volta a acompanhar uma narração já disparada (botão, ou sozinho quando o app volta à tela) */
+async function retomaVoz() {
+  if (ocupado || !M.voz.run || M.voz.rel) return;
+  ocupado = true;
+  M.voz.fase = 'gerando';
+  desenhaMidia();
+  try {
+    await seguirVoz();
+  } catch (err) {
+    Object.assign(M.voz, { fase: 'erro', msg: msgErroVoz(err) });
+  } finally {
+    ocupado = false;
+    guarda();
+    desenhaMidia();
+  }
+}
+
 function desenhaMidia() {
   const el = $('#mm');
   if (!el) return;
+  if (M.voz.fase === 'gerando' && M.voz.run && !ocupado && servidor.github)
+    setTimeout(retomaVoz, 0);
   el.innerHTML = juntaHtml(
     html`<div class="vabas" role="group" aria-label="Tipo de mídia">${abaBtn('img', '🖼️ Imagem')}${abaBtn('voz', '🎙️ Voz')}</div>`,
     M.aba === 'voz' ? telaVoz() : telaImagem()
@@ -206,7 +235,7 @@ async function narra() {
     await seguirVoz();
   } catch (e) {
     logErr('narração (Mídia)', e);
-    Object.assign(v, { fase: 'erro', msg: String((e && e.message) || e) });
+    Object.assign(v, { fase: 'erro', msg: msgErroVoz(e) });
   } finally {
     ocupado = false;
     guarda();
@@ -260,19 +289,7 @@ async function cliqueMidia(/** @type {Event} */ e) {
     return desenhaMidia();
   }
   if (a === 'narra') return narra();
-  if (a === 'seguir') {
-    if (ocupado || !M.voz.run) return;
-    ocupado = true;
-    try {
-      await seguirVoz();
-    } catch (err) {
-      Object.assign(M.voz, { fase: 'erro', msg: String((err && err.message) || err) });
-    } finally {
-      ocupado = false;
-      guarda();
-      desenhaMidia();
-    }
-  }
+  if (a === 'seguir') return retomaVoz();
 }
 
 /* ---------- Galeria ---------- */

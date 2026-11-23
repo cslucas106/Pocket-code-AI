@@ -344,11 +344,47 @@ async function olhaExecucao(id) {
   return { run, passos };
 }
 
-/** Acompanha até terminar. aviso({run, passos}) a cada olhada; parar() = true interrompe o acompanhamento (a execução segue). */
+/* Com o app minimizado o celular congela a página e a internet some ("Failed to fetch"). O GitHub continua trabalhando do lado
+   de lá; aqui o acompanhamento espera o app voltar à tela e tenta de novo, em vez de dar erro. */
+const FALHAS_REDE_MAX = 30; // ~3 minutos seguidos sem conseguir falar com o proxy (com o app aberto)
+const esperaTela = (/** @type {() => boolean} */ parar) =>
+  new Promise(ok => {
+    if (!document.hidden || parar()) return ok(undefined);
+    const fim = () => {
+      if (document.hidden && !parar()) return;
+      document.removeEventListener('visibilitychange', fim);
+      clearInterval(t);
+      ok(undefined);
+    };
+    const t = setInterval(fim, 1000);
+    document.addEventListener('visibilitychange', fim);
+  });
+/** Erro de rede (sem resposta do proxy), diferente de um erro que o GitHub respondeu (e.st) */
+const ehRede = (/** @type {any} */ e) =>
+  !!e &&
+  !e.st &&
+  (e.name === 'TypeError' || /fetch|network|rede|Load failed/i.test(String(e.message)));
+
+/** Acompanha até terminar. aviso({run, passos}) a cada olhada; parar() = true interrompe o acompanhamento (a execução segue).
+    Sem internet (ou com o app minimizado) ele espera e tenta de novo; só desiste depois de FALHAS_REDE_MAX tentativas seguidas. */
 async function acompanha(id, aviso, parar) {
   const t0 = Date.now();
+  let falhas = 0;
   for (;;) {
-    const v = await olhaExecucao(id);
+    await esperaTela(parar);
+    if (parar()) return null;
+    let v;
+    try {
+      v = await olhaExecucao(id);
+      falhas = 0;
+    } catch (e) {
+      if (!ehRede(e) || ++falhas >= FALHAS_REDE_MAX) throw e;
+      for (let i = 0; i < 6; i++) {
+        await pausa(1000);
+        if (parar()) return null;
+      }
+      continue;
+    }
     aviso(v);
     if (v.run.status === 'completed') return v;
     if (Date.now() - t0 > ESPERA_TOTAL)
@@ -406,6 +442,7 @@ export {
   enviaArquivos,
   dispara,
   olhaExecucao,
+  ehRede,
   acompanha,
   cancela,
   releaseDe,
