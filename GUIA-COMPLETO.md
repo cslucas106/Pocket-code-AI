@@ -18,6 +18,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 ## O que o app faz
 - **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto.
+- **💭 Pensando e ✍️ Escrevendo**: enquanto a IA responde, o código não aparece cru no chat: vira uma linha **✍️ Escrevendo arquivo… N linhas**; toque para acompanhar o código chegando. Modelos que raciocinam antes de responder (DeepSeek R1, Qwen e outros do Groq/OpenRouter) mostram **💭 Pensando…**; no fim vira **💭 Raciocínio**, fechado, e dá para tocar e ler o que a IA pensou. O raciocínio fica salvo no chat, mas não é reenviado à IA. O Gemini não manda o raciocínio, então nele só aparece o ✍️.
 - **Entrega de código por cards**: commit direto, Pull Request, vários arquivos num commit, ver mudanças (diff), prévia do app antes de enviar, desfazer commit e aceitar (merge) o PR.
 - **Memória do projeto (`PROJETO.md`)**: se existir um `PROJETO.md` na raiz do repositório ativo, o app o lê a cada pedido e o entrega à IA. A IA pode propor criar ou atualizar o arquivo; você revisa e aprova por Pull Request.
 - **Resumo do chat no `PROJETO.md`**: no **⋯** de cada chat, **📝 Resumir no PROJETO.md** pede à IA que proponha a atualização da memória do projeto com o que foi decidido na conversa; você revisa em **🔍 Ver mudanças** e aprova por Pull Request. Só quando você pedir.

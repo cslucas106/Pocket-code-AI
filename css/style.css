@@ -195,3 +195,17 @@ details[open]>summary>.aj-chev{transform:rotate(90deg)}
 .tg.uso{border-color:var(--i);color:#a5a7ff;background:#6366f11f}
 .it{min-height:48px;justify-content:center}
 .it small{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:12px}
+/* Chat: 💭 raciocínio da IA e código sendo escrito (markdown.js: pensou, escrevendo) */
+.pens,.esc{border:1px solid var(--b);border-radius:10px;background:var(--bg);margin:6px 0}
+.pens>summary,.esc>summary,.pens>.pens-s{list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px 12px;cursor:pointer;color:var(--m);font-size:13.5px}
+.pens>summary::-webkit-details-marker,.esc>summary::-webkit-details-marker{display:none}
+.pens>summary::before,.esc>summary::before{content:"›";display:inline-block;width:10px;transition:transform .15s;font-weight:700}
+.pens[open]>summary::before,.esc[open]>summary::before{transform:rotate(90deg)}
+.pens small,.esc small{color:var(--m);opacity:.8;font-size:12px}
+.esc>summary b{color:var(--t);font-family:var(--mono);font-weight:500;font-size:12.5px;overflow-wrap:anywhere}
+.esc.ativo>summary{color:var(--g2)}
+.pens.ativo:not([open]) .pens-s,.esc.ativo:not([open])>summary{animation:pisca 1.6s ease-in-out infinite}
+@keyframes pisca{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.pens.ativo .pens-s,.esc.ativo>summary{animation:none}}
+.pens-t{white-space:pre-wrap;font-size:13px;line-height:1.5;color:var(--m);padding:0 12px 10px;max-height:45vh;overflow:auto;overflow-wrap:anywhere}
+.esc>pre{margin:0;padding:8px 12px 10px;max-height:45vh;overflow:auto;font-size:12px;border-top:1px solid var(--b)}

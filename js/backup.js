@@ -44,7 +44,7 @@ function telExport(){
  toast(estado.TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
 }
 async function telClear(){if(!estado.TEL.length)return;if(!await pergunta('Apagar os '+estado.TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.',{sim:'Apagar',perigo:true}))return;estado.TEL=[];telSave();rSet();toast('Registros apagados.')}
-const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-CHATMAX).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-CHATMAX).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(typeof x.th==='string'&&x.th?{th:x.th.slice(-20000)}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
  if(chatEsperando())return;
  if(estado.busy)return toast('Espere a IA terminar antes de importar.');

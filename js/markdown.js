@@ -10,11 +10,37 @@ import{lerCard}from'./leitura-auto.js';
 import{parsePatch,patchCard}from'./patch.js';
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
+/* Blocos que abrem e fecham dentro do chat (<details data-w>): 💭 raciocínio da IA e, enquanto a resposta chega, o código sendo escrito.
+   O chat é redesenhado o tempo todo (a cada pedaço da resposta), então quais estão abertos fica em ABRE (evento toggle em #msgs). */
+const ABRE=new Set();
+$('#msgs').addEventListener('toggle',e=>{const w=e.target.dataset&&e.target.dataset.w;if(!w)return;if(e.target.open)ABRE.add(w);else ABRE.delete(w)},true);
+const abre=w=>ABRE.has(w)?' open':'';
+const palavras=s=>(String(s).match(/\S+/g)||[]).length;
+/* bloco do raciocínio. ativo = ainda pensando (seg = segundos, opcional) */
+function pensou(th,ativo,w,seg){
+ if(!th||!String(th).trim())return ativo?`<div class="pens ativo"><span class="pens-s">💭 Pensando…${seg!=null?' '+seg+'s':''}</span></div>`:'';
+ return `<details class="pens${ativo?' ativo':''}" data-w="${esc(w)}"${abre(w)}><summary class="pens-s">${ativo?'💭 Pensando…'+(seg!=null?' '+seg+'s':''):'💭 Raciocínio'} <small>${palavras(th)} palavras · toque para ${ativo?'acompanhar':'ver'}</small></summary><div class="pens-t">${esc(String(th).trim())}</div></details>`;
+}
+/* código enquanto a resposta chega: uma linha que abre (o último bloco, ainda sendo escrito, mostra as linhas finais ao vivo) */
+function escrevendo(nome,code,ativo,w){
+ const ls=code.split('\n'),n=ls.length,pv=ls.slice(-80).join('\n');
+ return `<details class="esc${ativo?' ativo':''}" data-w="${esc(w)}"${abre(w)}><summary>${ativo?'✍️ Escrevendo':'✔️'} <b>${esc(nome)}</b>${ativo?'…':''} <small>${n} linha${n===1?'':'s'}</small></summary><pre>${n>80?'…\n':''}${esc(pv)}</pre></details>`;
+}
 function md(t,mi){
- let out='',last=0,n=0,files=[],hold=mi==='live'||(contLive&&mi===curA),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ t=String(t||'');let pre='';const vivo=mi==='live';
+ /* <think> no começo (mensagem antiga ou resposta chegando): vira o bloco 💭 */
+ const tk=/^\s*<think>([\s\S]*?)(<\/think>\s*|$)/i.exec(t);if(tk){pre=pensou(tk[1],vivo&&!tk[2],vivo?'live-th':'th-'+mi);t=t.slice(tk[0].length)}
+ /* chegando: fecha o bloco de código aberto e lembra que ele ainda está sendo escrito */
+ const aberto=vivo&&((t.match(/^```/gm)||[]).length%2)===1;if(aberto)t+='\n```';
+ let out=pre,last=0,n=0,files=[],hold=mi==='live'||(contLive&&mi===curA),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(vivo){
+   const ult=aberto&&re.lastIndex>=t.length,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
+   /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
+   if(!/^(ler|projeto)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
+  }
   if(!estado.free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold);continue}
   if(!estado.free&&/^ler$/i.test(info)){out+=lerCard(code);continue}
   if(!estado.free&&/^projeto$/i.test(info)){out+=memCard(mi+'_'+(n++),code,hold);continue}
@@ -29,4 +55,4 @@ function md(t,mi){
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 
-export{inl,txt,md,scrollEnd};
+export{ABRE,pensou,escrevendo,inl,txt,md,scrollEnd};

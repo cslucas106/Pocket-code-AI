@@ -86,10 +86,13 @@ test('buildReq: OpenAI e Cohere', () => {
 test('evText: cada formato lê texto, raciocínio e corte', () => {
   assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] }, finishReason: 'MAX_TOKENS' }] }), { t: 'ab', cut: true });
   assert.deepEqual(P.evText('gemini', {}), { t: '', cut: false });
-  assert.deepEqual(P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }), { t: 'oi', r: false, cut: true });
+  assert.deepEqual(P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }), { t: 'oi', rt: '', r: false, cut: true });
   assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).r, true);
-  assert.deepEqual(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'text_delta', text: 'x' } }), { t: 'x', r: false, cut: false });
+  assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).rt, 'pensando', 'repassa o texto do raciocínio');
+  assert.equal(P.evText('openai', { choices: [{ delta: { reasoning: 'via openrouter' } }] }).rt, 'via openrouter');
+  assert.deepEqual(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'text_delta', text: 'x' } }), { t: 'x', rt: '', r: false, cut: false });
   assert.equal(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta' } }).r, true);
+  assert.equal(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hmm' } }).rt, 'hmm');
   assert.equal(P.evText('anthropic', { type: 'message_delta', delta: { stop_reason: 'max_tokens' } }).cut, true);
   assert.equal(P.evText('cohere', { type: 'content-delta', delta: { message: { content: { text: 'c' } } } }).t, 'c');
   assert.equal(P.evText('cohere', { type: 'message-end', delta: { finish_reason: 'MAX_TOKENS' } }).cut, true);
@@ -1072,4 +1075,25 @@ test('janela de escolha mostra etiquetas e marca itens que não dá para escolhe
   assert.match(h, /<span class="tg ok">livre<\/span>/);
   assert.match(h, /&lt;x&gt;/, 'etiqueta passa por esc()');
   assert.match(h, /class="it off" data-n="1" aria-disabled="true"/);
+});
+
+test('💭 raciocínio: <think> do começo sai da resposta e vai para o bloco Pensando', () => {
+  assert.equal(run(F, 'tiraThink("<think>vou pensar\\nmais</think>\\n\\nResposta final")'), 'Resposta final');
+  assert.equal(run(F, 'aiTh'), 'vou pensar\nmais');
+  assert.equal(run(F, 'tiraThink("sem raciocínio")'), 'sem raciocínio');
+  assert.equal(run(F, 'tiraThink("texto <think>no meio</think>")'), 'texto <think>no meio</think>', 'só o do começo');
+  const h = run(F, 'md("<think>a b c</think>Oi","3")');
+  assert.match(h, /<details class="pens" data-w="th-3">/); assert.match(h, /3 palavras/); assert.match(h, /Oi/);
+  assert.match(run(F, 'md("<think>ainda pensando","live")'), /💭 Pensando…/, 'sem </think>: ainda pensando');
+  assert.match(run(F, 'pensou("<b>x</b>",false,"w")'), /&lt;b&gt;/, 'raciocínio passa por esc()');
+});
+
+test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o último bloco mostra que está sendo escrito)', () => {
+  const live = run(F, 'md("Vou criar:\\n```js\\nlet a=1\\nlet b=2\\n```\\nE agora:\\n```file:app/index.html\\n<h1>oi","live")');
+  assert.match(live, /<details class="esc" data-w="live-0">.*<b>js<\/b>.*2 linhas/s, 'bloco já fechado: recolhido');
+  assert.match(live, /<details class="esc ativo" data-w="live-1">.*✍️ Escrevendo <b>app\/index.html<\/b>….*1 linha</s, 'bloco aberto: escrevendo');
+  assert.doesNotMatch(live, /data-a="commit"/, 'nada de botões enquanto chega');
+  const fim = run(F, 'md("```js\\nlet a=1\\n```","5")');
+  assert.doesNotMatch(fim, /class="esc/, 'resposta pronta: código normal, com Copiar');
+  assert.match(fim, /data-a="copy"/);
 });

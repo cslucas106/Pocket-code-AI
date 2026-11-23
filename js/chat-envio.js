@@ -4,21 +4,21 @@ import{sr}from'./acessibilidade.js';
 import{rPrev}from'./anexos.js';
 import{chatEsperando,chatGravar,chatLer,saveChat}from'./armazem-chats.js';
 import{checkLoop}from'./autoverificacao.js';
-import{ai,aiAbort,aiR,aiT0}from'./chamada-ia.js';
+import{ai,aiAbort,aiR,aiT0,aiTh}from'./chamada-ia.js';
 import{rChat}from'./chat-render.js';
-import{openFence}from'./continuar-desfazer.js';
 import{pergunta}from'./dialogos.js';
 import{aMsg,lerLoop,packAuto}from'./leitura-auto.js';
-import{md,scrollEnd}from'./markdown.js';
+import{md,pensou,scrollEnd}from'./markdown.js';
 import{hiddenRun}from'./previa.js';
 import{buildSys,cutFiles,cutWarn}from'./prompts.js';
 estado.live='';let liveT=0;
 function paintLive(){
- if(!estado.busy||!estado.live)return;
+ if(!estado.busy||!estado.live&&!aiTh)return;
  let e=document.getElementById('live');
  if(!e){const ty=document.querySelector('#msgs .typing');if(ty)ty.remove();e=document.createElement('div');e.className='msg';e.id='live';$('#msgs').appendChild(e)}
  const m=$('#msgs'),near=m.scrollHeight-m.scrollTop-m.clientHeight<120;
- e.innerHTML=md(estado.live+(openFence(estado.live)?'\n```':''),'live');if(near)scrollEnd();
+ e.innerHTML=(aiTh?pensou(aiTh,!estado.live,'live-th',aiT0?Math.max(0,Math.round((Date.now()-aiT0)/1000)):null):'')+md(estado.live,'live');
+ e.querySelectorAll('details[open]>pre,details[open]>.pens-t').forEach(p=>{p.scrollTop=p.scrollHeight});if(near)scrollEnd();
 }
 function onLive(t){estado.live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=120){liveT=n;paintLive()}else onLive.t=setTimeout(()=>{liveT=Date.now();paintLive()},120)}
 /* "pensando…" mostra os segundos da tentativa atual (aiT0, no app4) e avisa quando o proxy diz que a IA está raciocinando (aiR) */

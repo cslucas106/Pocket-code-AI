@@ -1,7 +1,7 @@
 /* Leitura automática de arquivos: a IA pede o que precisa (bloco ler). */
 /* Etapa 2: a IA escolhe os arquivos que quer ler (bloco ```ler). Limites: LERMAX rodadas, LERN arquivos por rodada, orçamento de caracteres por rodada; botão ⏹ (stopAi) */
 import{esc,estado,gemCtx,histOf,pf,readFile}from'./base.js';
-import{ai,lastCut}from'./chamada-ia.js';
+import{ai,aiTh,lastCut}from'./chamada-ia.js';
 import{openFence}from'./continuar-desfazer.js';
 import{rChat}from'./chat-render.js';
 import{onLive}from'./chat-envio.js';
@@ -73,6 +73,6 @@ async function lerLoop(txt,sys){
 }
 /* o conteúdo pesado das mensagens automáticas (arquivos lidos, código para correção) não fica no histórico (evita encher o armazenamento e o contexto); fica só a lista de nomes */
 function packAuto(){estado.chat.forEach(m=>{if(m.auto&&m.pk){m.content=m.pk;delete m.pk}})}
-const aMsg=(txt,meta)=>({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
+const aMsg=(txt,meta)=>({role:'assistant',content:txt,...(aiTh?{th:aiTh.slice(-20000)}:{}),...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
 
 export{LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg};

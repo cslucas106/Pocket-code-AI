@@ -87,16 +87,17 @@ function buildReq(p, model, system, messages, stream, mt) {
   }
   return { url: p.u, body: { model, ...(stream ? { stream: true, max_tokens: mt } : {}), messages: [{ role: 'system', content: system || '' }, ...messages.map(oa)] } };
 }
-// Lê um evento do streaming: devolve {t: texto, r: "raciocinando", cut: resposta cortada}
+// Lê um evento do streaming: devolve {t: texto, rt: texto do raciocínio (quando o provedor manda), r: "raciocinando", cut: resposta cortada}
 function evText(f, j) {
   if (f === 'gemini') { const c = j.candidates?.[0]; return { t: (c?.content?.parts || []).map(x => x.text || '').join(''), cut: c?.finishReason === 'MAX_TOKENS' }; }
   if (f === 'anthropic') {
     const d = j.delta || {}, cd = j.type === 'content_block_delta';
-    return { t: cd && d.type === 'text_delta' ? d.text || '' : '', r: cd && d.type === 'thinking_delta', cut: j.type === 'message_delta' && d.stop_reason === 'max_tokens' };
+    return { t: cd && d.type === 'text_delta' ? d.text || '' : '', rt: cd && d.type === 'thinking_delta' ? d.thinking || '' : '', r: cd && d.type === 'thinking_delta', cut: j.type === 'message_delta' && d.stop_reason === 'max_tokens' };
   }
   if (f === 'cohere') return { t: j.type === 'content-delta' ? j.delta?.message?.content?.text || '' : '', cut: j.type === 'message-end' && j.delta?.finish_reason === 'MAX_TOKENS' };
   const c = j.choices?.[0] || {}, d = c.delta || {};
-  return { t: d.content || '', r: !!(d.reasoning_content || d.reasoning), cut: c.finish_reason === 'length' };
+  const rt = d.reasoning_content ?? d.reasoning;
+  return { t: d.content || '', rt: typeof rt === 'string' ? rt : '', r: !!rt, cut: c.finish_reason === 'length' };
 }
 // Lê a resposta inteira (sem streaming): devolve {t: texto, cut}
 function fullText(f, j) {
@@ -196,7 +197,8 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
           if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
           const e = evText(p.f, j);
           if (e.t) await out({ t: e.t });
-          else if (e.r && Date.now() - lastR > 3000) { lastR = Date.now(); await out({ r: 1 }); } // sinal "a IA está raciocinando" (só para o app mostrar; não tem texto)
+          if (e.rt) await out({ rt: e.rt }); // texto do raciocínio: o app mostra no bloco "💭 Pensando", fora da resposta
+          else if (!e.t && e.r && Date.now() - lastR > 3000) { lastR = Date.now(); await out({ r: 1 }); } // sinal "a IA está raciocinando" (só para o app mostrar; não tem texto)
           if (e.cut) cut = true;
         }
       }
