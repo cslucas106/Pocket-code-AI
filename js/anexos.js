@@ -5,6 +5,7 @@ import{pedeTexto,pergunta}from'./dialogos.js';
 import{sheet}from'./sheet.js';
 import{rFiles}from'./lista-arquivos.js';
 import{tab}from'./cabecalho-abas.js';
+import{genImage}from'./imagens.js';
 estado.imgs=[];
 function rPrev(){const e=$('#prev');e.classList.toggle('on',estado.imgs.length>0);e.innerHTML=estado.imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem ${i+1}">×</button></div>`).join('')}
 function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}
@@ -33,8 +34,9 @@ function uploadFile(){
   }catch(e){toast(e.message,8000)}
  });
 }
-$('#att').onclick=()=>estado.free?pickFile('image/*',true,addImgs):sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
- if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
+/* botão ＋ da barra de mensagem: anexar imagem para a IA ver, escolher arquivos do repositório, enviar arquivo ou gerar imagem */
+$('#att').onclick=()=>sheet('Anexar ou criar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},...(estado.free?[]:[{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}]),{t:'🎨 Gerar imagem',s:'pela IA de imagens do Cloudflare (simples)',k:'gerar'}],i=>{
+ if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else if(i.k==='gerar')genImage();else uploadFile();
 });
 
 export{rPrev,pickFile,shrink,addImgs,uploadFile};

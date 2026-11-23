@@ -17,7 +17,6 @@ function projCard(files,mi,h){
  const key=mi+'_p';estado.CH[key]={files};
  return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+avisoSens(files.map(f=>f.path))+`<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.(html?|css|m?js)$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
 }
-estado.lastPR=null; /* {n,head} do último PR aberto por apply/applyProject (o plano em tarefas, app5, lê daqui) */
 async function applyProject(k,mode,auto){
  const c=estado.CH[k];if(!c)return;
  if(estado.busy)return toast('Espere a IA terminar a resposta atual.');
@@ -37,7 +36,6 @@ async function applyProject(k,mode,auto){
    const target='ai/'+paths[0].split('/')[0].replace(/[^\w.-]/g,'-')+'-'+Date.now().toString(36);
    await gh(`/repos/${estado.repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:cm.sha})});
    const pr=await(await gh(`/repos/${estado.repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:estado.branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   estado.lastPR={n:pr.number,head:target};
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target,paths)}`);
   }else{
    await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});

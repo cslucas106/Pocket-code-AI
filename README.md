@@ -8,7 +8,7 @@ Agente de código **feito para o navegador do celular**. Você descreve o que qu
 
 - **Chat com várias IAs** (Gemini, Groq, OpenRouter e as que você cadastrar: OpenAI, Anthropic, Gemini ou Cohere), com troca automática se uma falhar.
 - **Entrega segura de código:** cards de commit ou Pull Request, ver mudanças (diff), prévia antes de enviar e desfazer.
-- **Alterações em trechos (patch)**, plano em tarefas e leitura automática dos arquivos que a IA precisa.
+- **Alterações em trechos (patch)** e leitura automática dos arquivos que a IA precisa.
 - **Autoverificação** do código gerado e **verificação por GitHub Actions**.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório e geração de imagens.
 - **Segurança:** chaves e token ficam só no Cloudflare; o app é protegido por senha (login com sessão protegida, a senha não fica no aparelho) e limite de tentativas; o proxy só repassa ao GitHub as chamadas que o app usa.

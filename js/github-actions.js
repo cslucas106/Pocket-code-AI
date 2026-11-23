@@ -134,10 +134,7 @@ async function actRun(br,dir){
   }
   const rep=await actReport(run.id),ok=run.conclusion==='success',bad=run.conclusion==='failure';
   st.content=(ok?'✅ GitHub Actions: passou em ':bad?'❌ GitHub Actions: falhou em ':'⚠️ GitHub Actions: terminou como "'+run.conclusion+'" em ')+lbl+(rep.steps?'\n'+rep.steps:'')+(bad&&rep.short?'\n\nTrecho do erro:\n'+rep.short:'');
-  /* testes ligados, mas o passo "Rodar testes" não apareceu: esta branch usa o workflow antigo (a versão que roda é a da própria branch) */
-  const oldWf=pf.teste===true&&!/Rodar testes/.test(rep.steps||'');
-  if(oldWf)st.content+='\n\nℹ️ Os testes (*.test.js) NÃO rodaram: esta branch usa a versão antiga do workflow. Atualize o workflow (botão abaixo), aceite o PR e use uma branch criada depois.';
-  st.act={...ac,end:1,...(bad?{fail:1}:{}),...(oldWf?{old:1}:{})};
+  st.act={...ac,end:1,...(bad?{fail:1}:{})};
   if(bad)fail=ac;
  }catch(e){
   st.content=e.stopped?'⏹ GitHub Actions: você parou de acompanhar. Se a execução já começou, ela continua no GitHub.':'⚠️ GitHub Actions: '+actErr(e.message,br);

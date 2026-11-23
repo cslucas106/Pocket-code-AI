@@ -8,7 +8,6 @@ import{contLive}from'./continuar-desfazer.js';
 import{HOLD,projCard}from'./entrega-projeto.js';
 import{lerCard}from'./leitura-auto.js';
 import{parsePatch,patchCard}from'./patch.js';
-import{taskCard}from'./plano-tarefas.js';
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
 function md(t,mi){
@@ -19,7 +18,6 @@ function md(t,mi){
   if(!estado.free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold);continue}
   if(!estado.free&&/^ler$/i.test(info)){out+=lerCard(code);continue}
   if(!estado.free&&/^projeto$/i.test(info)){out+=memCard(mi+'_'+(n++),code,hold);continue}
-  if(!estado.free&&/^tarefas$/i.test(info)){out+=taskCard(mi+'_'+(n++),code,hold);continue}
   if(!estado.free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code,hold);continue}
   if(!estado.free&&/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);estado.CH[key]={path,code};

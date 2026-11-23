@@ -36,9 +36,9 @@ function tab(n){
  if(n==='set')rSet(); /* atualiza o painel de teste das IAs */
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$('#chips').innerHTML='<button id="planb" data-a="plan"></button><button id="taskb" data-a="task"></button><button id="tamb" data-a="tam"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').innerHTML='<button id="tamb" data-a="tam"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
-function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.setAttribute('aria-pressed',pf.plan?'true':'false');b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado');const t=$('#taskb');t.classList.toggle('on',!!pf.task);t.setAttribute('aria-pressed',pf.task?'true':'false');t.textContent='📋 Plano em tarefas: '+(pf.task?'armado':'desligado');const z=$('#tamb');z.textContent='📐 Tamanho: '+TAMS[tamAtual()].n;z.setAttribute('aria-label','Tamanho dos apps: '+TAMS[tamAtual()].n+'. Toque para trocar')}
+function rPlan(){const z=$('#tamb');z.textContent='📐 Tamanho: '+TAMS[tamAtual()].n;z.setAttribute('aria-label','Tamanho dos apps: '+TAMS[tamAtual()].n+'. Toque para trocar')}
 /* botão 📐: escolhe o tamanho dos apps que a IA cria (tamanhos.js). Vale para os próximos pedidos. */
 function escolherTamanho(){
  const at=tamAtual();

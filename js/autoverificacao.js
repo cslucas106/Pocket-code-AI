@@ -1,17 +1,16 @@
-/* Autoverificação do código entregue (checkLoop) e aviso sobre testes (testHint). */
+/* Autoverificação do código entregue (checkLoop). */
 /* Etapa 3: autoverificação (ciclo automático: roda a prévia escondida; com erro, pede correção à IA, no máximo CHKMAX vezes; ⏹ interrompe).
    O progresso aparece no chat como mensagens de status (role 'info': fora do histórico enviado à IA). */
 import{estado,histOf,pf,telMark}from'./base.js';
 import{ai}from'./chamada-ia.js';
 import{aMsg,stopped}from'./leitura-auto.js';
-import{testOn}from'./prompts.js';
-import{checkSet,hiddenRun,testFiles,webBlocks}from'./previa.js';
+import{checkSet,hiddenRun,webBlocks}from'./previa.js';
 import{rChat}from'./chat-render.js';
 import{onLive}from'./chat-envio.js';
 const CHKMAX=2;
 const chkOn=()=>!estado.free&&!!estado.repo&&!!estado.branch&&pf.chk!==false;
 const lastAsst=()=>[...estado.chat].reverse().find(m=>m.role==='assistant');
-async function checkLoop(sys,planOn){
+async function checkLoop(sys){
  if(!chkOn())return;
  let k=0,tid0=null;
  for(;;){
@@ -38,16 +37,7 @@ async function checkLoop(sys,planOn){
   estado.chat.push({role:'user',content:body,show:'🔧 Autoverificação ('+k+'/'+CHKMAX+'): '+e1,auto:1,pk:'[Autoverificação: a prévia deu erro ('+e1+') e o app pediu a correção.]'});
   estado.live='';rChat();
   const meta={k:'corr'};const t=await ai(histOf(),sys,undefined,meta,onLive);
-  estado.chat.push(aMsg(t,meta,planOn));estado.live='';
+  estado.chat.push(aMsg(t,meta));estado.live='';
  }
 }
-/* Testes: avisa no chat o que fazer com o teste entregue (ou que a IA não entregou um). Só com pf.teste ligado; não mexe no histórico enviado à IA (role 'info') */
-function testHint(){
- if(!testOn())return;
- const la=lastAsst();if(!la||la.cut)return;
- const tf=testFiles(la.content);
- if(tf.length)estado.chat.push({role:'info',content:'🧪 Teste entregue: '+tf.join(', ')+'. Ele só roda no GitHub Actions: envie tudo pelo card (Criar Branch + Abrir PR) e toque em ▶ Rodar verificação (Actions) no card do PR.'});
- else if(webBlocks(la.content).some(b=>/\.m?js$/i.test(b.path)))estado.chat.push({role:'info',content:'ℹ️ A IA não entregou teste desta vez. Se quiser, peça: «adicione um teste para essa alteração».'});
-}
-
-export{CHKMAX,chkOn,lastAsst,checkLoop,testHint};
+export{CHKMAX,chkOn,lastAsst,checkLoop};

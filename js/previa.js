@@ -1,4 +1,4 @@
-/* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, testFiles, checkSet. */
+/* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, checkSet. */
 /* Prévia e Pull Requests */
 import{$,estado,logErr,readFile,toast}from'./base.js';
 import{applyPairs,parsePatch}from'./patch.js';
@@ -109,12 +109,6 @@ function webBlocks(t){
  }
  return [...map.values()];
 }
-/* caminhos dos arquivos *.test.js entregues (bloco file:) numa resposta da IA */
-function testFiles(t){
- const a=[],re=/```file:\s*([^\n]+)\n/gi;let m;
- while(m=re.exec(t)){const p=m[1].trim().replace(/^\/+/,'');if(TESTRE.test(p)&&!a.includes(p))a.push(p)}
- return a;
-}
 /* monta os arquivos a rodar: o que a IA entregou (patch aplicado em memória sobre a branch ativa) + o index.html que os usa e os .js/.css que ele chama */
 async function checkSet(blocks){
  const ch=new Map(),notes=[];
@@ -140,4 +134,4 @@ async function checkSet(blocks){
  return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
 }
 
-export{PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet};
+export{PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,checkSet};

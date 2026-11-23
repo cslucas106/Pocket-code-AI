@@ -54,7 +54,7 @@ async function lerFetch(want,sent){
 }
 const stopped=()=>Object.assign(Error('Parado por você.'),{stopped:1});
 /* ciclo automático: enquanto a IA pedir arquivos (bloco ler), busca e continua; no máximo LERMAX rodadas; ⏹ interrompe */
-async function lerLoop(txt,sys,planOn){
+async function lerLoop(txt,sys){
  const sent=new Set();let rd=0;
  for(;;){
   const want=lerOn()?parseLer(txt):null;if(!want)return;
@@ -68,11 +68,11 @@ async function lerLoop(txt,sys,planOn){
   estado.chat.push({role:'user',content:body,show:'📂 App enviou à IA ('+rd+'/'+LERMAX+'): '+nm+(r.skip.length?' · não enviados: '+r.skip.join('; '):''),auto:1,pk:'[O app leu estes arquivos e enviou à IA nesta etapa: '+nm+'. O conteúdo não fica no histórico; se precisar de novo, peça com um bloco ler.]'});
   estado.live='';rChat();
   const meta={k:'ler'};txt=await ai(histOf(),sys,undefined,meta,onLive);
-  estado.chat.push(aMsg(txt,meta,planOn));estado.live='';
+  estado.chat.push(aMsg(txt,meta));estado.live='';
  }
 }
 /* o conteúdo pesado das mensagens automáticas (arquivos lidos, código para correção) não fica no histórico (evita encher o armazenamento e o contexto); fica só a lista de nomes */
 function packAuto(){estado.chat.forEach(m=>{if(m.auto&&m.pk){m.content=m.pk;delete m.pk}})}
-const aMsg=(txt,meta,planOn)=>({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):|```projeto\b|```ler[ \t]*\n/i.test(txt)?{plan:1}:{})});
+const aMsg=(txt,meta)=>({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
 
 export{LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg};
