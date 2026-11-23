@@ -29,6 +29,7 @@ document.addEventListener('click',async e=>{
  else if(a==='telexp')telExport()
  else if(a==='telclr')telClear()
  else if(a==='errclr'){ERRS.length=0;Sv('errs',ERRS,1);rSet()}
+ else if(a==='proteger'){const r=await chatProteger(true);rSet();toast(r==='sim'?'Pronto: os chats estão protegidos.':'O navegador não liberou a proteção agora. Instalar o app na tela inicial costuma ajudar.',7000)}
  else if(a==='patch')preparePatch(b.dataset.k,b)
  else if(a==='mkrepo')mkRepo(b.dataset.k,b.dataset.v==='priv')
  else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)
