@@ -96,7 +96,7 @@ js/modelos-ia.js            escolha e teste de provedor/modelo (testModel, testA
 js/cabecalho-abas.js        cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (rFiles)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
-js/previa.js                prévia isolada e execução escondida (previewDoc, showPreview, hiddenRun, webBlocks, testFiles, checkSet)
+js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet)
 js/diff.js                  ver mudanças (diffLines, diffHtml, showDiff)
 js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
 js/pull-requests.js         Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
@@ -132,7 +132,8 @@ tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, ho
 .github/workflows/testes.yml  roda a sintaxe (`node --check`) e os testes a cada commit
 README.md                   apresentação curta do projeto
 GUIA-COMPLETO.md            instalação, configuração, segurança e limitações
-_headers                    cabeçalhos do Cloudflare Pages (segurança; sw.js e manifesto sem cache)
+_headers                    cabeçalhos do Cloudflare Pages (segurança, Content-Security-Policy só na página principal; sw.js e manifesto sem cache)
+previa-quadro.html  previa-quadro.js   quadro em branco que recebe o app gerado pela IA por postMessage (pvLoad); sem CSP de propósito e com `sandbox` forçado no `_headers`
 manifest.webmanifest        manifesto do PWA do próprio app (nome, cores, ícones)
 sw.js                       service worker do próprio app (rede primeiro, cópia só offline)
 icon-192.png  icon-512.png  icon-maskable-512.png   ícones PNG do app instalado
@@ -208,7 +209,8 @@ Esta parte explica como assumir o trabalho de onde o anterior parou. Não depend
 | Painel de teste das IAs | `TEL`, `TELMAX`, `telAdd`, `telMark`, `telErr`, `telMed`, `telSum`, `telSave` (base.js); `aiOne`, `aiT1`, `telHtml`, `telSeg`, `TELERR` (chamada-ia.js, painel-apis.js); `meta.k`/`meta.tid` e `aMsg` (`tid`), marcas em `preparePatch` e `checkLoop` (leitura-auto.js, patch-diagnostico.js, autoverificacao.js); `cont` (continuar-desfazer.js); `telExport`, `telClear` e cliques `telexp`/`telclr` (cliques.js); `tab` (cabecalho-abas.js) |
 | Imagem gerada | `genImage`, `gimgCard`, `gput/gload/gget` (imagens.js); rota `/api/image` (proxy) |
 | Senha, sessão e segurança do proxy | front: `askPw`, `doLogin`, `loginFlow`, `logout` (senha.js), `H`, `loadCfg` (base.js), botões `pw`/`logout` (cliques.js, `rSet` em painel-apis.js), `hostLib`/`hostDe` (ias-personalizadas.js, só avisa). Proxy: `assina`, `novaSessao`, `sessaoOk`, `cookieDe`, `setCookie`, `limite`, `GH_ROTAS`, `ghPermitido`, `ghCaminho`, `HOSTS_PADRAO`, `hostsExtra`, `hostOk`, `pickProv(provider, c, env)` ([[path]].js) |
+| Content-Security-Policy (CSP) | `_headers`: a política (`script-src 'self'`, `connect-src 'self'`, `frame-src 'self'`, `frame-ancestors 'none'`, `style-src` com `'unsafe-inline'` por causa dos `style=""`) vale só para `/` e `/index.html`. **Por que a prévia não quebra:** o app gerado NÃO usa `srcdoc` (que herdaria o CSP e bloquearia scripts inline e bibliotecas por CDN); `pvLoad` (previa.js) abre `previa-quadro.html` num iframe com `sandbox`, sem CSP, e manda o HTML por `postMessage` (o quadro só aceita mensagens de quem o contém). `previa-quadro.html` tem no `_headers` um `sandbox` forçado, para não rodar com poderes se alguém abrir o endereço direto. A tela de diff (diff.js) ainda usa `srcdoc`, mas só mostra texto escapado e estilo. **Regras:** nunca ponha `srcdoc` com app gerado; código novo da página principal tem de ficar em arquivo `.js` (nada de `<script>` solto nem `onclick="..."` no HTML) e só falar com `/api/*` (outro endereço exige ajustar `connect-src`); imagem externa exige ajustar `img-src`. Teste ao mexer: abrir o app no Chrome e ver se alguma função para de funcionar |
 | Acessibilidade | `sr`, `sync` (observa `#sh`, `#pvw`, `#edw` e `#pwd`: `#app.inert`, foco ao abrir e ao fechar) e o atalho Esc (acessibilidade.js); `aria-label` dos botões em `index.html`, `hdr()`/`tab()`/`rPlan()` (cabecalho-abas.js: nome do seletor de IA e de repositório, `aria-current` na aba, `aria-pressed` nos botões 🧭 e 📋), `rChats`, `rFiles`, `rPrev`, `rSet`; aviso de "respondendo"/"concluída" em `setStop` (chat-envio.js); foco visível, `.sr` e cores de contraste no fim do `css/style.css`. O teste `tests/app.test.mjs` confere que os botões e campos do `index.html` têm nome |
-| Prévia e diff | `previewDoc`, `showPreview` (previa.js); `diffLines`, `showDiff` (diff.js) |
+| Prévia e diff | `previewDoc`, `pvLoad`, `showPreview`, `hiddenRun` (previa.js); `previa-quadro.html`/`.js` (recebe o app por `postMessage`; o PVSHIM avisa `pcload` quando o app termina de carregar); `diffLines`, `showDiff` (diff.js) |
 | Backup | `exportBackup`, `importBackup`, `bkRemind`, `cleanMsgs` (backup.js) |
 | Configuração só no Cloudflare (não aparece no código) | segredos `APP_PASSWORD`, `GITHUB_TOKEN`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CUSTOM_*_KEY`, `CUSTOM_HOSTS` (texto comum, não segredo), `ALLOWED_EMAIL`; binding KV `LOCK`; binding Workers AI `AI` (no proxy é `env.AI`; não confundir com a constante `AI` do arquivo, que é a tabela de provedores de texto) |
