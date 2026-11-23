@@ -12,7 +12,7 @@ const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 /* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
 const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite };\n');
+fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada };\n');
 const P = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp, { force: true });
 
@@ -353,10 +353,21 @@ test('limite de tentativas: 5 senhas erradas bloqueiam o IP (até com a senha ce
   assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 429);
 });
 
-test('limite de tentativas: o cabeçalho antigo X-App-Password errado também conta; cookie válido não é contado', async () => {
+test('só o cookie abre o app: o cabeçalho antigo X-App-Password e o e-mail do Cloudflare Access não entram mais', async () => {
+  const env = { APP_PASSWORD: SENHA, ALLOWED_EMAIL: 'eu@exemplo.com', GITHUB_TOKEN: 't' };
+  const tranc = { locked: true, setup: false };
+  assert.deepEqual(await (await chamar(env, 'config', { cab: { 'X-App-Password': SENHA } })).json(), tranc);                          // nem com a senha certa
+  assert.deepEqual(await (await chamar(env, 'config', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).json(), tranc);   // cabeçalho falsificado
+  assert.equal((await chamar(env, 'github/user', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).status, 401);
+  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { 'X-App-Password': SENHA } })).status, 401);
+  // sem APP_PASSWORD o app fica no modo "configure a senha", mesmo com ALLOWED_EMAIL
+  assert.deepEqual(await (await chamar({ ALLOWED_EMAIL: 'eu@exemplo.com' }, 'config', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).json(), { locked: true, setup: true });
+  // e o login com a senha continua funcionando igual
+  assert.equal((await entrar(env, SENHA)).status, 200);
+});
+
+test('limite de tentativas: cookie válido não é contado', async () => {
   const kv = kvFalso(), env = { APP_PASSWORD: SENHA, LOCK: kv };
-  for (let i = 0; i < 5; i++) assert.equal((await chamar(env, 'config', { ip: '6.6.6.6', cab: { 'X-App-Password': 'errada' + i } })).status, 200);   // config sem login responde {locked:true}
-  assert.equal((await chamar(env, 'config', { ip: '6.6.6.6', cab: { 'X-App-Password': SENHA } })).status, 429);
   const ck = cookieDoLogin(await entrar(env, SENHA, '5.5.5.5'));
   for (let i = 0; i < 8; i++) assert.equal((await chamar(env, 'config', { ip: '5.5.5.5', cab: { Cookie: ck } })).status, 200);
   assert.equal(kv.m.has('fail:5.5.5.5'), false);
@@ -370,6 +381,74 @@ test('limite de tentativas: sem KV não há limite; KV fora do ar deixa passar (
   const quebrado = { APP_PASSWORD: SENHA, LOCK: kvQuebrado() };
   for (let i = 0; i < 7; i++) assert.equal((await entrar(quebrado, 'errada', '3.3.3.3')).status, 401);
   assert.equal((await entrar(quebrado, SENHA, '3.3.3.3')).status, 200);
+});
+
+/* ---------- Proxy do GitHub: force e branch principal (fetch do GitHub simulado) ---------- */
+// troca o fetch global por um falso durante o teste: devolve {default_branch} para GET /repos/dono/nome e 200 para o resto, e anota as chamadas
+async function comGitHubFalso(principal, fn) {
+  const orig = globalThis.fetch, chamadas = [];
+  globalThis.fetch = async (u, o = {}) => {
+    const url = String(u), metodo = o.method || 'GET';
+    chamadas.push(metodo + ' ' + url.replace('https://api.github.com/', ''));
+    if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url) && metodo === 'GET')
+      return principal === null ? new Response('{"message":"Not Found"}', { status: 404 }) : Response.json({ default_branch: principal });
+    return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  try { return await fn(chamadas); } finally { globalThis.fetch = orig; }
+}
+async function sessaoGitHub() {
+  const env = { APP_PASSWORD: SENHA, GITHUB_TOKEN: 't' };
+  const ck = cookieDoLogin(await entrar(env, SENHA));
+  const pedir = (metodo, caminho, corpoTexto) => P.onRequest({
+    request: new Request('https://app.exemplo/api/github/' + caminho, { method: metodo, headers: { Cookie: ck, 'X-Requested-With': 'PocketCode', 'Content-Type': 'application/json' }, body: corpoTexto }),
+    env, params: { path: ('github/' + caminho).split('/') }
+  });
+  return pedir;
+}
+
+test('temForce / refApagada: funções puras', () => {
+  assert.equal(P.temForce({ sha: 'a', force: true }), true);
+  assert.equal(P.temForce({ sha: 'a', force: 1 }), true);
+  assert.equal(P.temForce({ sha: 'a', force: false }), false);
+  assert.equal(P.temForce({ sha: 'a' }), false);
+  assert.equal(P.temForce([{ force: true }]), false);
+  assert.equal(P.temForce(null), false);
+  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/ai/x-1'), { repo: 'eu/app', branch: 'ai/x-1' });
+  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/minha%20branch'), { repo: 'eu/app', branch: 'minha branch' });
+  assert.equal(P.refApagada('repos/eu/app/pulls/3'), null);
+});
+
+test('PATCH de branch: force é recusado mesmo disfarçado (\\u0066orce, 1, espaços); sem force passa', async () => {
+  const pedir = await sessaoGitHub();
+  await comGitHubFalso('main', async chamadas => {
+    const ref = 'repos/eu/app/git/refs/heads/dev';
+    for (const corpo of ['{"sha":"abc","force":true}', '{"sha":"abc","\\u0066orce":true}', '{"sha":"abc", "force" :\n 1}', '{"sha":"abc","force":"sim"}'])
+      assert.equal((await pedir('PATCH', ref, corpo)).status, 403, corpo);
+    assert.equal((await pedir('PATCH', ref, 'isso não é json')).status, 400);
+    assert.equal(chamadas.length, 0, 'nada recusado pode chegar ao GitHub');
+    assert.equal((await pedir('PATCH', ref, '{"sha":"abc"}')).status, 200);
+    assert.equal((await pedir('PATCH', ref, '{"sha":"abc","force":false}')).status, 200);
+    assert.equal((await pedir('PATCH', 'repos/eu/app/pulls/7', '{"state":"closed"}')).status, 200);   // fechar PR continua funcionando
+    assert.equal(chamadas.length, 3);
+  });
+});
+
+test('DELETE de branch: a branch principal (qualquer nome) nunca é apagada; as outras sim; sem resposta do GitHub nada é apagado', async () => {
+  const pedir = await sessaoGitHub();
+  await comGitHubFalso('develop', async chamadas => {
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/develop')).status, 403);
+    assert.ok(!chamadas.some(c => c.startsWith('DELETE')), 'a principal não pode chegar ao GitHub');
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/ai/teste-1')).status, 200);
+    assert.ok(chamadas.includes('DELETE repos/eu/app/git/refs/heads/ai/teste-1'));
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/main')).status, 403);   // main/master continuam bloqueadas pela lista de rotas
+  });
+  await comGitHubFalso('feature/x', async () => {
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/feature/x')).status, 403);   // principal com barra no nome
+  });
+  await comGitHubFalso(null, async chamadas => {
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/ai/teste-2')).status, 502);
+    assert.ok(!chamadas.some(c => c.startsWith('DELETE')));
+  });
 });
 
 /* ---------- Service worker: a prévia não pode multiplicar o cache ---------- */
