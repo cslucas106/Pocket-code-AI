@@ -3,6 +3,7 @@ import { PROV, estado, ctxLim, loadProjeto, prefs, readFile } from './base.js';
 import { lerTxt } from './leitura-auto.js';
 import { FREESYS } from './chat-render.js';
 import { tamTxt } from './tamanhos.js';
+import { listaSkills, skillsTxt } from './skills.js';
 import { resumoTxt } from './resumo-auto.js';
 const PATCHTXT = [
   ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. ',
@@ -66,6 +67,10 @@ async function buildSys(u) {
     })
   );
   const pj = await loadProjeto();
+  let skills = [];
+  try {
+    skills = await listaSkills();
+  } catch {}
   files = parts.join('');
   cutFiles.sort((x, y) => estado.ctx.indexOf(x.p) - estado.ctx.indexOf(y.p));
   const sys =
@@ -90,6 +95,7 @@ async function buildSys(u) {
     (/reposit[óo]ri|\brepo\b/i.test(u || '') ? REPOTXT : '') +
     projTxt(pj) +
     lerTxt() +
+    skillsTxt(skills) +
     (files ? '\n\nArquivos em contexto:' + files : '');
   return sys + tamTxt() + resumoTxt();
 }

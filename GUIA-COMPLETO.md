@@ -19,6 +19,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 ## O que o app faz
 - **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto, **🔍 busca nas mensagens** e **📊 gasto por chat** (tokens aproximados) na aba Chats.
 - **🎤 Ditado por voz** e **compartilhar para o PocketCode** (texto ou erro de outro app cai na caixa de mensagem, com o app instalado).
+- **📚 Skills**: manuais em `.pocketcode/skills/` do repositório que ensinam a IA a fazer algo do seu jeito (ex.: "como faço vídeos", "padrão dos meus jogos"). Ela recebe só a lista e lê o manual quando o pedido tem a ver. Peça "crie uma skill que…" ou veja em Ajustes → Como o agente trabalha → 📚 Skills.
 - **🧾 Console na prévia**: o que o app gerado escreve no console aparece no botão 🧾 da prévia.
 - **💭 Pensando e ✍️ Escrevendo**: enquanto a IA responde, o código não aparece cru no chat: vira uma linha **✍️ Escrevendo arquivo… N linhas**; toque para acompanhar o código chegando. Modelos que raciocinam antes de responder (DeepSeek R1, Qwen e outros do Groq/OpenRouter) mostram **💭 Pensando…**; no fim vira **💭 Raciocínio**, fechado, e dá para tocar e ler o que a IA pensou. O raciocínio fica salvo no chat, mas não é reenviado à IA. O Gemini não manda o raciocínio, então nele só aparece o ✍️.
 - **Entrega de código por cards**: commit direto, Pull Request, vários arquivos num commit, ver mudanças (diff), prévia do app antes de enviar, desfazer commit e aceitar (merge) o PR.

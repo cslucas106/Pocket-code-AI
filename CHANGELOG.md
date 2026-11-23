@@ -4,6 +4,16 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.2.0 — 23/11/2026
+
+### Novidades
+- **📚 Skills**: manuais em Markdown na pasta `.pocketcode/skills/` do repositório. A IA recebe só a lista (nome e para que serve) e lê o manual com o bloco `ler` quando o pedido tem a ver. Peça "crie uma skill que…" no chat, ou veja e edite em **Ajustes → Como o agente trabalha → 📚 Skills**.
+- **Menu de modelos mais limpo**: atrás de "Mostrar todos" ficam também as gerações antigas, as versões com data repetidas e os modelos **sem plano grátis** (o teste recebeu "limit: 0").
+
+### Mudanças
+- **Imagens**: o Cloudflare (FLUX) volta a ser o padrão; o Gemini só se escolhido, e se ele recusar por cota a imagem sai pelo Cloudflare com um aviso.
+- O botão dos cards virou **🔀 Branch + PR** (cabe numa linha).
+
 ## 1.1.0 — 23/11/2026
 
 Os itens que faltavam da avaliação profissional e os recursos sugeridos nela.

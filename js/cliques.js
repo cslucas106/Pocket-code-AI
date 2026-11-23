@@ -15,6 +15,7 @@ import { showDiff } from './diff.js';
 import { applyProject } from './entrega-projeto.js';
 import { actFix, actRun, wfMake } from './github-actions.js';
 import { escolheGerador } from './imagens.js';
+import { abreSkills } from './skills.js';
 import { pickModel } from './modelos-ia.js';
 import { genHome } from './pagina-inicial.js';
 import { desenhaAjustes } from './painel-apis.js';
@@ -125,6 +126,7 @@ document.addEventListener('click', async e => {
   else if (a === 'pwa') pwaAsk(ds.d, b);
   else if (a === 'tam') escolherTamanho();
   else if (a === 'imgger') escolheGerador(desenhaAjustes);
+  else if (a === 'skills') abreSkills();
   else if (a === 'ate') ateToggle();
   else if (a === 'cmds') cmdMenu();
   else if (a === 'ateprev') previewPR({ number: +ds.n, head: { ref: ds.br } });

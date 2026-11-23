@@ -69,3 +69,8 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 ## Prévia: console
 - **🧾 Console** (topo da prévia): o script que a prévia põe no app gerado (`PVSHIM`, previa.js) repassa `console.log/info/warn/error/debug` (`pclog`); previa-eventos.js guarda até 200 linhas em `estado.pvLog` e mostra no painel `#pvc` (avisos em amarelo, erros em vermelho). No diff o botão some.
 
+## 📚 Skills
+- Manuais em Markdown em `.pocketcode/skills/<nome>.md` (skills.js). O começo do arquivo: `---`, `nome: …`, `descricao: …` (quando usar), `---`; sem isso, vale o nome do arquivo e a 1ª linha de texto (`cabecalhoSkill`).
+- A cada pedido (fora do Chat livre), `buildSys` (prompts.js) acrescenta `skillsTxt`: como criar uma skill (a IA entrega o arquivo num card file:, como qualquer outro) e a lista das que existem, com nome, descrição e caminho. A IA lê a skill com o bloco ```` ```ler ```` (leitura automática) antes de fazer algo ligado a ela, então o manual só gasta contexto quando é usado. Os cabeçalhos ficam em cache por caminho + sha (só relê quando o arquivo muda); no máximo `SKILLS_MAX` (30) skills.
+- **Ajustes → Como o agente trabalha → 📚 Skills** (`abreSkills`): lista as skills (tocar abre no editor) e **➕ Criar skill com a IA** (escreve o pedido na caixa de mensagem).
+

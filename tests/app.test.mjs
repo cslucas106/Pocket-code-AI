@@ -766,6 +766,35 @@ test('menu de modelos: antigos, versões com data (se há a sem data) e sem plan
   ]);
   vmApp('delete prefs.zero', F);
 });
+test('📚 skills: lê nome e descrição do cabeçalho (ou do arquivo) e entra na instrução da IA', () => {
+  assert.deepEqual(
+    run(
+      F,
+      'cabecalhoSkill(".pocketcode/skills/video.md", "---\\nnome: video-remotion\\ndescricao: Como fazer vídeos\\n---\\n1. passo")'
+    ),
+    { nome: 'video-remotion', descricao: 'Como fazer vídeos', path: '.pocketcode/skills/video.md' }
+  );
+  assert.deepEqual(
+    run(
+      F,
+      'cabecalhoSkill(".pocketcode/skills/jogos.md", "# Jogos\\n\\nSempre use canvas e toque.")'
+    ),
+    { nome: 'jogos', descricao: 'Sempre use canvas e toque.', path: '.pocketcode/skills/jogos.md' }
+  );
+  vmApp(
+    'tree=[{path:".pocketcode/skills/a.md",type:"blob"},{path:".pocketcode/skills/b.txt",type:"blob"},{path:"x/.pocketcode/skills/c.md",type:"blob"}]',
+    F
+  );
+  assert.deepEqual(run(F, 'skillsDaArvore().map(f=>f.path)'), ['.pocketcode/skills/a.md']);
+  vmApp('tree=[]', F);
+  const t = run(
+    F,
+    'skillsTxt([{nome:"video",descricao:"Vídeos",path:".pocketcode/skills/video.md"}])'
+  );
+  assert.match(t, /- video: Vídeos \(arquivo \.pocketcode\/skills\/video\.md\)/);
+  assert.match(t, /bloco ler ANTES/);
+  assert.match(run(F, 'skillsTxt([])'), /criar ou ensinar uma skill/);
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(

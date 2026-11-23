@@ -148,12 +148,7 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
   assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'o card só aparece no fim');
   await respostaPronta();
   const card = pg.locator('.card', { hasText: 'index.html' }).last();
-  for (const b of [
-    '👁 Ver prévia',
-    '🔍 Ver mudanças',
-    'Fazer Commit na Branch',
-    '🔀 Branch + PR'
-  ])
+  for (const b of ['👁 Ver prévia', '🔍 Ver mudanças', 'Fazer Commit na Branch', '🔀 Branch + PR'])
     await card.getByRole('button', { name: b }).waitFor();
   const p = alvo.ia.pedidos[0];
   assert.match(

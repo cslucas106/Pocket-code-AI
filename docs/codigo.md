@@ -61,6 +61,7 @@ js/pwa-apps.js              app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
 js/commit-pr.js             commit/PR (commitDoCard)
 js/cliques.js               tratamento dos cliques data-a de todo o app
+js/skills.js                📚 skills: manuais em .pocketcode/skills/ que a IA lê quando precisa (skillsDaArvore, cabecalhoSkill, listaSkills, skillsTxt, abreSkills)
 js/voz.js                   🎤 ditado por voz na caixa de mensagem (juntaDitado, ditar)
 js/compartilhar.js          compartilhar para o PocketCode: texto que chega pelo share_target do manifesto (textoCompartilhado)
 js/gasto.js                 📊 gasto por chat em tokens aproximados (somaGasto, gastoDe, gastoCurto, gastoTxt, apagaGasto)

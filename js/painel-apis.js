@@ -19,6 +19,7 @@ import {
 } from './base.js';
 import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
 import { geradorTxt } from './imagens.js';
+import { skillsDaArvore } from './skills.js';
 import { TAMS, tamAtual } from './tamanhos.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
@@ -308,6 +309,8 @@ function desenhaAjustes() {
       ),
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
       html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
+      html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>📚 Skills</b>`,
+      html`<small>${estado.free || !estado.repo ? 'manuais que a IA lê quando precisa (escolha um repositório)' : skillsDaArvore().length + ' neste repositório · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
       html`<small>${geradorTxt()}</small></span>${CHEV}</button>`
     )
