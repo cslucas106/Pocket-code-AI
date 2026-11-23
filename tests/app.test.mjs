@@ -660,6 +660,25 @@ test('compartilhar: título, texto e link chegam pelo endereço (sem repetir) e 
     'o ditado precisa do microfone liberado para o próprio app'
   );
 });
+test('🔍 busca nos chats: acha sem ligar para acento e maiúscula, conta as mensagens e mostra o trecho', () => {
+  F.__m = [
+    { role: 'user', content: 'Crie a função pular no jogo' },
+    { role: 'assistant', content: 'Pronto: a FUNÇÃO pular soma pontos. ' + 'x'.repeat(200) },
+    { role: 'err', content: 'funcao com erro' }
+  ];
+  const r = run(F, 'buscaNoChat(__m, "funcao")');
+  assert.equal(r.n, 2, 'a mensagem de erro não conta');
+  assert.deepEqual([r.antes, r.achou], ['Crie a ', 'função']);
+  assert.equal(r.depois, ' pular no jogo');
+  const longe = run(
+    F,
+    'buscaNoChat([{role:"user",content:"a".repeat(100)+" alvo "+"b".repeat(100)}], "ALVO")'
+  );
+  assert.match(longe.antes, /^…a+ $/);
+  assert.match(longe.depois, /^ b+…$/);
+  assert.equal(run(F, 'buscaNoChat(__m, "nada disso")'), null);
+  assert.equal(run(F, 'buscaNoChat(__m, "  ")'), null);
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(

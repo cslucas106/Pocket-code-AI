@@ -18,8 +18,43 @@ import { desenhaChat } from './chat-render.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { resumirChat } from './resumo-chat.js';
 import { sheet } from './sheet.js';
+/* texto comparável: minúsculo e sem acento (busca "funcao" acha "função") */
+const semAcento = s =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+/**
+ * 🔍 busca nas mensagens: devolve o trecho da 1ª mensagem que tem o texto (≈90 caracteres em volta) e quantas mensagens têm
+ * @param {{role: string, content?: string, show?: string}[]} msgs @param {string} q
+ * @returns {{n: number, antes: string, achou: string, depois: string} | null}
+ */
+function buscaNoChat(msgs, q) {
+  const alvo = semAcento(q.trim());
+  if (!alvo) return null;
+  let n = 0,
+    trecho = null;
+  for (const m of msgs) {
+    if (m.role === 'err' || m.role === 'info') continue;
+    const t = String(m.show || m.content || '').replace(/\s+/g, ' '),
+      i = semAcento(t).indexOf(alvo);
+    if (i < 0) continue;
+    n++;
+    if (!trecho) {
+      const ini = Math.max(0, i - 40),
+        fim = Math.min(t.length, i + alvo.length + 50);
+      trecho = {
+        antes: (ini ? '…' : '') + t.slice(ini, i),
+        achou: t.slice(i, i + alvo.length),
+        depois: t.slice(i + alvo.length, fim) + (fim < t.length ? '…' : '')
+      };
+    }
+  }
+  return trecho ? { n, ...trecho } : null;
+}
 function desenhaListaChats() {
-  const el = $('#cl');
+  const el = $('#cl'),
+    q = /** @type {HTMLInputElement} */ ($('#cq')).value || '';
   $('#cr').textContent = estado.free
     ? 'Chat livre'
     : estado.repo
@@ -30,6 +65,19 @@ function desenhaListaChats() {
     return;
   }
   estado.listaChats = indiceChats(donoDosChats());
+  if (q.trim()) {
+    const achados = estado.listaChats.list.flatMap(c => {
+      const r = buscaNoChat(chatLer(chaveChat(donoDosChats(), c.id)) || [], q);
+      return r ? [{ c, r }] : [];
+    });
+    el.innerHTML = achados.length
+      ? html`${achados.map(
+          ({ c, r }) =>
+            html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b> <small>· ${r.n} mensagem(ns)</small><br><small>${r.antes}<mark>${r.achou}</mark>${r.depois}</small></button></div>`
+        )}`
+      : html`<div class="em">Nenhuma mensagem com “${q.trim()}” nos chats daqui.</div>`;
+    return;
+  }
   el.innerHTML = html`${estado.listaChats.list.map(c => {
     const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
         x => x.role !== 'err' && x.role !== 'info'
@@ -152,4 +200,6 @@ function chatMenu(id) {
   );
 }
 
-export { desenhaListaChats, useChat, newChat, chatMenu };
+$('#cq').oninput = () => desenhaListaChats();
+
+export { buscaNoChat, desenhaListaChats, useChat, newChat, chatMenu };

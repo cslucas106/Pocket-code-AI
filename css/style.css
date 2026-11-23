@@ -65,6 +65,7 @@ textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px soli
 textarea:focus,input:focus{border-color:var(--i)}
 .send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--g);color:#fff;font-size:18px}
 .send:disabled{opacity:.5}
+mark{background:#f0b42955;color:inherit;border-radius:3px}
 input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;outline:none}
 .bar input{flex:1}
 .fi{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--b)}
