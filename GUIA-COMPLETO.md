@@ -17,7 +17,9 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **GitHub** guarda os projetos que a IA cria; o **GitHub Pages** publica esses projetos.
 
 ## O que o app faz
-- **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto.
+- **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto, **🔍 busca nas mensagens** e **📊 gasto por chat** (tokens aproximados) na aba Chats.
+- **🎤 Ditado por voz** e **compartilhar para o PocketCode** (texto ou erro de outro app cai na caixa de mensagem, com o app instalado).
+- **🧾 Console na prévia**: o que o app gerado escreve no console aparece no botão 🧾 da prévia.
 - **💭 Pensando e ✍️ Escrevendo**: enquanto a IA responde, o código não aparece cru no chat: vira uma linha **✍️ Escrevendo arquivo… N linhas**; toque para acompanhar o código chegando. Modelos que raciocinam antes de responder (DeepSeek R1, Qwen e outros do Groq/OpenRouter) mostram **💭 Pensando…**; no fim vira **💭 Raciocínio**, fechado, e dá para tocar e ler o que a IA pensou. O raciocínio fica salvo no chat, mas não é reenviado à IA. O Gemini não manda o raciocínio, então nele só aparece o ✍️.
 - **Entrega de código por cards**: commit direto, Pull Request, vários arquivos num commit, ver mudanças (diff), prévia do app antes de enviar, desfazer commit e aceitar (merge) o PR.
 - **Memória do projeto (`PROJETO.md`)**: se existir um `PROJETO.md` na raiz do repositório ativo, o app o lê a cada pedido e o entrega à IA. A IA pode propor criar ou atualizar o arquivo; você revisa e aprova por Pull Request.
@@ -39,7 +41,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **📐 Tamanho dos apps** (botão na fileira acima da caixa de mensagem, também no Chat livre): escolha uma vez como a IA deve dimensionar páginas e jogos — **Celular** (padrão: cabe na largura da tela, sem rolar para o lado), **Tela cheia**, **Retrato 9:16**, **Paisagem 16:9** ou **Livre** (a IA decide). Fica salvo no aparelho e vale para os próximos pedidos; se a mensagem pedir outro tamanho, vale a mensagem.
 - **Avisos rápidos** no rodapé somem sozinhos e têm **✕** para fechar na hora.
 - **⛶ Tela cheia na prévia**: o botão ao lado de *Fechar prévia* esconde a barra da prévia e as barras do celular, deixando só o app; para sair, toque no **✕** do canto ou use o gesto de voltar. Não aparece onde o navegador não permite (ex.: iPhone).
-- **Gerar imagem** (Cloudflare Workers AI), com download ou salvamento no repositório.
+- **Gerar imagem** pelo Gemini ("Nano Banana", com a `GEMINI_API_KEY`) ou pelo Cloudflare Workers AI (grátis por dia), com download ou salvamento no repositório. Escolha em Ajustes → Como o agente trabalha → Gerador de imagens.
 - **Repositórios, branches, PRs e arquivos** (renomear, editar na mão, apagar) direto pelo app.
 - **Site (GitHub Pages)**: página inicial com os apps e **app instalável** na tela inicial (PWA, com modo offline).
 - **Várias IAs**: Gemini, Groq, OpenRouter e outras que você cadastra em **➕ Adicionar outra IA**, nos formatos **OpenAI** (DeepSeek, xAI, Mistral, Together, Ollama, Azure…), **Anthropic (Claude)**, **Google Gemini** e **Cohere**, com escolha de como a chave é enviada e troca automática se uma falhar.

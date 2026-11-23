@@ -9,7 +9,7 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 - Os chats livres têm histórico próprio (vários, com **Chats**, renomear e apagar), separado dos de repositório, e entram no **backup**.
 
 ## Gerar imagem
-- Menu **＋** (ao lado da caixa de mensagem) → **🎨 Gerar imagem**: descreva a imagem (em inglês costuma ficar melhor; se a caixa já tiver texto, ele vem preenchido). Usa o **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-1-schnell`) pela rota `POST /api/image`. Grátis até **10.000 neurons por dia** (zera às 00:00 UTC, 21h em Brasília); passando disso, no plano grátis o Cloudflare só recusa, sem cobrar. Precisa do binding `AI` (veja *Configuração* no README.md); sem ele o app mostra como ligar.
+- Menu **＋** (ao lado da caixa de mensagem) → **🎨 Gerar imagem**: descreva a imagem (em inglês costuma ficar melhor; se a caixa já tiver texto, ele vem preenchido). Dois geradores, escolhidos em **Ajustes → Como o agente trabalha → Gerador de imagens** (`prefs.img`, `escolheGerador`, imagens.js): **Gemini** ("Nano Banana", `POST /api/image` com `via:'gemini'`; modelo padrão `gemini-3.1-flash-image`, outro em `prefs.imgModelo`; usa a `GEMINI_API_KEY` e é o padrão quando ela existe; modelos de imagem do Gemini costumam pedir faturamento ligado no Google AI Studio) ou o **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-1-schnell`). Grátis até **10.000 neurons por dia** (zera às 00:00 UTC, 21h em Brasília); passando disso, no plano grátis o Cloudflare só recusa, sem cobrar. Precisa do binding `AI` (veja *Configuração* no README.md); sem ele o app mostra como ligar.
 - O card tem **⬇️ Baixar** (pasta Downloads) e **💾 Salvar no repositório** (um commit na branch ativa, padrão `imagens/<descrição>.jpg`, com **↩ Desfazer este commit**). No Chat livre só aparece Baixar.
 - A imagem não vai para o histórico de texto: fica na memória (`imagensGeradas`) e numa cópia no **IndexedDB** (banco `pocketcode-img`; `gput`/`carregaImagem`/`gget`, imagens.js), só as **30 mais recentes**. Depois de recarregar, o card mostra "Carregando imagem…"; se já passou das 30 ou o navegador não permitiu o IndexedDB, aparece um aviso e é preciso gerar de novo. O histórico guarda "Gerar imagem: …" (usuário) e a resposta com o campo `gimg`, que a IA enxerga como texto.
 
@@ -56,3 +56,15 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 
 ---
 [← Índice da documentação técnica](README.md)
+
+## Caixa de mensagem: voz e compartilhar
+- **🎤 Ditado** (voz.js): o botão só aparece quando o navegador tem `SpeechRecognition` (Chrome/Edge no Android, Safari no iPhone). Ouve em `pt-BR`, escreve no fim do que já está no campo (`juntaDitado`) e não envia. O `_headers` libera o microfone só para o próprio app (`microphone=(self)`). O áudio é tratado pelo navegador (no Chrome, pelos servidores do Google).
+- **Compartilhar para o PocketCode** (compartilhar.js): `share_target` no `manifest.webmanifest` (GET com `titulo`, `texto` e `link`). Com o app instalado, o que outro app compartilhar abre o PocketCode com o texto no campo (`textoCompartilhado`); o endereço volta a ficar limpo. Só texto e links.
+
+## Chats: busca e gasto
+- **🔍 Busca nas mensagens** (campo no topo da aba Chats, `buscaNoChat`, chats-lista.js): procura em todos os chats do repositório (ou do Chat livre), sem acento e sem maiúscula; mostra quantas mensagens têm o texto e o trecho com `<mark>`.
+- **📊 Gasto por chat** (gasto.js): a cada resposta que deu certo num chat (mensagem, leitura, autoverificação, Até terminar, continuar, resumo), soma os caracteres enviados (instruções + histórico + arquivos) e recebidos em `localStorage gasto:<chave do chat>`. A lista mostra o total em tokens aproximados (4 caracteres ≈ 1 token) e o **⋯** do chat separa enviados/recebidos. Limpar ou apagar o chat zera a conta.
+
+## Prévia: console
+- **🧾 Console** (topo da prévia): o script que a prévia põe no app gerado (`PVSHIM`, previa.js) repassa `console.log/info/warn/error/debug` (`pclog`); previa-eventos.js guarda até 200 linhas em `estado.pvLog` e mostra no painel `#pvc` (avisos em amarelo, erros em vermelho). No diff o botão some.
+

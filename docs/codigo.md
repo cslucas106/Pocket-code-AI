@@ -29,11 +29,11 @@ js/lista-arquivos.js        lista de arquivos da aba Arquivos (desenhaArquivos)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
 js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia/htmlQueUsa/refsDe: o botão 👁 dos cards (também em cards só de .css/.js) acha o HTML que usa os arquivos e junta os .css/.js que faltam (chat aberto, depois branch, com os patch: seguintes)
 js/diff.js                  ver mudanças (diffLines, diffHtml, showDiff)
-js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix); ⛶ tela cheia da prévia (#pvfs: requestFullscreen no #pvw; #pvsair e "Fechar prévia" saem; o iframe tem allow="fullscreen" para o app gerado usar a tela cheia dele)
+js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix); 🧾 console da prévia (desenhaConsole, estado.pvLog); ⛶ tela cheia da prévia (#pvfs: requestFullscreen no #pvw; #pvsair e "Fechar prévia" saem; o iframe tem allow="fullscreen" para o app gerado usar a tela cheia dele)
 js/pull-requests.js         Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
 js/github-actions.js        GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
 js/anexos.js                anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
-js/imagens.js               gerar imagem (geraImagem, cardImagem, baixaImagem, salvaImagemNoRepo, IndexedDB: guardaImagem/carregaImagem/pegaImagem)
+js/imagens.js               gerar imagem: Gemini ou Cloudflare (geradorImagem, geradorTxt, escolheGerador, geraImagem, cardImagem, baixaImagem, salvaImagemNoRepo, IndexedDB: guardaImagem/carregaImagem/pegaImagem)
 js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
 js/painel-apis.js           aba Ajustes (desenhaAjustes, grupos que abrem, ABERTOS), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    IAs personalizadas (FORMATOS_IA, AUTENTICACOES_IA, fixAddr, adicionaIaPersonalizada/addAI2/addAI3, removeIaPersonalizada) e cliques da aba Ajustes
@@ -43,7 +43,7 @@ js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESY
 js/prompts.js               instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
 js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
 js/armazem-chats.js         mensagens dos chats no IndexedDB (cacheChats em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
-js/chats-lista.js           aba Chats: vários chats por repositório (desenhaListaChats, useChat, newChat, chatMenu)
+js/chats-lista.js           aba Chats: vários chats por repositório (desenhaListaChats, useChat, newChat, chatMenu) e 🔍 busca nas mensagens (buscaNoChat)
 js/ate-tarefas.js           🔁 Até terminar, parte 1: limites (ATEMAX, CORTEMAX, PEDMAX), texto para a IA (ATETXT), fim da tarefa (FIMRE) e lista de tarefas (parseTarefas, tarefasCard, tarefasTxt)
 js/ate-entregas.js          🔁 Até terminar, parte 2: o que a IA entregou (entregas, resolver, norm), raiz de repositórios de vários apps (RAIZAPP, raizRecusada), commit na branch de trabalho (slug, commitar) e verificação (verificar)
 js/ate-terminar.js          🔁 Até terminar, o ciclo: ateOn, ateLoop, finalizar, cleanPr, ateBtns, rAte, ateToggle (reexporta o que vem das partes 1 e 2)
@@ -61,6 +61,9 @@ js/pwa-apps.js              app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
 js/commit-pr.js             commit/PR (commitDoCard)
 js/cliques.js               tratamento dos cliques data-a de todo o app
+js/voz.js                   🎤 ditado por voz na caixa de mensagem (juntaDitado, ditar)
+js/compartilhar.js          compartilhar para o PocketCode: texto que chega pelo share_target do manifesto (textoCompartilhado)
+js/gasto.js                 📊 gasto por chat em tokens aproximados (somaGasto, gastoDe, gastoCurto, gastoTxt, apagaGasto)
 js/acessibilidade.js       acessibilidade (anunciaLeitorTela: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
 js/iniciar.js               início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions): só confere a sessão e o cabeçalho do app, responde /api/config e encaminha

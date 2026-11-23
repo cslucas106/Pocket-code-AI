@@ -4,6 +4,28 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.1.0 — 23/11/2026
+
+Os itens que faltavam da avaliação profissional e os recursos sugeridos nela.
+
+### Novidades
+- **🎤 Ditado por voz**: botão ao lado da caixa de mensagem (aparece quando o navegador tem reconhecimento de voz). Fala em português e o texto entra no campo, sem enviar.
+- **Compartilhar para o PocketCode**: com o app instalado, ele aparece em "Compartilhar" dos outros apps; texto, link ou mensagem de erro chegam no campo de mensagem.
+- **🔍 Busca nas mensagens** (aba Chats): acha um texto em todos os chats do repositório, sem ligar para acento nem maiúscula, com o trecho marcado.
+- **🧾 Console na prévia**: o que o app gerado escreve com `console.log`, avisos e erros aparece no botão 🧾 da prévia.
+- **📊 Gasto por chat**: a lista de chats mostra quantos tokens (aproximados) cada chat já usou; o ⋯ do chat separa enviados e recebidos.
+- **🎨 Imagens pelo Gemini** ("Nano Banana", `gemini-3.1-flash-image`), com a mesma `GEMINI_API_KEY`; o Cloudflare continua como opção (Ajustes → Como o agente trabalha → Gerador de imagens).
+- **Card de arquivo compacto**: o código mostra ~6 linhas e os botões ficam lado a lado.
+
+### Segurança
+- Todo HTML do app passa por `html```, que escapa por padrão (texto da IA ou do GitHub nunca vira HTML), com um teste que barra HTML montado à mão.
+- O token do GitHub só vai para o `api.github.com` nos redirecionamentos (o log do Actions vai a outro domínio sem ele).
+- Limite de senha mais forte: o bloqueio cresce se o endereço insistir (15 min → 1 h → 4 h → 16 h → 24 h) e o IPv6 conta pelo bloco `/64`. Ajustes avisa se a `APP_PASSWORD` tiver menos de 16 caracteres.
+
+### Qualidade (por dentro)
+- Proxy dividido por assunto em `functions/_proxy/` (sessão, GitHub, IA) e o 🔁 Até terminar em três arquivos.
+- Checagem de `null` ligada no TypeScript (`strictNullChecks`).
+
 ## 1.0.0 — 23/11/2026
 
 Primeira versão numerada. Reúne a avaliação profissional do projeto e tudo o que veio dela.
