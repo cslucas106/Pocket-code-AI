@@ -33,6 +33,6 @@ Passo a passo completo, permissões do token e recursos opcionais: [GUIA-COMPLET
 - [GUIA-COMPLETO.md](GUIA-COMPLETO.md): configuração, segurança e limitações conhecidas.
 - [ARQUITETURA.md](ARQUITETURA.md): como o código funciona por dentro e como continuar o projeto.
 
-## Licença
+## Licença 
 
 [MIT](LICENSE)
