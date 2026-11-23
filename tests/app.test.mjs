@@ -846,3 +846,38 @@ test('proteção dos chats (navigator.storage.persist): só pede quando há o qu
   A = await abrir({ repo: 'eu/app' }, storage());
   assert.equal(run(A, 'chatProtHtml()'), '');
 });
+
+/* ---------- Prévia completa: junta os .css/.js que faltam (previa.js) ---------- */
+test('previaCompleta: busca no chat (versão mais recente + patches seguintes), depois na branch; avisa de onde veio', async () => {
+  const B = s => '```' + s + '```';
+  const orig = { readFile: F.readFile };
+  F.__chat = [
+    { role: 'user', content: 'crie o jogo' },
+    { role: 'assistant', content: 'Pronto\n' + B('file:jogo/index.html\n<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script>\n') + B('file:jogo/js/jogo.js\nconst v=1;desenha();\n') + B('file:jogo/style.css\nbody{}\n') },
+    { role: 'assistant', content: B('file:jogo/js/jogo.js\nconst v=2;desenha();\n') },   // versão mais nova
+    { role: 'assistant', content: B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nconst v=2;\n=======\nconst v=3;\n>>>>>>> TROCAR\n') + B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nnão existe\n=======\nx\n>>>>>>> TROCAR\n') }
+  ];
+  const lidos = [];
+  F.readFile = async p => { lidos.push(p); if (p === 'jogo/lib.js') return 'const lib=1;'; throw new Error('Not Found'); };
+  try {
+    vm.runInContext('chat=__chat;repo="eu/app";branch="main";tree=[{path:"jogo/lib.js",type:"blob"}]', F);
+    // a resposta nova trouxe só o HTML e o CSS
+    F.__f = [{ path: 'jogo/index.html', code: '<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script><script src="lib.js"></script><script src="https://cdn.x/y.js"></script><script src="/abs.js"></script><script src="falta.js"></script>' }, { path: 'jogo/style.css', code: 'body{margin:0}' }];
+    const r = await vm.runInContext('previaCompleta(__f)', F);
+    const files = JSON.parse(JSON.stringify(r.files)), notas = [...r.notas];
+    assert.deepEqual(files.map(f => f.path), ['jogo/index.html', 'jogo/style.css', 'jogo/js/jogo.js', 'jogo/lib.js']);
+    assert.equal(files.find(f => f.path === 'jogo/style.css').code, 'body{margin:0}', 'o que veio na resposta tem prioridade');
+    assert.equal(files.find(f => f.path === 'jogo/js/jogo.js').code, 'const v=3;desenha();', 'versão mais nova do chat + patch seguinte; o patch que não encaixa é pulado');
+    assert.equal(files.find(f => f.path === 'jogo/lib.js').code, 'const lib=1;');
+    assert.deepEqual(lidos, ['jogo/lib.js'], 'só vai à branch o que não está no chat; externos e absolutos ficam de fora');
+    assert.deepEqual(notas, ['jogo/js/jogo.js (de uma resposta anterior + 1 alteração(ões) do chat)', 'jogo/lib.js (da branch main)', 'jogo/falta.js (não encontrado)']);
+    // sem HTML: devolve como veio
+    F.__f = [{ path: 'a.css', code: 'x' }];
+    assert.equal((await vm.runInContext('previaCompleta(__f)', F)).files.length, 1);
+    // patch do chat por cima da branch (arquivo nunca entregue inteiro no chat)
+    F.__chat.push({ role: 'assistant', content: B('patch:jogo/lib.js\n<<<<<<< BUSCAR\nconst lib=1;\n=======\nconst lib=2;\n>>>>>>> TROCAR\n') });
+    F.__f = [{ path: 'jogo/index.html', code: '<script src="lib.js"></script>' }];
+    const r2 = await vm.runInContext('previaCompleta(__f)', F);
+    assert.equal(r2.files[1].code, 'const lib=2;'); assert.match(r2.notas[0], /da branch main \+ 1 alteração/);
+  } finally { F.readFile = orig.readFile; vm.runInContext('chat=[];repo="";branch="";tree=[]', F); }
+});

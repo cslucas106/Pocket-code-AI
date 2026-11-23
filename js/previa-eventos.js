@@ -1,5 +1,12 @@
 /* Botões e eventos da prévia: preview, cprev, fechar, mensagens do iframe e "Pedir à IA para corrigir". */
-function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
+/* junta os .css/.js que a página usa e não vieram nesta resposta (previaCompleta, previa.js) e avisa de onde vieram */
+async function preview(k){
+ const c=CH[k];if(!c)return;
+ let r={files:c.files||[{path:c.path,code:c.code}],notas:[]};
+ try{r=await previaCompleta(r.files)}catch(e){logErr('prévia: juntar arquivos',e)}
+ showPreview(r.files);
+ if(r.notas.length)toast('Prévia: juntei '+r.notas.join(', ')+'.',8000);
+}
 /* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="cprev"]');if(!b)return;const code=CB[+b.dataset.n];if(code)showPreview([{path:'index.html',code}])});
 $('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').onload=null;$('#pvf').removeAttribute('srcdoc');$('#pvf').src='about:blank';pvErrs=[];$('#pve').classList.remove('on')};
