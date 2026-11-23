@@ -847,6 +847,21 @@ test('limite de tentativas: sem KV não há limite; KV fora do ar deixa passar (
   assert.equal((await entrar(quebrado, SENHA, '3.3.3.3')).status, 200);
 });
 
+test('versão: aparece como vX.Y.Z e o CHANGELOG tem a seção dela', () => {
+  const v = run(F, 'VERSAO');
+  assert.match(v, /^\d+\.\d+\.\d+$/);
+  assert.equal(run(F, 'versaoTxt()'), 'v' + v, 'sem deploy, sem o commit');
+  assert.ok(
+    ler('CHANGELOG.md').includes('## ' + v + ' '),
+    'falta a seção ## ' + v + ' no CHANGELOG.md'
+  );
+  assert.match(
+    ler('.github/workflows/testes.yml'),
+    /__COMMIT__/,
+    'o deploy troca o commit na versão'
+  );
+});
+
 /* ---------- Aparelhos conectados (sessões no KV) ---------- */
 const UA_CEL =
   'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';

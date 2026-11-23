@@ -6,6 +6,12 @@
    busy: a IA (ou o app) está trabalhando | stopReq: o usuário tocou em ⏹ | live: texto da resposta chegando | telemetria: painel de teste das IAs
    askedPw: já pediu a senha | imgs: imagens anexadas à próxima mensagem
    pvErrs/pvFiles/pvPR: erros, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
+/* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
+   suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
+const VERSAO = '1.0.0',
+  COMMIT = '__COMMIT__';
+/** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
+const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
 /** @type {Estado} (a forma completa está em tipos/app.d.ts) */
 const estado = /** @type {Estado} */ ({});
 /* GANCHOS: funções da tela que a base precisa chamar. A base não pode importar da tela (a tela usa a base ao carregar: seria um ciclo),
@@ -663,6 +669,8 @@ async function loadProjeto() {
 }
 
 export {
+  VERSAO,
+  versaoTxt,
   ENTREGA,
   blocos,
   estado,

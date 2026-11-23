@@ -47,7 +47,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **📊 Painel de teste das IAs** (aba **Ajustes** → *Avançado*): cada resposta do chat é registrada só no seu aparelho (modelo, tempo até o primeiro texto, tempo total, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação) e a aba mostra um resumo por modelo, com **Exportar** e **Limpar**. Serve para comparar as IAs gratuitas.
 - **Backup dos chats** com lembrete.
 
-Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para quem for continuar o projeto estão no [ARQUITETURA.md](ARQUITETURA.md).
+Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para quem for continuar o projeto estão na pasta [docs/](docs/README.md) (o [ARQUITETURA.md](ARQUITETURA.md) é o índice).
 
 ## Configuração
 
@@ -139,4 +139,4 @@ Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**.
 - **Aviso de arquivos sensíveis**: a lista é por nome de arquivo e pasta (`SENS`, avisos-sensiveis.js), então não enxerga o que está *dentro* de um arquivo comum (um `.js` normal também pode conter código perigoso: leia o diff). Na confirmação do merge o app lê até 100 arquivos do PR. Arquivo com nome fora da lista não gera aviso; para incluir um tipo novo, acrescente uma linha em `SENS`.
 
 ## Para continuar o projeto
-Quem for dar continuidade (pessoa ou IA) deve ler o [ARQUITETURA.md](ARQUITETURA.md), principalmente a seção *Guia para quem continuar este projeto*.
+Quem for dar continuidade (pessoa ou IA) deve ler primeiro o [docs/continuar.md](docs/continuar.md) (regras de trabalho e mapa de onde mexer) e depois o arquivo de [docs/](docs/README.md) do assunto.

@@ -1,0 +1,40 @@
+# O que mudou
+
+A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b2c3d`, com o commit publicado).
+Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
+Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
+
+## 1.0.0 — 23/11/2026
+
+Primeira versão numerada. Reúne a avaliação profissional do projeto e tudo o que veio dela.
+
+### Novidades
+- **🔐 Aparelhos conectados** (Ajustes → Avançado): lista cada aparelho que entrou, com país e último uso, e encerra um ou todos os outros sem trocar a senha. Precisa do KV `LOCK`.
+- **Limite de contexto por modelo:** cada arquivo vai à IA com até ~35% da janela que o provedor informa (de 12 mil a 240 mil caracteres), em vez de 40 mil para todos. A aba Arquivos e o menu de modelos mostram a janela.
+- **🔁 Até terminar:** a IA trabalha em rodadas numa branch própria, com lista de tarefas ao vivo, revisão obrigatória antes de concluir e PR no fim.
+- **🔍 Busca no código** (bloco `buscar`), **⚡ comandos seus** (`/nome`) e **resumo automático** de conversa longa.
+- **💭 Pensando / ✍️ Escrevendo** no lugar de código cru enquanto a resposta chega.
+- **Menu de modelos** com etiquetas livre/pago, motivo de quem não respondeu e janela de contexto.
+- **Aba Ajustes redesenhada**, **📐 Tamanho dos apps**, prévia em **⛶ tela cheia** e **apagar várias branches** de uma vez.
+- **Versão visível** em Ajustes e este CHANGELOG.
+
+### Segurança e dados
+- Só a sessão por cookie entra (saíram o cabeçalho antigo `X-App-Password` e o `ALLOWED_EMAIL`); o bloqueio de `force` lê o corpo como JSON; a branch principal (qualquer nome) não é apagada.
+- O aviso de arquivo sensível no merge confere **todos** os arquivos do PR (antes, só os 100 primeiros).
+- Chats no **IndexedDB** (sem o limite de ~5 MB) e pedido de armazenamento persistente ao navegador.
+- **Janelas próprias** no lugar de `confirm()`, `prompt()` e `alert()`.
+
+### Repositórios grandes
+- Repositórios, branches, PRs e arquivos de PR vêm **paginados** (antes paravam em 100).
+- Quando o GitHub manda a lista de arquivos incompleta, o app avisa e a IA ainda lê pastas e arquivos fora dela.
+
+### Qualidade (por dentro)
+- **Deploy só depois dos testes:** o GitHub Actions publica a `main` no Cloudflare apenas se tudo passar.
+- **Testes no navegador** (Playwright, Chrome de celular): login, menus, chat, commit e desfazer, PR e merge, prévia, arquivo sensível, erro da IA e aparelhos conectados.
+- **Checagem de tipos** (TypeScript sobre o JavaScript, sem build) a cada commit.
+- Código em **módulos ES**, **formatado com Prettier** e com **nomes descritivos** (ex.: `pf` → `prefs`, `ai` → `pedeIa`); prompts e HTML longos em partes.
+- Documentação técnica dividida por assunto em [`docs/`](docs/README.md); capturas de tela no README.
+
+## Antes de 1.0.0
+
+Até 22/11/2026 o app foi construído sem número de versão: chat com várias IAs e troca automática, cards de commit e PR, patch, leitura automática de arquivos, autoverificação, verificação por GitHub Actions, memória do projeto (`PROJETO.md`), vários chats por repositório, geração de imagens, prévia isolada e aviso de arquivos sensíveis.

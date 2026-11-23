@@ -97,6 +97,8 @@ jobs:
         # Publica a raiz do repositório (igual ao "Output directory: /" do Cloudflare); a pasta functions/ vira o proxy /api.
         # Variáveis, segredos e bindings (LOCK, AI) continuam os que estão configurados no painel do Cloudflare.
         run: |
+          # a versão mostrada em Ajustes ganha o commit publicado (ex.: v1.0.0 · a1b2c3d); só nesta cópia, não no repositório
+          sed -i "s/'__COMMIT__'/'${GITHUB_SHA::7}'/" js/base.js
           npx --yes wrangler@4 pages deploy . \
             --project-name="$PROJETO" \
             --branch=main \

@@ -2,7 +2,12 @@
 
 Agente de código **feito para o navegador do celular**. Você descreve o que quer, a IA escreve os arquivos e o app os envia ao GitHub, por commit direto ou Pull Request. Tudo se configura pelo celular, sem computador.
 
-> 📸 *Adicione aqui uma captura de tela do app (arraste a imagem para este arquivo no GitHub).*
+<p align="center">
+  <img src="docs/img/chat.png" width="250" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
+  <img src="docs/img/arquivos.png" width="250" alt="Aba Arquivos: lista da branch com um arquivo marcado e o limite de contexto do modelo">
+  <img src="docs/img/ajustes.png" width="250" alt="Aba Ajustes: conexão, GitHub, IA ativa e os grupos de configuração">
+</p>
+<p align="center"><sub>Agente · Arquivos · Ajustes (dados de exemplo; as imagens são geradas por <code>tests/navegador/capturas.mjs</code>)</sub></p>
 
 ## Destaques
 
@@ -31,8 +36,9 @@ Passo a passo completo, permissões do token e recursos opcionais: [GUIA-COMPLET
 ## Documentação
 
 - [GUIA-COMPLETO.md](GUIA-COMPLETO.md): configuração, segurança e limitações conhecidas.
-- [ARQUITETURA.md](ARQUITETURA.md): como o código funciona por dentro e como continuar o projeto.
+- [CHANGELOG.md](CHANGELOG.md): o que mudou em cada versão (a versão em uso aparece em **Ajustes**).
+- [ARQUITETURA.md](ARQUITETURA.md) e a pasta [docs/](docs/README.md): como o código funciona por dentro e como continuar o projeto.
 
-## Licença 
+## Licença
 
 [MIT](LICENSE)

@@ -13,7 +13,8 @@ import {
   offMsg,
   prefs,
   telSum,
-  tokExp
+  tokExp,
+  versaoTxt
 } from './base.js';
 import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
 import { TAMS, tamAtual } from './tamanhos.js';
@@ -358,7 +359,7 @@ function desenhaAjustes() {
   );
 
   $('#st').innerHTML =
-    `<div class="aj-top"><h2>Ajustes</h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; ` +
+    `<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; ` +
     `os chats continuam)">` +
     `↻ Atualizar app</button></div>` +
     resumo +
