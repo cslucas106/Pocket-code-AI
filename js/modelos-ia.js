@@ -1,4 +1,10 @@
 /* Escolha e teste de provedor/modelo de IA, imagem/vídeo (mediaScan), pickModel. */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr (cabecalho-abas.js); SRV, pf (estado do app); rSet (painel-apis.js). */
+import{$,H,PROV,Sv,model,pq,publicar,toast}from'./base.js';
+import{openBranches}from'./branches.js';
+import{ai}from'./chamada-ia.js';
+import{openRepos}from'./repos-menu.js';
+import{sheet}from'./sheet.js';
 $('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
 $('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n+' | '+(pf.models[k]||p.m),s:SRV.ai[k]?(k===pf.prov?'ativo':'pronto'):'sem chave no Cloudflare',k,nop:!SRV.ai[k]})),{t:'Alterar modelo do provedor ativo',s:model(),k:'_m'},{t:'🖼️🎬 Quais IAs geram imagem ou vídeo?',s:'olha a lista de cada provedor (não usa cota)',k:'_media'}],i=>{
  if(i.k==='_media')return mediaScan();
@@ -42,3 +48,6 @@ async function pickModel(){
  const okl=(pf.ok||{})[k]||[];list.sort((a,b)=>okl.includes(b)-okl.includes(a));
  sheet('Modelo de '+PROV[k].n+' (ou digite o nome e Enter)',[{t:'Testar todos os modelos (usa cota)',s:'marca com ✅ os que respondem',k:'_all'},{t:'🖼️🎬 Quais IAs geram imagem ou vídeo?',s:'olha todos os provedores (não usa cota)',k:'_media'},...list.map(m=>({t:m,s:(m===model()?'ativo · ':'')+(okl.includes(m)?'✅ testado · ':'')+mediaTag(inf[m]),nop:!!inf[m]&&!inf[m].c}))],m=>{if(m.k==='_all')return testAll();if(m.k==='_media')return mediaScan();pf.models[k]=m.t;Sv('pf',pf);hdr();rSet();testModel()},'free');
 }
+
+export{testModel,testAll,mediaTag,mediaScan,pickModel};
+publicar({testModel,testAll,mediaTag,mediaScan,pickModel});

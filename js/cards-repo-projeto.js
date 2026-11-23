@@ -1,6 +1,10 @@
 /* Cards de memória do projeto (PROJETO.md) e de criação de repositório pela IA. */
 /* Criar repositório pedindo à IA */
 /* Card da memória do projeto: só Pull Request (nunca commit direto). Reaproveita apply(k,'pr') e showDiff(k) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr (cabecalho-abas.js); swChat (chat-envio.js); CH, CS, branch, busy, ctx, repo (estado do app). */
+import{Sv,esc,exitFree,gh,loadTree,publicar,toast}from'./base.js';
+import{setSt}from'./commit-pr.js';
+import{HOLD}from'./entrega-projeto.js';
 function memCard(key,code,h){
  if(h)return `<div class="card"><div class="cp">📝 PROJETO.md</div>${HOLD}</div>`;
  if(!code.trim())return `<div class="card"><div class="cp">📝 PROJETO.md</div><div class="st">Bloco vazio: nada para atualizar.</div></div>`;
@@ -34,3 +38,6 @@ function openRepo(r,b){
  if(busy)return toast('Espere a IA terminar antes de trocar de repositório.');
  repo=r;branch=b||'main';Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();toast('Repositório aberto: '+repo);
 }
+
+export{memCard,repoCard,mkRepo,openRepo};
+publicar({memCard,repoCard,mkRepo,openRepo});

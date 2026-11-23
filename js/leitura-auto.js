@@ -1,5 +1,9 @@
 /* Leitura automática de arquivos: a IA pede o que precisa (bloco ler). */
 /* Etapa 2: a IA escolhe os arquivos que quer ler (bloco ```ler). Limites: LERMAX rodadas, LERN arquivos por rodada, orçamento de caracteres por rodada; botão ⏹ (stopAi) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): live, onLive (chat-envio.js); rChat (chat-render.js); chat, ctx, free, pf, repo, stopReq, tree (estado do app). */
+import{esc,gemCtx,histOf,publicar,readFile}from'./base.js';
+import{ai,lastCut}from'./chamada-ia.js';
+import{openFence}from'./continuar-desfazer.js';
 const LERMAX=3,LERN=4,LERBIG=500000;
 const BINEXT=/\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|7z|rar|mp[34]|mov|avi|wav|ogg|woff2?|ttf|otf|eot|wasm|bin|exe|dll|so|jar|psd|apk)$/i;
 const NOISE=/(^|\/)(node_modules|\.git|dist|build|vendor|\.next|__pycache__)\/|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/;
@@ -69,3 +73,6 @@ async function lerLoop(txt,sys,planOn){
 /* o conteúdo pesado das mensagens automáticas (arquivos lidos, código para correção) não fica no histórico (evita encher o armazenamento e o contexto); fica só a lista de nomes */
 function packAuto(){chat.forEach(m=>{if(m.auto&&m.pk){m.content=m.pk;delete m.pk}})}
 const aMsg=(txt,meta,planOn)=>({role:'assistant',content:txt,...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{}),...(planOn&&!/```(file|patch|repo):|```projeto\b|```ler[ \t]*\n/i.test(txt)?{plan:1}:{})});
+
+export{LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg};
+publicar({LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg});

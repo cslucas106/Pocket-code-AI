@@ -1,6 +1,6 @@
 /* Arquivos do repositório: renomear e apagar. */
 /* Arquivos: renomear e apagar */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, ctx, repo, tree (estado do app); editFile (editor-manual.js); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): editFile (editor-manual.js); branch, ctx, repo, tree (estado do app); rFiles (lista-arquivos.js). */
 import{Sv,gh,publicar,toast}from'./base.js';
 import{pedeTexto,pergunta}from'./dialogos.js';
 import{APPIDX,genHome}from'./pagina-inicial.js';

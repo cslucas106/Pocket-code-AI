@@ -1,6 +1,8 @@
 /* Chamada à IA: medição (aiOne), rede (aiOne0) e troca automática de provedor (ai). */
 /* IA */
 /* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, pf (estado do app). */
+import{$,H,PROV,logErr,model,offMsg,pbody,perfil,publicar,telAdd,telErr,toast}from'./base.js';
 async function aiOne(prov,msgs,sys,mdl,onT,meta){
  const t0=Date.now();
  const rec=er=>{try{const id=telAdd({k:(meta&&meta.k)||'teste',p:(PROV[prov]||{}).n||String(prov),m:String(mdl||''),t1:onT&&aiT1?aiT1-t0:null,tt:Date.now()-t0,e:er?telErr(er):'',c:!er&&lastCut?1:0});if(meta)meta.tid=id}catch(e){logErr('painel de teste das IAs',e)}};
@@ -65,3 +67,6 @@ function filaPick(meta){
  const id=FILA_TASK[meta.k];
  return id?perfil(id):null;
 }
+
+export{aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,stopReq,transient,ai,FILA_TASK,filaPick};
+publicar({aiOne,aiOne0,transient,ai,FILA_TASK,filaPick,get lastCut(){return lastCut},set lastCut(v){lastCut=v}, get aiT0(){return aiT0},set aiT0(v){aiT0=v}, get aiT1(){return aiT1},set aiT1(v){aiT1=v}, get aiR(){return aiR},set aiR(v){aiR=v}, get aiAbort(){return aiAbort},set aiAbort(v){aiAbort=v}, get stopReq(){return stopReq},set stopReq(v){stopReq=v}});

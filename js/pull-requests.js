@@ -1,5 +1,5 @@
 /* Pull Requests: previewPR, mergePR, closePR, prMenu, openPRs. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, pf, repo (estado do app); hdr (cabecalho-abas.js); showPreview (previa.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr (cabecalho-abas.js); branch, pf, repo (estado do app); showPreview (previa.js). */
 import{$,Sv,gh,loadTree,logErr,publicar,toast}from'./base.js';
 import{avisoTxt}from'./avisos-sensiveis.js';
 import{pergunta}from'./dialogos.js';
