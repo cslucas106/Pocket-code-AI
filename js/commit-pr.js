@@ -5,6 +5,7 @@ async function apply(k,mode,auto){
  const c=CH[k];if(!c)return;
  if(busy&&k!=='ed')return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(mode!=='pr'&&!auto&&k!=='ed'){const av=avisoTxt([c.path]);if(av&&!confirm(av+'\n\nFazer o commit direto na branch mesmo assim?'))return}
  const msg=auto||prompt('Mensagem do commit:',c.msg||'AI: atualizar '+c.path);if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{

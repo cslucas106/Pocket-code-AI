@@ -8,13 +8,14 @@ const siteLink=p=>repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="no
 const HOLD='<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>';
 function projCard(files,mi,h){
  const key=mi+'_p';CH[key]={files};
- return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+`<div class="st" id="s-${key}">${CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+avisoSens(files.map(f=>f.path))+`<div class="st" id="s-${key}">${CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.html?$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
 }
 let lastPR=null; /* {n,head} do último PR aberto por apply/applyProject (o plano em tarefas, app5, lê daqui) */
 async function applyProject(k,mode,auto){
  const c=CH[k];if(!c)return;
  if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(mode!=='pr'&&!auto){const av=avisoTxt(c.files.map(f=>f.path));if(av&&!confirm(av+'\n\nFazer o commit direto na branch mesmo assim?'))return}
  const msg=auto||prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{

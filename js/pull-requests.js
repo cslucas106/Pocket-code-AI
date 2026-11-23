@@ -15,7 +15,10 @@ async function mergePR(n,done,btn){
   toast('Verificando PR #'+n+'…',60000);
   const pr=await(await gh(`/repos/${repo}/pulls/${n}`)).json();
   $('#toast').style.display='none';
-  if(!confirm('Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
+  let av='';
+  try{const fl=await(await gh(`/repos/${repo}/pulls/${n}/files?per_page=100`)).json();av=avisoTxt(fl.map(f=>f.filename))}
+  catch(e){logErr('arquivos do PR #'+n,e);av='⚠️ Não consegui conferir quais arquivos este PR altera. Veja em 🔍 antes de aceitar.'}
+  if(!confirm((av?av+'\n\n':'')+'Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
   toast('Fazendo merge…',60000);
   await gh(`/repos/${repo}/pulls/${n}/merge`,{method:'PUT',body:JSON.stringify({merge_method:'squash'})});
   if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch(e){logErr('apagar branch '+pr.head.ref,e)}}

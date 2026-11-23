@@ -33,7 +33,7 @@ async function showDiff(k){
  const fl=c.files||[{path:c.path,code:c.code}];
  toast('Comparando com a branch '+branch+'…',60000);
  try{
-  let body='';
+  let body=avisoSens(fl.map(f=>f.path));
   for(const f of fl){
    let old=null;
    try{old=await readFile(f.path)}catch(e){if(!/not found/i.test(e.message))throw e}
@@ -42,7 +42,7 @@ async function showDiff(k){
   $('#toast').style.display='none';
   pvErrs=[];pvFiles=[];pvPR=null;$('#pve').classList.remove('on');
   $('#pvt').textContent='Mudanças · '+(fl.length>1?fl.length+' arquivos':fl[0].path);
-  $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}</style></head><body>'+body+'</body></html>';
+  $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style></head><body>'+body+'</body></html>';
   $('#pvw').classList.add('on');
  }catch(e){toast(e.message,8000)}
 }
