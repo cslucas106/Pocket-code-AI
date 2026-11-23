@@ -38,14 +38,14 @@ function applyPairs(src,pairs){
 }
 const psig=(path,pairs)=>estado.repo+'|'+estado.branch+'|'+path+'|'+JSON.stringify(pairs);
 function patchCard(key,path,pairs,raw,h){
- if(h)return `<div class="card"><div class="cp">🩹 ${esc(path)}</div>${HOLD}</div>`;
+ if(h===true)return `<div class="card"><div class="cp">🩹 ${esc(path)}</div>${HOLD}</div>`;
  /* sem alterações reconhecidas: mostra as primeiras linhas do que a IA mandou, para dar para ver o que veio */
  if(!pairs||!pairs.length){estado.CH[key]={path};return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs?'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).':'Alteração incompleta (a resposta pode ter sido cortada).'}</div>${raw?`<pre>${esc(String(raw).split('\n').slice(0,10).join('\n'))}</pre>`:''}</div>`}
  const pa=PA[key]&&PA[key].sig===psig(path,pairs)?PA[key]:null;
  estado.CH[key]=pa?{path,code:pa.code}:{path,pairs};
  const ln=(t,sg,c)=>t===''?'':t.split('\n').slice(0,8).map(x=>`<span style="color:${c}">${sg} ${esc(x)}</span>`).join('\n')+(t.split('\n').length>8?'\n…':'')+'\n';
  const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
- return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>`+(pa?`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
+ return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>`+(typeof h==='string'?h:pa?`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
 }
 
 export{PA,parsePatch,findFuzzy,applyPairs,psig,patchCard};

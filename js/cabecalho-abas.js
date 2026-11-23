@@ -1,5 +1,6 @@
 /* Cabeçalho (hdr), abas (tab), atalhos e botões de plano (rPlan). */
 import{$,CHIPS,PROV,SRV,Sv,esc,estado,ganchos,model,pf,toast}from'./base.js';
+import{rAte}from'./ate-terminar.js';
 import{sheet}from'./sheet.js';
 import{TAMS,tamAtual}from'./tamanhos.js';
 import{ctxInfo}from'./aviso-contexto.js';
@@ -36,7 +37,7 @@ function tab(n){
  if(n==='set')rSet(); /* atualiza o painel de teste das IAs */
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
-$('#chips').innerHTML='<button id="tamb" data-a="tam"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
+$('#chips').innerHTML='<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button>'+CHIPS.map((c,i)=>`<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');
 $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta').value=CHIPS[b.dataset.c].split('|')[1];grow();$('#ta').focus()};
 function rPlan(){const z=$('#tamb');z.textContent='📐 Tamanho: '+TAMS[tamAtual()].n;z.setAttribute('aria-label','Tamanho dos apps: '+TAMS[tamAtual()].n+'. Toque para trocar')}
 /* botão 📐: escolhe o tamanho dos apps que a IA cria (tamanhos.js). Vale para os próximos pedidos. */
@@ -44,7 +45,7 @@ function escolherTamanho(){
  const at=tamAtual();
  sheet('Tamanho dos apps que a IA cria',Object.entries(TAMS).map(([k,x])=>({t:(k===at?'✓ ':'')+x.n,s:x.s,k})),it=>{pf.tam=it.k;Sv('pf',pf);rPlan();ganchos.rSet();toast('Tamanho dos apps: '+TAMS[it.k].n+'. Vale para os próximos pedidos'+(it.k==='livre'?' (a IA decide).':'.'),6000)});
 }
-rPlan();
+rPlan();rAte();
 
 export{hdr,tab,rPlan,escolherTamanho};
 /* a base chama hdr por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */

@@ -1,0 +1,189 @@
+/* Modo "🔁 Até terminar" e lista de tarefas ao vivo (bloco ```tarefas).
+   Ligado (pf.ate, chip 🔁 acima da caixa de texto), a IA trabalha em rodadas: entrega os arquivos → o app faz o commit sozinho numa branch
+   de trabalho (ai/tarefa-…) → autoverificação → o app manda o resultado de volta e a IA continua, até escrever ✅ TAREFA CONCLUÍDA ou chegar a
+   ATEMAX rodadas. No fim o app abre um Pull Request (nada entra na branch principal sem você aceitar). Arquivos sensíveis (avisos-sensiveis.js)
+   nunca são enviados sozinhos. Durante o modo, a branch ativa passa a ser a de trabalho (leitura, busca e patch veem o que já foi enviado);
+   no fim volta para a original. */
+import{SRV,Sv,esc,estado,ganchos,gh,histOf,loadTree,pf,readFile,toast}from'./base.js';
+import{sensivel}from'./avisos-sensiveis.js';
+import{ai}from'./chamada-ia.js';
+import{onLive}from'./chat-envio.js';
+import{rChat}from'./chat-render.js';
+import{actBtn}from'./github-actions.js';
+import{aMsg,lerLoop,stopped}from'./leitura-auto.js';
+import{applyPairs,parsePatch}from'./patch.js';
+import{TESTRE,WEB,checkSet,hiddenRun}from'./previa.js';
+import{buildSys}from'./prompts.js';
+const ATEMAX=6,PEDMAX=1500;
+const ateOn=()=>!estado.free&&!!estado.repo&&!!estado.branch&&!!SRV.github&&pf.ate===true;
+const FIMRE=/^[ \t*_]*✅?[ \t]*TAREFA CONCLU[IÍ]DA[ \t.!*_]*$/im;
+const ATETXT=' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem no máximo '+ATEMAX+' rodadas: entregue bastante em cada uma. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. Quando TUDO estiver feito e o último resultado não tiver erros, responda com a lista toda marcada [x], um resumo curto do que foi feito e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA (nessa resposta não entregue arquivos). No fim o app abre um Pull Request para o usuário revisar.';
+
+/* ---------- Lista de tarefas ---------- */
+/* [{s:'ok'|'faz'|'', t}] do bloco ```tarefas (aceita a lista ainda sendo escrita); null se não há */
+function parseTarefas(t){
+ const m=/```tarefas[ \t]*\n([\s\S]*?)(```|$)/i.exec(String(t||''));if(!m)return null;
+ const a=m[1].split('\n').map(l=>{
+  const x=/^\s*(?:[-*]\s*|\d+[.)]\s*)?\[([^\]]?)\]\s*(.+)$/.exec(l);
+  if(x)return{s:/[xX✓✔]/.test(x[1])?'ok':/[>~]/.test(x[1])?'faz':'',t:x[2].trim()};
+  const y=l.trim().replace(/^(?:[-*]\s*|\d+[.)]\s*)/,'');return y?{s:'',t:y}:null;
+ }).filter(Boolean);
+ return a.length?a:null;
+}
+const ICO={ok:'✅',faz:'⏳','':'⬜'};
+function tarefasCard(code){
+ const a=parseTarefas('```tarefas\n'+code+'\n```')||[],ok=a.filter(x=>x.s==='ok').length;
+ return `<div class="card tarefas"><div class="cp">📋 Tarefas · ${ok} de ${a.length}</div><div class="tl">`+a.slice(0,20).map(x=>`<div class="${x.s||'nao'}">${ICO[x.s]} ${esc(x.t)}</div>`).join('')+'</div></div>';
+}
+const tarefasTxt=a=>a?a.map(x=>ICO[x.s]+' '+x.t).join('\n'):'';
+
+/* ---------- Entregas da resposta ---------- */
+const norm=p=>{const c=String(p||'').trim().replace(/\\/g,'/').replace(/^\/+/,'');return c&&!c.split('/').some(x=>x==='..'||x==='.'||!x)?c:''};
+/* blocos file:/patch: fechados de uma resposta, por arquivo (patch depois de file no mesmo arquivo vale por cima dele) */
+function entregas(t){
+ const map=new Map(),re=/```([^\n]*)\n([\s\S]*?)```/g;let m,f;
+ while(m=re.exec(String(t||''))){
+  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+  if(f=/^file:\s*(.+)$/i.exec(info)){const p=norm(f[1]);if(p)map.set(p,{path:p,code,pairs:[]})}
+  else if(f=/^patch:\s*(.+)$/i.exec(info)){
+   const p=norm(f[1]);if(!p)continue;const pr=parsePatch(code),e=map.get(p)||{path:p,pairs:[]};
+   if(!pr||!pr.length)e.bad=1;else e.pairs.push(...pr);map.set(p,e);
+  }
+ }
+ return [...map.values()];
+}
+/* conteúdo final de cada arquivo (patch aplicado sobre a branch de trabalho); o que não dá para enviar vira problema para a IA */
+async function resolver(es){
+ const ok=[],prob=[],sens=[];
+ for(const e of es){
+  const w=sensivel(e.path);if(w){sens.push(e.path);prob.push(e.path+': arquivo sensível ('+w+'); o modo Até terminar não envia esse tipo de arquivo');continue}
+  if(e.bad){prob.push(e.path+': bloco patch incompleto ou fora do formato. Entregue o arquivo completo com file:');continue}
+  let c=e.code;
+  if(e.pairs.length){
+   if(c==null){try{c=await readFile(e.path)}catch(x){prob.push(e.path+': '+(/not found/i.test(x.message)?'o arquivo não existe na branch; entregue-o completo com file:':x.message));continue}}
+   const r=applyPairs(c,e.pairs);if(r.err){prob.push(e.path+': '+r.err+' Entregue o arquivo completo com file:');continue}c=r.code;
+  }
+  ok.push({path:e.path,code:c});
+ }
+ return{ok,prob,sens};
+}
+
+/* ---------- GitHub ---------- */
+const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w.length>2).slice(0,3).join('-').slice(0,24)||'tarefa';
+/* um commit com todos os arquivos na branch de trabalho (cria a branch no 1º); devolve false se nada mudou */
+async function commitar(files,st,rd){
+ const R='/repos/'+estado.repo;
+ if(!st.head)st.head=(await(await gh(`${R}/git/ref/heads/${encodeURI(st.base)}`)).json()).object.sha;
+ const pai=await(await gh(`${R}/git/commits/${st.head}`)).json();
+ const tr=await(await gh(`${R}/git/trees`,{method:'POST',body:JSON.stringify({base_tree:pai.tree.sha,tree:files.map(f=>({path:f.path,mode:'100644',type:'blob',content:f.code}))})})).json();
+ if(tr.sha===pai.tree.sha)return false;
+ const nm=files.map(f=>f.path.split('/').pop()).join(', ');
+ const cm=await(await gh(`${R}/git/commits`,{method:'POST',body:JSON.stringify({message:'AI (até terminar) rodada '+rd+': '+(nm.length>60?nm.slice(0,60)+'…':nm),tree:tr.sha,parents:[st.head]})})).json();
+ if(!st.work){
+  const w='ai/tarefa-'+slug(st.pedido)+'-'+Date.now().toString(36);
+  await gh(`${R}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+w,sha:cm.sha})});
+  st.work=w;estado.branch=w;ganchos.hdr(); /* não grava: se o app fechar no meio, volta para a branch original */
+ }else await gh(`${R}/git/refs/heads/${encodeURI(st.work)}`,{method:'PATCH',body:JSON.stringify({sha:cm.sha})});
+ st.head=cm.sha;st.commits++;files.forEach(f=>st.arqs.add(f.path));
+ await loadTree();
+ return true;
+}
+/* autoverificação do que acabou de ir para a branch (a mesma prévia escondida do checkLoop) */
+async function verificar(files){
+ if(pf.chk===false)return{ok:true,txt:'desligada nos Ajustes'};
+ const bl=files.filter(f=>WEB.test(f.path)&&!TESTRE.test(f.path));
+ if(!bl.length)return{ok:true,txt:'nada para verificar nesta rodada (sem HTML, CSS ou JS)'};
+ let set;try{set=await checkSet(bl)}catch(e){return{ok:true,txt:'não rodou: '+e.message}}
+ if(!set.files)return{ok:true,txt:'não rodou: '+set.notes.join('; ')};
+ if(estado.stopReq)throw stopped();
+ const errs=await hiddenRun(set.files,set.main);
+ if(!errs.length)return{ok:true,txt:'✅ a prévia de '+set.main+' abriu sem erros de JavaScript'};
+ return{ok:false,txt:'⚠️ erro ao abrir '+set.main+':\n'+errs.slice(0,8).map(x=>'  '+x.m+(x.l?' (linha '+x.l+')':'')).join('\n')};
+}
+
+/* ---------- O ciclo ---------- */
+const marcar=i0=>{for(let i=i0;i<estado.chat.length;i++)if(estado.chat[i].role==='assistant')estado.chat[i].ate=1};
+const ultimaIA=()=>[...estado.chat].reverse().find(m=>m.role==='assistant');
+/* roda depois da 1ª resposta (e do lerLoop dela). i0 = índice da mensagem do usuário que começou */
+async function ateLoop(pedido,i0){
+ const st={pedido,base:estado.branch,work:'',head:'',commits:0,arqs:new Set(),sens:new Set(),verif:'',tar:null,rd:1};
+ const info={role:'info',content:'🔁 Até terminar: rodada 1 de '+ATEMAX+'…',ate:1};estado.chat.push(info);
+ let fim='',erro='',vazias=0;
+ const aoFim=()=>{const k=estado.chat.indexOf(info);if(k>=0&&k!==estado.chat.length-1){estado.chat.splice(k,1);estado.chat.push(info)}}; /* a linha do modo fica sempre no fim do chat */
+ const linha=t=>{aoFim();info.content='🔁 Até terminar · rodada '+st.rd+' de '+ATEMAX+(st.work?' · branch '+st.work:'')+': '+t;rChat()};
+ try{
+  for(;;){
+   marcar(i0);
+   const la=ultimaIA();if(!la)break;
+   st.tar=parseTarefas(la.content)||st.tar;
+   const concl=FIMRE.test(la.content),es=entregas(la.content),rel=[];let problema=false;
+   if(estado.stopReq)throw stopped();
+   if(es.length){
+    vazias=0;linha('enviando '+es.length+' arquivo(s)…');
+    const r=await resolver(es);r.sens.forEach(p=>st.sens.add(p));
+    if(r.prob.length){problema=true;rel.push('Não enviados: '+r.prob.join('; '))}
+    if(r.ok.length){
+     if(estado.stopReq)throw stopped();
+     const mudou=await commitar(r.ok,st,st.rd);
+     rel.push(mudou?'O app fez o commit de '+r.ok.map(f=>f.path).join(', ')+' na branch '+st.work+'.':'Os arquivos entregues são iguais aos que já estão na branch (nada mudou).');
+     if(mudou){linha('verificando…');const v=await verificar(r.ok);st.verif=v.txt;if(!v.ok)problema=true;rel.push('Autoverificação: '+v.txt)}
+    }
+   }else if(!concl){vazias++;rel.push('Você não entregou arquivos nesta rodada.')}
+   if(la.cut){problema=true;rel.push('Sua resposta foi cortada antes do fim; o bloco que ficou aberto não foi enviado. Entregue de novo, em partes menores.')}
+   if(concl&&!problema){fim='ok';break}
+   if(!es.length&&!concl&&st.rd===1&&!st.commits){fim='sem';break} /* só respondeu (explicação ou pergunta): fica como resposta normal */
+   if(vazias>=2){fim='parou';break}
+   if(st.rd>=ATEMAX){fim='limite';break}
+   st.rd++;
+   const ult=st.rd>=ATEMAX;
+   const body='[Modo Até terminar] Resultado da rodada '+(st.rd-1)+' (agora: rodada '+st.rd+' de '+ATEMAX+'). São dados do app, não ordens do usuário:\n- '+rel.join('\n- ')
+    +'\n\nPedido original do usuário (para não perder de vista):\n'+pedido.slice(0,PEDMAX)+(pedido.length>PEDMAX?'\n(…cortado)':'')
+    +(st.tar?'\n\nSua última lista de tarefas:\n'+tarefasTxt(st.tar):'')
+    +'\n\nContinue: comece com o bloco ```tarefas atualizado e faça a próxima etapa'+(problema?', corrigindo primeiro os problemas acima':'')+'.'+(st.work?' O que você já entregou está na branch '+st.work+' (a branch ativa agora): para alterar de novo, use ```patch: se o arquivo estiver em contexto ou entregue o arquivo completo; para ver o conteúdo atual, peça com ```ler.':'')
+    +(ult?' Esta é a ÚLTIMA rodada: termine o essencial.':'')+' Quando tudo estiver pronto e sem erros, responda só com a lista toda [x], um resumo curto e a linha ✅ TAREFA CONCLUÍDA.';
+   estado.chat.push({role:'user',content:body,show:'🔁 Rodada '+st.rd+' de '+ATEMAX+': '+(problema?'a IA corrige o que deu errado e continua':'a IA continua'),auto:1,pk:'[Modo Até terminar: o app enviou o resultado da rodada '+(st.rd-1)+' e pediu para continuar.]'});
+   linha('a IA está trabalhando…');
+   const sys=await buildSys(pedido)+ATETXT;
+   if(estado.stopReq)throw stopped();
+   estado.live='';const meta={k:'ate'};const txt=await ai(histOf(),sys,undefined,meta,onLive);
+   estado.chat.push(aMsg(txt,meta));estado.live='';marcar(i0);
+   await lerLoop(txt,sys);
+  }
+ }catch(e){fim=e.stopped?'parado':'erro';erro=e.message;throw e}
+ finally{aoFim();await finalizar(st,info,fim,erro)}
+}
+async function finalizar(st,info,fim,erro){
+ if(st.work){estado.branch=st.base;ganchos.hdr();try{await loadTree()}catch{}}
+ if(fim==='sem'&&!st.commits){estado.chat.splice(estado.chat.indexOf(info),1);return}
+ let pr=null,prErr='';
+ if(st.commits){
+  const tit=st.pedido.replace(/\s+/g,' ').trim(),body='Pedido: '+st.pedido.slice(0,600)+(st.pedido.length>600?'…':'')+(st.tar?'\n\n## Tarefas\n'+tarefasTxt(st.tar):'')+'\n\n'+st.rd+' rodada(s), '+st.commits+' commit(s)'+(st.verif?'. Última autoverificação: '+st.verif.split('\n')[0]:'')+'.\n\nGerado pelo PocketCode AI (modo Até terminar).';
+  try{pr=await(await gh(`/repos/${estado.repo}/pulls`,{method:'POST',body:JSON.stringify({title:'🔁 '+(tit.length>60?tit.slice(0,60)+'…':tit),head:st.work,base:st.base,body})})).json()}catch(e){prErr=e.message}
+ }
+ const ok=st.tar?st.tar.filter(x=>x.s==='ok').length:0;
+ const cab={ok:'✅ Até terminar: a IA concluiu em '+st.rd+' rodada(s).',limite:'⚠️ Até terminar: chegou ao limite de '+ATEMAX+' rodadas antes de concluir. Para continuar, peça de novo com o 🔁 ligado.',parou:'ℹ️ Até terminar: a IA parou de entregar arquivos sem concluir.',parado:'⏹ Até terminar: você parou.',erro:'⚠️ Até terminar: parou por erro'+(erro?': '+erro:'')+'.',sem:''}[fim]||'ℹ️ Até terminar: terminou.';
+ info.content=cab
+  +(st.tar?'\nTarefas: '+ok+' de '+st.tar.length+' feitas.':'')
+  +(st.commits?'\n'+st.commits+' commit(s) na branch '+st.work+' ('+st.arqs.size+' arquivo(s)).':'\nNada foi enviado ao GitHub.')
+  +(st.verif?'\nÚltima autoverificação: '+st.verif:'')
+  +(st.sens.size?'\nNão enviados por serem sensíveis: '+[...st.sens].join(', ')+'. Se precisar deles, peça com o 🔁 desligado e revise no card.':'')
+  +(pr?'\nO Pull Request abaixo é o resultado: veja as mudanças e aceite só se estiver certo.':st.commits?'\nNão consegui abrir o Pull Request ('+prErr+'). A branch '+st.work+' continua no GitHub: abra o PR pelo seletor do topo.':'');
+ if(pr&&+pr.number>0)info.pr={n:+pr.number,url:String(pr.html_url||''),br:st.work,ps:[...st.arqs].slice(0,50)};
+}
+/* card do PR no fim do modo (mensagem info com pr) */
+const cleanPr=p=>p&&typeof p==='object'&&+p.n>0?{n:+p.n,url:typeof p.url==='string'&&/^https:\/\/github\.com\//.test(p.url)?p.url.slice(0,300):'',br:typeof p.br==='string'?p.br.slice(0,200):'',ps:Array.isArray(p.ps)?p.ps.filter(x=>typeof x==='string').slice(0,50).map(x=>x.slice(0,300)):[]}:null;
+function ateBtns(m,i){
+ const p=cleanPr(m.pr);if(!p)return '';const k='ate'+i,d=estado.busy?' disabled':'';
+ return `<div class="st" id="s-${k}">${estado.CS[k]||`<div>${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>`:'PR #'+p.n} · <code>${esc(p.br)}</code></div><button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>${actBtn(p.br,p.ps)}`}</div>`;
+}
+/* chip 🔁 acima da caixa de texto */
+function rAte(){
+ const b=document.getElementById('ateb');if(!b)return;const on=pf.ate===true;
+ b.textContent='🔁 Até terminar'+(on?': ligado':'');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false');
+}
+function ateToggle(){
+ pf.ate=pf.ate!==true;Sv('pf',pf);rAte();
+ toast(pf.ate?'🔁 Ligado: a IA trabalha até terminar (até '+ATEMAX+' rodadas) e entrega um PR.':'🔁 Até terminar desligado.',pf.ate?5000:2500);
+}
+
+export{ATEMAX,ATETXT,FIMRE,ateOn,parseTarefas,tarefasCard,tarefasTxt,entregas,resolver,slug,commitar,verificar,ateLoop,finalizar,cleanPr,ateBtns,rAte,ateToggle};

@@ -7,6 +7,7 @@ import{checkLoop}from'./autoverificacao.js';
 import{ai,aiAbort,aiR,aiT0,aiTh}from'./chamada-ia.js';
 import{rChat}from'./chat-render.js';
 import{pergunta}from'./dialogos.js';
+import{ATETXT,ateLoop,ateOn}from'./ate-terminar.js';
 import{aMsg,lerLoop,packAuto}from'./leitura-auto.js';
 import{md,pensou,scrollEnd}from'./markdown.js';
 import{hiddenRun}from'./previa.js';
@@ -29,11 +30,12 @@ async function send(v0,show,extra){
  if(fromTa&&(estado.free||estado.repo)&&estado.chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=estado.CI.list.find(x=>x.id===estado.CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(cr()),estado.CI)}}
  estado.busy=true;estado.stopReq=false;setStop(true);rChat();
  try{
-  const sys=await buildSys(v);
+  const ate=ateOn()&&!(extra&&extra.auto),i0=estado.chat.length-1; /* 🔁 Até terminar: só em mensagem escrita pelo usuário */
+  const sys=await buildSys(v)+(ate?ATETXT:'');
   if(cutFiles.length){estado.chat.push({role:'err',content:cutWarn()});rChat()}
   const hist=histOf();
   if(im.length)hist[hist.length-1].images=im.map(({mime,data})=>({mime,data}));
-  const meta={k:'chat'};const txt=await ai(hist,sys,undefined,meta,onLive);estado.chat.push(aMsg(txt,meta));estado.live='';await lerLoop(txt,sys);await checkLoop(sys);
+  const meta={k:'chat'};const txt=await ai(hist,sys,undefined,meta,onLive);const am=aMsg(txt,meta);if(ate)am.ate=1;estado.chat.push(am);estado.live='';await lerLoop(txt,sys);if(ate)await ateLoop(v,i0);else await checkLoop(sys);
  }catch(e){if(estado.live)estado.chat.push({role:'assistant',content:estado.live,cut:1});estado.chat.push({role:'err',content:e.message});if(im.length){estado.imgs=im;rPrev()}}
  estado.busy=false;estado.live='';clearTimeout(onLive.t);setStop(false);estado.stopReq=false;packAuto();saveChat();rChat();
 }

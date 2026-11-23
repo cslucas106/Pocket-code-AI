@@ -1159,3 +1159,113 @@ test('lerLoop: a IA pede buscar, o app busca na branch e chama a IA de novo com 
     assert.equal(chat.at(-1).content, 'A função de pulo está em js/jogo.js, linha 2.');
   } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
 });
+
+/* ---------- 🔁 Até terminar + lista de tarefas ---------- */
+test('tarefas: lê [x] [>] [ ], mostra o card (também ao vivo) e não vira "Escrevendo"', () => {
+  F.__t = '```tarefas\n[x] Ler os arquivos\n[>] Criar a tela\n- [ ] Testar\n```\nok';
+  assert.deepEqual(run(F, 'parseTarefas(__t)'), [{ s: 'ok', t: 'Ler os arquivos' }, { s: 'faz', t: 'Criar a tela' }, { s: '', t: 'Testar' }]);
+  const h = md(F.__t, false);
+  assert.match(h, /📋 Tarefas · 1 de 3/); assert.match(h, /✅ Ler os arquivos/); assert.match(h, /⏳ Criar a tela/); assert.match(h, /⬜ Testar/);
+  F.__t = '```tarefas\n[x] Ler\n[>] Cri';
+  const vivo = run(F, 'free=false;md(__t,"live")');
+  assert.match(vivo, /📋 Tarefas · 1 de 2/); assert.doesNotMatch(vivo, /Escrevendo/);
+  assert.equal(run(F, 'parseTarefas("sem lista")'), null);
+});
+
+test('entregas/resolver: file + patch por cima, patch na branch, arquivo sensível e patch quebrado não vão', async () => {
+  const B = s => '```' + s + '```';
+  F.__t = B('file:app/a.js\nlet a=1;\n') + B('patch:app/a.js\n<<<<<<< BUSCAR\nlet a=1;\n=======\nlet a=2;\n>>>>>>> TROCAR\n') + B('patch:app/b.js\n<<<<<<< BUSCAR\nx=1\n=======\nx=2\n>>>>>>> TROCAR\n') + B('file:.github/workflows/x.yml\non: push\n') + B('patch:app/c.js\nlixo\n') + B('file:../fora.js\nx\n');
+  const es = run(F, 'entregas(__t)');
+  assert.deepEqual(es.map(e => e.path), ['app/a.js', 'app/b.js', '.github/workflows/x.yml', 'app/c.js'], 'caminho com .. é ignorado');
+  const rede = arquivosNoGitHub(F, { 'app/b.js': 'y=0\nx=1\n' });
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}});repo="eu/app";branch="main"', F);
+  try {
+    const r = await vmApp('resolver(entregas(__t))', F);
+    assert.deepEqual(JSON.parse(JSON.stringify(r.ok)), [{ path: 'app/a.js', code: 'let a=2;' }, { path: 'app/b.js', code: 'y=0\nx=2\n' }]);
+    assert.deepEqual([...r.sens], ['.github/workflows/x.yml']);
+    assert.match(r.prob.join('|'), /x\.yml: arquivo sensível/); assert.match(r.prob.join('|'), /app\/c\.js: bloco patch incompleto/);
+  } finally { rede.fim(); vmApp('repo="";branch="";Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});
+
+/* GitHub + IA de mentira para o ciclo do modo: respostas = textos da IA, em ordem */
+function githubComIA(ctx, respostas, arquivos = {}) {
+  const pedidos = [], refs = {}, prs = []; let n = 0;
+  const rede = redeFalsa(ctx, (url, o) => {
+    const met = o.method || 'GET', corpo = o.body ? JSON.parse(o.body) : null;
+    if (url.startsWith('/api/chat')) { pedidos.push(corpo); return { json: { text: respostas.shift() ?? 'fim\n✅ TAREFA CONCLUÍDA' } }; }
+    const p = url.replace(/^\/api\/github\/repos\/eu\/app/, '');
+    if (/^\/git\/ref\/heads\//.test(p)) return { json: { object: { sha: 'base0' } } };
+    if (/^\/git\/commits\//.test(p) && met === 'GET') return { json: { tree: { sha: 'arv-' + p.split('/').pop() } } };
+    if (p === '/git/trees' && met === 'POST') return { json: { sha: 'arvnova' + (++n) } };
+    if (p === '/git/commits' && met === 'POST') return { json: { sha: 'c' + n } };
+    if (p === '/git/refs' && met === 'POST') { refs[corpo.ref] = corpo.sha; return { json: {} }; }
+    if (/^\/git\/refs\/heads\//.test(p) && met === 'PATCH') { refs['refs/heads/' + decodeURI(p.slice(16))] = corpo.sha; return { json: {} }; }
+    if (/^\/git\/trees\//.test(p)) return { json: { tree: [] } };
+    if (p === '/pulls' && met === 'POST') { prs.push(corpo); return { json: { number: 7, html_url: 'https://github.com/eu/app/pull/7' } }; }
+    const m = /\/contents\/([^?]+)/.exec(p); if (m && decodeURI(m[1]) in arquivos) return { text: arquivos[decodeURI(m[1])] };
+    return { status: 404, json: { message: 'Not Found' } };
+  });
+  return { rede, pedidos, refs, prs };
+}
+const prepAte = () => { F.AbortController = AbortController; F.TextDecoder = TextDecoder; vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";pf.ler=true;pf.chk=false;free=false;stopReq=false;repo="eu/app";branch="main";tree=[];ctx=[]', F); };
+const fimAte = g => { g.rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];pf.chk=true;Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); };
+
+test('ateLoop: entrega → commit na branch própria → a IA continua → conclui → abre o PR e volta para a branch original', async () => {
+  const B = s => '```' + s + '```';
+  const r1 = B('tarefas\n[>] Criar o jogo\n[ ] Pontuação\n') + B('file:jogo/README.md\n# Jogo\n');
+  const r2 = B('tarefas\n[x] Criar o jogo\n[>] Pontuação\n') + B('patch:jogo/README.md\n<<<<<<< BUSCAR\n# Jogo\n=======\n# Jogo com pontos\n>>>>>>> TROCAR\n');
+  const r3 = B('tarefas\n[x] Criar o jogo\n[x] Pontuação\n') + 'Feito.\n✅ TAREFA CONCLUÍDA';
+  const g = githubComIA(F, [r2, r3], { 'jogo/README.md': '# Jogo\n' });
+  prepAte();
+  try {
+    F.__chat = [{ role: 'user', content: 'Crie um jogo de pulo' }, { role: 'assistant', content: r1 }];
+    vmApp('chat=__chat', F);
+    await vmApp('ateLoop("Crie um jogo de pulo",0)', F);
+    const chat = run(F, 'chat');
+    assert.equal(g.pedidos.length, 2, 'duas rodadas a mais');
+    const w = Object.keys(g.refs)[0];
+    assert.match(w, /^refs\/heads\/ai\/tarefa-crie-jogo-pulo-/);
+    assert.equal(g.refs[w], 'c2', 'dois commits na branch de trabalho');
+    const cont = g.pedidos[0].messages.at(-1).content;
+    assert.match(cont, /Resultado da rodada 1 \(agora: rodada 2 de 6\)/); assert.match(cont, /commit de jogo\/README\.md na branch ai\/tarefa-/);
+    assert.match(cont, /Pedido original do usuário[\s\S]*Crie um jogo de pulo/); assert.match(cont, /⏳ Criar o jogo\n⬜ Pontuação/);
+    assert.match(g.pedidos[0].system, /MODO "ATÉ TERMINAR" LIGADO/);
+    assert.equal(g.prs.length, 1); assert.equal(g.prs[0].base, 'main'); assert.equal(g.prs[0].head, w.slice(11));
+    assert.match(g.prs[0].title, /^🔁 Crie um jogo de pulo/); assert.match(g.prs[0].body, /✅ Pontuação/);
+    assert.equal(run(F, 'branch'), 'main', 'voltou para a branch original');
+    const info = chat.find(m => m.role === 'info');
+    assert.match(info.content, /a IA concluiu em 3 rodada\(s\)/); assert.match(info.content, /Tarefas: 2 de 2/); assert.match(info.content, /2 commit\(s\)/);
+    assert.equal(info.pr.n, 7);
+    assert.ok(chat.filter(m => m.role === 'assistant').every(m => m.ate), 'respostas marcadas: os cards não mostram botões de commit');
+    F.__i = chat.indexOf(info); vmApp('chat=__chat2', Object.assign(F, { __chat2: chat }));
+    const tela = run(F, 'msgHtml(chat[__i],__i,-1)');
+    assert.match(tela, /PR #7/); assert.match(tela, /data-a="mergepr" data-n="7"/);
+    const card = run(F, 'md(chat[1].content,1)');
+    assert.match(card, /O modo Até terminar envia estes arquivos sozinho/); assert.doesNotMatch(card, /data-a="commit"/);
+  } finally { fimAte(g); }
+});
+
+test('ateLoop: resposta sem arquivos na 1ª rodada fica como resposta normal; sensível não vai; limite de rodadas abre PR do que foi feito', async () => {
+  const B = s => '```' + s + '```';
+  let g = githubComIA(F, []);
+  prepAte();
+  try {
+    vmApp('chat=[{role:"user",content:"o que faz o app?"},{role:"assistant",content:"Ele mostra um jogo."}]', F);
+    await vmApp('ateLoop("o que faz o app?",0)', F);
+    assert.equal(g.pedidos.length, 0); assert.equal(g.rede.chamadas.length, 0, 'nada no GitHub');
+    assert.ok(!run(F, 'chat').some(m => m.role === 'info'), 'sem mensagem do modo');
+  } finally { fimAte(g); }
+  const entrega = i => B('tarefas\n[>] etapa\n') + B('file:a/' + i + '.txt\n' + i + '\n') + B('file:.github/workflows/ci.yml\non: push\n');
+  g = githubComIA(F, [2, 3, 4, 5, 6].map(entrega));
+  prepAte();
+  try {
+    vmApp('chat=[{role:"user",content:"faça tudo"},{role:"assistant",content:__e}]', Object.assign(F, { __e: entrega(1) }));
+    await vmApp('ateLoop("faça tudo",0)', F);
+    assert.equal(g.pedidos.length, 5, 'para na 6ª rodada');
+    assert.match(g.pedidos.at(-1).messages.at(-1).content, /ÚLTIMA rodada/);
+    assert.ok(g.rede.chamadas.filter(c => c.url.startsWith('/api/github')).every(c => !(c.corpo || '').includes('.github/workflows')), 'o workflow nunca foi enviado ao GitHub');
+    const info = run(F, 'chat').find(m => m.role === 'info');
+    assert.match(info.content, /limite de 6 rodadas/); assert.match(info.content, /Não enviados por serem sensíveis: \.github\/workflows\/ci\.yml/);
+    assert.equal(g.prs.length, 1); assert.equal(info.pr.n, 7);
+  } finally { fimAte(g); }
+});

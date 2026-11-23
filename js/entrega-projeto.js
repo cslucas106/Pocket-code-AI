@@ -13,9 +13,11 @@ function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.include
 const siteLink=p=>estado.repo?` · <a href="${esc(siteUrl(p))}" target="_blank" rel="noopener">Abrir site</a>`:'';
 /* aviso no lugar dos botões enquanto a IA ainda está escrevendo (usado também no app5) */
 const HOLD='<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>';
+/* no lugar dos botões de commit nas respostas do modo 🔁 Até terminar (o app envia sozinho; o PR aparece no fim) */
+const ATEHOLD='<div class="hint">🔁 O modo Até terminar envia estes arquivos sozinho para a branch de trabalho; o Pull Request aparece no fim.</div>';
 function projCard(files,mi,h){
  const key=mi+'_p';estado.CH[key]={files};
- return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+avisoSens(files.map(f=>f.path))+`<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${h?HOLD:`${files.some(f=>/\.(html?|css|m?js)$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
+ return `<div class="card"><div class="cp">📦 Projeto · ${files.length} arquivos</div>`+files.map(f=>{const ls=f.code.split('\n');return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0,14).join('\n')+(ls.length>14?'\n…':''))}</pre></details>`}).join('')+avisoSens(files.map(f=>f.path))+`<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${h===true?HOLD:`${files.some(f=>/\.(html?|css|m?js)$/i.test(f.path))?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}${h||`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}`}</div>`;
 }
 async function applyProject(k,mode,auto){
  const c=estado.CH[k];if(!c)return;
@@ -46,4 +48,4 @@ async function applyProject(k,mode,auto){
  btns.forEach(b=>b.disabled=false);
 }
 
-export{pagesBase,siteUrl,siteLink,HOLD,projCard,applyProject};
+export{pagesBase,siteUrl,siteLink,HOLD,ATEHOLD,projCard,applyProject};

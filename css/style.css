@@ -98,6 +98,9 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #pvet{white-space:pre-wrap}
 #pve .btn{width:100%;margin:8px 0 0}
 .chips button.on{border-color:var(--g2);color:var(--g2)}
+.card.tarefas .tl{padding:6px 10px 8px;font-size:14px;line-height:1.5}
+.card.tarefas .tl .ok{color:var(--g2)}
+.card.tarefas .tl .faz{font-weight:600}
 #cx{display:none;padding:8px 12px;border-bottom:1px solid var(--b);font-size:12px;line-height:1.4}
 #edw{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);flex-direction:column}
 #edw.on{display:flex}

@@ -2,6 +2,7 @@
 import{$,chatName,esc,estado}from'./base.js';
 import{contLive}from'./continuar-desfazer.js';
 import{actBtns,actBz}from'./github-actions.js';
+import{ateBtns}from'./ate-terminar.js';
 import{gimgCard}from'./imagens.js';
 import{md,pensou,scrollEnd}from'./markdown.js';
 const WELCOME='Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.';
@@ -10,7 +11,7 @@ const FREESYS='Você é um assistente de IA prestativo. Responda em português d
 let curA=-1; /* índice da última resposta da IA (md usa para saber qual mensagem está sendo continuada) */
 /* HTML de uma mensagem do chat; o cont() (app3) usa direto para atualizar só a mensagem que está sendo continuada */
 function msgHtml(m,i,lastA){
- return m.role==='assistant'?(m.th?pensou(m.th,false,'th-'+i):'')+md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(estado.busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m):esc(m.content);
+ return m.role==='assistant'?(m.th?pensou(m.th,false,'th-'+i):'')+md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(estado.busy?' disabled':'')+'>▶ Continuar resposta</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m)+ateBtns(m,i):esc(m.content);
 }
 function rChat(){
  estado.CH={};estado.CB=[];const lastA=estado.chat.map(m=>m.role).lastIndexOf('assistant');curA=lastA;

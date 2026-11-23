@@ -5,7 +5,8 @@ import{avisoSens}from'./avisos-sensiveis.js';
 import{memCard,repoCard}from'./cards-repo-projeto.js';
 import{curA}from'./chat-render.js';
 import{contLive}from'./continuar-desfazer.js';
-import{HOLD,projCard}from'./entrega-projeto.js';
+import{ATEHOLD,HOLD,projCard}from'./entrega-projeto.js';
+import{tarefasCard}from'./ate-terminar.js';
 import{buscarCard,lerCard}from'./leitura-auto.js';
 import{parsePatch,patchCard}from'./patch.js';
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -32,24 +33,25 @@ function md(t,mi){
  const tk=/^\s*<think>([\s\S]*?)(<\/think>\s*|$)/i.exec(t);if(tk){pre=pensou(tk[1],vivo&&!tk[2],vivo?'live-th':'th-'+mi);t=t.slice(tk[0].length)}
  /* chegando: fecha o bloco de código aberto e lembra que ele ainda está sendo escrito */
  const aberto=vivo&&((t.match(/^```/gm)||[]).length%2)===1;if(aberto)t+='\n```';
- let out=pre,last=0,n=0,files=[],hold=mi==='live'||(contLive&&mi===curA),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
+ let out=pre,last=0,n=0,files=[],am=typeof mi==='number'&&estado.chat[mi]&&estado.chat[mi].ate,hold=mi==='live'||(contLive&&mi===curA)||(am?ATEHOLD:false),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
   out+=txt(t.slice(last,m.index));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
   if(vivo){
    const ult=aberto&&re.lastIndex>=t.length,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
    /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
-   if(!/^(ler|buscar|projeto)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
+   if(!/^(ler|buscar|projeto|tarefas)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
   }
-  if(!estado.free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold);continue}
+  if(!estado.free&&/^tarefas$/i.test(info)){out+=tarefasCard(code);continue}
+  if(!estado.free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold===true);continue}
   if(!estado.free&&/^ler$/i.test(info)){out+=lerCard(code);continue}
   if(!estado.free&&/^buscar$/i.test(info)){out+=buscarCard(code);continue}
-  if(!estado.free&&/^projeto$/i.test(info)){out+=memCard(mi+'_'+(n++),code,hold);continue}
+  if(!estado.free&&/^projeto$/i.test(info)){out+=memCard(mi+'_'+(n++),code,hold===true);continue}
   if(!estado.free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code,hold);continue}
   if(!estado.free&&/^file:/i.test(info)){
    const path=info.slice(5).trim().replace(/^\/+/,'');if(grp){files.push({path,code});continue}const key=mi+'_'+(n++);estado.CH[key]={path,code};
    const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
-   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre>${avisoSens([path])}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${hold?HOLD:`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`}</div>`;
+   out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre>${avisoSens([path])}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${hold===true?HOLD:`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}${hold||`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`}`}</div>`;
   }else{estado.CB.push(code);const pv=!hold&&(/^(html?|file:.*\.html?)$/i.test(info)||/^\s*(<!doctype html|<html[\s>])/i.test(code));out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${estado.CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre>${pv?`<button class="btn ai" data-a="cprev" data-n="${estado.CB.length-1}">👁 Ver prévia</button>`:''}</div>`}
  }
  return out+txt(t.slice(last))+(files.length?projCard(files,mi,hold):'');
