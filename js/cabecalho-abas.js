@@ -16,7 +16,7 @@ function hdr(){
  $('#repoBtn').setAttribute('aria-label',estado.free?'Trocar de repositório. Agora: Chat livre, sem GitHub':'Trocar de repositório ou branch. Agora: '+(estado.repo||'nenhum repositório')+', '+(estado.branch?'branch '+estado.branch:'sem branch'));
  $('#pdot').className='dot'+(SRV.ai[pf.prov]?' ok':'');
  const n=estado.ctx.length;$('#cn').textContent=estado.free?'':'• '+n+' arq. no contexto';
- $('#ready').textContent=SRV.ok===false?'Proxy offline':estado.free?(SRV.ai[pf.prov]?'Chat livre pronto':'Configurar APIs'):SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configurar APIs';
+ $('#ready').textContent=SRV.ok===false?'Proxy offline':estado.free?(SRV.ai[pf.prov]?'Chat livre pronto':'Configure em Ajustes'):SRV.ai[pf.prov]&&SRV.github?'Agente pronto':'Configure em Ajustes';
  /* no Chat livre não há arquivos, atalhos de código nem plano */
  document.querySelectorAll('nav button[data-tab="files"]').forEach(b=>b.style.display=estado.free?'none':'');
  /* no Chat livre os atalhos e os planos não valem: só o 📐 Tamanho fica */
@@ -42,7 +42,7 @@ function rPlan(){const z=$('#tamb');z.textContent='📐 Tamanho: '+TAMS[tamAtual
 /* botão 📐: escolhe o tamanho dos apps que a IA cria (tamanhos.js). Vale para os próximos pedidos. */
 function escolherTamanho(){
  const at=tamAtual();
- sheet('Tamanho dos apps que a IA cria',Object.entries(TAMS).map(([k,x])=>({t:(k===at?'✓ ':'')+x.n,s:x.s,k})),it=>{pf.tam=it.k;Sv('pf',pf);rPlan();toast('Tamanho dos apps: '+TAMS[it.k].n+'. Vale para os próximos pedidos'+(it.k==='livre'?' (a IA decide).':'.'),6000)});
+ sheet('Tamanho dos apps que a IA cria',Object.entries(TAMS).map(([k,x])=>({t:(k===at?'✓ ':'')+x.n,s:x.s,k})),it=>{pf.tam=it.k;Sv('pf',pf);rPlan();ganchos.rSet();toast('Tamanho dos apps: '+TAMS[it.k].n+'. Vale para os próximos pedidos'+(it.k==='livre'?' (a IA decide).':'.'),6000)});
 }
 rPlan();
 

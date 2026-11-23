@@ -1,4 +1,4 @@
-/* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba APIs. */
+/* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba Ajustes. */
 /* IAs personalizadas: adicionar, remover, ver modelos e usar */
 /* Formatos (FMT) = como a IA espera a conversa; autenticações (AUTHN) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
 import{$,PROV,SRV,Sv,pf,syncCustom,toast}from'./base.js';
