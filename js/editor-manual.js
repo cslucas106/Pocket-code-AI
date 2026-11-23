@@ -1,5 +1,10 @@
 /* Editar arquivo na mão (sem IA). */
 /* Editar arquivo na mão (sem IA) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, branch, repo, tree (estado do app). */
+import{$,publicar,readFile,toast}from'./base.js';
+import{apply}from'./commit-pr.js';
+import{pergunta}from'./dialogos.js';
+import{showDiff}from'./diff.js';
 let edP='',edO='';
 async function editFile(p){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
@@ -25,3 +30,5 @@ $('#edsv').onclick=()=>edSave('commit');
 $('#edpr').onclick=()=>edSave('pr');
 $('#edx').onclick=async()=>{if($('#edta').value!==edO&&!await pergunta('Fechar sem salvar? As mudanças serão perdidas.',{sim:'Fechar sem salvar',nao:'Continuar editando',perigo:true}))return;$('#edw').classList.remove('on');$('#edta').value=''};
 
+export{edP,edO,editFile,edGet,edSave};
+publicar({editFile,edGet,edSave,get edP(){return edP},set edP(v){edP=v}, get edO(){return edO},set edO(v){edO=v}});

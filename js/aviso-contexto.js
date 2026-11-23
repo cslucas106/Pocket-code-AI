@@ -1,5 +1,7 @@
 /* Aviso de tamanho do contexto (aba Arquivos): ctxInfo. */
 /* Aviso de tamanho do contexto (aba Arquivos) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): ctx, tree (estado do app). */
+import{$,gemCtx,publicar}from'./base.js';
 function ctxInfo(){
  const e=$('#cx');if(!e)return;
  if(!ctx.length){e.style.display='none';return}
@@ -10,3 +12,5 @@ function ctxInfo(){
  e.innerHTML='📏 '+ctx.length+' arquivo(s) marcado(s): cerca de '+k(tot)+' caracteres (~'+k(tk)+' tokens)'+(tk>y[1]?'. Muito pesado: pode estourar a cota.':tk>y[0]?'. Já está pesado: desmarque o que não precisa.':'')+(cut?'<br>'+cut+' arquivo(s) passam de '+(lim/1000)+' mil caracteres e serão cortados.':'')+(unk?'<br>'+unk+' arquivo(s) sem tamanho conhecido (toque em ↻).':'')+'<br><span style="color:var(--m)">Os marcados são enviados de novo a cada mensagem.</span>';
 }
 
+export{ctxInfo};
+publicar({ctxInfo});

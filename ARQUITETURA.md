@@ -89,32 +89,32 @@ js/base.js                  (módulo) ponte publicar(), estado (inclui Chat livr
 js/dialogos.js              (módulo) janelas próprias no lugar de confirm/prompt/alert (janela, pergunta, pedeTexto, escolhe, avisa); todas devolvem Promise
 js/avisos-sensiveis.js       (módulo) aviso de arquivos sensíveis (SENS, sensivel, sensiveis, avisoSens, avisoTxt)
 js/sheet.js                 (módulo) janela de escolha (sheet, closeSh)
-js/senha.js                 login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
+js/senha.js                 (módulo) login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
 js/repos-menu.js            (módulo) Chat livre e menu de repositórios (setFree, openRepos)
 js/entrega-projeto.js       (módulo) site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject, lastPR
 js/pagina-inicial.js        (módulo) página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
 js/branches.js              (módulo) novo repositório e branches (newRepo, openBranches, delBranches)
 js/modelos-ia.js            (módulo) escolha e teste de provedor/modelo (testModel, testAll, pickModel), marcas imagem/vídeo (mediaScan)
-js/cabecalho-abas.js        cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
-js/lista-arquivos.js        lista de arquivos da aba Arquivos (rFiles)
+js/cabecalho-abas.js        (módulo) cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
+js/lista-arquivos.js        (módulo) lista de arquivos da aba Arquivos (rFiles)
 js/continuar-desfazer.js    (módulo) continuar resposta (cont), desfazer commit (undoCommit)
-js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia/htmlQueUsa/refsDe: o botão 👁 dos cards (também em cards só de .css/.js) acha o HTML que usa os arquivos e junta os .css/.js que faltam (chat aberto, depois branch, com os patch: seguintes)
+js/previa.js                (módulo) prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia/htmlQueUsa/refsDe: o botão 👁 dos cards (também em cards só de .css/.js) acha o HTML que usa os arquivos e junta os .css/.js que faltam (chat aberto, depois branch, com os patch: seguintes)
 js/diff.js                  (módulo) ver mudanças (diffLines, diffHtml, showDiff)
-js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
+js/previa-eventos.js        (módulo) botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
 js/pull-requests.js         (módulo) Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
 js/github-actions.js        (módulo) GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
 js/anexos.js                (módulo) anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
 js/imagens.js               (módulo) gerar imagem (genImage, gimgCard, gdl, gsave, IndexedDB: gput/gload/gget)
 js/arquivos.js              (módulo) renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
-js/painel-apis.js           aba APIs (rSet), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
+js/painel-apis.js           (módulo) aba APIs (rSet), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    (módulo) IAs personalizadas (FMT, AUTHN, fixAddr, addAI/addAI2/addAI3, delAI) e cliques da aba APIs
 js/chamada-ia.js            (módulo) chamada à IA (aiOne = medição, aiOne0 = rede, ai = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
-js/markdown.js              Markdown (inl, txt, md) e scrollEnd
-js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, rChat)
+js/markdown.js              (módulo) Markdown (inl, txt, md) e scrollEnd
+js/chat-render.js           (módulo) textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, rChat)
 js/prompts.js               (módulo) instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
-js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
+js/chat-envio.js            (módulo) resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
 js/armazem-chats.js         (módulo) mensagens dos chats no IndexedDB (CHATC em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
-js/chats-lista.js           aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu)
+js/chats-lista.js           (módulo) aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu)
 js/leitura-auto.js          (módulo) leitura automática de arquivos (lerTxt, parseLer, lerCard, lerFetch, lerLoop, packAuto, aMsg)
 js/autoverificacao.js       (módulo) autoverificação (checkLoop, CHKMAX, chkOn) e aviso de teste (testHint)
 js/resumo-chat.js           (módulo) resumo do chat para o PROJETO.md (sumOffer, sumBtns, resumirChat)
@@ -122,14 +122,14 @@ js/plano-tarefas.js         (módulo) plano em tarefas (parseTasks, taskCard, pl
 js/cards-repo-projeto.js    (módulo) card da memória do projeto (memCard) e criar repositório pela IA (repoCard, mkRepo, openRepo)
 js/patch.js                 (módulo) alterações em trechos (parsePatch, findFuzzy, applyPairs, patchCard)
 js/patch-diagnostico.js     (módulo) patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
-js/backup.js                backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
-js/editor-manual.js         editar arquivo na mão
+js/backup.js                (módulo) backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
+js/editor-manual.js         (módulo) editar arquivo na mão
 js/pwa-apps.js              (módulo) app instalável (PWA) dos apps gerados
-js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
+js/aviso-contexto.js        (módulo) aviso de tamanho do contexto (ctxInfo)
 js/commit-pr.js             (módulo) commit/PR (apply)
-js/cliques.js               tratamento dos cliques data-a de todo o app
-js/acessibilidade.js       acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
-js/iniciar.js               início do app (última linha; carregar por último)
+js/cliques.js               (módulo) tratamento dos cliques data-a de todo o app
+js/acessibilidade.js       (módulo) acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
+js/iniciar.js               (módulo) início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, md, esc; carrega todos os scripts na ordem do index.html)
 .github/workflows/testes.yml  roda a sintaxe (`node --check`) e os testes a cada commit
@@ -148,7 +148,7 @@ ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do 
 
 ## Módulos (transição em andamento)
 
-O app está passando, por grupos, de scripts comuns (que dividem tudo pelo objeto global e dependem da ordem do `index.html`) para **módulos** (`import`/`export`: cada arquivo diz de onde vem o que usa). Grupos: 1. **base** (✅ feito: base.js, armazem-chats.js, dialogos.js, avisos-sensiveis.js, sheet.js); 2. **GitHub** (✅ feito: repos-menu.js, branches.js, entrega-projeto.js, commit-pr.js, pull-requests.js, github-actions.js, arquivos.js, anexos.js, diff.js, pagina-inicial.js, pwa-apps.js); 3. **IA** (✅ feito: chamada-ia.js, prompts.js, modelos-ia.js, ias-personalizadas.js, leitura-auto.js, autoverificacao.js, plano-tarefas.js, resumo-chat.js, patch.js, patch-diagnostico.js, imagens.js, continuar-desfazer.js, cards-repo-projeto.js); 4. telas; 5. limpeza final.
+O app está passando, por grupos, de scripts comuns (que dividem tudo pelo objeto global e dependem da ordem do `index.html`) para **módulos** (`import`/`export`: cada arquivo diz de onde vem o que usa). Grupos: 1. **base** (✅ feito: base.js, armazem-chats.js, dialogos.js, avisos-sensiveis.js, sheet.js); 2. **GitHub** (✅ feito: repos-menu.js, branches.js, entrega-projeto.js, commit-pr.js, pull-requests.js, github-actions.js, arquivos.js, anexos.js, diff.js, pagina-inicial.js, pwa-apps.js); 3. **IA** (✅ feito: chamada-ia.js, prompts.js, modelos-ia.js, ias-personalizadas.js, leitura-auto.js, autoverificacao.js, plano-tarefas.js, resumo-chat.js, patch.js, patch-diagnostico.js, imagens.js, continuar-desfazer.js, cards-repo-projeto.js); 4. **telas** (✅ feito: senha.js, cabecalho-abas.js, lista-arquivos.js, previa.js, previa-eventos.js, painel-apis.js, markdown.js, chat-render.js, chat-envio.js, chats-lista.js, backup.js, editor-manual.js, aviso-contexto.js, cliques.js, acessibilidade.js, iniciar.js: **todos os 45 arquivos são módulos**); 5. limpeza final (tirar a ponte). **Pendente para o grupo 5:** o base.js ainda chama `hdr`, `rFiles`, `rSet` e `loginFlow` pela ponte, porque importar da tela criaria um ciclo (a tela usa o `$` e o `CHIPS` da base ao carregar); a saída é a base avisar a tela (ganchos) em vez de chamá-la.
 
 Como os dois tipos convivem:
 - No `index.html`, módulo = `<script type="module">` e script comum = `<script defer>`. Os dois rodam juntos, **na ordem da lista**, depois que a página carrega. Sem `defer`, um script comum rodaria antes dos módulos e quebraria (um teste impede isso).

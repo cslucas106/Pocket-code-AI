@@ -1,6 +1,6 @@
 /* Ver mudanças (diff) antes do commit: diffLines, diffHtml, showDiff. */
 /* Ver mudanças (diff) antes do commit */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, branch, repo (estado do app); pvErrs, pvFiles, pvPR (previa.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, branch, pvErrs, pvFiles, pvPR, repo (estado do app). */
 import{$,esc,publicar,readFile,toast}from'./base.js';
 import{avisoSens}from'./avisos-sensiveis.js';
 const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};

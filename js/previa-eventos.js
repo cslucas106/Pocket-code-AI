@@ -1,5 +1,10 @@
 /* Botões e eventos da prévia: preview, cprev, fechar, mensagens do iframe e "Pedir à IA para corrigir". */
 /* junta os .css/.js que a página usa e não vieram nesta resposta (previaCompleta, previa.js) e avisa de onde vieram */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CB, CH, busy, pvErrs, pvFiles, pvPR (estado do app). */
+import{$,logErr,publicar,toast}from'./base.js';
+import{tab}from'./cabecalho-abas.js';
+import{send}from'./chat-envio.js';
+import{previaCompleta,showPreview}from'./previa.js';
 async function preview(k){
  const c=CH[k];if(!c)return;
  let r={files:c.files||[{path:c.path,code:c.code}],notas:[]};
@@ -24,3 +29,6 @@ $('#pvfix').onclick=()=>{
  if(pvPR){let cod='',n=0;for(const f of pvFiles){const c='\n\n### '+f.path+'\n```\n'+f.code+'\n```';if(n+c.length>30000)break;cod+=c;n+=c.length}full=msg+'\n\nCódigo atual do PR #'+pvPR.number+':'+cod;show=msg+'\n(código do PR #'+pvPR.number+' enviado junto)'}
  $('#pvx').click();tab('chat');send(full,show);
 };
+
+export{preview};
+publicar({preview});

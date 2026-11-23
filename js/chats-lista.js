@@ -1,5 +1,13 @@
 /* Aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu). */
 /* Chats (vários por repositório) */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CI, CS, busy, chat, chatKey, free, live, repo (estado do app). */
+import{$,Sv,cidx,ck,cr,esc,ik,publicar,toast}from'./base.js';
+import{chatApagar,chatEsperando,chatGravar,chatLer}from'./armazem-chats.js';
+import{tab}from'./cabecalho-abas.js';
+import{rChat}from'./chat-render.js';
+import{pedeTexto,pergunta}from'./dialogos.js';
+import{resumirChat}from'./resumo-chat.js';
+import{sheet}from'./sheet.js';
 function rChats(){
  const el=$('#cl');$('#cr').textContent=free?'Chat livre':repo?repo.split('/')[1]||repo:'';
  if(!free&&!repo){el.innerHTML='<div class="em">Escolha um repositório no topo para ver os chats.</div>';return}
@@ -40,3 +48,6 @@ function chatMenu(id){
   }
  });
 }
+
+export{rChats,useChat,newChat,chatMenu};
+publicar({rChats,useChat,newChat,chatMenu});

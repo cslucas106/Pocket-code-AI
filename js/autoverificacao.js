@@ -1,11 +1,14 @@
 /* Autoverificação do código entregue (checkLoop) e aviso sobre testes (testHint). */
 /* Etapa 3: autoverificação (ciclo automático: roda a prévia escondida; com erro, pede correção à IA, no máximo CHKMAX vezes; ⏹ interrompe).
    O progresso aparece no chat como mensagens de status (role 'info': fora do histórico enviado à IA). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): live, onLive (chat-envio.js); rChat (chat-render.js); branch, chat, free, pf, repo, stopReq (estado do app); checkSet, hiddenRun, testFiles, webBlocks (previa.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, chat, free, live, pf, repo, stopReq (estado do app). */
 import{histOf,publicar,telMark}from'./base.js';
 import{ai}from'./chamada-ia.js';
 import{aMsg,stopped}from'./leitura-auto.js';
 import{testOn}from'./prompts.js';
+import{checkSet,hiddenRun,testFiles,webBlocks}from'./previa.js';
+import{rChat}from'./chat-render.js';
+import{onLive}from'./chat-envio.js';
 const CHKMAX=2;
 const chkOn=()=>!free&&!!repo&&!!branch&&pf.chk!==false;
 const lastAsst=()=>[...chat].reverse().find(m=>m.role==='assistant');

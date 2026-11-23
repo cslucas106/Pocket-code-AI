@@ -2,10 +2,13 @@
 /* Etapa 4: GitHub Actions. O app dispara o workflow WFPATH (ele só roda quando você manda), acompanha a execução (no máximo ACTT; o ⏹ interrompe),
    mostra o resultado no chat e, se falhou, pode mandar o erro à IA (no máximo ACTMAX pedidos por branch enquanto o app está aberto).
    A correção chega como card normal: nada vai ao GitHub sem você aprovar. O resultado fica no chat como mensagem 'info' com act (botões em actBtns). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr, tab (cabecalho-abas.js); send, setStop (chat-envio.js); rChat (chat-render.js); SRV, branch, busy, chat, free, pf, repo, stopReq (estado do app). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, branch, busy, chat, free, pf, repo, stopReq (estado do app). */
 import{$,Sv,esc,gh,loadTree,logErr,publicar,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{stopped}from'./leitura-auto.js';
+import{hdr,tab}from'./cabecalho-abas.js';
+import{send,setStop}from'./chat-envio.js';
+import{rChat}from'./chat-render.js';
 const WFPATH='.github/workflows/pocketcode.yml',WFFILE='pocketcode.yml',ACTT=300000,ACTMAX=2,ACTLOG=6000;
 const WFTXT=`name: PocketCode verificação
 # Só roda quando o PocketCode manda (botão "Rodar verificação"). Não gasta minutos sozinho.

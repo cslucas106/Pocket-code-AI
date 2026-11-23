@@ -1,4 +1,29 @@
 /* Tratamento central dos cliques (data-a) de todo o app. */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CB, CS, ERRS, askedPw, busy, imgs, pf (estado do app). */
+import{$,Sv,gh,loadCfg,toast}from'./base.js';
+import{rPrev}from'./anexos.js';
+import{chatProteger}from'./armazem-chats.js';
+import{fileMenu}from'./arquivos.js';
+import{exportBackup,importBackup,telClear,telExport}from'./backup.js';
+import{hdr,rPlan}from'./cabecalho-abas.js';
+import{mkRepo,openRepo}from'./cards-repo-projeto.js';
+import{send}from'./chat-envio.js';
+import{chatMenu,newChat,useChat}from'./chats-lista.js';
+import{apply}from'./commit-pr.js';
+import{cont,undoCommit}from'./continuar-desfazer.js';
+import{showDiff}from'./diff.js';
+import{applyProject}from'./entrega-projeto.js';
+import{actFix,actRun,wfMake}from'./github-actions.js';
+import{pickModel}from'./modelos-ia.js';
+import{genHome}from'./pagina-inicial.js';
+import{perfPick,rSet}from'./painel-apis.js';
+import{preparePatch}from'./patch-diagnostico.js';
+import{planMerged,taskGo,taskMerge,taskNext,taskRedo,taskStop}from'./plano-tarefas.js';
+import{preview}from'./previa-eventos.js';
+import{closePR,mergePR}from'./pull-requests.js';
+import{pwaAsk}from'./pwa-apps.js';
+import{resumirChat}from'./resumo-chat.js';
+import{loginFlow,logout}from'./senha.js';
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
  if(a==='commit'||a==='pr')apply(b.dataset.k,a);
@@ -55,4 +80,3 @@ document.addEventListener('click',async e=>{
  else if(a==='logout')logout()
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });
-
