@@ -28,14 +28,36 @@ function showPreview(files,pr){
    1) no chat aberto: a versão mais recente entregue num bloco file:, com os blocos patch: seguintes aplicados por cima;
    2) na branch ativa (se o arquivo existe na árvore), com os patch: do chat aplicados por cima. Patch que não encaixa (por exemplo, já
       enviado ao GitHub) é pulado. Devolve {files, notas}; notas diz de onde veio cada arquivo, para o aviso na tela. */
+const pastaDe=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'';
+/* caminhos dos .css/.js LOCAIS que um HTML usa, já resolvidos a partir da pasta dele (endereço externo ou absoluto fica de fora: o navegador carrega sozinho) */
+function refsDe(html,htmlPath){
+ const dir=pastaDe(htmlPath),out=[];let m;
+ for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])
+  while(m=re.exec(html)){const u=m[1];if(!/^(https?:)?\/\/|^\/|^data:/i.test(u))out.push(dir+u.replace(/^\.\//,''))}
+ return out;
+}
+/* Resposta sem HTML (ex.: a IA corrigiu só o CSS e o JS): acha o index.html da pasta desses arquivos ou das pastas acima, no chat aberto e
+   na branch (arquivoParaPrevia). Só vale um HTML que use pelo menos um deles (o index.html da raiz, a página inicial, em geral não usa).
+   Devolve {path, code, de} ou null. Usado pela prévia (previaCompleta) e pela autoverificação (checkSet). */
+async function htmlQueUsa(paths){
+ const vistos=new Set();
+ for(const p0 of paths){
+  let d=pastaDe(p0);
+  for(;;){
+   const p=d+'index.html';
+   if(!vistos.has(p)){vistos.add(p);const r=await arquivoParaPrevia(p);if(r&&refsDe(r.code,p).some(x=>paths.includes(x)))return{path:p,...r}}
+   if(!d)break;d=pastaDe(d.slice(0,-1));
+  }
+ }
+ return null;
+}
 async function previaCompleta(files){
- const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
- if(!f)return{files,notas:[]};
- const tem=new Set(files.map(x=>x.path)),dir=f.path.includes('/')?f.path.slice(0,f.path.lastIndexOf('/')+1):'',refs=[],out=[...files],notas=[];let m;
- for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])while(m=re.exec(f.code))refs.push(m[1]);
- for(const u of refs){
-  if(/^(https?:)?\/\/|^\/|^data:/i.test(u))continue;/* endereço externo ou absoluto: o navegador carrega sozinho */
-  const p=dir+u.replace(/^\.\//,'');if(tem.has(p))continue;tem.add(p);
+ const out=[...files],notas=[];
+ let f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
+ if(!f){const h=await htmlQueUsa(files.map(x=>x.path));if(!h)return{files,notas};f={path:h.path,code:h.code};out.unshift(f);notas.push(h.path+' ('+h.de+')')}
+ const tem=new Set(out.map(x=>x.path));
+ for(const p of refsDe(f.code,f.path)){
+  if(tem.has(p))continue;tem.add(p);
   const r=await arquivoParaPrevia(p);
   if(r){out.push({path:p,code:r.code});notas.push(p+' ('+r.de+')')}else notas.push(p+' (não encontrado)');
  }
@@ -93,24 +115,22 @@ function testFiles(t){
 }
 /* monta os arquivos a rodar: o que a IA entregou (patch aplicado em memória sobre a branch ativa) + o index.html que os usa e os .js/.css que ele chama */
 async function checkSet(blocks){
- const ch=new Map(),notes=[],dirOf=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'';
+ const ch=new Map(),notes=[];
  for(const b of blocks){
   if(b.code!=null){ch.set(b.path,b.code);continue}
   try{const src=await readFile(b.path),r=applyPairs(src,b.pairs);if(r.err)notes.push(b.path+': '+r.err);else ch.set(b.path,r.code)}
   catch(e){notes.push(b.path+': '+(/not found/i.test(e.message)?'o arquivo não existe na branch':e.message))}
  }
  if(!ch.size)return{notes,files:null};
- let main=[...ch.keys()].find(p=>/(^|\/)index\.html?$/i.test(p))||[...ch.keys()].find(p=>/\.html?$/i.test(p))||'';
- if(!main)for(const p of ch.keys()){let d=dirOf(p);for(;;){const c=tree.find(f=>f.path===d+'index.html');if(c){main=c.path;break}if(!d)break;d=dirOf(d.slice(0,-1))}if(main)break}
- if(!main)return{notes:[...notes,'não achei um index.html que use esses arquivos'],files:null};
- const get=async p=>ch.has(p)?ch.get(p):tree.some(f=>f.path===p)?await readFile(p):null;
- let mc;try{mc=await get(main)}catch(e){return{notes:[...notes,main+': '+e.message],files:null}}
- if(mc==null)return{notes:[...notes,main+' não encontrado'],files:null};
- const files=[{path:main,code:mc}],used=new Set([main]),dir=dirOf(main),refs=[];let m;
- for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])while(m=re.exec(mc))refs.push(m[1]);
- for(const u of refs){
-  if(/^(https?:)?\/\/|^\//.test(u))continue;
-  const p=dir+u.replace(/^\.\//,'');if(used.has(p)||files.length>=CKMAX)continue;
+ /* o HTML: o que veio nesta resposta ou, se não veio, o index.html que usa esses arquivos (chat aberto e branch, htmlQueUsa) */
+ let main=[...ch.keys()].find(p=>/(^|\/)index\.html?$/i.test(p))||[...ch.keys()].find(p=>/\.html?$/i.test(p))||'',mc=main?ch.get(main):null;
+ if(!main){try{const h=await htmlQueUsa([...ch.keys()]);if(h){main=h.path;mc=h.code}}catch(e){notes.push(e.message)}}
+ if(!main||mc==null)return{notes:[...notes,'não achei um index.html que use esses arquivos (nem no chat nem na branch)'],files:null};
+ /* os outros arquivos que o HTML usa: os desta resposta; senão, a versão do chat ou da branch (arquivoParaPrevia, igual à prévia) */
+ const get=async p=>{if(ch.has(p))return ch.get(p);const r=await arquivoParaPrevia(p);return r?r.code:null};
+ const files=[{path:main,code:mc}],used=new Set([main]);
+ for(const p of refsDe(mc,main)){
+  if(used.has(p)||files.length>=CKMAX)continue;
   try{const c=await get(p);if(c!=null){files.push({path:p,code:c});used.add(p)}}catch(e){notes.push(p+': '+e.message)}
  }
  if(![...ch.keys()].some(p=>used.has(p)))return{notes:[...notes,'os arquivos alterados não são usados por '+main],files:null};

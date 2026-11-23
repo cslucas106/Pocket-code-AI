@@ -919,3 +919,44 @@ test('previaCompleta: busca no chat (versão mais recente + patches seguintes), 
     assert.equal(r2.files[1].code, 'const lib=2;'); assert.match(r2.notas[0], /da branch main \+ 1 alteração/);
   } finally { F.readFile = orig.readFile; vm.runInContext('chat=[];repo="";branch="";tree=[]', F); }
 });
+
+test('resposta só com CSS/JS (sem HTML): prévia e autoverificação acham o index.html da pasta no chat; o da raiz, que não usa, é ignorado', async () => {
+  const B = s => '```' + s + '```', orig = { readFile: F.readFile };
+  F.__chat = [
+    { role: 'user', content: 'Faça um app de arremesso de faca' },
+    { role: 'assistant', content: B('file:faca/index.html\n<link rel="stylesheet" href="style.css"><canvas></canvas><script src="game.js"></script><script src="ui.js"></script>\n') + B('file:faca/style.css\ncanvas{width:900px}\n') + B('file:faca/game.js\njogo(1);\n') + B('file:faca/ui.js\nui();\n') },
+    { role: 'user', content: 'Faça caber na tela' },
+    { role: 'assistant', content: 'Aqui:\n' + B('file:faca/style.css\ncanvas{max-width:100%}\n') + B('file:faca/game.js\njogo(2);\n') }
+  ];
+  const lidos = [];
+  F.readFile = async p => { lidos.push(p); if (p === 'index.html') return '<h1>Página inicial</h1><a href="faca/">faca</a>'; throw new Error('Not Found'); };
+  try {
+    vm.runInContext('chat=__chat;repo="eu/meus-apps";branch="main";tree=[{path:"index.html",type:"blob"}]', F);
+    const novos = [{ path: 'faca/style.css', code: 'canvas{max-width:100%}' }, { path: 'faca/game.js', code: 'jogo(2);' }];
+    // prévia do card da correção
+    F.__f = novos;
+    const r = await vm.runInContext('previaCompleta(__f)', F);
+    const fs_ = JSON.parse(JSON.stringify(r.files));
+    assert.deepEqual(fs_.map(f => f.path), ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']);
+    assert.equal(fs_[1].code, 'canvas{max-width:100%}'); assert.equal(fs_[2].code, 'jogo(2);', 'o que veio na resposta vale');
+    assert.deepEqual([...r.notas], ['faca/index.html (de uma resposta anterior)', 'faca/ui.js (de uma resposta anterior)']);
+    // autoverificação da mesma resposta
+    F.__b = novos.map(f => ({ path: f.path, code: f.code }));
+    const c = await vm.runInContext('checkSet(__b)', F);
+    assert.equal(c.main, 'faca/index.html');
+    assert.deepEqual(JSON.parse(JSON.stringify(c.files)).map(f => f.path), ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']);
+    // só a raiz na branch, sem o HTML no chat: a página inicial não usa esses arquivos, então não serve
+    F.__chat = [{ role: 'assistant', content: B('file:faca/game.js\njogo(2);\n') }];
+    vm.runInContext('chat=__chat', F);
+    assert.equal((await vm.runInContext('previaCompleta(__f)', F)).files.length, 2, 'sem HTML que use os arquivos: devolve como veio');
+    assert.match((await vm.runInContext('checkSet(__b)', F)).notes.join(), /não achei um index\.html que use esses arquivos/);
+    assert.ok(lidos.includes('index.html'), 'olhou a raiz na branch');
+  } finally { F.readFile = orig.readFile; vm.runInContext('chat=[];repo="";branch="";tree=[]', F); }
+});
+
+test('cards: o botão 👁 Ver prévia aparece também quando a resposta traz só CSS ou JS', () => {
+  const B = s => '```' + s + '```';
+  assert.match(md(B('file:faca/style.css\na{}\n'), false), /data-a="prev"/);
+  assert.match(md(B('file:faca/style.css\na{}\n') + B('file:faca/game.js\nx\n'), false), /data-a="prev"/);
+  assert.ok(!/data-a="prev"/.test(md(B('file:faca/README.md\noi\n'), false)), 'Markdown não tem prévia');
+});
