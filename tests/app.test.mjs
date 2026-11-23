@@ -254,3 +254,15 @@ test('index.html: botões sem texto e campos de texto têm aria-label; janelas t
   assert.deepEqual(semNome, []);
   for (const id of ['shb', 'pvw', 'edw']) assert.match(h, new RegExp('id="' + id + '"[^>]*role="dialog"'));
 });
+
+/* ---------- CSP: a página principal tem política; a prévia não usa srcdoc (herdaria a política) ---------- */
+test('CSP: _headers protege / e index.html; prévia usa o quadro sem CSP e com sandbox', () => {
+  const h = ler('_headers');
+  assert.match(h, /\n\/\n  Content-Security-Policy: default-src 'none'; script-src 'self'/);
+  assert.match(h, /\n\/index\.html\n  Content-Security-Policy: /);
+  assert.match(h, /\/previa-quadro\.html\n  Content-Security-Policy: sandbox allow-scripts/);
+  assert.ok(fs.existsSync(path.join(RAIZ, 'previa-quadro.html')) && fs.existsSync(path.join(RAIZ, 'previa-quadro.js')));
+  assert.ok(!/srcdoc\s*=\s*previewDoc/.test(ler('js/previa.js')), 'o app gerado não pode usar srcdoc');
+  assert.ok(!/<script>/i.test(ler('index.html').replace(/<!--[\s\S]*?-->/g, '')), 'index.html sem script inline (o CSP bloquearia)');
+  assert.ok(!/\son[a-z]+=["']/i.test(ler('index.html')), 'index.html sem onclick= e parecidos');
+});
