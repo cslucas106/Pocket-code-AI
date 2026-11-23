@@ -826,7 +826,8 @@ test('chats: backup exporta os chats do IndexedDB e importa de volta', async () 
   const jan = janelasAuto(B, () => true), ce = B.document.createElement;
   const input = { files: [{ text: async () => JSON.stringify(arq) }], click() { setTimeout(() => this.onchange(), 0); } };
   B.document.createElement = t => t === 'input' ? input : ce(t);
-  try { vm.runInContext('importBackup()', B); for (let i = 0; i < 20 && !idb2.dados.has('chat:eu/app'); i++) await esperar(); }
+  // espera o chat importado (não só a chave: ao abrir, o app já grava o chat vazio)
+  try { vm.runInContext('importBackup()', B); for (let i = 0; i < 400 && !(idb2.dados.get('chat:eu/app') || []).length; i++) await esperar(); }
   finally { jan.fim(); }
   assert.deepEqual(idb2.dados.get('chat:eu/app'), MSG('um'));
   assert.deepEqual(run(B, 'chat'), MSG('um'));
