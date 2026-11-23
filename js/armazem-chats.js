@@ -9,9 +9,7 @@
    Se o IndexedDB não abrir (alguns modos privados), o app continua usando o localStorage como antes (CHATLS = true).
    Outra aba aberta do app recebe as mudanças pelo BroadcastChannel e redesenha o chat, se for o mesmo e ela não estiver ocupada.
    API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
-/* MÓDULO. Estado do app usado daqui (publicado pelo base.js): chat, chatKey, repo, busy, CS. De arquivos que ainda não são módulos
-   (só em tempo de uso): rChat (chat-render.js), rChats (chats-lista.js), live (chat-envio.js). */
-import{publicar,L,Sv,toast,logErr,ck,lite,$}from'./base.js';
+import{$,L,Sv,ck,estado,lite,logErr,toast}from'./base.js';
 import{rChat}from'./chat-render.js';
 import{rChats}from'./chats-lista.js';
 const CHATMAX=200;/* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
@@ -49,10 +47,10 @@ function chatEsperando(){if(chatPronto)return false;toast('Carregando os chats�
    mais curta. Antes de os chats carregarem não grava nada (chatGravar devolve false), para não apagar o chat guardado. */
 function saveChat(){
  if(!chatPronto)return false;
- const a=chat.slice(-CHATMAX);if(chatGravar(chatKey,a))return true;
+ const a=estado.chat.slice(-CHATMAX);if(chatGravar(estado.chatKey,a))return true;
  const n=a.length,b=a.map((m,i)=>m.role==='assistant'&&i<n-4?{...m,content:lite(m.content)}:m);
- if(chatGravar(chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
- if(chatGravar(chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
+ if(chatGravar(estado.chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
+ if(chatGravar(estado.chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
  toast('Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',8000);
  return false;
 }
@@ -92,9 +90,9 @@ async function carregarChats(){
 }
 /* depois de carregar: abre o chat atual (e migra o formato bem antigo, de um chat só, guardado na chave 'chat') */
 function chatInicial(){
- let a=chatLer(chatKey);
- if(a===null){const first=chatKey===ck(repo);a=first?L('chat',[]):[];if(!Array.isArray(a))a=[];chatGravar(chatKey,a);if(first){try{localStorage.removeItem('chat')}catch{}}}
- chat=a;
+ let a=chatLer(estado.chatKey);
+ if(a===null){const first=estado.chatKey===ck(estado.repo);a=first?L('chat',[]):[];if(!Array.isArray(a))a=[];chatGravar(estado.chatKey,a);if(first){try{localStorage.removeItem('chat')}catch{}}}
+ estado.chat=a;
 }
 
 /* ---------- outras abas ---------- */
@@ -104,7 +102,7 @@ if(chatBC)chatBC.onmessage=e=>{
  const d=e.data;if(!d||!ehChat(d.k)||!chatPronto)return;
  if(d.del)CHATC.delete(d.k);else if(Array.isArray(d.v))CHATC.set(d.k,d.v);else return;
  /* o chat aberto aqui mudou na outra aba: redesenha, a não ser que esta aba esteja no meio de uma resposta (aí a próxima gravação daqui vale) */
- if(d.k===chatKey&&!busy){chat=chatLer(chatKey)||[];CS={};live='';rChat()}
+ if(d.k===estado.chatKey&&!estado.busy){estado.chat=chatLer(estado.chatKey)||[];estado.CS={};estado.live='';rChat()}
  if($('#v-chats').classList.contains('on'))rChats();
 };
 
@@ -136,10 +134,4 @@ function chatProtHtml(){
  return '';
 }
 
-export{CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,
- chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,chatDb,CHATLS,chatPronto,chatFalhaT,CHATPER};
-publicar({CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,
- chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,
- get chatDb(){return chatDb},set chatDb(v){chatDb=v}, get CHATLS(){return CHATLS},set CHATLS(v){CHATLS=v},
- get chatPronto(){return chatPronto},set chatPronto(v){chatPronto=v}, get chatFalhaT(){return chatFalhaT},set chatFalhaT(v){chatFalhaT=v},
- get CHATPER(){return CHATPER},set CHATPER(v){CHATPER=v}});
+export{CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,chatDb,CHATLS,chatPronto,chatFalhaT,CHATPER};

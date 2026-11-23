@@ -1,7 +1,6 @@
 /* Tornar um app gerado instalável no celular (PWA dos apps do usuário). */
 /* Tornar um app instalável no celular (PWA) */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, repo, tree (estado do app). */
-import{$,gh,logErr,publicar,readFile,toast}from'./base.js';
+import{$,estado,gh,logErr,readFile,toast}from'./base.js';
 import{pickFile}from'./anexos.js';
 import{commitTree}from'./arquivos.js';
 import{pergunta}from'./dialogos.js';
@@ -9,7 +8,7 @@ import{APPIDX}from'./pagina-inicial.js';
 import{sheet}from'./sheet.js';
 import{rFiles}from'./lista-arquivos.js';
 function pwaPick(){
- const d=[...new Set(tree.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
+ const d=[...new Set(estado.tree.filter(x=>APPIDX.test(x.path)).map(x=>x.path.split('/')[0]))].sort();
  if(!d.length)return toast('Nenhum app encontrado (uma pasta com index.html).',6000);
  sheet('Qual app tornar instalável?',d.map(x=>({t:x+'/',s:'cria ícone, manifest e tela cheia',d:x})),i=>pwaAsk(i.d));
 }
@@ -51,7 +50,7 @@ function pwaImg(im,sz){
  return c.toDataURL('image/png').split(',')[1];
 }
 async function pwaApp(d,btn,imgFile){
- if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(!estado.repo||!estado.branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
  try{
   toast('Lendo '+d+'/index.html…',60000);
@@ -61,7 +60,7 @@ async function pwaApp(d,btn,imgFile){
    let old=null;try{old=await readFile(d+'/sw.js')}catch(e){if(!e||e.st!==404)logErr('ler sw.js',e)}
    const k=pwaSwKind(old);
    if(k==='old'){
-    if(!await pergunta('Este app já é instalável, mas o sw.js dele é a versão antiga (não abre sem internet). Atualizar só o sw.js para abrir também offline? É um commit na branch '+branch+'.',{sim:'Atualizar sw.js'}))return;
+    if(!await pergunta('Este app já é instalável, mas o sw.js dele é a versão antiga (não abre sem internet). Atualizar só o sw.js para abrir também offline? É um commit na branch '+estado.branch+'.',{sim:'Atualizar sw.js'}))return;
     toast('Atualizando o sw.js…',60000);
     await commitTree([{path:d+'/sw.js',mode:'100644',type:'blob',content:PWA_SW}],'AI: sw.js offline em '+d);
     return toast('Pronto! Abra o app com internet uma vez (para guardar a cópia); depois ele abre também sem internet.',12000);
@@ -69,10 +68,10 @@ async function pwaApp(d,btn,imgFile){
    return toast(k==='new'?'Esse app já abre sem internet. Nada foi alterado.':'Esse app já tem um manifest. Nada foi alterado.',6000);
   }
   if(!/<head[^>]*>/i.test(h))return toast('Esse index.html não tem <head>. Peça à IA para corrigir antes.',7000);
-  if(!await pergunta('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+branch+'.',{sim:'Tornar instalável'}))return;
+  if(!await pergunta('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+estado.branch+'.',{sim:'Tornar instalável'}))return;
   const m=h.match(/<title[^>]*>([\s\S]*?)<\/title>/i),ti=(m&&m[1].trim().replace(/\s+/g,' '))||d,ch=[...ti][0].toUpperCase();
   toast('Criando ícone e arquivos…',60000);
-  const bl=async data=>(await(await gh(`/repos/${repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:data,encoding:'base64'})})).json()).sha;
+  const bl=async data=>(await(await gh(`/repos/${estado.repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:data,encoding:'base64'})})).json()).sha;
   let i192,i512;
   if(imgFile){const im=await pwaLoad(imgFile);i192=pwaImg(im,192);i512=pwaImg(im,512)}else{i192=pwaIcon(192,ch);i512=pwaIcon(512,ch)}
   const s1=await bl(i192),s2=await bl(i512);
@@ -81,11 +80,10 @@ async function pwaApp(d,btn,imgFile){
   const tags='\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n'+(/name=["']theme-color["']/i.test(h)?'':'<meta name="theme-color" content="#0d1117">\n')+'<meta name="mobile-web-app-capable" content="yes">\n<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})<\/script>\n';
   const nh=h.replace(/<head[^>]*>/i,x=>x+tags);
   await commitTree([{path:d+'/manifest.webmanifest',mode:'100644',type:'blob',content:JSON.stringify(mf,null,2)+'\n'},{path:d+'/icon-192.png',mode:'100644',type:'blob',sha:s1},{path:d+'/icon-512.png',mode:'100644',type:'blob',sha:s2},{path:d+'/sw.js',mode:'100644',type:'blob',content:sw},{path:d+'/index.html',mode:'100644',type:'blob',content:nh}],'AI: tornar '+d+' instalável');
-  ['manifest.webmanifest','icon-192.png','icon-512.png','sw.js'].forEach(n=>{if(!tree.some(x=>x.path===d+'/'+n))tree.push({path:d+'/'+n,type:'blob'})});rFiles();
+  ['manifest.webmanifest','icon-192.png','icon-512.png','sw.js'].forEach(n=>{if(!estado.tree.some(x=>x.path===d+'/'+n))estado.tree.push({path:d+'/'+n,type:'blob'})});rFiles();
   toast('Pronto! Em cerca de 1 minuto abra o app no navegador e use ⋮ → Instalar app (ou Adicionar à tela inicial).',12000);
  }catch(e){toast(e.message,8000)}
  finally{if(btn)btn.disabled=false}
 }
 
 export{pwaPick,pwaIcon,PWA_SW_OLD,PWA_SW,pwaSwKind,pwaAsk,pwaLoad,pwaImg,pwaApp};
-publicar({pwaPick,pwaIcon,PWA_SW_OLD,PWA_SW,pwaSwKind,pwaAsk,pwaLoad,pwaImg,pwaApp});

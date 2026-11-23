@@ -85,51 +85,51 @@ Como o PocketCode funciona por dentro: recursos em detalhe, estrutura do código
 ```
 index.html                  estrutura da tela (HTML) e lista de scripts
 css/style.css               todo o visual (CSS)
-js/base.js                  (módulo) ponte publicar(), estado (inclui Chat livre: free, FREE, cr()), registro de erros (ERRS, logErr), sha de arquivo do GitHub (ghSha), fila de modelos (PERFIS, perfil, gemCtx), funções auxiliares, histórico leve, registro do service worker (PWA do próprio app), proxy (gh, `H()` com o cabeçalho `X-Requested-With`), config (`loadCfg`), leitura do PROJETO.md (loadProjeto), base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq; levam formato `f` e autenticação `a`), registro do painel de teste das IAs (TEL, telAdd, telMark, telErr, telSum)
-js/dialogos.js              (módulo) janelas próprias no lugar de confirm/prompt/alert (janela, pergunta, pedeTexto, escolhe, avisa); todas devolvem Promise
-js/avisos-sensiveis.js       (módulo) aviso de arquivos sensíveis (SENS, sensivel, sensiveis, avisoSens, avisoTxt)
-js/sheet.js                 (módulo) janela de escolha (sheet, closeSh)
-js/senha.js                 (módulo) login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
-js/repos-menu.js            (módulo) Chat livre e menu de repositórios (setFree, openRepos)
-js/entrega-projeto.js       (módulo) site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject, lastPR
-js/pagina-inicial.js        (módulo) página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
-js/branches.js              (módulo) novo repositório e branches (newRepo, openBranches, delBranches)
-js/modelos-ia.js            (módulo) escolha e teste de provedor/modelo (testModel, testAll, pickModel), marcas imagem/vídeo (mediaScan)
-js/cabecalho-abas.js        (módulo) cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
-js/lista-arquivos.js        (módulo) lista de arquivos da aba Arquivos (rFiles)
-js/continuar-desfazer.js    (módulo) continuar resposta (cont), desfazer commit (undoCommit)
-js/previa.js                (módulo) prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia/htmlQueUsa/refsDe: o botão 👁 dos cards (também em cards só de .css/.js) acha o HTML que usa os arquivos e junta os .css/.js que faltam (chat aberto, depois branch, com os patch: seguintes)
-js/diff.js                  (módulo) ver mudanças (diffLines, diffHtml, showDiff)
-js/previa-eventos.js        (módulo) botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
-js/pull-requests.js         (módulo) Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
-js/github-actions.js        (módulo) GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
-js/anexos.js                (módulo) anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
-js/imagens.js               (módulo) gerar imagem (genImage, gimgCard, gdl, gsave, IndexedDB: gput/gload/gget)
-js/arquivos.js              (módulo) renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
-js/painel-apis.js           (módulo) aba APIs (rSet), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
-js/ias-personalizadas.js    (módulo) IAs personalizadas (FMT, AUTHN, fixAddr, addAI/addAI2/addAI3, delAI) e cliques da aba APIs
-js/chamada-ia.js            (módulo) chamada à IA (aiOne = medição, aiOne0 = rede, ai = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
-js/markdown.js              (módulo) Markdown (inl, txt, md) e scrollEnd
-js/chat-render.js           (módulo) textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, rChat)
-js/prompts.js               (módulo) instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
-js/chat-envio.js            (módulo) resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
-js/armazem-chats.js         (módulo) mensagens dos chats no IndexedDB (CHATC em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
-js/chats-lista.js           (módulo) aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu)
-js/leitura-auto.js          (módulo) leitura automática de arquivos (lerTxt, parseLer, lerCard, lerFetch, lerLoop, packAuto, aMsg)
-js/autoverificacao.js       (módulo) autoverificação (checkLoop, CHKMAX, chkOn) e aviso de teste (testHint)
-js/resumo-chat.js           (módulo) resumo do chat para o PROJETO.md (sumOffer, sumBtns, resumirChat)
-js/plano-tarefas.js         (módulo) plano em tarefas (parseTasks, taskCard, planBtns, planStep, planMerged, taskMerge, taskNext, taskRedo, taskStop)
-js/cards-repo-projeto.js    (módulo) card da memória do projeto (memCard) e criar repositório pela IA (repoCard, mkRepo, openRepo)
-js/patch.js                 (módulo) alterações em trechos (parsePatch, findFuzzy, applyPairs, patchCard)
-js/patch-diagnostico.js     (módulo) patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
-js/backup.js                (módulo) backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
-js/editor-manual.js         (módulo) editar arquivo na mão
-js/pwa-apps.js              (módulo) app instalável (PWA) dos apps gerados
-js/aviso-contexto.js        (módulo) aviso de tamanho do contexto (ctxInfo)
-js/commit-pr.js             (módulo) commit/PR (apply)
-js/cliques.js               (módulo) tratamento dos cliques data-a de todo o app
-js/acessibilidade.js       (módulo) acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
-js/iniciar.js               (módulo) início do app (última linha; carregar por último)
+js/base.js                  objeto estado (estado compartilhado) e ganchos (a tela se pendura para a base chamar), estado inicial (inclui Chat livre: free, FREE, cr()), registro de erros (ERRS, logErr), sha de arquivo do GitHub (ghSha), fila de modelos (PERFIS, perfil, gemCtx), funções auxiliares, histórico leve, registro do service worker (PWA do próprio app), proxy (gh, `H()` com o cabeçalho `X-Requested-With`), config (`loadCfg`), leitura do PROJETO.md (loadProjeto), base das IAs personalizadas (mergeCustom, syncCustom, pbody, pq; levam formato `f` e autenticação `a`), registro do painel de teste das IAs (TEL, telAdd, telMark, telErr, telSum)
+js/dialogos.js              janelas próprias no lugar de confirm/prompt/alert (janela, pergunta, pedeTexto, escolhe, avisa); todas devolvem Promise
+js/avisos-sensiveis.js       aviso de arquivos sensíveis (SENS, sensivel, sensiveis, avisoSens, avisoTxt)
+js/sheet.js                 janela de escolha (sheet, closeSh)
+js/senha.js                 login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
+js/repos-menu.js            Chat livre e menu de repositórios (setFree, openRepos)
+js/entrega-projeto.js       site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject, lastPR
+js/pagina-inicial.js        página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
+js/branches.js              novo repositório e branches (newRepo, openBranches, delBranches)
+js/modelos-ia.js            escolha e teste de provedor/modelo (testModel, testAll, pickModel), marcas imagem/vídeo (mediaScan)
+js/cabecalho-abas.js        cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
+js/lista-arquivos.js        lista de arquivos da aba Arquivos (rFiles)
+js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
+js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia/htmlQueUsa/refsDe: o botão 👁 dos cards (também em cards só de .css/.js) acha o HTML que usa os arquivos e junta os .css/.js que faltam (chat aberto, depois branch, com os patch: seguintes)
+js/diff.js                  ver mudanças (diffLines, diffHtml, showDiff)
+js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
+js/pull-requests.js         Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)
+js/github-actions.js        GitHub Actions (WFTXT com os passos de verificação e de testes, actRun, actReport, actFix, actBtns, wfMake)
+js/anexos.js                anexos: imagens para a IA e upload de arquivos (pickFile, shrink, addImgs, uploadFile)
+js/imagens.js               gerar imagem (genImage, gimgCard, gdl, gsave, IndexedDB: gput/gload/gget)
+js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
+js/painel-apis.js           aba APIs (rSet), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
+js/ias-personalizadas.js    IAs personalizadas (FMT, AUTHN, fixAddr, addAI/addAI2/addAI3, delAI) e cliques da aba APIs
+js/chamada-ia.js            chamada à IA (aiOne = medição, aiOne0 = rede, ai = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
+js/markdown.js              Markdown (inl, txt, md) e scrollEnd
+js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, rChat)
+js/prompts.js               instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
+js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat) e botão ⏹ (setStop, stopAi)
+js/armazem-chats.js         mensagens dos chats no IndexedDB (CHATC em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
+js/chats-lista.js           aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu)
+js/leitura-auto.js          leitura automática de arquivos (lerTxt, parseLer, lerCard, lerFetch, lerLoop, packAuto, aMsg)
+js/autoverificacao.js       autoverificação (checkLoop, CHKMAX, chkOn) e aviso de teste (testHint)
+js/resumo-chat.js           resumo do chat para o PROJETO.md (sumOffer, sumBtns, resumirChat)
+js/plano-tarefas.js         plano em tarefas (parseTasks, taskCard, planBtns, planStep, planMerged, taskMerge, taskNext, taskRedo, taskStop)
+js/cards-repo-projeto.js    card da memória do projeto (memCard) e criar repositório pela IA (repoCard, mkRepo, openRepo)
+js/patch.js                 alterações em trechos (parsePatch, findFuzzy, applyPairs, patchCard)
+js/patch-diagnostico.js     patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
+js/backup.js                backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
+js/editor-manual.js         editar arquivo na mão
+js/pwa-apps.js              app instalável (PWA) dos apps gerados
+js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
+js/commit-pr.js             commit/PR (apply)
+js/cliques.js               tratamento dos cliques data-a de todo o app
+js/acessibilidade.js       acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
+js/iniciar.js               início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, md, esc; carrega todos os scripts na ordem do index.html)
 .github/workflows/testes.yml  roda a sintaxe (`node --check`) e os testes a cada commit
@@ -146,20 +146,17 @@ ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do 
 
 **Como os arquivos se encaixam:** o `index.html` carrega `css/style.css` e depois os arquivos da pasta `js/` na ordem em que aparecem no `index.html` (base → sheet → senha → … → lista-arquivos → continuar-desfazer → … → github-actions → anexos → … → patch-diagnostico → backup → … → cliques → acessibilidade → iniciar). São scripts comuns (sem módulos) e compartilham as mesmas variáveis e funções. A ordem importa: código solto (fora de funções) roda no instante em que o arquivo carrega, então um arquivo não deve chamar nesse momento algo definido num arquivo posterior. A única linha do `js/iniciar.js` (`hdr();rFiles();rSet();rChat();loadCfg();bkRemind();`) liga o app e por isso tem de ser sempre o ÚLTIMO script. Arquivo JS novo precisa de `<script src>` no `index.html`, na posição certa.
 
-## Módulos (transição em andamento)
+## Módulos
 
-O app está passando, por grupos, de scripts comuns (que dividem tudo pelo objeto global e dependem da ordem do `index.html`) para **módulos** (`import`/`export`: cada arquivo diz de onde vem o que usa). Grupos: 1. **base** (✅ feito: base.js, armazem-chats.js, dialogos.js, avisos-sensiveis.js, sheet.js); 2. **GitHub** (✅ feito: repos-menu.js, branches.js, entrega-projeto.js, commit-pr.js, pull-requests.js, github-actions.js, arquivos.js, anexos.js, diff.js, pagina-inicial.js, pwa-apps.js); 3. **IA** (✅ feito: chamada-ia.js, prompts.js, modelos-ia.js, ias-personalizadas.js, leitura-auto.js, autoverificacao.js, plano-tarefas.js, resumo-chat.js, patch.js, patch-diagnostico.js, imagens.js, continuar-desfazer.js, cards-repo-projeto.js); 4. **telas** (✅ feito: senha.js, cabecalho-abas.js, lista-arquivos.js, previa.js, previa-eventos.js, painel-apis.js, markdown.js, chat-render.js, chat-envio.js, chats-lista.js, backup.js, editor-manual.js, aviso-contexto.js, cliques.js, acessibilidade.js, iniciar.js: **todos os 45 arquivos são módulos**); 5. limpeza final (tirar a ponte). **Pendente para o grupo 5:** o base.js ainda chama `hdr`, `rFiles`, `rSet` e `loginFlow` pela ponte, porque importar da tela criaria um ciclo (a tela usa o `$` e o `CHIPS` da base ao carregar); a saída é a base avisar a tela (ganchos) em vez de chamá-la.
+Todos os arquivos de `js/` são **módulos** (`import`/`export`): cada um diz de onde vem tudo o que usa, e nada do app fica no objeto global (`window`). A passagem foi feita em 5 grupos (base, GitHub, IA, telas, limpeza), com os `import` gerados por análise de escopo (`eslint-scope`, usado só durante a conversão; o projeto continua sem dependências).
 
-Como os dois tipos convivem:
-- No `index.html`, módulo = `<script type="module">` e script comum = `<script defer>`. Os dois rodam juntos, **na ordem da lista**, depois que a página carrega. Sem `defer`, um script comum rodaria antes dos módulos e quebraria (um teste impede isso).
-- **Ponte** (`publicar`, base.js): os scripts comuns só enxergam o objeto global, então cada módulo, no fim, faz `export{...}` **e** `publicar({...})` com os mesmos nomes. Variável que muda (`let`) é publicada com getter/setter: num script comum, `chat=[]` troca a variável do módulo.
-- Um módulo enxerga tudo o que os scripts comuns declaram (funções e `let`/`const` de topo), mas só **na hora do uso**, nunca ao carregar. O cabeçalho de cada módulo lista o que ele usa de arquivos que ainda não são módulos.
-- **Estado compartilhado** (`repo`, `branch`, `chat`, `chatKey`, `busy`, `CH`, `CS`, `CB`, `tree`, `CI`, `free`, `ctx`, `pf`, `SRV`...): declarado no base.js e usado pelo nome em qualquer arquivo (pela ponte). Módulos não o importam: `import` deixa a variável só para leitura, e o app troca esses valores em vários lugares.
-- Variável de um módulo que **outro arquivo troca** (ex.: `lastPR`, `imgs`) é usada pelo nome, pela ponte, e não por `import` (o `import` é só leitura).
-- **Testes de fluxo** não trocam funções dos módulos (quem importa `gh` ou `pergunta` direto não veria a troca): simulam só as fronteiras, a rede (`redeFalsa`, troca o `fetch`) e a tela (`janelasAuto`, responde as janelas do dialogos.js). Veja os testes de `mergePR`, commit direto e novo repositório.
-- Módulo é sempre "modo estrito": atribuir a uma variável que não existe vira erro (num script comum criaria uma global sem avisar).
-
-**Para converter um arquivo (ou grupo):** 1) troque `defer` por `type="module"` no `index.html`; 2) no topo, `import{...}from'./outro.js'` do que vem de módulos; 3) no fim, `export{...}` e `publicar({...})` do que ele oferece (getter/setter para `let` que outros arquivos trocam); 4) liste no cabeçalho o que ele usa de scripts comuns; 5) rode `node --experimental-vm-modules --test`; 6) teste no navegador (o fluxo completo: mandar mensagem, card, commit, recarregar). **Arquivo novo: já nasce módulo.** Quando todos forem módulos, a ponte e o `defer` saem (grupo 5).
+Regras:
+- **Arquivo novo é módulo:** no `index.html`, `<script type="module" src="js/novo.js">` (antes do `iniciar.js`, que liga o app e é o último). No topo, `import{...}from'./outro.js'` de tudo o que ele usa; no fim, `export{...}` do que ele oferece.
+- **Estado compartilhado** (o que vários arquivos leem **e trocam**) fica no objeto `estado` do base.js: `import{estado}from'./base.js'` e use `estado.repo`, `estado.chat=[]`, `estado.busy=true`... São: `repo`, `branch`, `free`, `CI`, `chatKey`, `chat`, `ctx`, `tree`, `CH`, `CB`, `CS`, `busy`, `stopReq`, `live`, `TEL`, `askedPw`, `imgs`, `lastPR`, `pvErrs`, `pvFiles`, `pvPR` (o comentário de `estado` no base.js diz o que é cada um). Variável que só o próprio arquivo troca (ex.: `pf`, `SRV`, `ERRS`, `CHATLS`, `chatPronto`) é exportada com `let` e os outros fazem `import` (só leitura: o `import` sempre mostra o valor atual).
+- **Ganchos** (`ganchos`, base.js): a base precisa chamar 4 funções da tela (`hdr`, `rFiles`, `rSet`, `loginFlow`), mas não pode importá-las, porque a tela usa a base ao carregar (seria um ciclo). Cada tela se pendura no gancho ao carregar (`ganchos.rSet=rSet` no fim do painel-apis.js) e a base chama `ganchos.rSet()`. Regra geral: **a base nunca importa de outro arquivo**.
+- **Módulo é sempre "modo estrito":** gravar numa variável que não existe é erro (num script comum criaria uma global sem avisar).
+- **Ciclos de import** (A importa B e B importa A) funcionam desde que nenhum dos dois **use** algo do outro ao carregar (só dentro de funções). Usar ao carregar dá erro, e os testes pegam: veja o teste "front: todos os scripts... carregam".
+- **Testes:** `carregarApp` carrega os módulos de verdade (`vm.SourceTextModule`; `import` de nome que não existe falha). As expressões dos testes (`run`/`vmApp`) rodam dentro de `with(__app)`, um objeto só dos testes que junta tudo o que os módulos exportam e o `estado` (por isso dá para escrever `repo="a/b"` ou `parsePatch(...)` no teste). Os módulos não enxergam o `__app`: um `import` esquecido continua dando erro. Testes de fluxo simulam só as fronteiras: a rede (`redeFalsa`, `arquivosNoGitHub`), as janelas (`janelasAuto`), o download (`URL.createObjectURL`), o seletor de arquivo (`<input type=file>`) e o que é desenhado no chat (`__telas`). Variável que só o módulo troca não pode ser trocada pelo teste (dá erro): mude por propriedade (ex.: `Object.assign(SRV,{...})`).
 
 ## Rotas do proxy
 

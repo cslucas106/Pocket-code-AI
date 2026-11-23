@@ -1,6 +1,5 @@
 /* Textos de boas-vindas e desenho do chat na tela (msgHtml, rChat). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CB, CH, CI, busy, chat, free, live, repo (estado do app). */
-import{$,chatName,esc,publicar}from'./base.js';
+import{$,chatName,esc,estado}from'./base.js';
 import{contLive,openFence}from'./continuar-desfazer.js';
 import{actBtns,actBz}from'./github-actions.js';
 import{gimgCard}from'./imagens.js';
@@ -13,13 +12,12 @@ const FREESYS='Você é um assistente de IA prestativo. Responda em português d
 let curA=-1; /* índice da última resposta da IA (md usa para saber qual mensagem está sendo continuada) */
 /* HTML de uma mensagem do chat; o cont() (app3) usa direto para atualizar só a mensagem que está sendo continuada */
 function msgHtml(m,i,lastA){
- return m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===chat.length-1?'<button class="btn gh" data-a="planok"'+(busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m)+planBtns(m,i)+sumBtns(m,i):esc(m.content);
+ return m.role==='assistant'?md(m.content,i)+(m.gimg?gimgCard(m):'')+(m.via?'<div class="hint">↪ Respondido por '+esc(m.via)+' porque o provedor principal falhou.</div>':'')+(m.cut&&i===lastA?'<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"'+(estado.busy?' disabled':'')+'>▶ Continuar resposta</button>':'')+(m.plan&&i===estado.chat.length-1?'<button class="btn gh" data-a="planok"'+(estado.busy?' disabled':'')+'>✅ OK, pode gerar o código</button><button class="btn gh2" data-a="planedit"'+(estado.busy?' disabled':'')+'>✏️ Quero ajustar o plano</button>':''):m.role==='user'?'<p>'+esc(m.show||m.content).replace(/\n/g,'<br>')+'</p>'+(m.img?'<div class="hint">📎 '+m.img+' imagem(ns) enviada(s)</div>':''):m.role==='info'?'<div class="hint">'+esc(m.content).replace(/\n/g,'<br>')+'</div>'+actBtns(m)+planBtns(m,i)+sumBtns(m,i):esc(m.content);
 }
 function rChat(){
- CH={};CB=[];const lastA=chat.map(m=>m.role).lastIndexOf('assistant');curA=lastA;
- $('#msgs').innerHTML=`<div class="who">PocketCode AI${(free||repo)&&CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(free?WELCOME_FREE:WELCOME,'w')}</div>`+chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${msgHtml(m,i,lastA)}</div>`).join('')+(busy&&!contLive&&!actBz?(live?'<div class="msg" id="live">'+md(live+(openFence(live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
+ estado.CH={};estado.CB=[];const lastA=estado.chat.map(m=>m.role).lastIndexOf('assistant');curA=lastA;
+ $('#msgs').innerHTML=`<div class="who">PocketCode AI${(estado.free||estado.repo)&&estado.CI.list.length>1?' · '+esc(chatName()):''}</div><div class="msg">${md(estado.free?WELCOME_FREE:WELCOME,'w')}</div>`+estado.chat.map((m,i)=>`<div class="msg ${m.role==='user'?'user':m.role==='err'?'err':''}">${msgHtml(m,i,lastA)}</div>`).join('')+(estado.busy&&!contLive&&!actBz?(estado.live?'<div class="msg" id="live">'+md(estado.live+(openFence(estado.live)?'\n```':''),'live')+'</div>':'<div class="typing">pensando…</div>'):'');
  scrollEnd();
 }
 
 export{WELCOME,WELCOME_FREE,FREESYS,curA,msgHtml,rChat};
-publicar({WELCOME,WELCOME_FREE,FREESYS,msgHtml,rChat,get curA(){return curA},set curA(v){curA=v}});

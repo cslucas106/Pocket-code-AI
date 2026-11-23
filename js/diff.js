@@ -1,7 +1,6 @@
 /* Ver mudanças (diff) antes do commit: diffLines, diffHtml, showDiff. */
 /* Ver mudanças (diff) antes do commit */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, branch, pvErrs, pvFiles, pvPR, repo (estado do app). */
-import{$,esc,publicar,readFile,toast}from'./base.js';
+import{$,esc,estado,readFile,toast}from'./base.js';
 import{avisoSens}from'./avisos-sensiveis.js';
 const spl=s=>{const l=String(s).split(/\r?\n/);if(l.length&&l[l.length-1]==='')l.pop();return l};
 function diffLines(a,b){
@@ -31,10 +30,10 @@ function diffHtml(path,old,code){
  return '<h3>'+esc(path)+' <span style="color:#3fb950">+'+ad+'</span> <span style="color:#f85149">−'+rm+'</span></h3>'+rows.slice(0,800).join('')+(rows.length>800?'<div class="g">… mostrando as primeiras 800 linhas</div>':'');
 }
 async function showDiff(k){
- const c=CH[k];if(!c)return;
- if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const c=estado.CH[k];if(!c)return;
+ if(!estado.repo||!estado.branch)return toast('Escolha repositório e branch.');
  const fl=c.files||[{path:c.path,code:c.code}];
- toast('Comparando com a branch '+branch+'…',60000);
+ toast('Comparando com a branch '+estado.branch+'…',60000);
  try{
   let body=avisoSens(fl.map(f=>f.path));
   for(const f of fl){
@@ -43,7 +42,7 @@ async function showDiff(k){
    body+=diffHtml(f.path,old,f.code);
   }
   $('#toast').style.display='none';
-  pvErrs=[];pvFiles=[];pvPR=null;$('#pve').classList.remove('on');
+  estado.pvErrs=[];estado.pvFiles=[];estado.pvPR=null;$('#pve').classList.remove('on');
   $('#pvt').textContent='Mudanças · '+(fl.length>1?fl.length+' arquivos':fl[0].path);
   $('#pvf').srcdoc='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style></head><body>'+body+'</body></html>';
   $('#pvw').classList.add('on');
@@ -51,4 +50,3 @@ async function showDiff(k){
 }
 
 export{spl,diffLines,diffHtml,showDiff};
-publicar({spl,diffLines,diffHtml,showDiff});

@@ -1,6 +1,5 @@
 /* Tratamento central dos cliques (data-a) de todo o app. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CB, CS, ERRS, askedPw, busy, imgs, pf (estado do app). */
-import{$,Sv,gh,loadCfg,toast}from'./base.js';
+import{$,ERRS,Sv,estado,gh,loadCfg,pf,toast}from'./base.js';
 import{rPrev}from'./anexos.js';
 import{chatProteger}from'./armazem-chats.js';
 import{fileMenu}from'./arquivos.js';
@@ -30,7 +29,7 @@ document.addEventListener('click',async e=>{
  else if(a==='pcommit'||a==='ppr')applyProject(b.dataset.k,a==='ppr'?'pr':'commit');
  else if(a==='cont')cont()
  else if(a==='home')genHome(b)
- else if(a==='undo')undoCommit(b.dataset.sha,b.dataset.br,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">Commit desfeito.</span>';st.innerHTML=h;CS[st.id.slice(2)]=h}},b)
+ else if(a==='undo')undoCommit(b.dataset.sha,b.dataset.br,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">Commit desfeito.</span>';st.innerHTML=h;estado.CS[st.id.slice(2)]=h}},b)
  else if(a==='auto'){pf.auto=pf.auto===false;Sv('pf',pf);rSet()}
  else if(a==='filaauto'){pf.fila=pf.fila!==true;Sv('pf',pf);rSet()}
  else if(a==='perfpick')perfPick(b.dataset.id)
@@ -45,9 +44,9 @@ document.addEventListener('click',async e=>{
  else if(a==='actfix')actFix(+b.dataset.run,b.dataset.br,b.dataset.dir)
  else if(a==='wfmake')wfMake()
  else if(a==='prev')preview(b.dataset.k)
- else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}planMerged(+b.dataset.n)},b)
- else if(a==='closepr'){if(await closePR({number:+b.dataset.n})){const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>';st.innerHTML=h;CS[st.id.slice(2)]=h}}}
- else if(a==='rmimg'){imgs.splice(+b.dataset.i,1);rPrev()}
+ else if(a==='mergepr')mergePR(+b.dataset.n,()=>{const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' aceito e branch apagada.</span><div class="hint">O site atualiza em cerca de 1 minuto.</div>';st.innerHTML=h;estado.CS[st.id.slice(2)]=h}planMerged(+b.dataset.n)},b)
+ else if(a==='closepr'){if(await closePR({number:+b.dataset.n})){const st=b.closest('.st');if(st){const h='<span style="color:var(--g2)">PR #'+b.dataset.n+' fechado sem aceitar.</span><div class="hint">A branch continua existindo; para apagá-la use 🗑 Apagar branch no seletor do topo.</div>';st.innerHTML=h;estado.CS[st.id.slice(2)]=h}}}
+ else if(a==='rmimg'){estado.imgs.splice(+b.dataset.i,1);rPrev()}
  else if(a==='fmenu'){e.preventDefault();fileMenu(b.dataset.p)}
  else if(a==='newchat')newChat()
  else if(a==='bkexp')exportBackup()
@@ -61,7 +60,7 @@ document.addEventListener('click',async e=>{
  else if(a==='bkimp')importBackup()
  else if(a==='pwa')pwaAsk(b.dataset.d,b)
  else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
- else if(a==='planok'){if(!busy)send('OK, pode gerar o código agora, seguindo o plano.')}
+ else if(a==='planok'){if(!estado.busy)send('OK, pode gerar o código agora, seguindo o plano.')}
  else if(a==='planedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie.',5000)}
  else if(a==='task'){pf.task=!pf.task;Sv('pf',pf);rPlan();toast(pf.task?'Plano em tarefas: armado para a próxima mensagem. A IA propõe uma lista de passos e você aprova.':'Plano em tarefas: desligado.',6000)}
  else if(a==='taskgo')taskGo(b.dataset.k)
@@ -73,10 +72,10 @@ document.addEventListener('click',async e=>{
  else if(a==='openchat')useChat(b.dataset.id)
  else if(a==='chatmenu'){e.preventDefault();chatMenu(b.dataset.id)}
  else if(a==='diff')showDiff(b.dataset.k)
- else if(a==='copy'){try{await navigator.clipboard.writeText(CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
+ else if(a==='copy'){try{await navigator.clipboard.writeText(estado.CB[b.dataset.n]);b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar',1200)}catch{toast('Não foi possível copiar')}}
  else if(a==='use'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();rSet()}
  else if(a==='models'){e.preventDefault();pf.prov=b.dataset.p;Sv('pf',pf);hdr();pickModel()}
- else if(a==='pw'){askedPw=1;if(await loginFlow())loadCfg()}
+ else if(a==='pw'){estado.askedPw=1;if(await loginFlow())loadCfg()}
  else if(a==='logout')logout()
  else if(a==='testgh'){try{const u=await(await gh('/user')).json();toast('Conectado como '+u.login)}catch(x){toast(x.message)}}
 });

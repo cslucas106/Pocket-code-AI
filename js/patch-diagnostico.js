@@ -1,8 +1,7 @@
 /* Quando o patch não bate: diagnóstico, motivo e novo pedido à IA. */
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, TEL, branch, busy, chat, repo (estado do app). */
-import{esc,gemCtx,publicar,readFile,telMark,toast}from'./base.js';
+import{esc,estado,gemCtx,readFile,telMark,toast}from'./base.js';
 import{setSt}from'./commit-pr.js';
 import{PA,applyPairs,findFuzzy,patchCard,psig}from'./patch.js';
 import{tab}from'./cabecalho-abas.js';
@@ -112,27 +111,26 @@ function failHtml(m,src,d,lvl,big){
  const lb=lvl===1?'🔁 Pedir os trechos de novo':lvl===2?'🔁 Pedir de novo, com mais contexto':'📄 Pedir o arquivo inteiro';
  return `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big&&lvl===2?' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).':''}</div><button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`;
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(busy)return toast('Espere a IA terminar a resposta atual.');if(f.key)PTRY[f.key]=(PTRY[f.key]||0)+1;b.disabled=true;tab('chat');send(f.text,f.show)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pa="again"]');if(!b)return;const f=PFIX[b.dataset.k];if(!f)return toast('Toque em Preparar alteração de novo.');if(estado.busy)return toast('Espere a IA terminar a resposta atual.');if(f.key)PTRY[f.key]=(PTRY[f.key]||0)+1;b.disabled=true;tab('chat');send(f.text,f.show)});
 async function preparePatch(k,btn){
- const c=CH[k];if(!c||!c.pairs)return;
- if(busy)return toast('Espere a IA terminar a resposta atual.');
- if(!repo||!branch)return toast('Escolha repositório e branch.');
+ const c=estado.CH[k];if(!c||!c.pairs)return;
+ if(estado.busy)return toast('Espere a IA terminar a resposta atual.');
+ if(!estado.repo||!estado.branch)return toast('Escolha repositório e branch.');
  if(btn)btn.disabled=true;
- const tid=(chat[parseInt(k,10)]||{}).tid; /* a chave do card é <índice da mensagem>_<n> */
- const key=repo+'|'+branch+'|'+c.path;
+ const tid=(estado.chat[parseInt(k,10)]||{}).tid; /* a chave do card é <índice da mensagem>_<n> */
+ const key=estado.repo+'|'+estado.branch+'|'+c.path;
  const bad=(m,src,r)=>{telMark(tid,{pa:'falhou'});const lim=gemCtx()?120000:40000,big=!!src&&src.length>lim,lvl=src?Math.min((PTRY[key]||0)+1,big?2:3):0,d=src?diagPatch(src,c.pairs,r):null;PFIX[k]=fixMsg(c.path,m,src,c.pairs,lvl,d,key);setSt(k,failHtml(m,src,d,lvl,big).replace(/@K/g,k))};
  try{
   setSt(k,'Lendo '+c.path+'…');
   let src;
-  try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+branch+'.');throw e}
+  try{src=await readFile(c.path)}catch(e){if(/not found/i.test(e.message))return bad('O arquivo '+c.path+' não existe na branch '+estado.branch+'.');throw e}
   const r=applyPairs(src,c.pairs);
   if(r.err)return bad(r.err,src,r);
   if(r.code===src)return setSt(k,'Essa alteração não muda nada no arquivo.');
-  delete PTRY[key];PA[k]={sig:psig(c.path,c.pairs),code:r.code};CS[k]='';{const x=tid&&TEL.find(z=>z.id===tid);if(x&&x.pa!=='falhou')telMark(tid,{pa:'ok'})}
+  delete PTRY[key];PA[k]={sig:psig(c.path,c.pairs),code:r.code};estado.CS[k]='';{const x=tid&&estado.TEL.find(z=>z.id===tid);if(x&&x.pa!=='falhou')telMark(tid,{pa:'ok'})}
   const el=document.getElementById('pc-'+k);if(el)el.outerHTML=patchCard(k,c.path,c.pairs);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  finally{if(btn)btn.disabled=false}
 }
 
 export{PFIX,PTRY,PPAD,PVPAD,PCAP,clip,anchorOf,firstDiff,pairStat,diagPatch,motivoTxt,winRanges,cutWin,fixMsg,failHtml,preparePatch};
-publicar({PFIX,PTRY,PPAD,PVPAD,PCAP,clip,anchorOf,firstDiff,pairStat,diagPatch,motivoTxt,winRanges,cutWin,fixMsg,failHtml,preparePatch});

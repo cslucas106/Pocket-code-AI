@@ -1,7 +1,6 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, testFiles, checkSet. */
 /* Prévia e Pull Requests */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, chat, repo, tree (estado do app). */
-import{$,logErr,publicar,readFile,toast}from'./base.js';
+import{$,estado,logErr,readFile,toast}from'./base.js';
 import{applyPairs,parsePatch}from'./patch.js';
 const PVSHIM='<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
 function previewDoc(files,main){
@@ -19,11 +18,11 @@ function pvLoad(fr,doc,after){
  fr.onload=()=>{fr.onload=null;try{fr.contentWindow.postMessage({pcdoc:doc},'*')}catch(e){logErr('prévia (postMessage)',e)}if(after)after()};
  fr.src='previa-quadro.html?'+Date.now();
 }
-let pvErrs=[],pvFiles=[],pvPR=null;
+estado.pvErrs=[];estado.pvFiles=[];estado.pvPR=null;
 function showPreview(files,pr){
  const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
  if(!f)return toast('Nenhum HTML para pré-visualizar.');
- pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
+ estado.pvErrs=[];estado.pvFiles=files;estado.pvPR=pr||null;$('#pve').classList.remove('on');
  $('#pvt').textContent='Prévia · '+f.path;pvLoad($('#pvf'),previewDoc(files,f.path));$('#pvw').classList.add('on');
 }
 /* Prévia completa: a página pode usar .css/.js que não vieram nesta resposta (ex.: a IA corrigiu só o HTML e o CSS e o JavaScript do jogo
@@ -69,13 +68,13 @@ async function previaCompleta(files){
 /* versão de um arquivo para a prévia: {code, de} (de = de onde veio) ou null se não há em lugar nenhum */
 async function arquivoParaPrevia(p){
  const blocos=[],re=/```([^\n]*)\n([\s\S]*?)```/g;
- for(const msg of chat){
+ for(const msg of estado.chat){
   if(msg.role!=='assistant')continue;let m;re.lastIndex=0;
   while(m=re.exec(msg.content)){const b=/^(file|patch):\s*(.+)$/i.exec(m[1].trim());if(b&&b[2].trim().replace(/^\/+/,'')===p)blocos.push({t:b[1].toLowerCase(),code:m[2].replace(/\n$/,'')})}
  }
  const i=blocos.map(b=>b.t).lastIndexOf('file');let code=null,de='';
  if(i>=0){code=blocos[i].code;de='de uma resposta anterior'}
- else if(repo&&branch&&tree.some(x=>x.path===p)){try{code=await readFile(p);de='da branch '+branch}catch(e){logErr('prévia: ler '+p,e)}}
+ else if(estado.repo&&estado.branch&&estado.tree.some(x=>x.path===p)){try{code=await readFile(p);de='da branch '+estado.branch}catch(e){logErr('prévia: ler '+p,e)}}
  if(code==null)return null;
  let n=0;
  for(const b of blocos.slice(i+1)){if(b.t!=='patch')continue;const pr=parsePatch(b.code);if(!pr||!pr.length)continue;const r=applyPairs(code,pr);if(!r.err){code=r.code;n++}}
@@ -141,5 +140,4 @@ async function checkSet(blocks){
  return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
 }
 
-export{PVSHIM,previewDoc,pvLoad,pvErrs,pvFiles,pvPR,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet};
-publicar({PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet,get pvErrs(){return pvErrs},set pvErrs(v){pvErrs=v}, get pvFiles(){return pvFiles},set pvFiles(v){pvFiles=v}, get pvPR(){return pvPR},set pvPR(v){pvPR=v}});
+export{PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet};

@@ -1,7 +1,6 @@
 /* Backup dos chats (exportar, importar, lembrete) e exportar/limpar o painel de teste das IAs. */
 /* Backup dos chats */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CI, CS, SRV, TEL, busy, chat, chatKey, live (estado do app). */
-import{L,Sv,cidx,ck,cr,logErr,publicar,telSave,toast}from'./base.js';
+import{L,SRV,Sv,cidx,ck,cr,estado,logErr,telSave,toast}from'./base.js';
 import{pickFile}from'./anexos.js';
 import{CHATMAX,chatChaves,chatEsperando,chatGravar,chatLer}from'./armazem-chats.js';
 import{rChat}from'./chat-render.js';
@@ -31,7 +30,7 @@ function bkRemind(){
   if(last&&now-last<BKDAYS*day)return;
   if(snz&&now-snz<day)return;
   setTimeout(async()=>{
-   if(busy||SRV.locked||SRV.ok===false)return;
+   if(estado.busy||SRV.locked||SRV.ok===false)return;
    const d=Math.floor((now-last)/day);
    if(await pergunta((last?'Faz '+d+' dia(s) que você não faz backup dos chats.':'Você ainda não fez backup dos seus chats.')+'\n\nSe você limpar os dados do navegador, eles somem. Exportar o backup agora? (vai para a pasta Downloads)',{sim:'Exportar backup',nao:'Agora não'}))exportBackup();
    else Sv('bksnooze',Date.now());
@@ -40,15 +39,15 @@ function bkRemind(){
 }
 /* Painel de teste das IAs: exportar e limpar (os registros ficam em TEL, app1; não entram no backup dos chats) */
 function telExport(){
- if(!TEL.length)return toast('Ainda não há registros.');
- dl('pocketcode-teste-ias-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-tel',v:1,date:new Date().toISOString(),registros:TEL}));
- toast(TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
+ if(!estado.TEL.length)return toast('Ainda não há registros.');
+ dl('pocketcode-teste-ias-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-tel',v:1,date:new Date().toISOString(),registros:estado.TEL}));
+ toast(estado.TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
 }
-async function telClear(){if(!TEL.length)return;if(!await pergunta('Apagar os '+TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.',{sim:'Apagar',perigo:true}))return;TEL=[];telSave();rSet();toast('Registros apagados.')}
+async function telClear(){if(!estado.TEL.length)return;if(!await pergunta('Apagar os '+estado.TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.',{sim:'Apagar',perigo:true}))return;estado.TEL=[];telSave();rSet();toast('Registros apagados.')}
 const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-CHATMAX).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
  if(chatEsperando())return;
- if(busy)return toast('Espere a IA terminar antes de importar.');
+ if(estado.busy)return toast('Espere a IA terminar antes de importar.');
  pickFile('.json,application/json',false,async([f])=>{
   if(!f)return;
   try{
@@ -67,11 +66,10 @@ function importBackup(){
      else Sv(k,{list:ol,cur:ol.some(x=>x.id===o.cur)?o.cur:ol[0].id});
     }
    }
-   CI=cidx(cr());chatKey=ck(cr(),CI.cur);chat=chatLer(chatKey)||[];CS={};live='';rChat();rChats();
+   estado.CI=cidx(cr());estado.chatKey=ck(cr(),estado.CI.cur);estado.chat=chatLer(estado.chatKey)||[];estado.CS={};estado.live='';rChat();rChats();
    toast(n+' chat(s) importado(s).',6000);
   }catch(e){toast(e instanceof SyntaxError?'Esse arquivo não é um backup válido.':e.message,8000)}
  });
 }
 
 export{dl,exportBackup,BKDAYS,bkChats,bkRemind,telExport,telClear,cleanMsgs,importBackup};
-publicar({dl,exportBackup,BKDAYS,bkChats,bkRemind,telExport,telClear,cleanMsgs,importBackup});

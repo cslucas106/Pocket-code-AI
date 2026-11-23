@@ -1,6 +1,6 @@
 /* Janela de escolha (sheet). */
 /* MÓDULO (sem dependências além do base.js). */
-import{publicar,$,esc}from'./base.js';
+import{$,esc}from'./base.js';
 /* Sheet */
 function closeSh(){$('#sh').classList.remove('on')}
 function sheet(title,items,pick,filter){
@@ -13,4 +13,3 @@ function sheet(title,items,pick,filter){
 $('#sh').onclick=e=>{if(e.target.id==='sh')closeSh()};
 
 export{closeSh,sheet};
-publicar({closeSh,sheet});
