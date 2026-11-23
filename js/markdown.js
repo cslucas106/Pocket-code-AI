@@ -33,9 +33,11 @@ function md(t,mi){
  const tk=/^\s*<think>([\s\S]*?)(<\/think>\s*|$)/i.exec(t);if(tk){pre=pensou(tk[1],vivo&&!tk[2],vivo?'live-th':'th-'+mi);t=t.slice(tk[0].length)}
  /* chegando: fecha o bloco de código aberto e lembra que ele ainda está sendo escrito */
  const aberto=vivo&&((t.match(/^```/gm)||[]).length%2)===1;if(aberto)t+='\n```';
+ /* a IA às vezes repete a lista de tarefas fora do bloco: essas linhas soltas ([x] …) somem quando há o card 📋 */
+ const semLista=/```tarefas/i.test(t)?(s=>s.replace(/^[ \t]*(?:[-*][ \t]*)?\[[ xX>~✓✔]?\][ \t]+.*(?:\n|$)/gm,'')):(s=>s);
  let out=pre,last=0,n=0,files=[],am=typeof mi==='number'&&estado.chat[mi]&&estado.chat[mi].ate,hold=mi==='live'||(contLive&&mi===curA)||(am?ATEHOLD:false),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
  while(m=re.exec(t)){
-  out+=txt(t.slice(last,m.index));last=re.lastIndex;
+  out+=txt(semLista(t.slice(last,m.index)));last=re.lastIndex;
   const info=m[1].trim(),code=m[2].replace(/\n$/,'');
   if(vivo){
    const ult=aberto&&re.lastIndex>=t.length,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
@@ -54,7 +56,7 @@ function md(t,mi){
    out+=`<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre>${avisoSens([path])}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${hold===true?HOLD:`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}${hold||`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`}`}</div>`;
   }else{estado.CB.push(code);const pv=!hold&&(/^(html?|file:.*\.html?)$/i.test(info)||/^\s*(<!doctype html|<html[\s>])/i.test(code));out+=`<div class="cb"><div><span>${esc(info||'código')}</span><button class="cpy" data-a="copy" data-n="${estado.CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre>${pv?`<button class="btn ai" data-a="cprev" data-n="${estado.CB.length-1}">👁 Ver prévia</button>`:''}</div>`}
  }
- return out+txt(t.slice(last))+(files.length?projCard(files,mi,hold):'');
+ return out+txt(semLista(t.slice(last)))+(files.length?projCard(files,mi,hold):'');
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
 

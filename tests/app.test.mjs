@@ -1316,3 +1316,25 @@ test('resumo automático: passa de 20 mensagens → resume o que ficou de fora (
     vmApp('chat=[]', F); assert.equal(run(F, 'resLer()'), null);
   } finally { rede.fim(); vmApp('resApagar("chat:teste-res");chat=[];Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
 });
+
+test('ateLoop: entregar e dizer "concluída" na mesma resposta não encerra; vem uma rodada de revisão', async () => {
+  const B = s => '```' + s + '```';
+  const r1 = B('tarefas\n[x] Controles\n[x] Testar\n') + '\n[x] Controles\n[x] Testar\n' + B('file:abelha/README.md\n# Abelha\n') + '\n✅ TAREFA CONCLUÍDA';
+  const r2 = B('tarefas\n[x] Controles\n[x] Testar\n') + 'Conferi os controles: o toque e o teclado usam a mesma função.\n✅ TAREFA CONCLUÍDA';
+  const g = githubComIA(F, [r2]);
+  prepAte();
+  try {
+    vmApp('chat=[{role:"user",content:"refaça a abelha"},{role:"assistant",content:__r}]', Object.assign(F, { __r: r1 }));
+    await vmApp('ateLoop("refaça a abelha",0)', F);
+    assert.equal(g.pedidos.length, 1, 'uma rodada de revisão');
+    const rev = g.pedidos[0].messages.at(-1).content;
+    assert.match(rev, /declarou a tarefa concluída na mesma resposta/); assert.match(rev, /REVISÃO: antes de seguir/);
+    assert.match(g.pedidos[0].system, /NÃO testa controles/);
+    const chat = run(F, 'chat');
+    assert.match(chat.find(m => m.auto).show, /a IA revisa o que entregou/);
+    assert.match(chat.find(m => m.role === 'info').content, /concluiu em 2 rodada\(s\)/);
+    // a lista repetida fora do bloco não aparece duas vezes
+    const h = run(F, 'md(chat[1].content,1)');
+    assert.equal((h.match(/Controles/g) || []).length, 1, 'só no card');
+  } finally { fimAte(g); }
+});
