@@ -391,3 +391,70 @@ test('sw.js: previa-quadro.html?<número> é guardado uma vez só (sem o parâme
   const api = []; handlers.fetch({ request: new Request('https://app.exemplo/api/config'), respondWith: x => api.push(x) });
   assert.equal(api.length, 0, 'o service worker nunca mexe em /api/');
 });
+
+/* ---------- Aviso de arquivos sensíveis (js/avisos-sensiveis.js) ---------- */
+const sv = p => { F.__p = p; return run(F, 'sensivel(__p)'); };
+test('sensivel: reconhece workflows, dependências, scripts, publicação e segredos (qualquer pasta, maiúsculas, barra invertida)', () => {
+  const sim = ['.github/workflows/ci.yml', '/.github/workflows/ci.yml', '.GITHUB/Workflows/A.YML', '.github\\workflows\\ci.yml', '.github/actions/x/action.yml', '.github/dependabot.yml',
+    'package.json', 'app/package.json', 'package-lock.json', '.npmrc', 'requirements.txt', 'Dockerfile', 'api/Dockerfile.prod', 'Makefile', 'docker-compose.yml',
+    'wrangler.toml', 'vercel.json', 'netlify.toml', '_headers', 'site/_redirects', 'CNAME', 'functions/api/x.js', 'scripts/deploy.sh', 'a.bat', 'run.ps1',
+    '.env', '.env.local', 'app/.env.production', 'chave.pem', 'id_rsa'];
+  for (const p of sim) assert.ok(sv(p), 'deveria avisar: ' + p);
+  assert.match(sv('.github/workflows/ci.yml'), /Actions/);
+});
+test('sensivel: arquivos comuns do app não geram aviso (nem nomes parecidos)', () => {
+  const nao = ['index.html', 'css/style.css', 'js/app.js', 'README.md', 'docs/package-notes.md', 'src/environment.js', 'src/github/workflows.js', 'flash.js', 'brush.png',
+    'keyboard.js', 'monkey.js', 'docs/makefile-dicas.md', 'meu.envio.txt', 'img/logo.png', 'js/functions.js', '', undefined, null];
+  for (const p of nao) assert.equal(sv(p), '', 'não deveria avisar: ' + p);
+});
+test('avisoSens / avisoTxt: vazio quando está tudo normal; lista, escapa HTML e limita o tamanho quando há arquivo sensível', () => {
+  const av = (fn, ps) => { F.__l = ps; return run(F, fn + '(__l)'); };
+  assert.equal(av('avisoSens', ['index.html', 'js/a.js']), '');
+  assert.equal(av('avisoTxt', ['index.html']), '');
+  assert.equal(av('avisoSens', []), '');
+  const h = av('avisoSens', ['index.html', '.github/workflows/x.yml', 'package.json', '.github/workflows/x.yml']);
+  assert.match(h, /class="warn"/); assert.match(h, /x\.yml/); assert.match(h, /package\.json/);
+  assert.equal((h.match(/x\.yml/g) || []).length, 1, 'sem repetir o mesmo arquivo');
+  assert.ok(!h.includes('index.html'));
+  const t = av('avisoTxt', ['a.sh', 'package.json']);
+  assert.match(t, /ATENÇÃO/); assert.match(t, /a\.sh/); assert.match(t, /não aceite/);
+  const muitos = av('avisoTxt', Array.from({ length: 9 }, (_, i) => 'x' + i + '.sh'));
+  assert.match(muitos, /e mais 3/); assert.ok(!muitos.includes('x8.sh'));
+  assert.ok(!/<img/.test(av('avisoSens', ['<img src=x onerror=alert(1)>.sh'])), 'o caminho é escapado');
+  assert.match(av('avisoSens', ['<img src=x>.sh']), /&lt;img src=x&gt;\.sh/);
+});
+test('cards: arquivo e projeto sensíveis mostram o aviso; arquivo normal não', () => {
+  assert.match(md('```file: .github/workflows/ci.yml\non: push\n```', false), /class="warn"/);
+  assert.ok(!/class="warn"/.test(md('```file: index.html\n<p>oi</p>\n```', false)));
+  assert.match(md('```file: app/index.html\n<p>a</p>\n```\n```file: app/package.json\n{}\n```', false), /class="warn"[\s\S]*package\.json/);
+  assert.ok(!/class="warn"/.test(md('```file: app/index.html\n<p>a</p>\n```\n```file: app/style.css\nbody{}\n```', false)));
+  assert.ok(!/class="warn"/.test(md('```file: .github/workflows/ci.yml\non: push\n```', true)), 'no Chat livre não há card');
+});
+test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu para conferir e fica normal nos demais casos', async () => {
+  const ghOrig = F.gh, confOrig = F.confirm;
+  const pr = { title: 'Mudança', head: { ref: 'ai/x', repo: { full_name: 'a/b' } }, base: { ref: 'main' } };
+  const montar = arquivos => async p => ({ json: async () => { if (/\/files/.test(p)) { if (arquivos === 'erro') throw new Error('falhou'); return arquivos.map(filename => ({ filename })); } return pr; } });
+  const perguntar = async arquivos => { F.gh = montar(arquivos); let msg = ''; F.confirm = m => { msg = m; return false; }; await vm.runInContext('mergePR(7)', F); return msg; };
+  try {
+    vm.runInContext('repo="a/b"', F);
+    const a = await perguntar(['index.html', '.github/workflows/ci.yml']);
+    assert.match(a, /ATENÇÃO/); assert.match(a, /\.github\/workflows\/ci\.yml/); assert.match(a, /Aceitar o PR #7/);
+    assert.ok(!a.includes('index.html'));
+    const b = await perguntar(['index.html', 'css/style.css']);
+    assert.ok(!/ATENÇÃO|Não consegui/.test(b)); assert.match(b, /^Aceitar o PR #7/);
+    const c = await perguntar('erro');
+    assert.match(c, /Não consegui conferir/); assert.match(c, /Aceitar o PR #7/);
+  } finally { F.gh = ghOrig; F.confirm = confOrig; vm.runInContext('repo=""', F); }
+});
+test('commit direto: pede confirmação se o arquivo é sensível; PR e arquivo normal não pedem', async () => {
+  const confOrig = F.confirm, promptOrig = F.prompt, msgs = [];
+  F.confirm = m => { msgs.push(m); return false; }; F.prompt = () => null;   // recusa tudo: nada chega a ir ao GitHub
+  try {
+    vm.runInContext('repo="a/b";branch="main";CH.t1={path:".github/workflows/ci.yml",code:"x"};CH.t2={path:"index.html",code:"x"};CH.t3={files:[{path:"a/index.html",code:"x"},{path:"a/deploy.sh",code:"x"}]};CH.t4={files:[{path:"a/index.html",code:"x"}]}', F);
+    for (const c of ['apply("t1","commit")', 'apply("t1","pr")', 'apply("t2","commit")', 'applyProject("t3","commit")', 'applyProject("t3","pr")', 'applyProject("t4","commit")']) await vm.runInContext(c, F);
+    assert.equal(msgs.length, 2);
+    assert.match(msgs[0], /ci\.yml/); assert.match(msgs[0], /commit direto/);
+    assert.match(msgs[1], /deploy\.sh/); assert.ok(!msgs[1].includes('index.html'));
+  } finally { F.confirm = confOrig; F.prompt = promptOrig; vm.runInContext('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
+});
+
