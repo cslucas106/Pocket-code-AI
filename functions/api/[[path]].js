@@ -496,6 +496,40 @@ function refApagada(sub) {
     return null;
   }
 }
+// Chamada ao GitHub seguindo os redirecionamentos à mão (até 3). O token (Authorization) só vai para o próprio api.github.com:
+// o log do Actions, por exemplo, redireciona para um endereço temporário de outro domínio, que já traz a permissão no próprio link,
+// e não deve receber o token. Só https. 301/302/303 viram GET sem corpo (como o navegador faz); 307/308 repetem o pedido.
+const GH_API = 'api.github.com',
+  GH_SALTOS = 3;
+async function ghBuscar(url, init, h) {
+  let r = await fetch(url, { ...init, headers: h, redirect: 'manual' });
+  for (let n = 0; n < GH_SALTOS; n++) {
+    const onde = r.headers.get('Location');
+    if (r.status < 300 || r.status > 399 || !onde) return r;
+    let dest;
+    try {
+      dest = new URL(onde, url);
+    } catch {
+      return r;
+    }
+    if (dest.protocol !== 'https:') return r;
+    const repete = r.status === 307 || r.status === 308,
+      cab = { ...h };
+    if (dest.hostname !== GH_API) {
+      delete cab.Authorization;
+      delete cab['X-GitHub-Api-Version'];
+    }
+    if (!repete) delete cab['Content-Type'];
+    url = dest.href;
+    r = await fetch(url, {
+      method: repete ? init.method || 'GET' : 'GET',
+      headers: cab,
+      body: repete ? init.body : undefined,
+      redirect: 'manual'
+    });
+  }
+  return r;
+}
 // Caminho cru depois de /api/github/ (sem decodificar), recusando trechos vazios, "." e ".." e barras escondidas (%2F)
 function ghCaminho(pn) {
   const m = /^\/api\/github\/(.+)$/.exec(pn);
@@ -858,9 +892,11 @@ export async function onRequest({ request, env, params }) {
       if (alvo) {
         let principal;
         try {
-          const ri = await fetch('https://api.github.com/repos/' + alvo.repo, {
-            headers: { ...h, Accept: 'application/vnd.github+json' }
-          });
+          const ri = await ghBuscar(
+            'https://api.github.com/repos/' + alvo.repo,
+            {},
+            { ...h, Accept: 'application/vnd.github+json' }
+          );
           if (ri.ok) principal = (await ri.json()).default_branch;
         } catch {}
         if (!principal)
@@ -878,11 +914,11 @@ export async function onRequest({ request, env, params }) {
           );
       }
     }
-    const r = await fetch('https://api.github.com/' + sub + url.search, {
-      method: request.method,
-      headers: h,
-      body
-    });
+    const r = await ghBuscar(
+      'https://api.github.com/' + sub + url.search,
+      { method: request.method, body },
+      h
+    );
     const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
     const ex = r.headers.get('github-authentication-token-expiration');
     if (ex) rh['X-Token-Expiry'] = ex;

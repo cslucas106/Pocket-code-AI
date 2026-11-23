@@ -1158,6 +1158,83 @@ test('DELETE de branch: a branch principal (qualquer nome) nunca é apagada; as 
   });
 });
 
+test('redirecionamento do GitHub: o token só vai para o api.github.com (o log do Actions vai a outro domínio sem token)', async () => {
+  const pedir = await sessaoGitHub();
+  const orig = globalThis.fetch,
+    vistos = [];
+  globalThis.fetch = async (u, o = {}) => {
+    const url = String(u),
+      cab = o.headers || {};
+    vistos.push({
+      url,
+      token: 'Authorization' in cab,
+      metodo: o.method || 'GET',
+      manual: o.redirect
+    });
+    if (url.endsWith('/actions/jobs/7/logs'))
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://logs.exemplo.net/log?sig=abc' }
+      });
+    if (url.startsWith('https://logs.exemplo.net/'))
+      return new Response('linha do log', { status: 200 });
+    if (url.endsWith('/repos/eu/velho'))
+      return new Response(null, {
+        status: 301,
+        headers: { Location: 'https://api.github.com/repositories/9' }
+      });
+    if (url.endsWith('/repositories/9')) return Response.json({ default_branch: 'main' });
+    if (url.endsWith('/actions/jobs/8/logs'))
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'http://inseguro.exemplo/log' }
+      });
+    if (url.endsWith('/actions/jobs/9/logs'))
+      return new Response(null, {
+        status: 302,
+        headers: { Location: '/repos/eu/app/actions/jobs/9/logs' }
+      });
+    return new Response('{}', { status: 200 });
+  };
+  try {
+    const r = await pedir('GET', 'repos/eu/app/actions/jobs/7/logs');
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), 'linha do log');
+    assert.deepEqual(
+      vistos.map(v => [v.url, v.token, v.manual]),
+      [
+        ['https://api.github.com/repos/eu/app/actions/jobs/7/logs', true, 'manual'],
+        ['https://logs.exemplo.net/log?sig=abc', false, 'manual']
+      ]
+    );
+    vistos.length = 0;
+    assert.equal(
+      (await pedir('GET', 'repos/eu/velho')).status,
+      200,
+      'repositório renomeado: segue no api.github.com'
+    );
+    assert.deepEqual(
+      vistos.map(v => [v.url, v.token]),
+      [
+        ['https://api.github.com/repos/eu/velho', true],
+        ['https://api.github.com/repositories/9', true]
+      ]
+    );
+    vistos.length = 0;
+    assert.equal(
+      (await pedir('GET', 'repos/eu/app/actions/jobs/8/logs')).status,
+      302,
+      'http não é seguido'
+    );
+    assert.equal(vistos.length, 1);
+    vistos.length = 0;
+    await pedir('GET', 'repos/eu/app/actions/jobs/9/logs');
+    assert.equal(vistos.length, 4, 'no máximo 3 saltos');
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 /* ---------- Service worker: a prévia não pode multiplicar o cache ---------- */
 test('sw.js: previa-quadro.html?<número> é guardado uma vez só (sem o parâmetro); outros arquivos mantêm o endereço', async () => {
   const gravados = [],
