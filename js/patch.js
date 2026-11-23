@@ -1,5 +1,9 @@
 /* Alterações em trechos (patch): leitura e aplicação. */
 /* Alterações em trechos (patch): a IA manda só o que muda */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, branch, repo (estado do app). */
+import{esc,publicar}from'./base.js';
+import{avisoSens}from'./avisos-sensiveis.js';
+import{HOLD}from'./entrega-projeto.js';
 const PA={};
 function parsePatch(b){
  const pairs=[];let st=0,a=[],n=[];
@@ -44,3 +48,6 @@ function patchCard(key,path,pairs,raw,h){
  const pv=pairs.map((p,i)=>`<div class="hint" style="padding:6px 10px 0">Alteração ${i+1}</div><pre>${ln(p.a,'-','var(--r)')}${ln(p.n,'+','var(--g2)')}</pre>`).join('');
  return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}${avisoSens([path])}<div class="st" id="s-${key}">${CS[key]||''}</div>`+(pa?`${/\.(html?|css|m?js)$/i.test(path)?`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`:''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`:`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`)+`</div>`;
 }
+
+export{PA,parsePatch,findFuzzy,applyPairs,psig,patchCard};
+publicar({PA,parsePatch,findFuzzy,applyPairs,psig,patchCard});

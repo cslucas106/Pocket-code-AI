@@ -1,5 +1,11 @@
 /* Continuar resposta cortada (cont) e desfazer commit (undoCommit, undoLast). */
 /* Continuar resposta cortada e desfazer commit */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): msgHtml, rChat (chat-render.js); branch, busy, chat, repo (estado do app); scrollEnd (markdown.js). */
+import{$,gh,histOf,loadTree,publicar,toast}from'./base.js';
+import{saveChat}from'./armazem-chats.js';
+import{ai,lastCut}from'./chamada-ia.js';
+import{pergunta}from'./dialogos.js';
+import{buildSys}from'./prompts.js';
 const openFence=t=>((t.match(/^```/gm)||[]).length%2)===1;
 let contLive=false;
 /* tira a linha ```html que a IA às vezes repete ao continuar um bloco ainda aberto (acc = texto novo recebido até agora) */
@@ -45,3 +51,6 @@ async function undoLast(){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  try{const ref=await(await gh(`/repos/${repo}/git/ref/heads/${encodeURI(branch)}`)).json();undoCommit(ref.object.sha,branch)}catch(e){toast(e.message)}
 }
+
+export{openFence,contLive,contFix,cont,undoCommit,undoLast};
+publicar({openFence,contFix,cont,undoCommit,undoLast,get contLive(){return contLive},set contLive(v){contLive=v}});

@@ -1,6 +1,11 @@
 /* Autoverificação do código entregue (checkLoop) e aviso sobre testes (testHint). */
 /* Etapa 3: autoverificação (ciclo automático: roda a prévia escondida; com erro, pede correção à IA, no máximo CHKMAX vezes; ⏹ interrompe).
    O progresso aparece no chat como mensagens de status (role 'info': fora do histórico enviado à IA). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): live, onLive (chat-envio.js); rChat (chat-render.js); branch, chat, free, pf, repo, stopReq (estado do app); checkSet, hiddenRun, testFiles, webBlocks (previa.js). */
+import{histOf,publicar,telMark}from'./base.js';
+import{ai}from'./chamada-ia.js';
+import{aMsg,stopped}from'./leitura-auto.js';
+import{testOn}from'./prompts.js';
 const CHKMAX=2;
 const chkOn=()=>!free&&!!repo&&!!branch&&pf.chk!==false;
 const lastAsst=()=>[...chat].reverse().find(m=>m.role==='assistant');
@@ -42,3 +47,6 @@ function testHint(){
  if(tf.length)chat.push({role:'info',content:'🧪 Teste entregue: '+tf.join(', ')+'. Ele só roda no GitHub Actions: envie tudo pelo card (Criar Branch + Abrir PR) e toque em ▶ Rodar verificação (Actions) no card do PR.'});
  else if(webBlocks(la.content).some(b=>/\.m?js$/i.test(b.path)))chat.push({role:'info',content:'ℹ️ A IA não entregou teste desta vez. Se quiser, peça: «adicione um teste para essa alteração».'});
 }
+
+export{CHKMAX,chkOn,lastAsst,checkLoop,testHint};
+publicar({CHKMAX,chkOn,lastAsst,checkLoop,testHint});

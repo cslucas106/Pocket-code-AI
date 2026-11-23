@@ -1,4 +1,8 @@
 /* Textos de instrução enviados à IA (prompts) e montagem do pedido (buildSys). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): FREESYS (chat-render.js); branch, ctx, free, pf, repo (estado do app). */
+import{PROV,gemCtx,loadProjeto,publicar,readFile}from'./base.js';
+import{lerTxt}from'./leitura-auto.js';
+import{PLAN,TASKTXT}from'./plano-tarefas.js';
 const PATCHTXT=' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.';
 /* só entra no pedido quando o usuário fala em repositório */
 const REPOTXT=' Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
@@ -29,3 +33,6 @@ function cutWarn(){
  const nm=(PROV[pf.prov]||{n:'esta IA'}).n,fmt=x=>x.toLocaleString('pt-BR'),f=cutFiles.slice(0,3).map(x=>x.p+' ('+fmt(x.n)+' caracteres)').join(', ')+(cutFiles.length>3?' e mais '+(cutFiles.length-3):'');
  return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(gemCtx()?'Use um arquivo menor.':'Use um arquivo menor ou troque para o Gemini (limite de 120.000).');
 }
+
+export{PATCHTXT,REPOTXT,PLANTXT,testOn,TESTTXT,PJMAX,PROJTXT,projTxt,cutFiles,buildSys,cutWarn};
+publicar({PATCHTXT,REPOTXT,PLANTXT,testOn,TESTTXT,PJMAX,PROJTXT,projTxt,buildSys,cutWarn,get cutFiles(){return cutFiles},set cutFiles(v){cutFiles=v}});

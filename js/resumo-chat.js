@@ -1,6 +1,10 @@
 /* Resumo do chat para o PROJETO.md. */
 /* Etapa 2: resumo do chat para o PROJETO.md. Nada roda sozinho: a cada SUMN mensagens suas (pf.resumo, padrão ligado) o app só OFERECE um botão; ao tocar (ou pelo ⋯ do chat),
    a IA recebe o PROJETO.md atual (já no prompt do sistema) e a conversa recente e responde com um bloco ```projeto, que vira o memCard (ver mudanças e Pull Request, nunca commit direto). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): tab (cabecalho-abas.js); send (chat-envio.js); branch, busy, chat, chatKey, free, pf, repo (estado do app). */
+import{L,Sv,loadProjeto,logErr,publicar,toast}from'./base.js';
+import{PLAN}from'./plano-tarefas.js';
+import{PJMAX}from'./prompts.js';
 const SUMN=6;
 const userMsgs=()=>chat.filter(m=>m.role==='user'&&!m.auto&&!/^Gerar imagem: /.test(m.content)).length;
 const sumOn=()=>!free&&!!repo&&!!branch&&pf.resumo!==false&&!PLAN;
@@ -28,3 +32,6 @@ async function resumirChat(){
  const body='O usuário pediu para registrar no PROJETO.md o que foi feito e decidido neste chat. Use SÓ o que está nesta conversa e no conteúdo atual do PROJETO.md (já está no prompt do sistema): não invente nada. Entregue o arquivo COMPLETO atualizado em UM bloco cuja linha de abertura seja exatamente ```projeto, em Markdown curto (até ~60 linhas). Se o PROJETO.md atual já tem seções próprias, mantenha as dele; se não existe, use: Objetivo, Estrutura (pastas e arquivos principais), Decisões, Feito, Pendências. Mantenha o que continua valendo, atualize o que mudou, mova para Feito o que foi concluído e tire as pendências resolvidas; não copie código, só descreva. Antes do bloco escreva no máximo 3 linhas dizendo o que mudou. Se não houver nada novo para registrar, diga isso em uma frase e NÃO envie o bloco. Não entregue outros arquivos nesta resposta.';
  return send(body,'📝 Resumir este chat no PROJETO.md',{auto:1,pk:'[O app pediu à IA o resumo deste chat para o PROJETO.md.]'});
 }
+
+export{SUMN,userMsgs,sumOn,sumOffer,sumBtns,resumirChat};
+publicar({SUMN,userMsgs,sumOn,sumOffer,sumBtns,resumirChat});

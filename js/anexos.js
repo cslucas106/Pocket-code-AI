@@ -1,6 +1,6 @@
 /* Anexos: imagens para a IA e upload de arquivos para o repositório. */
 /* Anexos: imagens para a IA e upload para o repositório */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, free, repo, tree (estado do app); tab (cabecalho-abas.js); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): tab (cabecalho-abas.js); branch, free, repo, tree (estado do app); rFiles (lista-arquivos.js). */
 import{$,gh,ghSha,publicar,toast}from'./base.js';
 import{pedeTexto,pergunta}from'./dialogos.js';
 import{sheet}from'./sheet.js';
