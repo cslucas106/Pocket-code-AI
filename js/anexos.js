@@ -1,9 +1,11 @@
 /* Anexos: imagens para a IA e upload de arquivos para o repositório. */
 /* Anexos: imagens para a IA e upload para o repositório */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): tab (cabecalho-abas.js); branch, free, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, free, repo, tree (estado do app). */
 import{$,gh,ghSha,publicar,toast}from'./base.js';
 import{pedeTexto,pergunta}from'./dialogos.js';
 import{sheet}from'./sheet.js';
+import{rFiles}from'./lista-arquivos.js';
+import{tab}from'./cabecalho-abas.js';
 let imgs=[];
 function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem ${i+1}">×</button></div>`).join('')}
 function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}

@@ -1,9 +1,12 @@
 /* Chat livre e menu de repositórios (setFree, openRepos). */
 /* Chat livre: o primeiro item do menu de repositórios leva para a conversa sem GitHub */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr, tab (cabecalho-abas.js); swChat (chat-envio.js); SRV, branch, busy, ctx, free, repo (estado do app); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, branch, busy, ctx, free, repo (estado do app). */
 import{Sv,exitFree,gh,loadTree,publicar,toast}from'./base.js';
 import{newRepo,openBranches}from'./branches.js';
 import{sheet}from'./sheet.js';
+import{swChat}from'./chat-envio.js';
+import{hdr,tab}from'./cabecalho-abas.js';
+import{rFiles}from'./lista-arquivos.js';
 function setFree(on){
  if(busy)return toast('Espere a IA terminar antes de trocar de modo.');
  if(on===free)return;

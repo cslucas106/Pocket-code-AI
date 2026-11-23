@@ -1,5 +1,8 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, testFiles, checkSet. */
 /* Prévia e Pull Requests */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, chat, repo, tree (estado do app). */
+import{$,logErr,publicar,readFile,toast}from'./base.js';
+import{applyPairs,parsePatch}from'./patch.js';
 const PVSHIM='<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
 function previewDoc(files,main){
  const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
@@ -137,3 +140,6 @@ async function checkSet(blocks){
  if(files.reduce((n,f)=>n+f.code.length,0)>CKCHARS)return{notes:[...notes,'o app é grande demais para a verificação'],files:null};
  return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
 }
+
+export{PVSHIM,previewDoc,pvLoad,pvErrs,pvFiles,pvPR,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet};
+publicar({PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,testFiles,checkSet,get pvErrs(){return pvErrs},set pvErrs(v){pvErrs=v}, get pvFiles(){return pvFiles},set pvFiles(v){pvFiles=v}, get pvPR(){return pvPR},set pvPR(v){pvPR=v}});

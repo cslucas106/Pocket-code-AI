@@ -1,4 +1,12 @@
 /* Cabeçalho (hdr), abas (tab), atalhos e botões de plano (rPlan). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, branch, ctx, free, pf, repo (estado do app). */
+import{$,CHIPS,PROV,esc,model,publicar}from'./base.js';
+import{ctxInfo}from'./aviso-contexto.js';
+import{openBranches}from'./branches.js';
+import{grow}from'./chat-envio.js';
+import{rChats}from'./chats-lista.js';
+import{scrollEnd}from'./markdown.js';
+import{rSet}from'./painel-apis.js';
 function hdr(){
  $('#repoT').textContent=free?'💬 Chat livre':repo?repo.split('/')[1]||repo:'Escolher Repo';
  $('#brT').textContent=free?'sem GitHub':'⎇ '+(branch||'sem branch');
@@ -31,3 +39,5 @@ $('#chips').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;$('#ta
 function rPlan(){const b=$('#planb');b.classList.toggle('on',!!pf.plan);b.setAttribute('aria-pressed',pf.plan?'true':'false');b.textContent='🧭 Planejar antes: '+(pf.plan?'ligado':'desligado');const t=$('#taskb');t.classList.toggle('on',!!pf.task);t.setAttribute('aria-pressed',pf.task?'true':'false');t.textContent='📋 Plano em tarefas: '+(pf.task?'armado':'desligado')}
 rPlan();
 
+export{hdr,tab,rPlan};
+publicar({hdr,tab,rPlan});

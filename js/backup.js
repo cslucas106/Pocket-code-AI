@@ -1,5 +1,14 @@
 /* Backup dos chats (exportar, importar, lembrete) e exportar/limpar o painel de teste das IAs. */
 /* Backup dos chats */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CI, CS, SRV, TEL, busy, chat, chatKey, live (estado do app). */
+import{L,Sv,cidx,ck,cr,logErr,publicar,telSave,toast}from'./base.js';
+import{pickFile}from'./anexos.js';
+import{CHATMAX,chatChaves,chatEsperando,chatGravar,chatLer}from'./armazem-chats.js';
+import{rChat}from'./chat-render.js';
+import{rChats}from'./chats-lista.js';
+import{pergunta}from'./dialogos.js';
+import{cleanAct}from'./github-actions.js';
+import{rSet}from'./painel-apis.js';
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function exportBackup(){
  if(chatEsperando())return;
@@ -64,3 +73,5 @@ function importBackup(){
  });
 }
 
+export{dl,exportBackup,BKDAYS,bkChats,bkRemind,telExport,telClear,cleanMsgs,importBackup};
+publicar({dl,exportBackup,BKDAYS,bkChats,bkRemind,telExport,telClear,cleanMsgs,importBackup});

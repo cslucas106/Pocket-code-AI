@@ -1,5 +1,15 @@
 /* Markdown: transforma o texto da IA em HTML, com os cards de arquivo, patch, repo e tarefas. */
 /* Markdown */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CB, CH, CS, free (estado do app). */
+import{$,esc,publicar}from'./base.js';
+import{avisoSens}from'./avisos-sensiveis.js';
+import{memCard,repoCard}from'./cards-repo-projeto.js';
+import{curA}from'./chat-render.js';
+import{contLive}from'./continuar-desfazer.js';
+import{HOLD,projCard}from'./entrega-projeto.js';
+import{lerCard}from'./leitura-auto.js';
+import{parsePatch,patchCard}from'./patch.js';
+import{taskCard}from'./plano-tarefas.js';
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
 function md(t,mi){
@@ -21,3 +31,6 @@ function md(t,mi){
  return out+txt(t.slice(last))+(files.length?projCard(files,mi,hold):'');
 }
 function scrollEnd(){const m=$('#msgs');m.scrollTop=m.scrollHeight}
+
+export{inl,txt,md,scrollEnd};
+publicar({inl,txt,md,scrollEnd});

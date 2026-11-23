@@ -1,11 +1,13 @@
 /* Continuar resposta cortada (cont) e desfazer commit (undoCommit, undoLast). */
 /* Continuar resposta cortada e desfazer commit */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): msgHtml, rChat (chat-render.js); branch, busy, chat, repo (estado do app); scrollEnd (markdown.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, busy, chat, repo (estado do app). */
 import{$,gh,histOf,loadTree,publicar,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{ai,lastCut}from'./chamada-ia.js';
 import{pergunta}from'./dialogos.js';
 import{buildSys}from'./prompts.js';
+import{msgHtml,rChat}from'./chat-render.js';
+import{scrollEnd}from'./markdown.js';
 const openFence=t=>((t.match(/^```/gm)||[]).length%2)===1;
 let contLive=false;
 /* tira a linha ```html que a IA às vezes repete ao continuar um bloco ainda aberto (acc = texto novo recebido até agora) */

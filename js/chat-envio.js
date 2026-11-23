@@ -1,4 +1,21 @@
 /* Resposta ao vivo, envio de mensagens (send), troca de chat e botão ⏹ (setStop, stopAi). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CI, CS, busy, chat, chatKey, free, imgs, pf, repo, stopReq (estado do app). */
+import{$,Sv,chatName,cidx,ck,cr,histOf,ik,publicar,toast}from'./base.js';
+import{sr}from'./acessibilidade.js';
+import{rPrev}from'./anexos.js';
+import{chatEsperando,chatGravar,chatLer,saveChat}from'./armazem-chats.js';
+import{checkLoop,testHint}from'./autoverificacao.js';
+import{rPlan}from'./cabecalho-abas.js';
+import{ai,aiAbort,aiR,aiT0}from'./chamada-ia.js';
+import{rChat}from'./chat-render.js';
+import{openFence}from'./continuar-desfazer.js';
+import{pergunta}from'./dialogos.js';
+import{aMsg,lerLoop,packAuto}from'./leitura-auto.js';
+import{md,scrollEnd}from'./markdown.js';
+import{PLAN}from'./plano-tarefas.js';
+import{hiddenRun}from'./previa.js';
+import{buildSys,cutFiles,cutWarn}from'./prompts.js';
+import{sumOffer}from'./resumo-chat.js';
 let live='',liveT=0;
 function paintLive(){
  if(!busy||!live)return;
@@ -41,3 +58,6 @@ function setStop(on){
  if(on){b.setAttribute('aria-label','Parar');b.dataset.stop='1'}else{if(sndL[1]===null)b.removeAttribute('aria-label');else b.setAttribute('aria-label',sndL[1]);delete b.dataset.stop}
 }
 function stopAi(){if(!busy)return;if(PLAN&&PLAN.st==='run')PLAN.stop=1;stopReq=true;if(aiAbort)aiAbort.abort();if(hiddenRun.stop)hiddenRun.stop();toast('Parando…')}
+
+export{live,liveT,paintLive,onLive,send,grow,swChat,sndL,setStop,stopAi};
+publicar({paintLive,onLive,send,grow,swChat,setStop,stopAi,get live(){return live},set live(v){live=v}, get liveT(){return liveT},set liveT(v){liveT=v}, get sndL(){return sndL},set sndL(v){sndL=v}});

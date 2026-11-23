@@ -1,11 +1,13 @@
 /* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba APIs. */
 /* IAs personalizadas: adicionar, remover, ver modelos e usar */
 /* Formatos (FMT) = como a IA espera a conversa; autenticações (AUTHN) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): hdr (cabecalho-abas.js); SRV, pf (estado do app); rSet (painel-apis.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, pf (estado do app). */
 import{$,PROV,Sv,publicar,syncCustom,toast}from'./base.js';
 import{avisa,pedeTexto,pergunta}from'./dialogos.js';
 import{pickModel}from'./modelos-ia.js';
 import{sheet}from'./sheet.js';
+import{rSet}from'./painel-apis.js';
+import{hdr}from'./cabecalho-abas.js';
 const FMT={
  openai:{n:'OpenAI',s:'DeepSeek, xAI, Mistral, Together, Perplexity, Ollama, Azure…',ex:'https://api.deepseek.com/v1',mx:'deepseek-chat',a:'bearer'},
  anthropic:{n:'Anthropic (Claude)',s:'endereço /v1/messages',ex:'https://api.anthropic.com',mx:'claude-sonnet-4-5',a:'x-api-key'},

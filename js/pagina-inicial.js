@@ -1,11 +1,12 @@
 /* Página inicial (lista de apps), GitHub Pages e menu Site. */
 /* Página inicial (lista de apps) */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, repo, tree (estado do app). */
 import{$,b64,esc,gh,logErr,publicar,readFile,toast}from'./base.js';
 import{pergunta}from'./dialogos.js';
 import{pagesBase}from'./entrega-projeto.js';
 import{pwaPick}from'./pwa-apps.js';
 import{sheet}from'./sheet.js';
+import{rFiles}from'./lista-arquivos.js';
 const HOMEMARK='pocketcode-home',APPIDX=/^[^/.][^/]*\/index\.html$/i;
 const newAppDir=paths=>paths.filter(p=>APPIDX.test(p)).map(p=>p.split('/')[0]).find(d=>!tree.some(f=>f.path.startsWith(d+'/')))||'';
 const pwaBtn=d=>d?'<button class="btn gh2" data-a="pwa" data-d="'+esc(d)+'">📲 Tornar instalável no celular</button>':'';

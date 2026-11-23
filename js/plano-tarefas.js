@@ -1,13 +1,15 @@
 /* Plano em tarefas: a IA propõe passos e o app abre um Pull Request por passo. */
 /* Etapa 1 do agente: plano em tarefas. A IA propõe uma lista (bloco ```tarefas), o usuário aprova e o app executa um passo por vez,
    cada um como um Pull Request pequeno (nunca commit direto). Depois de cada PR o plano espera o merge. O estado fica só em memória (PLAN). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): send (chat-envio.js); rChat (chat-render.js); CH, CS, branch, busy, chat, free, lastPR, repo (estado do app). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, branch, busy, chat, free, lastPR, repo (estado do app). */
 import{esc,gh,loadTree,logErr,publicar,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{apply}from'./commit-pr.js';
 import{HOLD,applyProject}from'./entrega-projeto.js';
 import{preparePatch}from'./patch-diagnostico.js';
 import{mergePR}from'./pull-requests.js';
+import{rChat}from'./chat-render.js';
+import{send}from'./chat-envio.js';
 const PLANMAX=5;
 let PLAN=null; /* {id,steps,i,st:'run'|'pr'|'manual',n:nº do PR,repo,base,stop} */
 const TASKTXT='\n\nMODO PLANO EM TAREFAS (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch:, ```repo: nem ```projeto nesta resposta. Responda com uma frase curta e UM bloco cercado cuja linha de abertura seja exatamente ```tarefas, com um passo por linha (no máximo '+PLANMAX+'), cada passo curto, pequeno e possível de entregar sozinho num Pull Request, na ordem certa (cada passo pode depender dos anteriores). Se o pedido for pequeno, use só 1 ou 2 passos. Se precisar ver arquivos antes de planejar, peça com um bloco ler em vez de adivinhar. Se faltar algo essencial, faça no máximo uma pergunta e não envie o bloco. O usuário aprova a lista antes de qualquer execução.';

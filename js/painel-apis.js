@@ -1,4 +1,12 @@
 /* Aba APIs: tela de configuração, painel de teste das IAs e botão Atualizar app. */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CHATLS, ERRS, SRV, TEL, busy, chatPronto, pf (estado do app). */
+import{$,H,PERFIS,PROV,Sv,TELMAX,esc,offMsg,perfil,pq,publicar,telSum,toast,tokExp}from'./base.js';
+import{CHATC,chatProtHtml}from'./armazem-chats.js';
+import{hdr}from'./cabecalho-abas.js';
+import{pergunta}from'./dialogos.js';
+import{AUTHN,FMT,hostDe,hostLib}from'./ias-personalizadas.js';
+import{mediaTag}from'./modelos-ia.js';
+import{sheet}from'./sheet.js';
 async function appReload(){if(busy&&!await pergunta('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?',{sim:'Atualizar mesmo assim',perigo:true}))return;location.reload()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a="reload"]'))appReload()});
 /* APIs */
@@ -67,3 +75,6 @@ function rSet(){
   `<div class="sec"><h3>Backup dos chats</h3><div class="hint">Salva todos os chats deste aparelho num arquivo .json (vai para a pasta Downloads). Se limpar os dados do navegador, importe o arquivo para recuperar. Não inclui senha nem chaves.</div><button class="btn gh" data-a="bkexp" style="width:100%;margin:10px 0 0">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp" style="width:100%;margin:10px 0 0">⬆️ Importar backup</button></div><div class="sec"><h3>Como configurar</h3><div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app.</div></div>`;
  hdr();
 }
+
+export{appReload,telSeg,TELERR,errsHtml,telHtml,PERFN,perfTxt,filaHtml,perfPick,rSet};
+publicar({appReload,telSeg,TELERR,errsHtml,telHtml,PERFN,perfTxt,filaHtml,perfPick,rSet});

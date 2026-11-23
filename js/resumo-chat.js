@@ -1,10 +1,12 @@
 /* Resumo do chat para o PROJETO.md. */
 /* Etapa 2: resumo do chat para o PROJETO.md. Nada roda sozinho: a cada SUMN mensagens suas (pf.resumo, padrão ligado) o app só OFERECE um botão; ao tocar (ou pelo ⋯ do chat),
    a IA recebe o PROJETO.md atual (já no prompt do sistema) e a conversa recente e responde com um bloco ```projeto, que vira o memCard (ver mudanças e Pull Request, nunca commit direto). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): tab (cabecalho-abas.js); send (chat-envio.js); branch, busy, chat, chatKey, free, pf, repo (estado do app). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, busy, chat, chatKey, free, pf, repo (estado do app). */
 import{L,Sv,loadProjeto,logErr,publicar,toast}from'./base.js';
 import{PLAN}from'./plano-tarefas.js';
 import{PJMAX}from'./prompts.js';
+import{tab}from'./cabecalho-abas.js';
+import{send}from'./chat-envio.js';
 const SUMN=6;
 const userMsgs=()=>chat.filter(m=>m.role==='user'&&!m.auto&&!/^Gerar imagem: /.test(m.content)).length;
 const sumOn=()=>!free&&!!repo&&!!branch&&pf.resumo!==false&&!PLAN;

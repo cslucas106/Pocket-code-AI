@@ -137,18 +137,20 @@ test('cookieDe: acha o cookie certo', () => {
 
 /* ---------- Front: carrega os scripts na ordem do index.html, num Node sem navegador ---------- */
 const dummy = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : dummy(), apply: () => dummy(), construct: () => dummy(), set: () => true });
-/* document de mentira: tudo é "qualquer coisa" (dummy), menos o #toast, que guarda os avisos mostrados (ctx.__toasts) */
-function docFalso(toasts) {
+/* document de mentira: tudo é "qualquer coisa" (dummy), menos o #toast, que guarda os avisos mostrados (ctx.__toasts), e o #msgs, que
+   guarda cada vez que o chat é desenhado (ctx.__telas) */
+function docFalso(toasts, telas) {
   const el = { style: {}, set textContent(v) { toasts.push(String(v)); }, get textContent() { return toasts.at(-1) || ''; } };
-  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast' ? el : dummy()) : dummy(), set: () => true });
+  const msgs = new Proxy({}, { set: (t, k, v) => { if (k === 'innerHTML') telas.push(String(v)); t[k] = v; return true; }, get: (t, k) => k in t ? t[k] : /^(scroll|client)/.test(String(k)) ? 0 : dummy() });
+  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast' ? el : q === '#msgs' ? msgs : dummy()) : dummy(), set: () => true });
 }
 function novoFront() {
-  const store = new Map(), toasts = [];
+  const store = new Map(), toasts = [], telas = [];
   const ctx = {
     console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},   /* timers falsos: o app cria alguns ao carregar e o Node não terminaria */
     URL, Blob, btoa, atob, encodeURIComponent, decodeURIComponent, encodeURI, escape, unescape, Date, JSON, Math,
     localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size } },
-    document: docFalso(toasts), __toasts: toasts, navigator: {}, location: { href: 'http://x/', hash: '' }, addEventListener() {}, indexedDB: dummy(),
+    document: docFalso(toasts, telas), __toasts: toasts, __telas: telas, navigator: {}, location: { href: 'http://x/', hash: '' }, addEventListener() {}, indexedDB: dummy(),
     fetch: async () => ({ ok: false, status: 500, json: async () => ({}), text: async () => '', headers: { get: () => null } })
   };
   ctx.window = ctx; vm.createContext(ctx);
@@ -558,10 +560,13 @@ function redeFalsa(ctx, rota) {
   ctx.fetch = async (url, o = {}) => {
     chamadas.push({ url: String(url), metodo: o.method || 'GET', corpo: o.body });
     const r = await rota(String(url), o) || {}; const st = r.status || 200;
-    return { ok: st < 400, status: st, headers: { get: () => null }, json: async () => r.json, text: async () => JSON.stringify(r.json) };
+    return { ok: st < 400, status: st, headers: { get: () => null }, json: async () => r.json, text: async () => r.text ?? JSON.stringify(r.json) };
   };
   return { chamadas, fim: () => { ctx.fetch = orig; } };
 }
+/* GitHub de mentira só com arquivos: arquivos = {caminho: texto}; o resto responde 404. Devolve a rede (chamadas anotadas) */
+const arquivosNoGitHub = (ctx, arquivos) => redeFalsa(ctx, url => { const m = /\/contents\/([^?]+)/.exec(url); const p = m && decodeURI(m[1]); return p in arquivos ? { text: arquivos[p] } : { status: 404, json: { message: 'Not Found' } }; });
+const lidosDe = rede => rede.chamadas.map(c => (/\/contents\/([^?]+)/.exec(c.url) || [])[1]).filter(Boolean).map(decodeURI);
 const comGitHub = (ctx, f) => { vm.runInContext('SRV={ok:true,github:true,ai:{}}', ctx); return Promise.resolve(f()).finally(() => vm.runInContext('SRV={github:false,protected:false,ai:{},ok:null}', ctx)); };
 
 test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu para conferir e fica normal nos demais casos', async () => {
@@ -805,8 +810,11 @@ test('chats: backup exporta os chats do IndexedDB e importa de volta', async () 
   const idb = idbFalso();
   const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' } } });
   await vm.runInContext('carregarChats()', A); vm.runInContext('chatInicial()', A);
-  let arq = null; A.dl = (nome, texto) => { arq = JSON.parse(texto); };
-  vm.runInContext('exportBackup()', A);
+  // o download do navegador: o app cria um Blob e um link; aqui o Blob é guardado
+  const blobs = [], URLorig = A.URL;
+  A.URL = class extends URL { static createObjectURL(b) { blobs.push(b); return 'blob:teste'; } static revokeObjectURL() {} };
+  try { vm.runInContext('exportBackup()', A); } finally { A.URL = URLorig; }
+  const arq = JSON.parse(await blobs[0].text());
   assert.deepEqual(Object.keys(arq.data).sort(), ['chat:eu/app', 'chats:eu/app']);
   assert.deepEqual(arq.data['chat:eu/app'], MSG('um'));
   assert.equal(run(A, 'bkChats()'), 1);
@@ -814,11 +822,13 @@ test('chats: backup exporta os chats do IndexedDB e importa de volta', async () 
   const idb2 = idbFalso();
   const B = await appNovo({ idb: idb2, ls: { repo: 'eu/app' } });
   await vm.runInContext('carregarChats()', B); vm.runInContext('chatInicial()', B);
-  B.pergunta = async () => true;
-  B.pickFile = (a, m, cb) => { B.__cb = cb; };
-  vm.runInContext('importBackup()', B);
-  await B.__cb([{ text: async () => JSON.stringify(arq) }]);
-  await esperar();
+  // o seletor de arquivo do navegador: o app cria um <input type=file> e espera o onchange
+  const jan = janelasAuto(B, () => true), ce = B.document.createElement;
+  const input = { files: [{ text: async () => JSON.stringify(arq) }], click() { setTimeout(() => this.onchange(), 0); } };
+  B.document.createElement = t => t === 'input' ? input : ce(t);
+  // espera o chat importado (não só a chave: ao abrir, o app já grava o chat vazio)
+  try { vm.runInContext('importBackup()', B); for (let i = 0; i < 400 && !(idb2.dados.get('chat:eu/app') || []).length; i++) await esperar(); }
+  finally { jan.fim(); }
   assert.deepEqual(idb2.dados.get('chat:eu/app'), MSG('um'));
   assert.deepEqual(run(B, 'chat'), MSG('um'));
 });
@@ -829,13 +839,13 @@ test('chats: a outra aba aberta recebe a mudança e redesenha o mesmo chat', asy
   const idb = idbFalso();
   const A = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }), B = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
   for (const x of [A, B]) { await vm.runInContext('carregarChats()', x); vm.runInContext('chatInicial()', x); }
-  let desenhou = 0; B.rChat = () => { desenhou++; };
+  const desenhos = () => B.__telas.length, d0 = desenhos(); let desenhou = 0; const conta = () => { desenhou = desenhos() - d0; };
   vm.runInContext('chat.push({role:"user",content:"da aba A"});saveChat()', A);
-  assert.deepEqual(run(B, 'chat'), [{ role: 'user', content: 'da aba A' }]); assert.equal(desenhou, 1);
+  conta(); assert.deepEqual(run(B, 'chat'), [{ role: 'user', content: 'da aba A' }]); assert.equal(desenhou, 1);
   // B ocupada (IA respondendo): guarda a cópia, mas não troca o chat da tela
   vm.runInContext('busy=true', B);
   vm.runInContext('chat.push({role:"user",content:"mais"});saveChat()', A);
-  assert.equal(run(B, 'chat.length'), 1); assert.equal(run(B, 'chatLer(chatKey).length'), 2); assert.equal(desenhou, 1);
+  conta(); assert.equal(run(B, 'chat.length'), 1); assert.equal(run(B, 'chatLer(chatKey).length'), 2); assert.equal(desenhou, 1);
   vm.runInContext('busy=false;chatApagar("chat:eu/app")', A);
   assert.equal(run(B, 'chatLer("chat:eu/app")'), null);
 });
@@ -888,15 +898,14 @@ test('proteção dos chats (navigator.storage.persist): só pede quando há o qu
 /* ---------- Prévia completa: junta os .css/.js que faltam (previa.js) ---------- */
 test('previaCompleta: busca no chat (versão mais recente + patches seguintes), depois na branch; avisa de onde veio', async () => {
   const B = s => '```' + s + '```';
-  const orig = { readFile: F.readFile };
   F.__chat = [
     { role: 'user', content: 'crie o jogo' },
     { role: 'assistant', content: 'Pronto\n' + B('file:jogo/index.html\n<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script>\n') + B('file:jogo/js/jogo.js\nconst v=1;desenha();\n') + B('file:jogo/style.css\nbody{}\n') },
     { role: 'assistant', content: B('file:jogo/js/jogo.js\nconst v=2;desenha();\n') },   // versão mais nova
     { role: 'assistant', content: B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nconst v=2;\n=======\nconst v=3;\n>>>>>>> TROCAR\n') + B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nnão existe\n=======\nx\n>>>>>>> TROCAR\n') }
   ];
-  const lidos = [];
-  F.readFile = async p => { lidos.push(p); if (p === 'jogo/lib.js') return 'const lib=1;'; throw new Error('Not Found'); };
+  const rede = arquivosNoGitHub(F, { 'jogo/lib.js': 'const lib=1;' });
+  vm.runInContext('SRV={ok:true,github:true,ai:{}}', F);
   try {
     vm.runInContext('chat=__chat;repo="eu/app";branch="main";tree=[{path:"jogo/lib.js",type:"blob"}]', F);
     // a resposta nova trouxe só o HTML e o CSS
@@ -907,7 +916,7 @@ test('previaCompleta: busca no chat (versão mais recente + patches seguintes), 
     assert.equal(files.find(f => f.path === 'jogo/style.css').code, 'body{margin:0}', 'o que veio na resposta tem prioridade');
     assert.equal(files.find(f => f.path === 'jogo/js/jogo.js').code, 'const v=3;desenha();', 'versão mais nova do chat + patch seguinte; o patch que não encaixa é pulado');
     assert.equal(files.find(f => f.path === 'jogo/lib.js').code, 'const lib=1;');
-    assert.deepEqual(lidos, ['jogo/lib.js'], 'só vai à branch o que não está no chat; externos e absolutos ficam de fora');
+    assert.deepEqual(lidosDe(rede), ['jogo/lib.js'], 'só vai à branch o que não está no chat; externos e absolutos ficam de fora');
     assert.deepEqual(notas, ['jogo/js/jogo.js (de uma resposta anterior + 1 alteração(ões) do chat)', 'jogo/lib.js (da branch main)', 'jogo/falta.js (não encontrado)']);
     // sem HTML: devolve como veio
     F.__f = [{ path: 'a.css', code: 'x' }];
@@ -917,19 +926,19 @@ test('previaCompleta: busca no chat (versão mais recente + patches seguintes), 
     F.__f = [{ path: 'jogo/index.html', code: '<script src="lib.js"></script>' }];
     const r2 = await vm.runInContext('previaCompleta(__f)', F);
     assert.equal(r2.files[1].code, 'const lib=2;'); assert.match(r2.notas[0], /da branch main \+ 1 alteração/);
-  } finally { F.readFile = orig.readFile; vm.runInContext('chat=[];repo="";branch="";tree=[]', F); }
+  } finally { rede.fim(); vm.runInContext('chat=[];repo="";branch="";tree=[];SRV={github:false,protected:false,ai:{},ok:null}', F); }
 });
 
 test('resposta só com CSS/JS (sem HTML): prévia e autoverificação acham o index.html da pasta no chat; o da raiz, que não usa, é ignorado', async () => {
-  const B = s => '```' + s + '```', orig = { readFile: F.readFile };
+  const B = s => '```' + s + '```';
   F.__chat = [
     { role: 'user', content: 'Faça um app de arremesso de faca' },
     { role: 'assistant', content: B('file:faca/index.html\n<link rel="stylesheet" href="style.css"><canvas></canvas><script src="game.js"></script><script src="ui.js"></script>\n') + B('file:faca/style.css\ncanvas{width:900px}\n') + B('file:faca/game.js\njogo(1);\n') + B('file:faca/ui.js\nui();\n') },
     { role: 'user', content: 'Faça caber na tela' },
     { role: 'assistant', content: 'Aqui:\n' + B('file:faca/style.css\ncanvas{max-width:100%}\n') + B('file:faca/game.js\njogo(2);\n') }
   ];
-  const lidos = [];
-  F.readFile = async p => { lidos.push(p); if (p === 'index.html') return '<h1>Página inicial</h1><a href="faca/">faca</a>'; throw new Error('Not Found'); };
+  const rede = arquivosNoGitHub(F, { 'index.html': '<h1>Página inicial</h1><a href="faca/">faca</a>' });
+  vm.runInContext('SRV={ok:true,github:true,ai:{}}', F);
   try {
     vm.runInContext('chat=__chat;repo="eu/meus-apps";branch="main";tree=[{path:"index.html",type:"blob"}]', F);
     const novos = [{ path: 'faca/style.css', code: 'canvas{max-width:100%}' }, { path: 'faca/game.js', code: 'jogo(2);' }];
@@ -950,8 +959,8 @@ test('resposta só com CSS/JS (sem HTML): prévia e autoverificação acham o in
     vm.runInContext('chat=__chat', F);
     assert.equal((await vm.runInContext('previaCompleta(__f)', F)).files.length, 2, 'sem HTML que use os arquivos: devolve como veio');
     assert.match((await vm.runInContext('checkSet(__b)', F)).notes.join(), /não achei um index\.html que use esses arquivos/);
-    assert.ok(lidos.includes('index.html'), 'olhou a raiz na branch');
-  } finally { F.readFile = orig.readFile; vm.runInContext('chat=[];repo="";branch="";tree=[]', F); }
+    assert.ok(lidosDe(rede).includes('index.html'), 'olhou a raiz na branch');
+  } finally { rede.fim(); vm.runInContext('chat=[];repo="";branch="";tree=[];SRV={github:false,protected:false,ai:{},ok:null}', F); }
 });
 
 test('cards: o botão 👁 Ver prévia aparece também quando a resposta traz só CSS ou JS', () => {

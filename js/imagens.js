@@ -1,10 +1,13 @@
 /* Geração de imagem (Cloudflare Workers AI) e salvamento. */
 /* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (GI) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): grow (chat-envio.js); rChat (chat-render.js); CS, SRV, branch, busy, chat, free, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CS, SRV, branch, busy, chat, free, repo, tree (estado do app). */
 import{$,H,esc,gh,ghSha,logErr,offMsg,publicar,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{setSt}from'./commit-pr.js';
 import{pedeTexto,pergunta}from'./dialogos.js';
+import{grow}from'./chat-envio.js';
+import{rChat}from'./chat-render.js';
+import{rFiles}from'./lista-arquivos.js';
 const GI={},GIT={};let gdbP,gT;
 const gdb=()=>gdbP||(gdbP=new Promise((ok,no)=>{try{const q=indexedDB.open('pocketcode-img',1);q.onupgradeneeded=()=>q.result.createObjectStore('img',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}));
 async function gput(id,g){

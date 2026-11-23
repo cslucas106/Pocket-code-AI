@@ -1,10 +1,12 @@
 /* Quando o patch não bate: diagnóstico, motivo e novo pedido à IA. */
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): tab (cabecalho-abas.js); send (chat-envio.js); CH, CS, TEL, branch, busy, chat, repo (estado do app). */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, TEL, branch, busy, chat, repo (estado do app). */
 import{esc,gemCtx,publicar,readFile,telMark,toast}from'./base.js';
 import{setSt}from'./commit-pr.js';
 import{PA,applyPairs,findFuzzy,patchCard,psig}from'./patch.js';
+import{tab}from'./cabecalho-abas.js';
+import{send}from'./chat-envio.js';
 const PFIX={},PTRY={}; /* PTRY: tentativas por repo|branch|arquivo, só em memória; zera quando o patch bate */
 const PPAD=[12,40],PVPAD=[6,15],PCAP=[5000,14000];
 const clip=(t,n)=>{t=String(t).replace(/\s+/g,' ').trim();n=n||90;return t.length>n?t.slice(0,n-1)+'…':t};

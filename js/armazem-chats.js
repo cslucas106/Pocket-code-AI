@@ -12,6 +12,8 @@
 /* MÓDULO. Estado do app usado daqui (publicado pelo base.js): chat, chatKey, repo, busy, CS. De arquivos que ainda não são módulos
    (só em tempo de uso): rChat (chat-render.js), rChats (chats-lista.js), live (chat-envio.js). */
 import{publicar,L,Sv,toast,logErr,ck,lite,$}from'./base.js';
+import{rChat}from'./chat-render.js';
+import{rChats}from'./chats-lista.js';
 const CHATMAX=200;/* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
 const CHATDB='pocketcode-chats',CHATST='chats';
 const CHATC=new Map();
