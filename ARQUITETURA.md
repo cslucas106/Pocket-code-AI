@@ -98,7 +98,7 @@ js/modelos-ia.js            escolha e teste de provedor/modelo (testModel, testA
 js/cabecalho-abas.js        cabeçalho (hdr), abas (tab), botões 🧭 e 📋 (rPlan)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (rFiles)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit (undoCommit)
-js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet)
+js/previa.js                prévia isolada e execução escondida (previewDoc, pvLoad, showPreview, hiddenRun, webBlocks, testFiles, checkSet); previaCompleta/arquivoParaPrevia: o botão 👁 dos cards junta os .css/.js que a página usa e não vieram na resposta (chat aberto, depois branch, com os patch: seguintes)
 js/diff.js                  ver mudanças (diffLines, diffHtml, showDiff)
 js/previa-eventos.js        botões e eventos da prévia (preview, cprev, mensagens do iframe, pvfix)
 js/pull-requests.js         Pull Requests (previewPR, mergePR, closePR, prMenu, openPRs)

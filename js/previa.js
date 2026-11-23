@@ -23,6 +23,39 @@ function showPreview(files,pr){
  pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
  $('#pvt').textContent='Prévia · '+f.path;pvLoad($('#pvf'),previewDoc(files,f.path));$('#pvw').classList.add('on');
 }
+/* Prévia completa: a página pode usar .css/.js que não vieram nesta resposta (ex.: a IA corrigiu só o HTML e o CSS e o JavaScript do jogo
+   ficou numa resposta anterior, sem commit). Para cada um que falta, previaCompleta procura (arquivoParaPrevia):
+   1) no chat aberto: a versão mais recente entregue num bloco file:, com os blocos patch: seguintes aplicados por cima;
+   2) na branch ativa (se o arquivo existe na árvore), com os patch: do chat aplicados por cima. Patch que não encaixa (por exemplo, já
+      enviado ao GitHub) é pulado. Devolve {files, notas}; notas diz de onde veio cada arquivo, para o aviso na tela. */
+async function previaCompleta(files){
+ const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
+ if(!f)return{files,notas:[]};
+ const tem=new Set(files.map(x=>x.path)),dir=f.path.includes('/')?f.path.slice(0,f.path.lastIndexOf('/')+1):'',refs=[],out=[...files],notas=[];let m;
+ for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])while(m=re.exec(f.code))refs.push(m[1]);
+ for(const u of refs){
+  if(/^(https?:)?\/\/|^\/|^data:/i.test(u))continue;/* endereço externo ou absoluto: o navegador carrega sozinho */
+  const p=dir+u.replace(/^\.\//,'');if(tem.has(p))continue;tem.add(p);
+  const r=await arquivoParaPrevia(p);
+  if(r){out.push({path:p,code:r.code});notas.push(p+' ('+r.de+')')}else notas.push(p+' (não encontrado)');
+ }
+ return{files:out,notas};
+}
+/* versão de um arquivo para a prévia: {code, de} (de = de onde veio) ou null se não há em lugar nenhum */
+async function arquivoParaPrevia(p){
+ const blocos=[],re=/```([^\n]*)\n([\s\S]*?)```/g;
+ for(const msg of chat){
+  if(msg.role!=='assistant')continue;let m;re.lastIndex=0;
+  while(m=re.exec(msg.content)){const b=/^(file|patch):\s*(.+)$/i.exec(m[1].trim());if(b&&b[2].trim().replace(/^\/+/,'')===p)blocos.push({t:b[1].toLowerCase(),code:m[2].replace(/\n$/,'')})}
+ }
+ const i=blocos.map(b=>b.t).lastIndexOf('file');let code=null,de='';
+ if(i>=0){code=blocos[i].code;de='de uma resposta anterior'}
+ else if(repo&&branch&&tree.some(x=>x.path===p)){try{code=await readFile(p);de='da branch '+branch}catch(e){logErr('prévia: ler '+p,e)}}
+ if(code==null)return null;
+ let n=0;
+ for(const b of blocos.slice(i+1)){if(b.t!=='patch')continue;const pr=parsePatch(b.code);if(!pr||!pr.length)continue;const r=applyPairs(code,pr);if(!r.err){code=r.code;n++}}
+ return{code,de:de+(n?' + '+n+' alteração(ões) do chat':'')};
+}
 /* Etapa 3: autoverificação. Roda o app numa prévia ESCONDIDA (a mesma área isolada da prévia, sem acesso ao PocketCode) e devolve os erros de JavaScript.
    Só pega erros que acontecem ao abrir e nos ~3 s seguintes (nada de toques/cliques). */
 const WEB=/\.(html?|js|css)$/i,NOISEERR=/^Script error\.?$|ResizeObserver loop/i,CKMAX=15,CKCHARS=400000;
