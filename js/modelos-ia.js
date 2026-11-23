@@ -57,11 +57,36 @@ $('#pill').onclick = () =>
    Ordem: em uso, testados (✅, prefs.ok), livres, os demais, pagos; por último os que falharam no último teste por outro motivo
    (prefs.falha: "não respondeu: servidor/tempo esgotado/…") e os que ficaram sem cota (prefs.cota).
    Livre/pago: OpenRouter informa o preço (info.g do /api/models: 1 livre, 0 pago; o sufixo :free também vale); Groq é todo livre
-   com limite por minuto/dia; Gemini não informa, então "Testar todos" marca em prefs.cota os que falharem por cota. */
+   com limite por minuto/dia; Gemini não informa, então "Testar todos" marca em prefs.cota os que falharem por cota e em prefs.zero os
+   que responderem "limit: 0" (o modelo não tem plano grátis nesta conta: fica escondido). Também ficam atrás de "Mostrar todos" as
+   gerações antigas (ANTIGO) e as versões com data quando a mesma família sem data está na lista (repetidoComData). */
 const INUTIL =
   /tts|embed|robotic|(^|[\/\-_.:])(image|live|audio|veo|imagen|aqa|whisper|guard|moderation|rerank|transcribe|realtime|search)([\/\-_.:\d]|$)/i;
 const naoConversa = (m, inf) => !!(inf[m] && inf[m].c === 0);
 const ehInutil = (m, inf) => INUTIL.test(m) || naoConversa(m, inf);
+/* gerações antigas (Gemini 1.x, LearnLM, PaLM) também ficam atrás de "Mostrar todos" */
+const ANTIGO = /(^|\/)(gemini-1\.|gemini-pro(-vision)?$|learnlm|text-bison|chat-bison)/i;
+/* versão congelada ou de teste com data/número (ex.: gemini-2.5-flash-001, -exp-0827, -preview-05-20, -2024-08-06) */
+const DATADO = /-(\d{3}|exp-\d{4}|(preview-)?\d{2}-\d{2}|\d{4}-\d{2}-\d{2}|\d{4})$/i;
+/** a mesma família sem a data existe na lista: a versão datada fica escondida */
+const repetidoComData = (m, list) => {
+  const base = m.replace(DATADO, '').replace(/-preview$/i, '');
+  return base !== m && list.includes(base);
+};
+/* "limit: 0" no erro de cota = o modelo não tem plano grátis nesta conta (não é cota que acabou) */
+const semPlanoGratis = msg => /limit:\s*0\b/i.test(String(msg || ''));
+const zero = (k, m) => ((prefs.zero || {})[k] || []).includes(m);
+/* por que o modelo fica escondido (vazio = aparece) */
+const motivoEscondido = (k, m, inf, list) =>
+  ehInutil(m, inf)
+    ? 'não conversa'
+    : zero(k, m)
+      ? 'sem plano grátis'
+      : ANTIGO.test(m)
+        ? 'antigo'
+        : repetidoComData(m, list)
+          ? 'versão com data'
+          : '';
 /* 'livre' | 'pago' | 'limite' (livre com limite) | '' (não se sabe) */
 function custo(k, m, inf) {
   const x = inf[m] || {};
@@ -96,8 +121,8 @@ function separa(k, list, inf, atual) {
       .sort((x, y) => peso(x[0]) - peso(y[0]) || x[1] - y[1])
       .map(x => x[0]);
   return {
-    vis: ord(list.filter(m => !ehInutil(m, inf) || m === atual)),
-    esc: ord(list.filter(m => ehInutil(m, inf) && m !== atual))
+    vis: ord(list.filter(m => !motivoEscondido(k, m, inf, list) || m === atual)),
+    esc: ord(list.filter(m => motivoEscondido(k, m, inf, list) && m !== atual))
   };
 }
 /* etiquetas coloridas de um modelo no menu */
@@ -106,7 +131,8 @@ function etiquetas(k, m, inf, atual) {
     c = custo(k, m, inf),
     okl = (prefs.ok || {})[k] || [];
   if (m === atual) tg.push(['em uso', 'uso']);
-  if (semCota(k, m)) tg.push(['sem cota no último teste', 'ruim']);
+  if (zero(k, m)) tg.push(['sem plano grátis', 'ruim']);
+  else if (semCota(k, m)) tg.push(['sem cota no último teste', 'ruim']);
   else if (falhou(k, m)) tg.push(['não respondeu: ' + (TELERR[falhou(k, m)] || falhou(k, m)), '']);
   else if (okl.includes(m)) tg.push(['✅ testado', 'ok']);
   if (c === 'livre') tg.push(['livre', 'ok']);
@@ -141,6 +167,7 @@ async function testModel() {
     );
     marca(k, m, 'ok');
     tira(k, m, 'cota');
+    tira(k, m, 'zero');
     anota(k, m, '');
     salvar('pf', prefs);
     toast('✅ ' + m + ' respondeu: ' + String(t).slice(0, 30), 5000);
@@ -148,7 +175,7 @@ async function testModel() {
     const t = telErr(e);
     tira(k, m, 'ok');
     if (t === 'cota') {
-      marca(k, m, 'cota');
+      marca(k, m, semPlanoGratis(e.message) ? 'zero' : 'cota');
       anota(k, m, '');
     } else if (t !== 'parado') {
       tira(k, m, 'cota');
@@ -207,6 +234,7 @@ async function testAll() {
   list = paraTestar(k, list, inf);
   const good = [],
     cota = [],
+    semGratis = [],
     /** @type {Record<string, string>} */
     falha = {};
   for (let i = 0; i < list.length; i++) {
@@ -220,7 +248,7 @@ async function testAll() {
       good.push(list[i]);
     } catch (e) {
       const t = telErr(e);
-      if (t === 'cota') cota.push(list[i]);
+      if (t === 'cota') (semPlanoGratis(e.message) ? semGratis : cota).push(list[i]);
       else if (t !== 'parado') falha[list[i]] = t;
     }
     await new Promise(r => setTimeout(r, 800));
@@ -229,6 +257,10 @@ async function testAll() {
   prefs.ok[k] = good;
   prefs.cota = prefs.cota || {};
   prefs.cota[k] = cota;
+  prefs.zero = prefs.zero || {};
+  prefs.zero[k] = [
+    ...new Set([...(prefs.zero[k] || []).filter(m => !good.includes(m)), ...semGratis])
+  ];
   prefs.falha = prefs.falha || {};
   prefs.falha[k] = falha;
   salvar('pf', prefs);
@@ -241,6 +273,7 @@ async function testAll() {
       list.length +
       ' modelos responderam' +
       (cota.length ? ' · ' + cota.length + ' sem cota' : '') +
+      (semGratis.length ? ' · ' + semGratis.length + ' sem plano grátis (escondidos)' : '') +
       (Object.keys(falha).length ? ' · ' + Object.keys(falha).length + ' com outro erro' : '') +
       '. Os que responderam aparecem primeiro.',
     8000
@@ -282,12 +315,17 @@ async function pickModel(todos) {
           }
         ]
       : []),
-    ...usar.map(m => ({ t: m, tg: etiquetas(k, m, inf, atual), nop: naoConversa(m, inf) })),
+    ...usar.map(m => {
+      const tg = etiquetas(k, m, inf, atual),
+        mo = motivoEscondido(k, m, inf, list);
+      if (todos && (mo === 'antigo' || mo === 'versão com data')) tg.push([mo, '']);
+      return { t: m, tg, nop: naoConversa(m, inf) };
+    }),
     ...(!todos && esc.length
       ? [
           {
             t: 'Mostrar todos (+' + esc.length + ')',
-            s: 'voz, imagem, vídeo, embeddings e outros que não servem para o chat',
+            s: 'antigos, versões com data, sem plano grátis e os que não servem para o chat (voz, imagem, embeddings…)',
             k: '_todos'
           }
         ]
@@ -311,6 +349,10 @@ async function pickModel(todos) {
 
 export {
   INUTIL,
+  ANTIGO,
+  repetidoComData,
+  semPlanoGratis,
+  motivoEscondido,
   naoConversa,
   ehInutil,
   custo,

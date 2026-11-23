@@ -86,6 +86,8 @@ declare global {
     ok?: Record<string, string[]>;
     /** modelos sem cota no último teste */
     cota?: Record<string, string[]>;
+    /** modelos que responderam "limit: 0" (sem plano grátis nesta conta), por provedor */
+    zero?: Record<string, string[]>;
     /** motivo de falha no último teste: provedor → modelo → motivo */
     falha?: Record<string, Record<string, string>>;
     /** janela de contexto (tokens): provedor → modelo → tokens */

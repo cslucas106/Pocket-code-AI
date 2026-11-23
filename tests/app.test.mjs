@@ -728,6 +728,44 @@ test('gerador de imagens: Cloudflare por padrão; Gemini só se escolhido (ou se
   assert.equal(run(F, 'geradorImagem()'), 'gemini', 'sem o Cloudflare, usa o Gemini');
   vmApp('Object.assign(servidor,{image:false,imageGemini:false})', F);
 });
+test('menu de modelos: antigos, versões com data (se há a sem data) e sem plano grátis ficam atrás de Mostrar todos', () => {
+  F.__l = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-001',
+    'gemini-2.5-flash-preview-05-20',
+    'gemini-3-flash-preview-11-05',
+    'gemini-1.5-pro',
+    'learnlm-2.0-flash',
+    'gemini-3.1-flash-image',
+    'gemini-2.5-pro',
+    'text-embedding-004'
+  ];
+  vmApp('prefs.zero={gemini:["gemini-2.5-pro"]}', F);
+  const r = run(F, 'separa("gemini", __l, {}, "")');
+  assert.deepEqual(
+    r.vis,
+    ['gemini-2.5-flash', 'gemini-3-flash-preview-11-05'],
+    'a preview com data sem irmã sem data continua'
+  );
+  assert.deepEqual(run(F, '__l.map(m => motivoEscondido("gemini", m, {}, __l))'), [
+    '',
+    'versão com data',
+    'versão com data',
+    '',
+    'antigo',
+    'antigo',
+    'não conversa',
+    'sem plano grátis',
+    'não conversa'
+  ]);
+  assert.ok(run(F, 'semPlanoGratis("Quota exceeded for metric: x, limit: 0, model: y")'));
+  assert.ok(!run(F, 'semPlanoGratis("Quota exceeded, limit: 20")'));
+  assert.deepEqual(run(F, 'etiquetas("gemini","gemini-2.5-pro",{},"")')[0], [
+    'sem plano grátis',
+    'ruim'
+  ]);
+  vmApp('delete prefs.zero', F);
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(
