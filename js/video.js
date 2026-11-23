@@ -16,8 +16,8 @@ import {
 import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { FONTES } from './video-fontes.js';
-import { bateComTabela, numerosDoTexto, VOZES } from './video-regras.js';
-import { checaPedido, corrigeRoteiro, montaRoteiro } from './video-ia.js';
+import { bateComTabela, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
+import { aplicaManuais, checaPedido, corrigeRoteiro, montaRoteiro } from './video-ia.js';
 import {
   acompanha,
   arquivo,
@@ -126,13 +126,15 @@ function telaBuscando() {
 }
 
 function linhaDado(/** @type {any} */ d) {
-  const st = d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
+  const st = d.manual ? 'manual' : d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
   const selo =
-    st === 'conta'
-      ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
-      : st === 'ok'
-        ? html`<span class="vs ok">✓ conferido na fonte</span>`
-        : html`<span class="vs mal">⚠ não achei na fonte</span>`;
+    st === 'manual'
+      ? html`<span class="vs conta">✍️ informado por você</span> <button class="lk vmini" data-v="tiraManual" data-id="${d.id}">remover</button>`
+      : st === 'conta'
+        ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
+        : st === 'ok'
+          ? html`<span class="vs ok">✓ conferido na fonte</span>`
+          : html`<span class="vs mal">⚠ não achei na fonte</span>`;
   return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div>
 <div class="vdf">${d.url ? html`<a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>` : d.fonte || ''} · ${d.data || 'sem data'} ${selo}</div></div>`;
 }
@@ -147,6 +149,28 @@ function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
   )}</div>`;
 }
 
+/* Formulário do dado informado pela pessoa (quando a IA não achou nas fontes, ou para acrescentar um) */
+function formManual() {
+  const f = V.form || {};
+  const campo = (
+    /** @type {string} */ id,
+    /** @type {string} */ rotulo,
+    /** @type {string} */ ph,
+    /** @type {string} */ v,
+    numero = false
+  ) =>
+    html`<label for="${id}">${rotulo}</label><input type="text" id="${id}" placeholder="${ph}" value="${v || ''}"${numero ? ' inputmode="decimal"' : ''} autocomplete="off">`;
+  return html`<div class="sec vform"><h3>✍️ Informar um dado</h3>
+${campo('mfR', 'O que é', 'Ex.: População do Recife em 2025', f.rotulo)}
+${campo('mfV', 'Valor (só o número)', 'Ex.: 1.488.920 ou 6,5', f.valor, true)}
+${campo('mfU', 'Unidade (opcional)', 'Ex.: habitantes, %, R$', f.unidade)}
+${campo('mfF', 'Fonte (de onde você tirou)', 'Ex.: Prefeitura do Recife, relatório anual', f.fonte)}
+${campo('mfD', 'Data ou período do dado', 'Ex.: 2025 ou 2024-10', f.data)}
+${campo('mfL', 'Link da fonte (opcional, https)', 'https://…', f.url)}
+<p class="hint">O app não consegue conferir este número: confira você. No vídeo, a tela de fontes mostra "informado por quem fez o vídeo".</p>
+<div class="vcs"><button class="btn gh" data-v="manualOk">Adicionar e ajustar o roteiro</button><button class="btn gh2" data-v="manualX">Cancelar</button></div></div>`;
+}
+
 function telaRevisao() {
   const p = V.pedido || { dados: [], cenas: [] };
   const dados = (p.dados || []).filter((/** @type {any} */ d) => d && typeof d.valor === 'number');
@@ -156,12 +180,14 @@ function telaRevisao() {
     html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3><div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz}</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
-          (/** @type {any} */ f) =>
-            html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''}</li>`
-        )}</ul>Nada foi inventado. Você pode seguir sem isso ou pedir outra busca.
+          (/** @type {any} */ f, /** @type {number} */ i) =>
+            html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''} <button class="lk vmini" data-v="manual" data-i="${i}">✍️ Eu tenho esse dado</button></li>`
+        )}</ul>Nada foi inventado. Você pode seguir sem isso, pedir outra busca ou informar o dado (com a fonte).
 <div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button><button class="lk" data-v="outraFonte">Procurar em outra fonte</button></div></div>`
       : '',
-    html`<div class="sec"><h3>📊 Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}</div>`,
+    V.form ? formManual() : '',
+    html`<div class="sec"><h3>📊 Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}
+<button class="lk" data-v="manual" data-i="-1">➕ Adicionar um dado meu</button></div>`,
     html`<div class="sec"><h3>🎞️ Roteiro (${(p.cenas || []).length} cenas)</h3>${(
       p.cenas || []
     ).map(
@@ -328,6 +354,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
 }
 
 function confere() {
+  V.pedido = aplicaManuais(V.pedido, V.manuais || []);
   const c = checaPedido(V.pedido, V.respostas || []);
   V.erros = c.erros;
   V.ok = c.ok;
@@ -452,6 +479,49 @@ async function continuar() {
   }
 }
 
+function salvaManual() {
+  const v = (/** @type {string} */ id) => String(($(id) || { value: '' }).value || '').trim();
+  const f = {
+    rotulo: v('#mfR'),
+    valor: v('#mfV'),
+    unidade: v('#mfU'),
+    fonte: v('#mfF'),
+    data: v('#mfD'),
+    url: v('#mfL')
+  };
+  V.form = { ...V.form, ...f };
+  const num = lerNumero(f.valor.replace(/[^\d.,-]/g, ''));
+  if (!f.rotulo) return toast('Diga o que é o dado.');
+  if (!f.valor || !Number.isFinite(num))
+    return toast('O valor precisa ser um número (ex.: 1.488.920 ou 6,5).');
+  if (!f.fonte) return toast('Diga de onde você tirou o dado (a fonte).');
+  if (!f.data) return toast('Diga a data ou o período do dado (ex.: 2025).');
+  if (f.url && !/^https:\/\/\S+$/.test(f.url)) return toast('O link precisa começar com https://');
+  V.manuais = V.manuais || [];
+  const id = 'meu' + (V.manuais.length + 1) + Date.now().toString(36).slice(-3);
+  const d = /** @type {any} */ ({
+    id,
+    rotulo: f.rotulo,
+    valor: num,
+    fonte: f.fonte,
+    data: f.data,
+    manual: true
+  });
+  if (f.unidade) d.unidade = f.unidade;
+  if (f.url) d.url = f.url;
+  V.manuais.push(d);
+  const i = V.form.i;
+  if (i >= 0 && V.faltando)
+    V.faltando = V.faltando.filter((/** @type {any} */ _, /** @type {number} */ n) => n !== i);
+  V.form = null;
+  confere();
+  guarda();
+  return corrigir(
+    `Eu informei um dado novo (id ${id}): ${d.rotulo} = ${f.valor}${d.unidade ? ' ' + d.unidade : ''} (fonte: ${d.fonte}, ${d.data}). ` +
+      'Ele já está na tabela com "manual": true. Use esse dado no roteiro onde fizer sentido, sem mudar valor, fonte nem data.'
+  );
+}
+
 async function cliqueVideo(/** @type {Event} */ e) {
   const b = /** @type {HTMLElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-v]')
@@ -491,6 +561,31 @@ async function cliqueVideo(/** @type {Event} */ e) {
     );
   }
   if (a === 'corrigir') return corrigir('');
+  if (a === 'manual') {
+    const i = Number(b.dataset.i);
+    const f = i >= 0 && V.faltando && V.faltando[i];
+    V.form = { i, rotulo: f ? String(f.o_que || f) : '' };
+    desenhaVideo();
+    const r = $('#mfR');
+    if (r) r.scrollIntoView({ block: 'center' });
+    return;
+  }
+  if (a === 'manualX') {
+    V.form = null;
+    return desenhaVideo();
+  }
+  if (a === 'manualOk') return salvaManual();
+  if (a === 'tiraManual') {
+    const id = String(b.dataset.id);
+    V.manuais = (V.manuais || []).filter((/** @type {any} */ m) => m.id !== id);
+    V.pedido = {
+      ...V.pedido,
+      dados: (V.pedido.dados || []).filter((/** @type {any} */ d) => d.id !== id)
+    };
+    confere();
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'mudar') {
     const t = (
       (await pedeTexto('O que você quer mudar no roteiro?', '', { sim: 'Pedir à IA' })) || ''

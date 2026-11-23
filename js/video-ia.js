@@ -130,6 +130,7 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
     '2. Cada dado: id (letras e números, ex. pop2022), rotulo, rotuloCurto (até 18 letras, opcional), valor (número), unidade (ex. habitantes, %, R$, pessoas), casas (opcional: casas decimais para mostrar), fonte (instituição + pesquisa, ex. "IBGE · Censo 2022"), url (EXATAMENTE o endereço da resposta usada), data (período a que o dado se refere: 2022, 2024-10…).',
     '3. Contas (variação %, diferença, soma) viram dados com "calculo" usando os ids, ex. "(b - a) / a * 100", fonte "Cálculo com dados do …" e sem url.',
     '4. Na narração e nos textos só aparecem números da tabela. Pode arredondar ao falar (203 milhões, 6,5%). Anos e contagens pequenas podem. Use vírgula decimal.',
+    '4b. Dados com "manual": true foram informados pelo usuário: use como estão (não mude valor, fonte nem data) e nunca marque outro dado como manual.',
     '5. O que o usuário pediu e NÃO está nas respostas: não invente. Liste em "faltando": [{"o_que":"…","motivo":"…"}] e faça o vídeo com o que tem.',
     rodadasRestantes > 0
       ? `6. Se precisar buscar mais antes de escrever, responda só {"mais_buscas":[{"url":"…","para":"…"}]} (até ${BUSCAS_MAX}, só nas fontes liberadas). Você ainda pode fazer isso ${rodadasRestantes} vez(es).`
@@ -270,7 +271,27 @@ async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) 
 }
 
 /**
- * Confere o pedido: regras + cada valor está na resposta da fonte indicada.
+ * Dados informados pela pessoa (manuais): só valem os que ela digitou. A IA não pode criar um "manual" (o selo some e o
+ * valor volta a ser conferido na fonte) nem mudar o valor, a fonte ou a data de um que existe (volta o original).
+ */
+function aplicaManuais(p, manuais) {
+  if (!p || !Array.isArray(p.dados)) return p;
+  const meus = new Map((manuais || []).map((/** @type {any} */ m) => [m.id, m]));
+  const dados = p.dados.map((/** @type {any} */ d) => {
+    if (d && meus.has(d.id)) return { ...meus.get(d.id) };
+    if (d && d.manual) {
+      const { manual, ...resto } = d;
+      return resto;
+    }
+    return d;
+  });
+  for (const m of meus.values())
+    if (!dados.some((/** @type {any} */ d) => d && d.id === m.id)) dados.push({ ...m });
+  return { ...p, dados };
+}
+
+/**
+ * Confere o pedido: regras + cada valor está na resposta da fonte indicada (menos os dados que a pessoa informou).
  * Devolve { erros, ok: {idDoDado: true|false} }.
  */
 function checaPedido(p, respostas) {
@@ -278,7 +299,7 @@ function checaPedido(p, respostas) {
   const ok = /** @type {Record<string, boolean>} */ ({});
   const cache = new Map();
   for (const d of (p && p.dados) || []) {
-    if (!d || !d.id || d.calculo != null) continue;
+    if (!d || !d.id || d.calculo != null || d.manual) continue;
     const r = respostas.find(x => !x.erro && (x.url === d.url || x.pedida === d.url));
     if (!r) {
       ok[d.id] = false;
@@ -302,5 +323,6 @@ export {
   extraiJson,
   montaRoteiro,
   corrigeRoteiro,
+  aplicaManuais,
   checaPedido
 };

@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.4.0 — 23/11/2026
+
+### Novidades
+- **🎬 Vídeo: informar um dado que a IA não achou.** No aviso "Não achei" cada item tem **✍️ Eu tenho esse dado**, e a tabela tem **➕ Adicionar um dado meu**. Você preenche o que é, o valor, a fonte e a data (link opcional), e a IA ajusta o roteiro com ele.
+  - O dado ganha o selo **✍️ informado por você** e não trava a aprovação; no vídeo, a tela de fontes mostra "informado por quem fez o vídeo".
+  - A IA não consegue mudar o valor, a fonte ou a data do que você digitou, nem marcar um número dela como "informado por você".
+
 ## 1.3.0 — 23/11/2026
 
 ### Novidades

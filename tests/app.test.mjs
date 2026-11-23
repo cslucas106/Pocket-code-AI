@@ -844,6 +844,26 @@ test('🎬 vídeo: conferência barra link que o app não buscou, valor fora da 
   assert.match(e, /"40%" não está na tabela/);
   assert.doesNotMatch(e, /"15%"/);
 });
+test('🎬 vídeo: dado informado pela pessoa passa sem fonte buscada, mas a IA não cria nem muda um', () => {
+  vmApp(
+    `globalThis._m = [{id:'meu1', rotulo:'População do Recife', valor:1488920, unidade:'habitantes', fonte:'Prefeitura', data:'2025', manual:true}];
+     globalThis._pm = { titulo:'Recife', formato:'vertical', dados:[
+       {id:'meu1', rotulo:'Recife', valor:2000000, fonte:'IA', data:'2025', manual:true},
+       {id:'inv', rotulo:'Inventado', valor:7, unidade:'%', fonte:'IA', data:'2025', manual:true}],
+       cenas:[{tipo:'numero', dado:'meu1', narracao:'O Recife tem 1,5 milhão de habitantes.'}]};`,
+    F
+  );
+  const p = run(F, 'aplicaManuais(_pm, _m)');
+  assert.deepEqual(p.dados[0], run(F, '_m[0]'), 'a IA não muda o valor que a pessoa digitou');
+  assert.equal(p.dados[1].manual, undefined, 'a IA não cria dado "manual"');
+  vmApp('globalThis._pm2 = aplicaManuais(_pm, _m)', F);
+  const c = run(F, 'checaPedido(_pm2, [])');
+  assert.equal(c.ok.meu1, undefined, 'o manual não é conferido na fonte');
+  assert.equal(c.ok.inv, false, 'o "manual" falso volta a ser conferido e falha');
+  assert.doesNotMatch(c.erros.join('\n'), /1,5 milhão/);
+  /* sem a cena usar, o manual entra na tabela do mesmo jeito */
+  assert.equal(run(F, 'aplicaManuais({dados:[]}, _m).dados.length'), 1);
+});
 test('🎬 vídeo: contas da tabela sem eval (o CSP do app proíbe eval)', () => {
   assert.equal(run(F, 'calcula("(b - a) / a * 100", {a: 100, b: 110})'), 10);
   assert.equal(run(F, 'calcula("-(a + 2) * 3", {a: 1})'), -9);

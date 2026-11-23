@@ -354,6 +354,21 @@ test('modo Vídeo: busca os dados, a conferência barra número inventado e libe
   );
   /* o pedido de correção levou os problemas encontrados para a IA */
   assert.match(JSON.stringify(alvo.ia.pedidos.at(-1)), /250 milhões/);
+  /* dado que a IA não achou: a pessoa informa, com fonte, e a IA ajusta o roteiro */
+  alvo.ia.fila.push(roteiro('Somos 213 milhões de pessoas.'));
+  await pg.locator('[data-v=manual][data-i="-1"]').click();
+  await pg.locator('#mfR').fill('População do Recife');
+  await pg.locator('#mfV').fill('1.488.920');
+  await pg.locator('#mfF').fill('Prefeitura do Recife');
+  await pg.locator('#mfD').fill('2025');
+  await pg.locator('[data-v=manualOk]').click();
+  await texto('#vv .vs.conta', 'informado por você');
+  await texto('#vv', 'Dados (2)');
+  assert.match(JSON.stringify(alvo.ia.pedidos.at(-1)), /Prefeitura do Recife/);
+  assert.ok(
+    await pg.locator('[data-v=aprovar]').isEnabled(),
+    'o dado informado não trava a aprovação'
+  );
   /* o menu de baixo é o do Vídeo, e voltar ao Código traz o menu do agente */
   assert.ok(await pg.locator('nav button[data-tab=vfontes]').isVisible());
   assert.ok(!(await pg.locator('nav button[data-tab=files]').isVisible()));
