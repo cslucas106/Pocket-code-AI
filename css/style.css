@@ -35,14 +35,14 @@ a{color:#58a6ff}
 .cb{margin:8px 0;border:1px solid var(--b);border-radius:8px;background:var(--bg);overflow:hidden}
 .cb>div{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font:11px var(--mono);color:var(--m);border-bottom:1px solid var(--b);background:var(--c)}
 .cb pre,.card pre{margin:0;padding:10px;overflow-x:auto;font:12.5px/1.45 var(--mono)}
-.cpy{color:var(--g2);font:11px var(--mono);padding:4px 6px}
+.cpy{color:var(--g2);font:11px var(--mono);padding:8px 10px}
 .card{margin:10px 0;border:1px solid var(--g);border-radius:10px;background:var(--bg);overflow:hidden}
 .card .cp{padding:8px 10px;font:13px var(--mono);color:var(--g2);border-bottom:1px solid var(--b);overflow-wrap:anywhere}
 .card .st{padding:6px 10px;font-size:13px;overflow-wrap:anywhere}
 .btn{display:block;width:calc(100% - 20px);margin:8px 10px;padding:13px;border-radius:8px;font-weight:600;text-align:center}
 .btn.gh{background:var(--g);color:#fff}
 .btn.gh2{border:1px solid var(--g2);color:var(--g2)}
-.btn.ai{background:var(--i);color:#fff}
+.btn.ai{background:#5b5ef0;color:#fff}
 .btn:disabled{opacity:.5}
 .dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
 details pre{border-bottom:1px solid var(--b)}
@@ -65,7 +65,7 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .prev.on{display:flex}
 .th{position:relative;flex:none}
 .th img{display:block;width:58px;height:58px;object-fit:cover;border-radius:8px;border:1px solid var(--b)}
-.th button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;background:var(--r);color:#fff;font-size:14px;line-height:1}
+.th button{position:absolute;top:-9px;right:-9px;width:28px;height:28px;border-radius:50%;background:#da3633;color:#fff;font-size:14px;line-height:1}
 .fi small{color:var(--m);font-family:var(--mono)}
 .em{color:var(--m);text-align:center;padding:30px 10px}
 .sec{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:12px}
@@ -108,3 +108,12 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #pwd input[type=password],#pwd input[type=text]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:12px;outline:none;color:var(--t);font-size:16px}
 #pwd .btn{width:100%;margin:0}
 .pwd-s{display:flex;align-items:center;gap:8px;color:var(--m);font-size:13px}
+/* acessibilidade (etapa F): foco visível, texto só para leitor de tela, contraste */
+:focus-visible{outline:2px solid #58a6ff!important;outline-offset:2px}
+.chips button:focus-visible,.it:focus-visible,.fi .fn:focus-visible,.lk:focus-visible{outline-offset:-2px}
+#shb:focus{outline:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+::placeholder{color:var(--m);opacity:1}
+textarea,input[type=text],input[type=search],input[type=password]{border-color:#6e7681}
+#pwd input[type=password],#pwd input[type=text]{border-color:#6e7681}
+.fi button.fn{text-align:left;padding:0;color:inherit}
