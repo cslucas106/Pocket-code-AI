@@ -9,6 +9,9 @@
    Se o IndexedDB não abrir (alguns modos privados), o app continua usando o localStorage como antes (CHATLS = true).
    Outra aba aberta do app recebe as mudanças pelo BroadcastChannel e redesenha o chat, se for o mesmo e ela não estiver ocupada.
    API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
+/* MÓDULO. Estado do app usado daqui (publicado pelo base.js): chat, chatKey, repo, busy, CS. De arquivos que ainda não são módulos
+   (só em tempo de uso): rChat (chat-render.js), rChats (chats-lista.js), live (chat-envio.js). */
+import{publicar,L,Sv,toast,logErr,ck,lite,$}from'./base.js';
 const CHATMAX=200;/* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
 const CHATDB='pocketcode-chats',CHATST='chats';
 const CHATC=new Map();
@@ -39,6 +42,18 @@ function chatApagar(k){
 }
 /* devolve true (e avisa) se os chats ainda estão carregando; quem vai mexer no chat chama isto antes */
 function chatEsperando(){if(chatPronto)return false;toast('Carregando os chats… tente de novo em um instante.');return true}
+
+/* salva o chat atual (IndexedDB; ou localStorage, se o IndexedDB não abriu). No localStorage cheio, tenta uma versão mais leve e depois uma
+   mais curta. Antes de os chats carregarem não grava nada (chatGravar devolve false), para não apagar o chat guardado. */
+function saveChat(){
+ if(!chatPronto)return false;
+ const a=chat.slice(-CHATMAX);if(chatGravar(chatKey,a))return true;
+ const n=a.length,b=a.map((m,i)=>m.role==='assistant'&&i<n-4?{...m,content:lite(m.content)}:m);
+ if(chatGravar(chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
+ if(chatGravar(chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
+ toast('Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',8000);
+ return false;
+}
 
 /* ---------- abrir e migrar ---------- */
 const idbReq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error||Error('falha no IndexedDB'))});
@@ -118,3 +133,11 @@ function chatProtHtml(){
  if(CHATPER==='sem')return ' Proteção: este navegador não oferece (faça backups).';
  return '';
 }
+
+export{CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,
+ chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,chatDb,CHATLS,chatPronto,chatFalhaT,CHATPER};
+publicar({CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,
+ chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,
+ get chatDb(){return chatDb},set chatDb(v){chatDb=v}, get CHATLS(){return CHATLS},set CHATLS(v){CHATLS=v},
+ get chatPronto(){return chatPronto},set chatPronto(v){chatPronto=v}, get chatFalhaT(){return chatFalhaT},set chatFalhaT(v){chatFalhaT=v},
+ get CHATPER(){return CHATPER},set CHATPER(v){CHATPER=v}});

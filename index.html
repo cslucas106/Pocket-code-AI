@@ -51,51 +51,53 @@
 <div id="edw" role="dialog" aria-modal="true" aria-label="Editor de arquivo"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" aria-label="Texto do arquivo" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<!-- A ORDEM DOS SCRIPTS IMPORTA: um arquivo só usa o que foi definido nos anteriores. -->
-<script src="js/base.js"></script>
-<script src="js/armazem-chats.js"></script>
-<script src="js/dialogos.js"></script>
-<script src="js/avisos-sensiveis.js"></script>
-<script src="js/sheet.js"></script>
-<script src="js/senha.js"></script>
-<script src="js/repos-menu.js"></script>
-<script src="js/entrega-projeto.js"></script>
-<script src="js/pagina-inicial.js"></script>
-<script src="js/branches.js"></script>
-<script src="js/modelos-ia.js"></script>
-<script src="js/cabecalho-abas.js"></script>
-<script src="js/lista-arquivos.js"></script>
-<script src="js/continuar-desfazer.js"></script>
-<script src="js/previa.js"></script>
-<script src="js/diff.js"></script>
-<script src="js/previa-eventos.js"></script>
-<script src="js/pull-requests.js"></script>
-<script src="js/github-actions.js"></script>
-<script src="js/anexos.js"></script>
-<script src="js/imagens.js"></script>
-<script src="js/arquivos.js"></script>
-<script src="js/painel-apis.js"></script>
-<script src="js/ias-personalizadas.js"></script>
-<script src="js/chamada-ia.js"></script>
-<script src="js/markdown.js"></script>
-<script src="js/chat-render.js"></script>
-<script src="js/prompts.js"></script>
-<script src="js/chat-envio.js"></script>
-<script src="js/chats-lista.js"></script>
-<script src="js/leitura-auto.js"></script>
-<script src="js/autoverificacao.js"></script>
-<script src="js/resumo-chat.js"></script>
-<script src="js/plano-tarefas.js"></script>
-<script src="js/cards-repo-projeto.js"></script>
-<script src="js/patch.js"></script>
-<script src="js/patch-diagnostico.js"></script>
-<script src="js/backup.js"></script>
-<script src="js/editor-manual.js"></script>
-<script src="js/pwa-apps.js"></script>
-<script src="js/aviso-contexto.js"></script>
-<script src="js/commit-pr.js"></script>
-<script src="js/cliques.js"></script>
-<script src="js/acessibilidade.js"></script>
-<script src="js/iniciar.js"></script>
+<!-- A ORDEM DOS SCRIPTS IMPORTA: um arquivo só usa o que foi definido nos anteriores.
+     Transição para módulos: type="module" = já é módulo (import/export); defer = script comum. Os dois tipos rodam juntos, na ordem
+     desta lista, depois que a página termina de carregar. Todo script novo precisa de type="module" (de preferência) ou defer. -->
+<script type="module" src="js/base.js"></script>
+<script type="module" src="js/armazem-chats.js"></script>
+<script type="module" src="js/dialogos.js"></script>
+<script type="module" src="js/avisos-sensiveis.js"></script>
+<script type="module" src="js/sheet.js"></script>
+<script defer src="js/senha.js"></script>
+<script defer src="js/repos-menu.js"></script>
+<script defer src="js/entrega-projeto.js"></script>
+<script defer src="js/pagina-inicial.js"></script>
+<script defer src="js/branches.js"></script>
+<script defer src="js/modelos-ia.js"></script>
+<script defer src="js/cabecalho-abas.js"></script>
+<script defer src="js/lista-arquivos.js"></script>
+<script defer src="js/continuar-desfazer.js"></script>
+<script defer src="js/previa.js"></script>
+<script defer src="js/diff.js"></script>
+<script defer src="js/previa-eventos.js"></script>
+<script defer src="js/pull-requests.js"></script>
+<script defer src="js/github-actions.js"></script>
+<script defer src="js/anexos.js"></script>
+<script defer src="js/imagens.js"></script>
+<script defer src="js/arquivos.js"></script>
+<script defer src="js/painel-apis.js"></script>
+<script defer src="js/ias-personalizadas.js"></script>
+<script defer src="js/chamada-ia.js"></script>
+<script defer src="js/markdown.js"></script>
+<script defer src="js/chat-render.js"></script>
+<script defer src="js/prompts.js"></script>
+<script defer src="js/chat-envio.js"></script>
+<script defer src="js/chats-lista.js"></script>
+<script defer src="js/leitura-auto.js"></script>
+<script defer src="js/autoverificacao.js"></script>
+<script defer src="js/resumo-chat.js"></script>
+<script defer src="js/plano-tarefas.js"></script>
+<script defer src="js/cards-repo-projeto.js"></script>
+<script defer src="js/patch.js"></script>
+<script defer src="js/patch-diagnostico.js"></script>
+<script defer src="js/backup.js"></script>
+<script defer src="js/editor-manual.js"></script>
+<script defer src="js/pwa-apps.js"></script>
+<script defer src="js/aviso-contexto.js"></script>
+<script defer src="js/commit-pr.js"></script>
+<script defer src="js/cliques.js"></script>
+<script defer src="js/acessibilidade.js"></script>
+<script defer src="js/iniciar.js"></script>
 </body>
 </html>

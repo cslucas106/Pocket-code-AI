@@ -6,6 +6,8 @@
      avisa(texto)                       → só mostra o texto com um botão OK
    perigo:true pinta o botão principal de vermelho (apagar, desfazer...). O foco, o fundo inativo e o Esc são cuidados pelo
    acessibilidade.js, que trata toda janela com a classe .dlg (Esc = botão .dlg-c, o de cancelar). */
+/* MÓDULO (sem dependências além do base.js). */
+import{publicar,esc}from'./base.js';
 let dlgN=0;
 /* base das quatro: devolve {i: índice do botão (null = cancelou), v: texto do campo} */
 function janela(texto,o){
@@ -33,3 +35,6 @@ async function pergunta(texto,o){o=o||{};return (await janela(texto,{botoes:[o.s
 async function pedeTexto(texto,padrao,o){o=o||{};const r=await janela(texto,{campo:1,padrao,botoes:[o.sim||'OK'],nao:o.nao});return r.i===0?r.v:null}
 async function escolhe(texto,opcoes,o){o=o||{};return (await janela(texto,{botoes:opcoes,nao:o.nao})).i}
 async function avisa(texto){await janela(texto,{nao:'OK'})}
+
+export{janela,pergunta,pedeTexto,escolhe,avisa};
+publicar({janela,pergunta,pedeTexto,escolhe,avisa});
