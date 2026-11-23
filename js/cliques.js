@@ -14,6 +14,7 @@ import { cont, undoCommit } from './continuar-desfazer.js';
 import { showDiff } from './diff.js';
 import { applyProject } from './entrega-projeto.js';
 import { actFix, actRun, wfMake } from './github-actions.js';
+import { escolheGerador } from './imagens.js';
 import { pickModel } from './modelos-ia.js';
 import { genHome } from './pagina-inicial.js';
 import { desenhaAjustes } from './painel-apis.js';
@@ -123,6 +124,7 @@ document.addEventListener('click', async e => {
   else if (a === 'bkimp') importBackup();
   else if (a === 'pwa') pwaAsk(ds.d, b);
   else if (a === 'tam') escolherTamanho();
+  else if (a === 'imgger') escolheGerador(desenhaAjustes);
   else if (a === 'ate') ateToggle();
   else if (a === 'cmds') cmdMenu();
   else if (a === 'ateprev') previewPR({ number: +ds.n, head: { ref: ds.br } });

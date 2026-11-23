@@ -62,6 +62,7 @@ export async function onRequest({ request, env, params }) {
         github: !!env.GITHUB_TOKEN,
         protected: true,
         image: !!env.AI,
+        imageGemini: !!env.GEMINI_API_KEY,
         ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])),
         custom: Object.keys(env).filter(k => CK.test(k) && env[k]),
         hosts: hostsLiberados(env),

@@ -5,7 +5,7 @@ import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 import { abreAba } from './cabecalho-abas.js';
-import { geraImagem } from './imagens.js';
+import { geraImagem, geradorTxt } from './imagens.js';
 estado.imgs = [];
 function desenhaAnexos() {
   const e = $('#prev');
@@ -130,7 +130,7 @@ $('#att').onclick = () =>
               k: 'up'
             }
           ]),
-      { t: '🎨 Gerar imagem', s: 'pela IA de imagens do Cloudflare (simples)', k: 'gerar' }
+      { t: '🎨 Gerar imagem', s: 'com ' + geradorTxt() + ' (troque em Ajustes)', k: 'gerar' }
     ],
     i => {
       if (i.k === 'img') pickFile('image/*', true, addImgs);

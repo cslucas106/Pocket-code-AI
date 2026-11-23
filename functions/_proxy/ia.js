@@ -540,7 +540,99 @@ async function rotaChat(request, env) {
   }
 }
 /* POST /api/image (Cloudflare Workers AI, binding "AI"). Grátis até 10.000 neurons por dia. */
+/* Imagem pelo Gemini ("Nano Banana"): generateContent pedindo resposta em imagem. Usa a mesma GEMINI_API_KEY do chat.
+   O modelo padrão é o gemini-3.1-flash-image (Nano Banana 2); o app pode mandar outro nome de modelo de imagem do Gemini. */
+const GEMINI_IMG_PADRAO = 'gemini-3.1-flash-image';
+async function imagemGemini(env, prompt, modelo) {
+  if (!env.GEMINI_API_KEY)
+    return J(
+      { error: 'Falta a chave GEMINI_API_KEY no Cloudflare para gerar imagens pelo Gemini.' },
+      400
+    );
+  const m = /^[\w.-]{3,80}$/.test(String(modelo || '')) ? String(modelo) : GEMINI_IMG_PADRAO;
+  let r, j;
+  try {
+    r = await fetch(GEM + '/models/' + encodeURIComponent(m) + ':generateContent', {
+      method: 'POST',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(90000),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+      })
+    });
+    j = await r.json().catch(() => ({}));
+  } catch (e) {
+    return J(
+      {
+        error:
+          e && e.name === 'TimeoutError'
+            ? 'O Gemini demorou mais de 90s para fazer a imagem e foi cancelado. Tente de novo.'
+            : 'Falha ao falar com o Gemini: ' + String((e && e.message) || e)
+      },
+      502
+    );
+  }
+  if (!r.ok) {
+    const em = (j && j.error && j.error.message) || 'Erro ' + r.status;
+    if (r.status === 429)
+      return J(
+        {
+          error:
+            'O Gemini recusou por cota: ' +
+            em +
+            ' (modelos de imagem costumam pedir faturamento ligado no Google AI Studio). Troque para o Cloudflare em Ajustes, se precisar.'
+        },
+        429
+      );
+    if (r.status === 404)
+      return J(
+        {
+          error: 'Modelo de imagem do Gemini não encontrado: ' + m + '. Escolha outro em Ajustes.'
+        },
+        404
+      );
+    return J({ error: 'O Gemini não gerou a imagem: ' + em }, r.status);
+  }
+  const c = (j.candidates || [])[0] || {},
+    partes = (c.content && c.content.parts) || [],
+    img = partes.find(x => x && x.inlineData && x.inlineData.data);
+  if (!img) {
+    const txt = partes
+      .map(x => (x && x.text) || '')
+      .join(' ')
+      .trim();
+    const motivo = c.finishReason || (j.promptFeedback && j.promptFeedback.blockReason) || '';
+    return J(
+      {
+        error:
+          'O Gemini não devolveu imagem' +
+          (motivo ? ' (' + motivo + ')' : '') +
+          (txt ? ': ' + txt.slice(0, 300) : '. Tente mudar a descrição.')
+      },
+      502
+    );
+  }
+  return J({
+    image: img.inlineData.data,
+    mime: img.inlineData.mimeType || 'image/png',
+    via: 'gemini',
+    modelo: m
+  });
+}
 async function rotaImagem(request, env) {
+  let b = {};
+  try {
+    b = await request.json();
+  } catch {}
+  if (b && b.via === 'gemini') {
+    const pr = String(b.prompt || '')
+      .trim()
+      .slice(0, 4000);
+    if (!pr) return J({ error: 'Descreva a imagem.' }, 400);
+    return imagemGemini(env, pr, b.modelo);
+  }
   if (!env.AI)
     return J(
       {
@@ -549,10 +641,6 @@ async function rotaImagem(request, env) {
       },
       400
     );
-  let b = {};
-  try {
-    b = await request.json();
-  } catch {}
   const prompt = String((b && b.prompt) || '')
     .trim()
     .slice(0, 2000);
@@ -603,5 +691,7 @@ export {
   streamChat,
   rotaModelos,
   rotaChat,
-  rotaImagem
+  rotaImagem,
+  imagemGemini,
+  GEMINI_IMG_PADRAO
 };

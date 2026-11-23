@@ -18,6 +18,7 @@ import {
   versaoTxt
 } from './base.js';
 import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
+import { geradorTxt } from './imagens.js';
 import { TAMS, tamAtual } from './tamanhos.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
@@ -306,7 +307,9 @@ function desenhaAjustes() {
         'A IA só vê as últimas 20 mensagens. Passou disso, o app resume o começo e manda junto (1 resposta a mais a cada ~3 mensagens).'
       ),
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
-      html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`
+      html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
+      html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
+      html`<small>${geradorTxt()}</small></span>${CHEV}</button>`
     )
   );
 

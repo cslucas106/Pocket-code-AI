@@ -709,6 +709,23 @@ test('📊 gasto por chat: soma enviados e recebidos de cada pedido, mostra em t
   vmApp('apagaGasto("chat:t/g")', F);
   assert.equal(run(F, 'gastoDe("chat:t/g")'), null);
 });
+test('gerador de imagens: Gemini quando há a chave (a não ser que a pessoa escolha o Cloudflare)', () => {
+  vmApp(
+    'Object.assign(servidor,{image:true,imageGemini:true}); delete prefs.img; delete prefs.imgModelo',
+    F
+  );
+  assert.equal(run(F, 'geradorImagem()'), 'gemini');
+  assert.equal(run(F, 'geradorTxt()'), 'Gemini (gemini-3.1-flash-image)');
+  vmApp('prefs.img="cloudflare"', F);
+  assert.equal(run(F, 'geradorImagem()'), 'cloudflare');
+  vmApp('prefs.img="gemini"; Object.assign(servidor,{imageGemini:false})', F);
+  assert.equal(
+    run(F, 'geradorImagem()'),
+    'cloudflare',
+    'sem a chave do Gemini, fica no Cloudflare'
+  );
+  vmApp('delete prefs.img; Object.assign(servidor,{image:false,imageGemini:false})', F);
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(
@@ -1379,6 +1396,76 @@ test('redirecionamento do GitHub: o token só vai para o api.github.com (o log d
     vistos.length = 0;
     await pedir('GET', 'repos/eu/app/actions/jobs/9/logs');
     assert.equal(vistos.length, 4, 'no máximo 3 saltos');
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('imagem pelo Gemini: pede imagem ao generateContent com a chave do Gemini e devolve a parte em imagem', async () => {
+  const env = { APP_PASSWORD: SENHA, GEMINI_API_KEY: 'chave-g' };
+  const ck = cookieDoLogin(await entrar(env, SENHA));
+  const orig = globalThis.fetch,
+    vistos = [];
+  let resposta = () =>
+    Response.json({
+      candidates: [
+        {
+          content: {
+            parts: [{ text: 'aqui' }, { inlineData: { mimeType: 'image/png', data: 'QUJD' } }]
+          }
+        }
+      ]
+    });
+  globalThis.fetch = async (u, o = {}) => {
+    vistos.push({ url: String(u), corpo: JSON.parse(o.body), chave: o.headers['x-goog-api-key'] });
+    return resposta();
+  };
+  const pede = corpo =>
+    chamar(env, 'image', {
+      metodo: 'POST',
+      corpo,
+      cab: { Cookie: ck, 'X-Requested-With': 'PocketCode' }
+    });
+  try {
+    const r = await pede({ prompt: 'um gato', via: 'gemini' });
+    assert.deepEqual(await r.json(), {
+      image: 'QUJD',
+      mime: 'image/png',
+      via: 'gemini',
+      modelo: 'gemini-3.1-flash-image'
+    });
+    assert.match(vistos[0].url, /\/models\/gemini-3\.1-flash-image:generateContent$/);
+    assert.deepEqual(vistos[0].corpo.generationConfig.responseModalities, ['TEXT', 'IMAGE']);
+    assert.equal(vistos[0].chave, 'chave-g');
+    await pede({ prompt: 'x', via: 'gemini', modelo: 'gemini-2.5-flash-image' });
+    assert.match(vistos[1].url, /gemini-2\.5-flash-image:generateContent$/);
+    await pede({ prompt: 'x', via: 'gemini', modelo: '../../evil' });
+    assert.match(
+      vistos[2].url,
+      /gemini-3\.1-flash-image:generateContent$/,
+      'nome estranho volta ao padrão'
+    );
+    resposta = () =>
+      Response.json({
+        candidates: [{ content: { parts: [{ text: 'não posso' }] }, finishReason: 'SAFETY' }]
+      });
+    const sem = await pede({ prompt: 'x', via: 'gemini' });
+    assert.equal(sem.status, 502);
+    assert.match((await sem.json()).error, /SAFETY.*não posso/);
+    resposta = () => Response.json({ error: { message: 'quota' } }, { status: 429 });
+    assert.match(
+      (await (await pede({ prompt: 'x', via: 'gemini' })).json()).error,
+      /cota.*faturamento/
+    );
+    const semChave = await chamar({ APP_PASSWORD: SENHA }, 'image', {
+      metodo: 'POST',
+      corpo: { prompt: 'x', via: 'gemini' },
+      cab: {
+        Cookie: cookieDoLogin(await entrar({ APP_PASSWORD: SENHA }, SENHA)),
+        'X-Requested-With': 'PocketCode'
+      }
+    });
+    assert.equal(semChave.status, 400);
   } finally {
     globalThis.fetch = orig;
   }

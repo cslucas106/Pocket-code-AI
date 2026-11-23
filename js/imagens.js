@@ -1,4 +1,4 @@
-/* Geração de imagem (Cloudflare Workers AI) e salvamento. */
+/* Geração de imagem (Gemini "Nano Banana" ou Cloudflare Workers AI) e salvamento. */
 /* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (imagensGeradas) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
 import {
   $,
@@ -11,8 +11,11 @@ import {
   logErr,
   offMsg,
   servidor,
+  prefs,
+  salvar,
   toast
 } from './base.js';
+import { sheet } from './sheet.js';
 import { saveChat } from './armazem-chats.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
@@ -88,6 +91,66 @@ const nomeArquivoImagem = p =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 40) || 'imagem';
+/* Quem gera as imagens (prefs.img): 'gemini' (Nano Banana, usa a GEMINI_API_KEY; padrão quando ela existe) ou 'cloudflare'
+   (FLUX do Workers AI, grátis por dia). prefs.imgModelo troca o modelo de imagem do Gemini (padrão do proxy: gemini-3.1-flash-image). */
+const GEMINI_IMG = 'gemini-3.1-flash-image';
+/** @returns {'gemini'|'cloudflare'} */
+function geradorImagem() {
+  if (prefs.img === 'cloudflare' && servidor.image) return 'cloudflare';
+  if (prefs.img === 'gemini' && servidor.imageGemini) return 'gemini';
+  return servidor.imageGemini ? 'gemini' : 'cloudflare';
+}
+const geradorTxt = () =>
+  geradorImagem() === 'gemini'
+    ? 'Gemini (' + (prefs.imgModelo || GEMINI_IMG) + ')'
+    : 'Cloudflare (FLUX, grátis por dia)';
+function escolheGerador(depois) {
+  sheet(
+    'Gerador de imagens',
+    [
+      {
+        t: '✨ Gemini · ' + (prefs.imgModelo || GEMINI_IMG),
+        s: servidor.imageGemini
+          ? 'melhor qualidade; usa a cota da GEMINI_API_KEY (pode pedir faturamento no Google)'
+          : 'falta a GEMINI_API_KEY no Cloudflare',
+        tg: geradorImagem() === 'gemini' ? [['em uso', 'ok']] : [],
+        nop: !servidor.imageGemini,
+        k: 'gemini'
+      },
+      {
+        t: '☁️ Cloudflare · FLUX',
+        s: servidor.image
+          ? 'grátis até a cota do dia; qualidade mais simples'
+          : 'falta o binding AI no Cloudflare',
+        tg: geradorImagem() === 'cloudflare' ? [['em uso', 'ok']] : [],
+        nop: !servidor.image,
+        k: 'cloudflare'
+      },
+      {
+        t: '✏️ Outro modelo de imagem do Gemini…',
+        s: 'ex.: gemini-2.5-flash-image',
+        k: 'modelo',
+        nop: !servidor.imageGemini
+      }
+    ],
+    async i => {
+      if (i.k === 'modelo') {
+        const m = (
+          (await pedeTexto('Modelo de imagem do Gemini:', prefs.imgModelo || GEMINI_IMG, {
+            sim: 'Usar'
+          })) || ''
+        ).trim();
+        if (!m) return;
+        if (!/^[\w.-]{3,80}$/.test(m)) return toast('Nome de modelo inválido.');
+        prefs.imgModelo = m === GEMINI_IMG ? undefined : m;
+        prefs.img = 'gemini';
+      } else prefs.img = i.k;
+      salvar('pf', prefs);
+      toast('Imagens: ' + geradorTxt());
+      if (depois) depois();
+    }
+  );
+}
 async function geraImagem() {
   if (estado.busy) return toast('Espere a IA terminar a resposta atual.');
   if (servidor.ok === false || servidor.locked) return toast(offMsg(), 6000);
@@ -104,21 +167,27 @@ async function geraImagem() {
   $('#snd').disabled = true;
   desenhaChat();
   try {
-    const ac = new AbortController(),
-      tm = setTimeout(() => ac.abort(), 60000);
+    const via = geradorImagem(),
+      limite = via === 'gemini' ? 100000 : 60000,
+      ac = new AbortController(),
+      tm = setTimeout(() => ac.abort(), limite);
     let j;
     try {
       const r = await fetch('/api/image', {
         method: 'POST',
         signal: ac.signal,
         headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
-        body: JSON.stringify({ prompt: p })
+        body: JSON.stringify({
+          prompt: p,
+          via,
+          ...(via === 'gemini' && prefs.imgModelo ? { modelo: prefs.imgModelo } : {})
+        })
       });
       j = await r.json().catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
       if (!r.ok) throw Error(j.error || r.status);
     } catch (e) {
       throw e.name === 'AbortError'
-        ? Error('A imagem demorou mais de 60s e foi cancelada. Tente de novo.')
+        ? Error('A imagem demorou mais de ' + limite / 1000 + 's e foi cancelada. Tente de novo.')
         : e;
     } finally {
       clearTimeout(tm);
@@ -126,7 +195,11 @@ async function geraImagem() {
     const id = 'g' + Date.now().toString(36);
     imagensGeradas[id] = { p, mime: j.mime || 'image/jpeg', data: j.image };
     guardaImagem(id, imagensGeradas[id]);
-    estado.chat.push({ role: 'assistant', content: '🖼️ Imagem gerada: ' + p, gimg: id });
+    estado.chat.push({
+      role: 'assistant',
+      content: '🖼️ Imagem gerada: ' + p,
+      gimg: id
+    });
   } catch (e) {
     estado.chat.push({ role: 'err', content: e.message });
   }
@@ -241,6 +314,9 @@ document.addEventListener('click', e => {
 });
 
 export {
+  geradorImagem,
+  geradorTxt,
+  escolheGerador,
   imagensGeradas,
   imagensCarregando,
   bancoImagensAbrindo,
