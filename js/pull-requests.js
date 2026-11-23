@@ -18,7 +18,7 @@ async function mergePR(n,done,btn){
   let av='';
   try{const fl=await(await gh(`/repos/${repo}/pulls/${n}/files?per_page=100`)).json();av=avisoTxt(fl.map(f=>f.filename))}
   catch(e){logErr('arquivos do PR #'+n,e);av='⚠️ Não consegui conferir quais arquivos este PR altera. Veja em 🔍 antes de aceitar.'}
-  if(!confirm((av?av+'\n\n':'')+'Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
+  if(!await pergunta((av?av+'\n\n':'')+'Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.',{sim:'Aceitar (merge)'}))return;
   toast('Fazendo merge…',60000);
   await gh(`/repos/${repo}/pulls/${n}/merge`,{method:'PUT',body:JSON.stringify({merge_method:'squash'})});
   if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch(e){logErr('apagar branch '+pr.head.ref,e)}}
@@ -29,7 +29,7 @@ async function mergePR(n,done,btn){
  finally{if(btn)btn.disabled=false}
 }
 async function closePR(p){
- if(!confirm('Fechar o PR #'+p.number+' sem aceitar? A branch continua existindo.'))return;
+ if(!await pergunta('Fechar o PR #'+p.number+' sem aceitar? A branch continua existindo.',{sim:'Fechar PR',perigo:true}))return;
  try{await gh(`/repos/${repo}/pulls/${p.number}`,{method:'PATCH',body:JSON.stringify({state:'closed'})});toast('PR #'+p.number+' fechado.');return true}catch(e){toast(e.message)}
 }
 function prMenu(p){

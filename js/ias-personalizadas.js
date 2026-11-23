@@ -28,19 +28,19 @@ function fixAddr(f,u){
  return /\/chat\/completions$/.test(u)?u:u+'/chat/completions';
 }
 /* IAs personalizadas: adicionar (nome → formato → endereço e modelo → autenticação), remover, ver modelos e usar */
-function addAI(){
- const n=(prompt('Nome da IA (ex.: DeepSeek):')||'').trim();if(!n)return;
+async function addAI(){
+ const n=(await pedeTexto('Nome da IA (ex.: DeepSeek):','',{sim:'Continuar'})||'').trim();if(!n)return;
  const id=n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,30);
  if(!id)return toast('Use letras ou números no nome.');
  if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
  sheet('Formato da API de '+n+' (na dúvida, OpenAI)',Object.entries(FMT).map(([f,x])=>({t:x.n,s:x.s,f})),it=>addAI2(n,id,it.f));
 }
-function addAI2(n,id,f){
+async function addAI2(n,id,f){
  const x=FMT[f];
- let u=(prompt('Endereço da API (ex.: '+x.ex+'):')||'').trim();if(!u)return;
+ let u=(await pedeTexto('Endereço da API (ex.: '+x.ex+'):','',{sim:'Continuar'})||'').trim();if(!u)return;
  try{if(new URL(u).protocol!=='https:')throw 0}catch{return toast('O endereço precisa começar com https://',6000)}
  u=fixAddr(f,u);
- const m=(prompt('Nome do modelo (ex.: '+x.mx+'):')||'').trim();if(!m)return;
+ const m=(await pedeTexto('Nome do modelo (ex.: '+x.mx+'):','',{sim:'Continuar'})||'').trim();if(!m)return;
  const as=[x.a,...Object.keys(AUTHN).filter(a=>a!==x.a)];
  sheet('Como a chave é enviada',as.map(a=>({t:AUTHN[a].t+(a===x.a?' · recomendado':''),s:AUTHN[a].s,a})),it=>addAI3(n,id,f,u,m,it.a));
 }
@@ -48,11 +48,11 @@ function addAI3(n,id,f,u,m,a){
  if(PROV['c_'+id])return toast('Já existe uma IA com esse nome.');
  const e='CUSTOM_'+id.toUpperCase()+'_KEY';
  pf.custom=[...(pf.custom||[]),{id,n,m,u,e,f,a}];Sv('pf',pf);syncCustom();rSet();
- alert('IA "'+n+'" cadastrada (formato '+FMT[f].n+', chave enviada em '+AUTHN[a].t+').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.'+(hostLib(u)?'':'\n\nATENÇÃO: o domínio '+hostDe(u)+' ainda não está liberado no proxy (proteção contra envio da chave para endereços desconhecidos). Crie também no Cloudflare a variável CUSTOM_HOSTS, tipo Texto, com o valor '+hostDe(u)+'.'));
+ avisa('IA "'+n+'" cadastrada (formato '+FMT[f].n+', chave enviada em '+AUTHN[a].t+').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: '+e+'\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.'+(hostLib(u)?'':'\n\nATENÇÃO: o domínio '+hostDe(u)+' ainda não está liberado no proxy (proteção contra envio da chave para endereços desconhecidos). Crie também no Cloudflare a variável CUSTOM_HOSTS, tipo Texto, com o valor '+hostDe(u)+'.'));
 }
-function delAI(k){
+async function delAI(k){
  const p=PROV[k];if(!p||!p.c)return;
- if(!confirm('Remover '+p.n+' do app? O segredo '+p.e+' continua no Cloudflare (apague lá se quiser).'))return;
+ if(!await pergunta('Remover '+p.n+' do app? O segredo '+p.e+' continua no Cloudflare (apague lá se quiser).',{sim:'Remover',perigo:true}))return;
  pf.custom=(pf.custom||[]).filter(c=>'c_'+c.id!==k);delete pf.models[k];
  if(pf.prov===k)pf.prov='';
  Sv('pf',pf);syncCustom();

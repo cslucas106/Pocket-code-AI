@@ -15,7 +15,7 @@ function fileMenu(p){
 }
 async function renameFile(p){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- const np=(prompt('Novo nome ou caminho (use / para mudar de pasta):',p)||'').trim().replace(/^\/+/,'');
+ const np=(await pedeTexto('Novo nome ou caminho (use / para mudar de pasta):',p,{sim:'Renomear'})||'').trim().replace(/^\/+/,'');
  if(!np||np===p)return;
  if(tree.some(x=>x.path===np))return toast('Já existe um arquivo com esse nome.');
  try{
@@ -32,7 +32,7 @@ async function renameFile(p){
 async function removeFiles(paths,what){
  if(!repo||!branch)return toast('Escolha repositório e branch.');
  if(!paths.length)return;
- if(!confirm('Apagar '+what+' da branch '+branch+'? Isso cria um commit, e dá para recuperar pelo histórico do GitHub.'))return;
+ if(!await pergunta('Apagar '+what+' da branch '+branch+'? Isso cria um commit, e dá para recuperar pelo histórico do GitHub.',{sim:'Apagar',perigo:true}))return;
  try{
   toast('Apagando…',60000);
   await commitTree(paths.map(x=>({path:x,mode:'100644',type:'blob',sha:null})),'AI: apagar '+what);

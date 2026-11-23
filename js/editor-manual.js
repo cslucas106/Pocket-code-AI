@@ -23,5 +23,5 @@ async function edSave(mode){
 $('#eddf').onclick=()=>showDiff(edGet());
 $('#edsv').onclick=()=>edSave('commit');
 $('#edpr').onclick=()=>edSave('pr');
-$('#edx').onclick=()=>{if($('#edta').value!==edO&&!confirm('Fechar sem salvar? As mudanças serão perdidas.'))return;$('#edw').classList.remove('on');$('#edta').value=''};
+$('#edx').onclick=async()=>{if($('#edta').value!==edO&&!await pergunta('Fechar sem salvar? As mudanças serão perdidas.',{sim:'Fechar sem salvar',nao:'Continuar editando',perigo:true}))return;$('#edw').classList.remove('on');$('#edta').value=''};
 

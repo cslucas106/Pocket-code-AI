@@ -15,13 +15,13 @@ function uploadFile(){
  pickFile('*/*',false,async([f])=>{
   if(!f)return;
   if(f.size>10*1024*1024)return toast('Arquivo grande demais (máx. 10 MB).');
-  const path=(prompt('Caminho no repositório (ex.: todo-list/icone.png):',f.name)||'').trim().replace(/^\/+/,'');
+  const path=(await pedeTexto('Caminho no repositório (ex.: todo-list/icone.png):',f.name,{sim:'Enviar'})||'').trim().replace(/^\/+/,'');
   if(!path)return;
   try{
    toast('Enviando…',60000);
    const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
    const sha=await ghSha(path,branch);
-   if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){$('#toast').style.display='none';return}
+   if(sha&&!await pergunta('Já existe um arquivo em '+path+'. Substituir?',{sim:'Substituir',perigo:true})){$('#toast').style.display='none';return}
    await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: enviar '+path,content:btoa(bin),branch,...(sha?{sha}:{})})});
    if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
    toast('Enviado: '+path+' (commit em '+branch+')',6000);

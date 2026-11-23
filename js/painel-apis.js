@@ -1,5 +1,5 @@
 /* Aba APIs: tela de configuração, painel de teste das IAs e botão Atualizar app. */
-function appReload(){if(busy&&!confirm('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?'))return;location.reload()}
+async function appReload(){if(busy&&!await pergunta('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?',{sim:'Atualizar mesmo assim',perigo:true}))return;location.reload()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a="reload"]'))appReload()});
 /* APIs */
 /* Painel de teste das IAs (Etapa 1): resumo por modelo a partir de TEL (app1). Tudo passa por esc(). */

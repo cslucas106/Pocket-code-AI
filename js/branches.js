@@ -1,10 +1,11 @@
 /* Novo repositório e branches (newRepo, openBranches, delBranches). */
 async function newRepo(){
  if(busy)return toast('Espere a IA terminar antes de criar outro repositório.');
- const n=prompt('Nome do novo repositório:','meus-apps');if(!n)return;
- const priv=confirm('Repositório PRIVADO? OK = privado. Cancelar = público (necessário para GitHub Pages grátis).');
+ const n=await pedeTexto('Nome do novo repositório:','meus-apps',{sim:'Continuar'});if(!n||!n.trim())return;
+ const vis=await escolhe('O repositório '+n.trim()+' vai ser público ou privado?',['🔒 Privado','🌐 Público (permite GitHub Pages grátis)']);if(vis===null)return;
+ const priv=vis===0;
  try{const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:n.trim().replace(/\s+/g,'-'),private:priv,auto_init:true})})).json();
-  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&confirm('Ativar o GitHub Pages agora?'))enablePages()}catch(e){toast(e.message)}
+  repo=r.full_name;branch=r.default_branch;Sv('repo',repo);Sv('branch',branch);ctx=[];Sv('ctx',ctx);exitFree();swChat();hdr();loadTree();toast('Repositório criado: '+repo);if(!priv&&await pergunta('Ativar o GitHub Pages agora?',{sim:'Ativar',nao:'Agora não'}))enablePages()}catch(e){toast(e.message)}
 }
 async function openBranches(){
  if(free||!repo)return openRepos();
@@ -20,7 +21,7 @@ async function delBranches(){
   const a=(await(await gh(`/repos/${repo}/branches?per_page=100`)).json()).filter(b=>b.name!==d&&b.name!==branch);
   if(!a.length){closeSh();return toast('Nenhuma branch para apagar.')}
   sheet('Apagar qual branch?',a.map(b=>({t:b.name,s:'toque para apagar'})),async b=>{
-   if(!confirm('Apagar a branch '+b.t+'? Se ela tiver um PR aberto, o PR será fechado. A '+d+' não é afetada.'))return;
+   if(!await pergunta('Apagar a branch '+b.t+'? Se ela tiver um PR aberto, o PR será fechado. A '+d+' não é afetada.',{sim:'Apagar branch',perigo:true}))return;
    try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(b.t)}`,{method:'DELETE'});toast('Branch apagada: '+b.t)}catch(e){toast(e.message)}
   },true)
  }catch(e){closeSh();toast(e.message)}
