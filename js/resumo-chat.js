@@ -20,7 +20,7 @@ async function resumirChat(){
  if(free||!repo||!branch)return toast('Escolha repositório e branch (não vale no Chat livre).');
  if(PLAN)return toast('Há um plano em andamento. Termine ou pare o plano antes.',6000);
  if(!userMsgs())return toast('Este chat ainda não tem conversa para resumir.');
- let pj=null;try{pj=await loadProjeto()}catch{}
+ let pj=null;try{pj=await loadProjeto()}catch(e){logErr('ler PROJETO.md',e)}
  if(pj&&pj.length>PJMAX)return toast('O PROJETO.md tem '+pj.length+' caracteres e só os primeiros '+PJMAX+' vão à IA: encurte-o à mão antes (Arquivos → ⋯ → Editar na mão).',9000);
  if(busy)return;
  Sv('sum:'+chatKey,userMsgs(),1);

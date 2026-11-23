@@ -39,6 +39,6 @@ async function loginFlow(){
 /* encerra a sessão deste aparelho (apaga o cookie no servidor) */
 async function logout(){
  if(!confirm('Sair deste aparelho? Para voltar a usar o app você vai precisar digitar a senha de novo.'))return;
- try{await fetch('/api/logout',{method:'POST',headers:H()})}catch{}
+ try{await fetch('/api/logout',{method:'POST',headers:H()})}catch(e){logErr('sair (logout)',e)}
  askedPw=1;loadCfg();
 }

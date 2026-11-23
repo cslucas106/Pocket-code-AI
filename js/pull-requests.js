@@ -18,7 +18,7 @@ async function mergePR(n,done,btn){
   if(!confirm('Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.'))return;
   toast('Fazendo merge…',60000);
   await gh(`/repos/${repo}/pulls/${n}/merge`,{method:'PUT',body:JSON.stringify({merge_method:'squash'})});
-  if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch{}}
+  if(pr.head.repo&&pr.head.repo.full_name===repo){try{await gh(`/repos/${repo}/git/refs/heads/${encodeURI(pr.head.ref)}`,{method:'DELETE'})}catch(e){logErr('apagar branch '+pr.head.ref,e)}}
   if(branch===pr.head.ref){branch=pr.base.ref;Sv('branch',branch);hdr()}
   loadTree();toast('PR #'+n+' aceito e branch apagada. O site atualiza em cerca de 1 minuto.',7000);
   if(done)done();

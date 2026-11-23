@@ -158,7 +158,7 @@ async function actFix(run,br,dir){
 /* ▶ no menu de um PR: descobre a pasta pelos arquivos do PR e roda */
 async function actStartPR(p){
  tab('chat');
- let dir='.';try{dir=actDir((await(await gh(`/repos/${repo}/pulls/${p.number}/files?per_page=100`)).json()).map(f=>f.filename))}catch{}
+ let dir='.';try{dir=actDir((await(await gh(`/repos/${repo}/pulls/${p.number}/files?per_page=100`)).json()).map(f=>f.filename))}catch(e){logErr('pasta do PR (Actions)',e)}
  actRun(p.head.ref,dir);
 }
 /* mostra o workflow modelo como um card de arquivo (commit/PR pelos botões de sempre) */

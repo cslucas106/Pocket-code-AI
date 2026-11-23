@@ -16,7 +16,7 @@ async function apply(k,mode,auto){
    await gh(`/repos/${repo}/git/refs`,{method:'POST',body:JSON.stringify({ref:'refs/heads/'+target,sha:ref.object.sha})});
   }
   setSt(k,'Enviando commit…');
-  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}?ref=${encodeURIComponent(target)}`)).json()).sha}catch{}
+  const sha=await ghSha(c.path,target);
   const put=await(await gh(`/repos/${repo}/contents/${encodeURI(c.path)}`,{method:'PUT',body:JSON.stringify({message:msg,content:b64(c.code),branch:target,...(sha?{sha}:{})})})).json();
    const nd=newAppDir([c.path]);
    if(!tree.some(f=>f.path===c.path)){tree.push({path:c.path,type:'blob'});rFiles()}

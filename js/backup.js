@@ -25,7 +25,7 @@ function bkRemind(){
    if(confirm((last?'Faz '+d+' dia(s) que você não faz backup dos chats.':'Você ainda não fez backup dos seus chats.')+'\n\nSe você limpar os dados do navegador, eles somem. Exportar o backup agora? (vai para a pasta Downloads)'))exportBackup();
    else Sv('bksnooze',Date.now());
   },4000);
- }catch{}
+ }catch(e){logErr('lembrete de backup',e)}
 }
 /* Painel de teste das IAs: exportar e limpar (os registros ficam em TEL, app1; não entram no backup dos chats) */
 function telExport(){

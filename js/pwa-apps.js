@@ -50,7 +50,7 @@ async function pwaApp(d,btn,imgFile){
   const h=await readFile(d+'/index.html');
   $('#toast').style.display='none';
   if(/rel=["']manifest["']/i.test(h)){
-   let old=null;try{old=await readFile(d+'/sw.js')}catch{}
+   let old=null;try{old=await readFile(d+'/sw.js')}catch(e){if(!e||e.st!==404)logErr('ler sw.js',e)}
    const k=pwaSwKind(old);
    if(k==='old'){
     if(!confirm('Este app já é instalável, mas o sw.js dele é a versão antiga (não abre sem internet). Atualizar só o sw.js para abrir também offline? É um commit na branch '+branch+'.'))return;

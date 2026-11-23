@@ -8,7 +8,7 @@ async function gput(id,g){
   await new Promise((ok,no)=>{const t=db.transaction('img','readwrite'),st=t.objectStore('img');st.put({id,t:Date.now(),...g});const all=[],c=st.openCursor();
    c.onsuccess=()=>{const k=c.result;if(k){all.push({id:k.value.id,t:k.value.t});k.continue()}else all.sort((a,b)=>b.t-a.t).slice(30).forEach(x=>st.delete(x.id))};
    t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
- }catch{}
+ }catch(e){logErr('IndexedDB (guardar imagem)',e)}
 }
 async function gload(id){
  try{
@@ -65,7 +65,7 @@ async function gsave(id,btn){
  if(btn)btn.disabled=true;
  try{
   setSt(id,'Enviando…');
-  let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+  const sha=await ghSha(path,branch);
   if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){setSt(id,'');return}
   const put=await(await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch,...(sha?{sha}:{})})})).json();
   if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}

@@ -67,12 +67,12 @@ async function planStep(){
 async function planMerged(n){
  const P=PLAN;if(!P||P.st!=='pr'||P.n!==n)return;
  P.i++;P.n=0;
- try{await loadTree()}catch{}
+ try{await loadTree()}catch(e){logErr('lista de arquivos (plano)',e)}
  planStep();
 }
 async function taskMerge(b){
  const P=PLAN;if(!P||P.st!=='pr'||busy)return;const n=P.n;
- try{const pr=await(await gh(`/repos/${repo}/pulls/${n}`)).json();if(pr.merged){planMerged(n);return}}catch{}
+ try{const pr=await(await gh(`/repos/${repo}/pulls/${n}`)).json();if(pr.merged){planMerged(n);return}}catch(e){logErr('conferir PR #'+n,e)}
  mergePR(n,()=>planMerged(n),b);
 }
 function taskNext(){const P=PLAN;if(!P||P.st!=='manual'||busy)return;P.i++;planStep()}

@@ -20,7 +20,7 @@ function uploadFile(){
   try{
    toast('Enviando…',60000);
    const buf=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
-   let sha;try{sha=(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(branch)}`)).json()).sha}catch{}
+   const sha=await ghSha(path,branch);
    if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){$('#toast').style.display='none';return}
    await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: enviar '+path,content:btoa(bin),branch,...(sha?{sha}:{})})});
    if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}

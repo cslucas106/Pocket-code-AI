@@ -3,6 +3,9 @@ const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catc
 let svWarn=0;
 /* grava no navegador; devolve false se não coube (armazenamento cheio). q=1 não avisa na tela */
 const Sv=(k,v,q)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{if(!q&&Date.now()-svWarn>20000){svWarn=Date.now();try{toast('Não consegui salvar no navegador (armazenamento cheio). Apague chats antigos.',8000)}catch{}}return false}};
+/* Erros que não aparecem na tela: guarda os últimos ERRMAX (aba APIs → Últimos erros). onde = texto curto; aviso = texto de toast (opcional) */
+const ERRMAX=20;let ERRS=L('errs',[]);if(!Array.isArray(ERRS))ERRS=[];
+function logErr(onde,e,aviso){try{ERRS.push({t:Date.now(),w:String(onde).slice(0,60),m:String((e&&e.message)||e||'erro').slice(0,200)});if(ERRS.length>ERRMAX)ERRS.splice(0,ERRS.length-ERRMAX);Sv('errs',ERRS,1);if(aviso)toast(aviso,6000)}catch{}}
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const PROV={
  gemini:{n:'Gemini',m:'gemini-2.5-flash',u:'https://aistudio.google.com/apikey',e:'GEMINI_API_KEY'},
@@ -137,9 +140,11 @@ async function gh(path,o={}){
  const r=await fetch('/api/github'+path,{...o,headers:{Accept:'application/vnd.github+json','Content-Type':'application/json',...H(),...(o.headers||{})}});
  const ex=r.headers.get('X-Token-Expiry');
  if(ex){if(ex!==TEXP){TEXP=ex;Sv('texp',ex);rSet()}const t=tokTime();if(t&&t-Date.now()<14*864e5&&!gh.w){gh.w=1;toast('O token do GitHub expira em breve. Veja a aba APIs.',8000)}}
- if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}throw Error('GitHub: '+m)}
+ if(!r.ok){let m=r.status;try{const j=await r.json();m=j.message||j.error||m}catch{}const er=Error('GitHub: '+m);er.st=r.status;throw er}
  return r;
 }
+/* sha do arquivo na branch (para atualizar em vez de criar). Arquivo novo (404) = undefined; qualquer outro erro é lançado, em vez de esconder */
+async function ghSha(path,ref){try{return(await(await gh(`/repos/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref)}`)).json()).sha}catch(e){if(e&&e.st===404)return undefined;throw e}}
 const offMsg=()=>SRV.locked?(SRV.setup?'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.':'App bloqueado: toque em Definir senha na aba APIs.'):SRV.err==429?'Muitas senhas erradas seguidas: este aparelho foi bloqueado por 15 minutos. Espere e tente de novo.':'Proxy /api não respondeu (código '+(SRV.err||'?')+'). Confira a pasta functions/ e o deploy.';
 async function loadCfg(){
  try{const r=await fetch('/api/config',{headers:H()});if(!r.ok){SRV.err=r.status;throw 0}SRV={ai:{},...(await r.json()),ok:true}}catch{SRV.ok=false}
