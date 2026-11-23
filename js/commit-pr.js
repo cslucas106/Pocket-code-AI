@@ -1,5 +1,12 @@
 /* Commit e Pull Request dos arquivos entregues pela IA: setSt, apply. */
 /* Commit / PR */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, branch, busy, lastPR, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+import{b64,esc,gh,ghSha,publicar,toast}from'./base.js';
+import{avisoTxt}from'./avisos-sensiveis.js';
+import{pedeTexto,pergunta}from'./dialogos.js';
+import{siteLink}from'./entrega-projeto.js';
+import{actBtn}from'./github-actions.js';
+import{homeBtn,newAppDir,pwaBtn}from'./pagina-inicial.js';
 function setSt(k,h){CS[k]=h;const e=document.getElementById('s-'+k);if(e)e.innerHTML=h}
 async function apply(k,mode,auto){
  const c=CH[k];if(!c)return;
@@ -29,3 +36,6 @@ async function apply(k,mode,auto){
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
 }
+
+export{setSt,apply};
+publicar({setSt,apply});

@@ -1,4 +1,11 @@
 /* Site publicado, card de projeto novo e applyProject. */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CH, CS, branch, busy, repo, tree (estado do app); rFiles (lista-arquivos.js). */
+import{esc,gh,publicar,toast}from'./base.js';
+import{avisoSens,avisoTxt}from'./avisos-sensiveis.js';
+import{setSt}from'./commit-pr.js';
+import{pedeTexto,pergunta}from'./dialogos.js';
+import{actBtn}from'./github-actions.js';
+import{homeBtn,newAppDir,pwaBtn}from'./pagina-inicial.js';
 const pagesBase=()=>{const [o,n]=repo.split('/'),u=o.toLowerCase();return n.toLowerCase()===u+'.github.io'?`https://${u}.github.io/`:`https://${u}.github.io/${n}/`};
 function siteUrl(paths){const b=pagesBase(),d=[...new Set(paths.map(p=>p.includes('/')?p.split('/')[0]:''))];
  if(d.length===1&&d[0])return b+d[0]+'/';
@@ -40,3 +47,6 @@ async function applyProject(k,mode,auto){
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  btns.forEach(b=>b.disabled=false);
 }
+
+export{pagesBase,siteUrl,siteLink,HOLD,projCard,lastPR,applyProject};
+publicar({pagesBase,siteUrl,siteLink,HOLD,projCard,applyProject,get lastPR(){return lastPR},set lastPR(v){lastPR=v}});

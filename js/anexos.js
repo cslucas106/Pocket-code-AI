@@ -1,5 +1,9 @@
 /* Anexos: imagens para a IA e upload de arquivos para o repositório. */
 /* Anexos: imagens para a IA e upload para o repositório */
+/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, free, repo, tree (estado do app); tab (cabecalho-abas.js); rFiles (lista-arquivos.js). */
+import{$,gh,ghSha,publicar,toast}from'./base.js';
+import{pedeTexto,pergunta}from'./dialogos.js';
+import{sheet}from'./sheet.js';
 let imgs=[];
 function rPrev(){const e=$('#prev');e.classList.toggle('on',imgs.length>0);e.innerHTML=imgs.map((m,i)=>`<div class="th"><img src="${m.url}" alt=""><button data-a="rmimg" data-i="${i}" aria-label="Remover imagem ${i+1}">×</button></div>`).join('')}
 function pickFile(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.onchange=()=>cb([...i.files]);i.click()}
@@ -31,3 +35,6 @@ function uploadFile(){
 $('#att').onclick=()=>free?pickFile('image/*',true,addImgs):sheet('Anexar',[{t:'🖼 Imagem para a IA ver',s:'print, foto ou desenho (até 4)',k:'img'},{t:'📂 Arquivos do repositório',s:'escolher o que a IA vai ler',k:'ctx'},{t:'⬆️ Enviar arquivo para o repositório',s:'foto, ícone ou outro arquivo do celular',k:'up'}],i=>{
  if(i.k==='img')pickFile('image/*',true,addImgs);else if(i.k==='ctx')tab('files');else uploadFile();
 });
+
+export{imgs,rPrev,pickFile,shrink,addImgs,uploadFile};
+publicar({rPrev,pickFile,shrink,addImgs,uploadFile,get imgs(){return imgs},set imgs(v){imgs=v}});
