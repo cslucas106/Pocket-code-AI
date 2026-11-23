@@ -4,6 +4,16 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.7.0 — 23/11/2026
+
+### Novidades
+- **🗑 Excluir vídeos, narrações e imagens pelo app.** Na aba **Vídeos** (e na tela do vídeo pronto) e na **Galeria**, cada item tem 🗑. Com confirmação, apaga do GitHub o Release com os arquivos, a tag e a pasta do item. Se o mesmo vídeo tiver outra versão (gerado de novo com outra voz), a pasta fica e só aquela versão sai.
+- **☁️ Imagens no GitHub.** Na **Galeria**, toque numa imagem para **⬇️ Baixar**, **☁️ Salvar no GitHub** (vai para `imagens/<nome>/` do repositório dos vídeos, com um LEIAME.md com a descrição) ou **🗑 Excluir** (do aparelho e, se quiser, do GitHub). As já salvas ganham ☁️, e as que só estão no GitHub aparecem numa lista própria.
+- **Repositório dos vídeos organizado por item.** Cada vídeo fica em `videos/<nome>/` (pedido, imagens de fundo e um `LEIAME.md` com título, fontes e os links dos Releases, escrito pelo próprio GitHub Actions), cada narração em `audios/<nome>/` e cada imagem em `imagens/<nome>/`. Os pedidos antigos foram mudados para essas pastas.
+
+### Segurança
+- O proxy só deixa apagar Releases e tags de vídeo/narração (`video-*` e `voz-*`) e só no repositório dos vídeos (`meus-videos`, ou o do segredo `VIDEOS_REPO`). Antes de apagar um Release, ele confere no GitHub de quem é a tag.
+
 ## 1.6.0 — 23/11/2026
 
 ### Novidades

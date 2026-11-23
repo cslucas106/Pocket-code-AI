@@ -28,13 +28,16 @@ import {
 } from './video-ia.js';
 import {
   acompanha,
+  apagaItem,
   arquivo,
   cancela,
   confereRepo,
   dispara,
   enviaArquivos,
   listaReleases,
+  itemDoRelease,
   nomePedido,
+  pastaDoItem,
   releaseDe,
   repoVideos,
   trocaRepoVideos
@@ -306,7 +309,8 @@ function telaPronto() {
     V.pedido && v
       ? html`<button class="btn gh2" data-v="trocaVoz">🔁 Gerar de novo com outra voz</button>`
       : '',
-    html`<button class="btn ai" data-v="novo">🎬 Novo vídeo</button>`
+    html`<button class="btn ai" data-v="novo">🎬 Novo vídeo</button>`,
+    html`<button class="btn gh2 perigo" data-v="apagaRel">🗑 Excluir ${r.tag_name && r.tag_name.startsWith('voz-') ? 'esta narração' : 'este vídeo'}</button>`
   );
 }
 
@@ -477,7 +481,7 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
         j = await pedeImagem(p, 'cloudflare');
       }
       const nome = `fundo-${k}.${/png/.test(j.mime || '') ? 'png' : 'jpg'}`;
-      arquivos.push({ path: `pedidos/${V.nome}/${nome}`, base64: j.image });
+      arquivos.push({ path: `${pastaDoItem('video', V.nome)}/fundos/${nome}`, base64: j.image });
       cenas.push({ ...c, imagem: nome });
     } catch (e) {
       logErr('imagem de fundo do vídeo', e);
@@ -517,7 +521,7 @@ async function gerar(/** @type {any} */ pedido, repete = false, prefixo = 'video
       p = await comFundos(pedido, arquivos);
     }
     arquivos.push({
-      path: `pedidos/${V.nome}.json`,
+      path: `${pastaDoItem('video', V.nome)}/pedido.json`,
       base64: b64(JSON.stringify(p, null, 2) + '\n')
     });
     V.msg = 'Gravando o pedido no repositório…';
@@ -737,6 +741,14 @@ async function cliqueVideo(/** @type {Event} */ e) {
     return gerar(p);
   }
   if (a === 'acompanhar') return continuar();
+  if (a === 'apagaRel') {
+    if (await excluiRelease(V.rel, /** @type {HTMLButtonElement} */ (b))) {
+      V = { fase: 'pedido', o: { ...V.o, pedido: '' } };
+      guarda();
+      desenhaVideo();
+    }
+    return;
+  }
   if (a === 'cancelaRun') {
     if (!V.run) return;
     if (
@@ -779,6 +791,46 @@ async function cliqueVideo(/** @type {Event} */ e) {
   if (a === 'vset') return abreVideoAba('vset');
 }
 
+/* ---------- Excluir (Release + tag + pasta do item) ---------- */
+let apagando = false;
+/** Pergunta e apaga um vídeo ou narração do GitHub. Devolve true se apagou. b = botão (fica desligado enquanto apaga). */
+async function excluiRelease(/** @type {any} */ r, /** @type {HTMLButtonElement|null} */ b) {
+  if (!r || apagando) return false;
+  const it = itemDoRelease(r.tag_name),
+    voz = !!it && it.tipo === 'voz';
+  if (!it) {
+    toast('Esse Release não foi feito pelo app; apague pelo site do GitHub.', 7000);
+    return false;
+  }
+  if (
+    !(await pergunta(
+      `Excluir ${voz ? 'a narração' : 'o vídeo'} "${r.name || r.tag_name}"? Sai do GitHub: o Release com os arquivos (${voz ? 'narração e legendas' : 'vídeo, narração e legendas'}), a tag e a pasta ${pastaDoItem(it.tipo, it.nome)}. Não dá para desfazer.`,
+      { sim: 'Excluir', nao: 'Voltar', perigo: 1 }
+    ))
+  )
+    return false;
+  apagando = true;
+  if (b) b.disabled = true;
+  toast('Apagando…', 20000);
+  try {
+    const x = await apagaItem(r);
+    toast(
+      x.pasta === 'mantida'
+        ? `Apagado. A pasta continua porque ainda há ${x.outras} outra(s) versão(ões) deste item.`
+        : `${voz ? 'Narração apagada' : 'Vídeo apagado'} do GitHub. 🗑`,
+      6000
+    );
+    return true;
+  } catch (e) {
+    logErr('apagar vídeo/narração', e);
+    toast('Não deu para apagar: ' + String((e && e.message) || e), 9000);
+    return false;
+  } finally {
+    apagando = false;
+    if (b) b.disabled = false;
+  }
+}
+
 /* ---------- Aba Vídeos (Releases) ---------- */
 async function desenhaListaVideos() {
   const el = $('#vl');
@@ -791,14 +843,18 @@ async function desenhaListaVideos() {
       ? juntaHtml(
           rs.map(
             (/** @type {any} */ r, /** @type {number} */ i) =>
-              html`<button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button>`
+              html`<div class="vlrow"><button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${String(r.name || r.tag_name).replace(/^🎙️\s*/, '')}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">🗑</button></div>`
           )
         )
       : html`<p class="em">Nenhum vídeo ainda. Crie o primeiro na aba Criar.</p>`;
-    el.onclick = (/** @type {Event} */ e) => {
-      const b = /** @type {HTMLElement|null} */ (
-        /** @type {HTMLElement} */ (e.target).closest('[data-vl]')
-      );
+    el.onclick = async (/** @type {Event} */ e) => {
+      const alvo = /** @type {HTMLElement} */ (e.target);
+      const del = /** @type {HTMLButtonElement|null} */ (alvo.closest('[data-vdel]'));
+      if (del) {
+        if (await excluiRelease(rs[Number(del.dataset.vdel)], del)) desenhaListaVideos();
+        return;
+      }
+      const b = /** @type {HTMLElement|null} */ (alvo.closest('[data-vl]'));
       if (!b) return;
       V = { ...V, fase: 'pronto', rel: rs[Number(b.dataset.vl)], pedido: null };
       guarda();
@@ -899,6 +955,7 @@ if (V.fase === 'gerando' && !V.run) V.fase = V.pedido ? 'revisao' : 'pedido';
 const _video = { get: () => V, set: (/** @type {any} */ x) => (V = x), esc };
 
 export {
+  excluiRelease,
   desenhaVideo,
   desenhaAbaVideo,
   desenhaListaVideos,

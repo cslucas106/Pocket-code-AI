@@ -67,7 +67,7 @@ js/compartilhar.js          compartilhar para o PocketCode: texto que chega pelo
 js/modos.js                 modos do app (🧑‍💻 Código, 💬 Chat livre, 🎬 Vídeo, 🎨 Mídia): botão do cabeçalho, body[data-modo] e o menu de baixo de cada modo (trocaModo, abreModos)
 js/video.js                 🎬 telas do modo Vídeo: pedido → dados e roteiro → gerando → pronto; abas Vídeos, Fontes e Ajustes do vídeo (estado no localStorage 'vid')
 js/video-ia.js              🎬 a IA do Vídeo: plano de buscas, /api/dados, roteiro, correção e a conferência (checaPedido, valorNaFonte, compacta)
-js/video-github.js          🎬 o GitHub do Vídeo e da Mídia: grava pedidos/<nome>.json no meus-videos, dispara video.yml/voz.yml, acompanha, acha o Release
+js/video-github.js          🎬 o GitHub do Vídeo e da Mídia: pastas videos/ audios/ imagens/ do meus-videos (pastaDoItem, enviaArquivos), dispara video.yml/voz.yml, acompanha, acha o Release, apaga (apagaItem, apagaCaminhos) e salva imagens
 js/video-regras.js          🎬 regras do pedido (validaPedido, numerosDoTexto, bateComTabela, calcula sem eval): CÓPIA de meus-videos/scripts/regras.mjs
 js/video-fontes.js          🎬 fontes de dados liberadas (FONTES, fontesTxt); a lista de domínios também está em functions/_proxy/dados.js
 js/midia.js                 🎨 modo Mídia: imagem, narração e galeria

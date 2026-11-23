@@ -899,7 +899,12 @@ test('🎬 vídeo: o GitHub só libera para o app as chamadas novas (Releases e 
   assert.ok(P.ghPermitido('GET', 'repos/eu/meus-videos/releases'));
   assert.ok(P.ghPermitido('GET', 'repos/eu/meus-videos/releases/tags/video-a-1'));
   assert.ok(P.ghPermitido('POST', 'repos/eu/meus-videos/actions/runs/12/cancel'));
-  assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/1'));
+  assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/1')); // conferido de novo no rotaGitHub (repo e tag)
+  assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/video-a-1'));
+  assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/voz-a-1'));
+  assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/v1.0'));
+  assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/x'));
+  assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/contents/videos/a/pedido.json'));
   assert.ok(!P.ghPermitido('POST', 'repos/eu/meus-videos/releases'));
 });
 test('📚 skills: lê nome e descrição do cabeçalho (ou do arquivo) e entra na instrução da IA', () => {
@@ -3936,4 +3941,63 @@ test('modelos: tempo do teste — ⚡ nos 3 mais rápidos e o mais rápido prime
   } finally {
     vmApp('delete prefs.ok.zz;delete prefs.ms.zz', F);
   }
+});
+
+/* ---------- 1.7.0: pastas no repositório dos vídeos e 🗑 excluir ---------- */
+test('proxy: apaga Release e tag só no repositório dos vídeos e só se for vídeo/narração do app', async () => {
+  const pedir = await sessaoGitHub();
+  const orig = globalThis.fetch,
+    chamadas = [];
+  let tagDoRelease = 'video-selic-3';
+  globalThis.fetch = async (u, o = {}) => {
+    const url = String(u),
+      metodo = o.method || 'GET';
+    chamadas.push(metodo + ' ' + url.replace('https://api.github.com/', ''));
+    if (/\/releases\/\d+$/.test(url) && metodo === 'GET')
+      return tagDoRelease === null
+        ? new Response('{"message":"Not Found"}', { status: 404 })
+        : Response.json({ id: 9, tag_name: tagDoRelease });
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const del = c => pedir('DELETE', c);
+    assert.equal((await del('repos/eu/meus-videos/releases/9')).status, 204);
+    assert.ok(chamadas.includes('DELETE repos/eu/meus-videos/releases/9'));
+    assert.equal((await del('repos/eu/meus-videos/git/refs/tags/video-selic-3')).status, 204);
+    chamadas.length = 0;
+    // outro repositório: recusado sem perguntar nada ao GitHub
+    assert.equal((await del('repos/eu/app/releases/9')).status, 403);
+    assert.equal((await del('repos/eu/app/git/refs/tags/video-selic-3')).status, 403);
+    assert.equal(chamadas.length, 0);
+    // Release que não é do app (ex.: v1.0): recusado depois de conferir a tag
+    tagDoRelease = 'v1.0';
+    assert.equal((await del('repos/eu/meus-videos/releases/9')).status, 403);
+    tagDoRelease = null;
+    assert.equal((await del('repos/eu/meus-videos/releases/9')).status, 404);
+    assert.ok(!chamadas.some(c => c.startsWith('DELETE')), 'nada recusado chega ao GitHub');
+  } finally {
+    globalThis.fetch = orig;
+  }
+  assert.equal(P.repoDosVideos('eu/meus-videos', {}), true);
+  assert.equal(P.repoDosVideos('eu/videos', {}), false);
+  assert.equal(P.repoDosVideos('eu/videos', { VIDEOS_REPO: 'Eu/Videos' }), true);
+  assert.equal(P.repoDosVideos('eu/meus-videos', { VIDEOS_REPO: 'eu/videos' }), false);
+});
+test('vídeos: pasta de cada item, nome a partir da tag do Release e linha tirada do LEIAME', () => {
+  assert.equal(run(F, 'pastaDoItem("video","selic-20261123-2010")'), 'videos/selic-20261123-2010');
+  assert.equal(run(F, 'pastaDoItem("voz","oi")'), 'audios/oi');
+  assert.equal(run(F, 'pastaDoItem("imagem","gato")'), 'imagens/gato');
+  assert.deepEqual(run(F, 'itemDoRelease("video-selic-hoje-20261123-2010-12")'), {
+    tipo: 'video',
+    nome: 'selic-hoje-20261123-2010',
+    numero: 12
+  });
+  assert.deepEqual(run(F, 'itemDoRelease("voz-oi-3")'), { tipo: 'voz', nome: 'oi', numero: 3 });
+  assert.equal(run(F, 'itemDoRelease("v1.0")'), null);
+  F.__m =
+    '# T\n\n- [video-a-1](https://github.com/e/m/releases/tag/video-a-1) · x\n- [video-a-12](https://github.com/e/m/releases/tag/video-a-12) · y\n';
+  assert.equal(
+    run(F, 'semVersao(__m, "video-a-1")'),
+    '# T\n\n- [video-a-12](https://github.com/e/m/releases/tag/video-a-12) · y\n'
+  );
 });

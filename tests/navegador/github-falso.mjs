@@ -20,7 +20,8 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
   const pulls = [];
   const pedidos = []; // {metodo, caminho} de tudo o que chegou (para os testes conferirem)
   const execucoes = [], // GitHub Actions (modo Vídeo)
-    releases = [];
+    releases = [],
+    tags = new Set();
   const novaArvore = t => {
     const s = sha('t', JSON.stringify(t));
     arvores.set(s, { ...t });
@@ -246,7 +247,9 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         size: 2048,
         browser_download_url: 'https://github.com/' + nome + '/releases/download/' + tag + '/' + n2
       });
+      tags.add(tag);
       releases.push({
+        id: 5000 + n,
         tag_name: tag,
         name: 'Vídeo de teste',
         created_at: new Date().toISOString(),
@@ -271,6 +274,19 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         ]
       });
     if (r === 'releases') return J(releases.toReversed());
+    if ((x = /^releases\/(\d+)$/.exec(r))) {
+      const i = releases.findIndex(q2 => q2.id === +x[1]);
+      if (i < 0) return nao();
+      if (m === 'GET') return J(releases[i]);
+      if (m === 'DELETE') {
+        releases.splice(i, 1);
+        return new Response(null, { status: 204 });
+      }
+    }
+    if ((x = /^git\/refs\/tags\/(.+)$/.exec(r)) && m === 'DELETE') {
+      if (!tags.delete(x[1])) return J({ message: 'Reference does not exist' }, 422);
+      return new Response(null, { status: 204 });
+    }
     if ((x = /^releases\/tags\/(.+)$/.exec(r))) {
       const q = releases.find(q2 => q2.tag_name === x[1]);
       return q ? J(q) : nao();
@@ -278,5 +294,5 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     return J({ message: 'Rota não simulada: ' + m + ' ' + r }, 501);
   }
 
-  return { nome, responder, pedidos, refs, pulls, arvoreDe, commits, execucoes, releases };
+  return { nome, responder, pedidos, refs, pulls, arvoreDe, commits, execucoes, releases, tags };
 }

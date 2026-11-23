@@ -422,13 +422,106 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await texto('#vv', 'Abrir o Release no GitHub', 20000);
   /* um commit só com o pedido, que levou a trilha e a legenda escolhidas */
   const arvore = alvo.github.arvoreDe('main');
-  const nome = Object.keys(arvore).find(k => /^pedidos\/selic-hoje-\d{8}-\d{4}\.json$/.test(k));
+  const nome = Object.keys(arvore).find(k =>
+    /^videos\/selic-hoje-\d{8}-\d{4}\/pedido\.json$/.test(k)
+  );
   assert.ok(nome, 'pedido gravado: ' + Object.keys(arvore).join(', '));
   const pedido = JSON.parse(arvore[nome]);
   assert.equal(pedido.musica, 'calma');
   assert.equal(pedido.legenda, true);
-  assert.equal(alvo.github.execucoes[0].inputs.pedido, nome.slice(8, -5));
+  const item = nome.split('/')[1];
+  assert.equal(alvo.github.execucoes[0].inputs.pedido, item);
   assert.ok(await pg.locator('#vv video.vplay').count());
   assert.equal(await pg.locator('#vv .vbx').count(), 4);
+  /* outra versão do mesmo vídeo (outra voz): mesma pasta, Release novo */
+  await pg.locator('[data-v=trocaVoz]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Antonio' }).click();
+  await pg.waitForFunction(() => document.querySelectorAll('[data-v=apagaRel]').length === 1);
+  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  assert.equal(alvo.github.releases.length, 2);
+  /* o Actions de verdade grava o LEIAME.md com uma linha por versão; aqui escrevemos à mão */
+  const pasta = 'videos/' + item;
+  const [r1, r2] = alvo.github.releases;
+  const linha = r =>
+    `- [${r.tag_name}](https://github.com/eu/meus-videos/releases/tag/${r.tag_name}) · voz`;
+  await alvo.github.responder(
+    'https://api.github.com/repos/eu/meus-videos/contents/' + pasta + '/LEIAME.md',
+    {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'LEIAME',
+        branch: 'main',
+        content: Buffer.from('# x\n\n' + linha(r1) + '\n' + linha(r2) + '\n').toString('base64')
+      })
+    }
+  );
+  /* 🗑 Excluir a versão aberta (a segunda): a pasta fica, porque a primeira continua */
+  await pg.locator('[data-v=apagaRel]').click();
+  await pg.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await texto('#vv', 'Que vídeo você quer?', 15000);
+  assert.equal(alvo.github.releases.length, 1, 'só a versão aberta saiu');
+  assert.equal(alvo.github.releases[0].tag_name, r1.tag_name);
+  assert.ok(alvo.github.arvoreDe('main')[pasta + '/pedido.json'], 'a pasta continua');
+  const leiame = alvo.github.arvoreDe('main')[pasta + '/LEIAME.md'];
+  assert.ok(
+    leiame.includes(r1.tag_name) && !leiame.includes(r2.tag_name),
+    'só a linha apagada saiu do LEIAME'
+  );
+  /* 🗑 na aba Vídeos: a última versão sai, e com ela o Release, a tag e a pasta (o README continua) */
+  await pg.locator('nav button[data-tab=vlist]').click();
+  await pg.locator('#vl [data-vdel="0"]').click();
+  await pg.getByRole('button', { name: 'Excluir', exact: true }).click();
+  await texto('#vl', 'Nenhum vídeo ainda', 15000);
+  assert.equal(alvo.github.releases.length, 0, 'Release apagado');
+  assert.equal(alvo.github.tags.size, 0, 'tags apagadas');
+  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')), ['README.md'], 'pasta apagada');
+  assert.ok(
+    alvo.github.pedidos.some(
+      x => x.metodo === 'DELETE' && /^repos\/eu\/meus-videos\/releases\/\d+$/.test(x.caminho)
+    )
+  );
   delete alvo.dados;
+});
+
+test('Galeria: salva a imagem no GitHub (imagens/<nome>/) e exclui do aparelho e do GitHub', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  await entra();
+  /* uma imagem já guardada no aparelho (como se tivesse sido gerada) */
+  await pg.evaluate(
+    () =>
+      new Promise((ok, no) => {
+        const q = indexedDB.open('pocketcode-img', 1);
+        q.onupgradeneeded = () => q.result.createObjectStore('img', { keyPath: 'id' });
+        q.onsuccess = () => {
+          const t = q.result.transaction('img', 'readwrite');
+          t.objectStore('img').put({
+            id: 'gteste1',
+            t: Date.now(),
+            p: 'gato astronauta',
+            mime: 'image/png',
+            data: 'iVBORw0KGgo='
+          });
+          t.oncomplete = ok;
+          t.onerror = no;
+        };
+      })
+  );
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('nav button[data-tab=mgal]').click();
+  await pg.locator('#mg .mth').first().click();
+  await pg.locator('#sh-l .it', { hasText: 'Salvar no GitHub' }).click();
+  await pg.locator('#mg .mgok').waitFor({ timeout: 15000 });
+  const salvos = Object.keys(alvo.github.arvoreDe('main')).filter(k => k.startsWith('imagens/'));
+  assert.equal(salvos.length, 2, salvos.join(', '));
+  assert.ok(salvos.some(k => /^imagens\/gato-astronauta-\d{8}-\d{4}\/imagem\.png$/.test(k)));
+  assert.match(
+    alvo.github.arvoreDe('main')[salvos.find(k => k.endsWith('LEIAME.md'))],
+    /gato astronauta/
+  );
+  await pg.locator('#mg .mth').first().click();
+  await pg.locator('#sh-l .it', { hasText: 'Excluir' }).click();
+  await pg.getByRole('button', { name: 'Do aparelho e do GitHub' }).click();
+  await texto('#mg', 'Nenhuma imagem ainda', 15000);
+  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')), ['README.md']);
 });

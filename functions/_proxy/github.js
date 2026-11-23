@@ -41,8 +41,13 @@ const GH_ROTAS = Object.fromEntries(
     ],
     PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
     PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],
-    // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada)
-    DELETE: [GHR + '/git/refs/heads/(?!(?:main|master)$).+']
+    // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada).
+    // Releases e tags: só os vídeos e narrações do app (tags video-* e voz-*) e só no repositório dos vídeos (videoApagado + repoDosVideos).
+    DELETE: [
+      GHR + '/git/refs/heads/(?!(?:main|master)$).+',
+      GHR + '/releases/\\d+',
+      GHR + '/git/refs/tags/(?:video|voz)-[\\w.-]+'
+    ]
   }).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))])
 );
 function ghPermitido(method, sub) {
@@ -60,6 +65,22 @@ function refApagada(sub) {
   } catch {
     return null;
   }
+}
+// Release ou tag que o app apaga (botão 🗑 da aba Vídeos e da Galeria): {repo, release} ou {repo, tag}; null se o caminho não for desses
+const TAG_DO_APP = /^(?:video|voz)-[\w.-]+$/;
+function videoApagado(sub) {
+  let m = /^repos\/([\w.-]+\/[\w.-]+)\/releases\/(\d+)$/.exec(sub);
+  if (m) return { repo: m[1], release: m[2] };
+  m = /^repos\/([\w.-]+\/[\w.-]+)\/git\/refs\/tags\/(.+)$/.exec(sub);
+  return m ? { repo: m[1], tag: m[2] } : null;
+}
+// O repositório dos vídeos: o do segredo VIDEOS_REPO (dono/nome), se existir; senão, qualquer um chamado meus-videos
+function repoDosVideos(repo, env) {
+  const r = String(repo || '').toLowerCase(),
+    v = String((env && env.VIDEOS_REPO) || '')
+      .trim()
+      .toLowerCase();
+  return v ? r === v : r.split('/')[1] === 'meus-videos';
 }
 // Chamada ao GitHub seguindo os redirecionamentos à mão (até 3). O token (Authorization) só vai para o próprio api.github.com:
 // o log do Actions, por exemplo, redireciona para um endereço temporário de outro domínio, que já traz a permissão no próprio link,
@@ -147,6 +168,46 @@ async function rotaGitHub(request, env, url) {
     }
     if (temForce(j)) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
   }
+  // Releases e tags: só no repositório dos vídeos; o Release é conferido no GitHub (a tag dele precisa ser video-* ou voz-*)
+  if (request.method === 'DELETE') {
+    const v = videoApagado(sub);
+    if (v && !repoDosVideos(v.repo, env))
+      return J(
+        {
+          message:
+            'O proxy só apaga Releases e tags do repositório dos vídeos (meus-videos, ou o do segredo VIDEOS_REPO no Cloudflare).'
+        },
+        403
+      );
+    if (v && v.release) {
+      let tag;
+      try {
+        const rr = await ghBuscar(
+          'https://api.github.com/repos/' + v.repo + '/releases/' + v.release,
+          {},
+          { ...h, Accept: 'application/vnd.github+json' }
+        );
+        if (rr.status === 404)
+          return J({ message: 'Esse Release não existe (já foi apagado?).' }, 404);
+        if (rr.ok) tag = (await rr.json()).tag_name;
+      } catch {}
+      if (!tag)
+        return J(
+          {
+            message: 'Não consegui conferir o Release no GitHub. Nada foi apagado; tente de novo.'
+          },
+          502
+        );
+      if (!TAG_DO_APP.test(tag))
+        return J(
+          {
+            message:
+              'O proxy só apaga Releases de vídeo e narração feitos pelo app (tag ' + tag + ').'
+          },
+          403
+        );
+    }
+  }
   // a branch principal do repositório (seja qual for o nome) nunca é apagada: o proxy pergunta ao GitHub qual é ela antes de repassar
   if (request.method === 'DELETE') {
     const alvo = refApagada(sub);
@@ -186,4 +247,14 @@ async function rotaGitHub(request, env, url) {
   return new Response(r.body, { status: r.status, headers: rh });
 }
 
-export { GH_ROTAS, ghPermitido, temForce, refApagada, ghBuscar, ghCaminho, rotaGitHub };
+export {
+  GH_ROTAS,
+  ghPermitido,
+  temForce,
+  refApagada,
+  videoApagado,
+  repoDosVideos,
+  ghBuscar,
+  ghCaminho,
+  rotaGitHub
+};

@@ -13,6 +13,7 @@ import {
   toast
 } from './base.js';
 import {
+  apagaImagemLocal,
   baixaImagem,
   escolheGerador,
   geradorImagem,
@@ -20,20 +21,26 @@ import {
   guardaImagem,
   imagensGeradas,
   listaImagens,
+  marcaImagem,
   pedeImagem
 } from './imagens.js';
+import { escolhe, pergunta } from './dialogos.js';
+import { sheet } from './sheet.js';
 import { VOZES } from './video-regras.js';
-import { NOMES_VOZ } from './video.js';
+import { NOMES_VOZ, excluiRelease } from './video.js';
 import {
   WF_VOZ,
   acompanha,
+  apagaImagemNoGitHub,
   arquivo,
   confereRepo,
   dispara,
   enviaPedido,
   listaReleases,
+  imagensNoGitHub,
   nomePedido,
-  releaseDe
+  releaseDe,
+  salvaImagemNoGitHub
 } from './video-github.js';
 
 const TEXTO_MAX = 3000;
@@ -269,43 +276,164 @@ async function cliqueMidia(/** @type {Event} */ e) {
 }
 
 /* ---------- Galeria ---------- */
+/* o que a Galeria mostrou por último (os botões apontam para o índice) */
+let gal = {
+  imgs: /** @type {any[]} */ ([]),
+  vozes: /** @type {any[]} */ ([]),
+  noGh: /** @type {{nome:string, url:string}[]} */ ([])
+};
 async function desenhaGaleria() {
   const el = $('#mg');
   el.innerHTML = html`<p class="em">Carregando…</p>`;
   const imgs = await listaImagens();
   let vozes = /** @type {any[]} */ ([]),
+    noGh = /** @type {{nome:string, url:string}[]} */ ([]),
     erroVoz = '';
-  if (servidor.github)
+  if (servidor.github) {
     try {
       vozes = (await listaReleases()).filter((/** @type {any} */ r) => /^voz-/.test(r.tag_name));
     } catch (e) {
       erroVoz = String((e && e.message) || e);
     }
+    try {
+      /* imagens salvas no GitHub que não estão mais neste aparelho (as do aparelho aparecem na grade) */
+      const aqui = new Set(imgs.filter(g => g.gh).map(g => g.gh.nome));
+      noGh = (await imagensNoGitHub()).filter(x => !aqui.has(x.nome));
+    } catch {}
+  }
+  gal = { imgs, vozes, noGh };
   el.innerHTML = juntaHtml(
     html`<h3 class="mgt">🖼️ Imagens (${imgs.length})</h3>`,
     imgs.length
       ? html`<div class="mgrade">${imgs.map(
-          g =>
-            html`<button class="mth" data-g="${g.id}" aria-label="Baixar: ${g.p}"><img src="${'data:' + g.mime + ';base64,' + g.data}" alt=""></button>`
-        )}</div><p class="hint">Toque numa imagem para baixar. O aparelho guarda as 30 mais novas.</p>`
+          (g, i) =>
+            html`<button class="mth" data-gi="${i}" aria-label="Opções da imagem: ${g.p}"><img src="${'data:' + g.mime + ';base64,' + g.data}" alt="">${g.gh ? html`<span class="mgok" aria-hidden="true">☁️</span>` : ''}</button>`
+        )}</div><p class="hint">Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; ☁️ = já está no GitHub.</p>`
       : html`<p class="hint">Nenhuma imagem ainda.</p>`,
+    noGh.length
+      ? juntaHtml(
+          html`<h3 class="mgt">☁️ Só no GitHub (${noGh.length})</h3>`,
+          noGh.map(
+            (x, i) =>
+              html`<div class="mgh"><a href="${x.url}" target="_blank" rel="noopener noreferrer">🖼️ ${x.nome}</a><button class="vdel" data-gh="${i}" aria-label="Excluir ${x.nome} do GitHub">🗑</button></div>`
+          )
+        )
+      : '',
     html`<h3 class="mgt">🎙️ Narrações (${vozes.length})</h3>`,
     erroVoz ? html`<div class="warn">${erroVoz}</div>` : '',
-    vozes.map(r => {
+    vozes.map((r, i) => {
       const mp3 = arquivo(r, 'narracao.mp3');
-      return html`<div class="sec"><b>${r.name || r.tag_name}</b><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
+      return html`<div class="sec"><div class="vdr"><b>${r.name || r.tag_name}</b><button class="vdel" data-gv="${i}" aria-label="Excluir a narração ${r.name || r.tag_name}">🗑</button></div><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
         mp3
           ? html`<audio class="vplay" controls preload="none" src="${mp3.browser_download_url}"></audio>`
           : ''
       }</div>`;
     })
   );
-  el.onclick = (/** @type {Event} */ e) => {
-    const b = /** @type {HTMLElement|null} */ (
-      /** @type {HTMLElement} */ (e.target).closest('[data-g]')
+  el.onclick = cliqueGaleria;
+}
+
+async function cliqueGaleria(/** @type {Event} */ e) {
+  const b = /** @type {HTMLButtonElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-gi],[data-gh],[data-gv]')
+  );
+  if (!b) return;
+  if (b.dataset.gv != null) {
+    if (await excluiRelease(gal.vozes[Number(b.dataset.gv)], b)) desenhaGaleria();
+    return;
+  }
+  if (b.dataset.gh != null) {
+    const x = gal.noGh[Number(b.dataset.gh)];
+    if (
+      !x ||
+      !(await pergunta(
+        `Excluir a imagem "${x.nome}" do GitHub (a pasta imagens/${x.nome})? Não dá para desfazer.`,
+        { sim: 'Excluir', nao: 'Voltar', perigo: 1 }
+      ))
+    )
+      return;
+    b.disabled = true;
+    try {
+      await apagaImagemNoGitHub(x.nome);
+      toast('Imagem apagada do GitHub. 🗑', 5000);
+      desenhaGaleria();
+    } catch (err) {
+      b.disabled = false;
+      toast('Não deu para apagar: ' + String((err && err.message) || err), 9000);
+    }
+    return;
+  }
+  const g = gal.imgs[Number(b.dataset.gi)];
+  if (!g) return;
+  sheet(
+    String(g.p || 'Imagem').slice(0, 80),
+    [
+      { t: '⬇️ Baixar', s: 'salva no aparelho (pasta Downloads)', k: 'baixa' },
+      g.gh
+        ? { t: '☁️ Abrir no GitHub', s: 'já está salva em imagens/' + g.gh.nome, k: 'abre' }
+        : servidor.github
+          ? {
+              t: '☁️ Salvar no GitHub',
+              s: 'guarda em imagens/ no repositório dos vídeos (não some do aparelho)',
+              k: 'salva'
+            }
+          : { t: '☁️ Salvar no GitHub', s: 'falta o GITHUB_TOKEN no Cloudflare', nop: 1 },
+      {
+        t: '🗑 Excluir',
+        s: g.gh ? 'deste aparelho e, se quiser, do GitHub' : 'deste aparelho',
+        k: 'apaga'
+      }
+    ],
+    (/** @type {any} */ it) => acaoImagem(g, it.k)
+  );
+}
+
+async function acaoImagem(/** @type {any} */ g, /** @type {string} */ k) {
+  if (k === 'baixa') return baixaImagem(g.id);
+  if (k === 'abre') return window.open(g.gh.url, '_blank', 'noopener');
+  if (k === 'salva') {
+    toast('Salvando no GitHub…', 20000);
+    try {
+      const x = await salvaImagemNoGitHub(g);
+      await marcaImagem(g.id, { gh: x });
+      toast('Imagem salva em imagens/' + x.nome + '. ☁️', 6000);
+    } catch (err) {
+      logErr('salvar imagem no GitHub', err);
+      toast('Não deu para salvar: ' + String((err && err.message) || err), 9000);
+    }
+    return desenhaGaleria();
+  }
+  if (k !== 'apaga') return;
+  let doGh = false;
+  if (g.gh) {
+    const i = await escolhe(
+      'Excluir esta imagem de onde? (do GitHub não dá para desfazer)',
+      ['Só deste aparelho', 'Do aparelho e do GitHub'],
+      { nao: 'Voltar' }
     );
-    if (b) baixaImagem(String(b.dataset.g));
-  };
+    if (i !== 0 && i !== 1) return;
+    doGh = i === 1;
+  } else if (
+    !(await pergunta('Excluir esta imagem deste aparelho? Não dá para desfazer.', {
+      sim: 'Excluir',
+      nao: 'Voltar',
+      perigo: 1
+    }))
+  )
+    return;
+  try {
+    if (doGh) await apagaImagemNoGitHub(g.gh.nome);
+    await apagaImagemLocal(g.id);
+    if (ultima && ultima.id === g.id) ultima = null;
+    toast(
+      doGh ? 'Imagem apagada do aparelho e do GitHub. 🗑' : 'Imagem apagada deste aparelho. 🗑',
+      5000
+    );
+  } catch (err) {
+    logErr('apagar imagem', err);
+    toast('Não deu para apagar: ' + String((err && err.message) || err), 9000);
+  }
+  desenhaGaleria();
 }
 
 $('#mm').addEventListener('click', cliqueMidia);

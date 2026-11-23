@@ -95,6 +95,39 @@ async function listaImagens() {
     return [];
   }
 }
+/** Muda campos de uma imagem guardada (ex.: gh = onde ela foi salva no GitHub), sem mexer na ordem (t) */
+async function marcaImagem(id, campos) {
+  try {
+    const db = await bancoImagens();
+    await new Promise((ok, no) => {
+      const t = db.transaction('img', 'readwrite'),
+        st = t.objectStore('img'),
+        q = st.get(id);
+      q.onsuccess = () => {
+        if (q.result) st.put({ ...q.result, ...campos });
+      };
+      t.oncomplete = ok;
+      t.onerror = t.onabort = () => no(t.error);
+    });
+    if (imagensGeradas[id]) Object.assign(imagensGeradas[id], campos);
+    return true;
+  } catch (e) {
+    logErr('IndexedDB (marcar imagem)', e);
+    return false;
+  }
+}
+/** Apaga uma imagem deste aparelho (o card no chat passa a dizer que ela não está mais guardada) */
+async function apagaImagemLocal(id) {
+  const db = await bancoImagens();
+  await new Promise((ok, no) => {
+    const t = db.transaction('img', 'readwrite');
+    t.objectStore('img').delete(id);
+    t.oncomplete = ok;
+    t.onerror = t.onabort = () => no(t.error);
+  });
+  delete imagensGeradas[id];
+  imagensCarregando[id] = 2;
+}
 async function pegaImagem(id) {
   return imagensGeradas[id] || ((await carregaImagem(id)) ? imagensGeradas[id] : null);
 }
@@ -357,6 +390,8 @@ export {
   guardaImagem,
   carregaImagem,
   listaImagens,
+  marcaImagem,
+  apagaImagemLocal,
   pegaImagem,
   nomeArquivoImagem,
   geraImagem,

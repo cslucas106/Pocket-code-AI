@@ -2,6 +2,7 @@
    dispara o workflow, acompanha e acha o Release com os arquivos. Tudo pelo proxy (gh), com o token do Cloudflare. */
 import { b64, estado, gh, prefs, salvar } from './base.js';
 
+const pausa = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
 const WF_VIDEO = 'video.yml',
   WF_VOZ = 'voz.yml',
   ESPERA_INICIO = 90000, // o GitHub às vezes demora para criar a execução
@@ -21,6 +22,7 @@ async function repoVideos() {
   return login ? login + '/meus-videos' : '';
 }
 function trocaRepoVideos(r) {
+  ramoGuardado = '';
   prefs.vRepo = r;
   salvar('pf', prefs);
 }
@@ -79,10 +81,19 @@ function nomePedido(titulo) {
   return `${base}-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}`;
 }
 
-/** Grava pedidos/<nome>.json no ramo principal (cria ou atualiza). */
+/* Um item por pasta no repositório dos vídeos: videos/<nome>/ (pedido.json, fundos/, LEIAME.md), audios/<nome>/ e imagens/<nome>/ */
+const PASTAS = /** @type {Record<string, string>} */ ({
+  video: 'videos',
+  voz: 'audios',
+  imagem: 'imagens'
+});
+const pastaDoItem = (/** @type {string} */ tipo, /** @type {string} */ nome) =>
+  `${PASTAS[tipo] || 'videos'}/${nome}`;
+
+/** Grava audios/<nome>/pedido.json (narração) ou videos/<nome>/pedido.json no ramo principal (cria ou atualiza). */
 async function enviaPedido(nome, pedido, ramo) {
   const r = await repoVideos(),
-    path = `pedidos/${nome}.json`;
+    path = `${pastaDoItem(pedido.tipo === 'voz' ? 'voz' : 'video', nome)}/pedido.json`;
   let sha;
   try {
     sha = (await (await gh(`/repos/${r}/contents/${path}?ref=${encodeURIComponent(ramo)}`)).json())
@@ -105,38 +116,191 @@ async function enviaPedido(nome, pedido, ramo) {
 
 /**
  * Grava vários arquivos num commit só (o pedido + as imagens de fundo), pela API de dados do Git.
- * arquivos: [{ path, base64 }]. Usa só chamadas da lista GH_ROTAS (ref, commit, blobs, trees, commits, PATCH ref).
+ * arquivos: [{ path, base64 }] para criar/trocar ou [{ path, apaga: true }] para apagar.
+ * Usa só chamadas da lista GH_ROTAS (ref, commit, blobs, trees, commits, PATCH ref). Se outro commit chegou no meio
+ * (o LEIAME.md que o Actions grava, por exemplo), o GitHub recusa o PATCH (422) e ele monta o commit de novo em cima (até 3 vezes).
  */
 async function enviaArquivos(ramo, arquivos, msg) {
   const r = await repoVideos();
   const j = async (/** @type {string} */ c, /** @type {any} */ o = {}) =>
     (await gh(`/repos/${r}${c}`, o)).json();
-  const ref = await j(`/git/ref/heads/${encodeURIComponent(ramo)}`);
-  const pai = ref.object.sha;
-  const base = (await j(`/git/commits/${pai}`)).tree.sha;
-  const tree = [];
+  const blobs = [];
   for (const a of arquivos) {
+    if (a.apaga) {
+      blobs.push({ path: a.path, mode: '100644', type: 'blob', sha: null });
+      continue;
+    }
     const blob = await j('/git/blobs', {
       method: 'POST',
       body: JSON.stringify({ content: a.base64, encoding: 'base64' })
     });
-    tree.push({ path: a.path, mode: '100644', type: 'blob', sha: blob.sha });
+    blobs.push({ path: a.path, mode: '100644', type: 'blob', sha: blob.sha });
   }
-  const arvore = await j('/git/trees', {
-    method: 'POST',
-    body: JSON.stringify({ base_tree: base, tree })
-  });
-  const commit = await j('/git/commits', {
-    method: 'POST',
-    body: JSON.stringify({ message: msg, tree: arvore.sha, parents: [pai] })
-  });
-  await gh(`/repos/${r}/git/refs/heads/${encodeURIComponent(ramo)}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ sha: commit.sha })
-  });
+  for (let tentativa = 1; ; tentativa++) {
+    const ref = await j(`/git/ref/heads/${encodeURIComponent(ramo)}`);
+    const pai = ref.object.sha;
+    const base = (await j(`/git/commits/${pai}`)).tree.sha;
+    const arvore = await j('/git/trees', {
+      method: 'POST',
+      body: JSON.stringify({ base_tree: base, tree: blobs })
+    });
+    const commit = await j('/git/commits', {
+      method: 'POST',
+      body: JSON.stringify({ message: msg, tree: arvore.sha, parents: [pai] })
+    });
+    try {
+      await gh(`/repos/${r}/git/refs/heads/${encodeURIComponent(ramo)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sha: commit.sha })
+      });
+      return commit.sha;
+    } catch (e) {
+      if (e.st !== 422 || tentativa >= 3) throw e;
+      await pausa(1500 * tentativa);
+    }
+  }
 }
 
-const pausa = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
+/** Ramo principal do repositório dos vídeos (guardado depois da primeira consulta) */
+let ramoGuardado = '';
+async function ramoVideos() {
+  if (ramoGuardado) return ramoGuardado;
+  const r = await repoVideos();
+  ramoGuardado = (await (await gh(`/repos/${r}`)).json()).default_branch || 'main';
+  return ramoGuardado;
+}
+
+/** Todos os arquivos do ramo (caminhos), numa chamada só */
+async function arquivosDoRepo(ramo) {
+  const r = await repoVideos();
+  const t = await (
+    await gh(`/repos/${r}/git/trees/${encodeURIComponent(ramo)}?recursive=1`)
+  ).json();
+  return ((t && t.tree) || [])
+    .filter((/** @type {any} */ x) => x.type === 'blob')
+    .map((/** @type {any} */ x) => String(x.path));
+}
+
+/** Apaga as pastas (e arquivos soltos) num commit só. Devolve quantos arquivos saíram (0 = nada para apagar). */
+async function apagaCaminhos(ramo, caminhos, msg) {
+  const todos = await arquivosDoRepo(ramo);
+  const sai = todos.filter(p => caminhos.some(c => p === c || p.startsWith(c + '/')));
+  if (sai.length)
+    await enviaArquivos(
+      ramo,
+      sai.map(path => ({ path, apaga: true })),
+      msg
+    );
+  return sai.length;
+}
+
+/** Tag de Release do app → { tipo: 'video'|'voz', nome, numero } (video-<nome>-<execução>); null se não for do app */
+function itemDoRelease(tag) {
+  const m = /^(video|voz)-([a-z0-9][a-z0-9-]*)-(\d+)$/.exec(String(tag || ''));
+  return m ? { tipo: m[1], nome: m[2], numero: Number(m[3]) } : null;
+}
+
+/** Tira do LEIAME.md a linha da versão apagada (as linhas apontam para /releases/tag/<tag>) */
+const semVersao = (/** @type {string} */ texto, /** @type {string} */ tag) =>
+  String(texto || '')
+    .split('\n')
+    .filter(l => !l.includes(`/releases/tag/${tag})`))
+    .join('\n');
+
+/**
+ * Apaga um vídeo ou uma narração: o Release (com os arquivos), a tag e a pasta do item (videos/<nome> ou audios/<nome>).
+ * Se ainda existe outra versão do mesmo item (gerado de novo com outra voz), a pasta fica e só sai a linha dele do LEIAME.md.
+ * Devolve { pasta: 'apagada'|'mantida'|'sem pasta', outras }.
+ */
+async function apagaItem(rel) {
+  const r = await repoVideos(),
+    it = itemDoRelease(rel && rel.tag_name);
+  if (!it) throw Error('Esse Release não é de um vídeo nem de uma narração feitos pelo app.');
+  await gh(`/repos/${r}/releases/${rel.id}`, { method: 'DELETE' });
+  try {
+    await gh(`/repos/${r}/git/refs/tags/${rel.tag_name}`, { method: 'DELETE' });
+  } catch (e) {
+    if (e.st !== 404 && e.st !== 422) throw e; // tag que já não existia
+  }
+  const outras = (await listaReleases(100)).filter((/** @type {any} */ x) => {
+    const o = itemDoRelease(x.tag_name);
+    return x.id !== rel.id && o && o.tipo === it.tipo && o.nome === it.nome;
+  }).length;
+  const ramo = await ramoVideos(),
+    pasta = pastaDoItem(it.tipo, it.nome),
+    rotulo = (it.tipo === 'voz' ? '🗑 Narração: ' : '🗑 Vídeo: ') + it.nome;
+  if (outras) {
+    try {
+      const j = await (
+        await gh(`/repos/${r}/contents/${pasta}/LEIAME.md?ref=${encodeURIComponent(ramo)}`)
+      ).json();
+      const antes = decodeURIComponent(escape(atob(String(j.content || '').replace(/\s/g, ''))));
+      const depois = semVersao(antes, rel.tag_name);
+      if (depois !== antes)
+        await enviaArquivos(ramo, [{ path: `${pasta}/LEIAME.md`, base64: b64(depois) }], rotulo);
+    } catch (e) {
+      if (e.st !== 404) throw e;
+    }
+    return { pasta: 'mantida', outras };
+  }
+  // o app antes da 1.7.0 gravava em pedidos/<nome>.json e pedidos/<nome>/
+  const n = await apagaCaminhos(
+    ramo,
+    [pasta, `pedidos/${it.nome}.json`, `pedidos/${it.nome}`],
+    rotulo
+  );
+  return { pasta: n ? 'apagada' : 'sem pasta', outras: 0 };
+}
+
+/** Salva uma imagem da Galeria em imagens/<nome>/ (imagem.jpg|png + LEIAME.md com a descrição). Devolve { nome, ramo, url }. */
+async function salvaImagemNoGitHub(g) {
+  const r = await repoVideos(),
+    ramo = await ramoVideos(),
+    nome = nomePedido(g.p || 'imagem'),
+    pasta = pastaDoItem('imagem', nome),
+    ext = g.mime === 'image/png' ? 'png' : 'jpg';
+  const leiame = [
+    `# 🖼️ ${String(g.p || 'Imagem').slice(0, 80)}`,
+    '',
+    `Imagem gerada pelo modo Mídia do PocketCode AI em ${new Date(g.t || Date.now()).toLocaleString('pt-BR')}.`,
+    '',
+    '## Descrição usada',
+    '',
+    ...String(g.p || '')
+      .split('\n')
+      .map(l => '> ' + l),
+    ''
+  ].join('\n');
+  await enviaArquivos(
+    ramo,
+    [
+      { path: `${pasta}/imagem.${ext}`, base64: g.data },
+      { path: `${pasta}/LEIAME.md`, base64: b64(leiame) }
+    ],
+    '🖼️ Imagem: ' + String(g.p || nome).slice(0, 60)
+  );
+  return { nome, ramo, url: `https://github.com/${r}/tree/${ramo}/${pasta}` };
+}
+
+/** Imagens salvas no GitHub (as pastas imagens/<nome>/): [{ nome, url }] */
+async function imagensNoGitHub() {
+  const r = await repoVideos(),
+    ramo = await ramoVideos();
+  const nomes = new Set();
+  for (const p of await arquivosDoRepo(ramo)) {
+    const m = /^imagens\/([^/]+)\/imagem\.(jpg|png)$/.exec(p);
+    if (m) nomes.add(m[1]);
+  }
+  return [...nomes]
+    .sort()
+    .reverse()
+    .map(nome => ({ nome, url: `https://github.com/${r}/tree/${ramo}/imagens/${nome}` }));
+}
+
+/** Apaga imagens/<nome>/ do GitHub */
+async function apagaImagemNoGitHub(nome) {
+  return apagaCaminhos(await ramoVideos(), [pastaDoItem('imagem', nome)], '🗑 Imagem: ' + nome);
+}
 
 /** Dispara o workflow e espera a execução aparecer. Devolve a execução (id, run_number, html_url…). */
 async function dispara(nome, ramo, wf = WF_VIDEO) {
@@ -213,9 +377,9 @@ async function releaseDe(prefixo, nome, numero) {
 }
 
 /** Últimos Releases (vídeos e narrações) */
-async function listaReleases() {
+async function listaReleases(quantos = 40) {
   const r = await repoVideos();
-  return (await (await gh(`/repos/${r}/releases?per_page=40`)).json()) || [];
+  return (await (await gh(`/repos/${r}/releases?per_page=${quantos}`)).json()) || [];
 }
 
 /** Arquivo de um Release pelo nome */
@@ -226,7 +390,7 @@ const arquivo = (/** @type {any} */ rel, /** @type {string} */ n) =>
 async function lePedido(nome, ramo) {
   const r = await repoVideos();
   const j = await (
-    await gh(`/repos/${r}/contents/pedidos/${nome}.json?ref=${encodeURIComponent(ramo)}`)
+    await gh(`/repos/${r}/contents/videos/${nome}/pedido.json?ref=${encodeURIComponent(ramo)}`)
   ).json();
   return JSON.parse(decodeURIComponent(escape(atob(String(j.content || '').replace(/\s/g, '')))));
 }
@@ -247,5 +411,16 @@ export {
   releaseDe,
   listaReleases,
   arquivo,
-  lePedido
+  lePedido,
+  PASTAS,
+  pastaDoItem,
+  ramoVideos,
+  arquivosDoRepo,
+  apagaCaminhos,
+  itemDoRelease,
+  semVersao,
+  apagaItem,
+  salvaImagemNoGitHub,
+  imagensNoGitHub,
+  apagaImagemNoGitHub
 };
