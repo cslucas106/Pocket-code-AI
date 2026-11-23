@@ -8,7 +8,7 @@ let caminhoEditado = '',
   textoOriginal = '';
 async function editFile(p) {
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
-  const f = estado.tree.find(x => x.path === p) || {};
+  const f = estado.tree.find(x => x.path === p) || /** @type {ArquivoArvore} */ ({});
   if (f.size > 200000) return toast('Arquivo grande demais para editar aqui (máx. 200 KB).', 6000);
   try {
     toast('Abrindo ' + p + '…', 60000);

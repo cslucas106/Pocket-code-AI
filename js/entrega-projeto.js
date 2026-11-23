@@ -66,7 +66,9 @@ async function applyProject(k, mode, auto) {
       sim: mode === 'pr' ? 'Criar PR' : 'Fazer commit'
     }));
   if (msg === null) return;
-  const btns = document.querySelectorAll(`[data-k="${k}"]`);
+  const btns = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll(`[data-k="${k}"]`)
+  );
   btns.forEach(b => (b.disabled = true));
   try {
     setSt(k, 'Lendo branch…');

@@ -58,9 +58,9 @@ function desenhaCabecalho() {
           ? 'Agente pronto'
           : 'Configure em Ajustes';
   /* no Chat livre não há arquivos, atalhos de código nem plano */
-  document
-    .querySelectorAll('nav button[data-tab="files"]')
-    .forEach(b => (b.style.display = estado.free ? 'none' : ''));
+  /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll('nav button[data-tab="files"]')
+  ).forEach(b => (b.style.display = estado.free ? 'none' : ''));
   /* no Chat livre os atalhos de código e o 🔁 não valem: ficam o 📐 Tamanho e os ⚡ comandos seus */
   $('#chips')
     .querySelectorAll('button')
@@ -81,18 +81,22 @@ $('#cn').onclick = () => abreAba('files');
 
 /* Abas */
 function abreAba(n) {
-  document.querySelectorAll('nav button').forEach(x => {
-    const on = x.dataset.tab === n;
-    x.classList.toggle('on', on);
-    if (on) x.setAttribute('aria-current', 'page');
-    else x.removeAttribute('aria-current');
-  });
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
+    x => {
+      const on = x.dataset.tab === n;
+      x.classList.toggle('on', on);
+      if (on) x.setAttribute('aria-current', 'page');
+      else x.removeAttribute('aria-current');
+    }
+  );
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + n));
   if (n === 'chat') scrollEnd();
   if (n === 'chats') rChats();
   if (n === 'set') desenhaAjustes(); /* atualiza o painel de teste das IAs */
 }
-document.querySelectorAll('nav button').forEach(b => (b.onclick = () => abreAba(b.dataset.tab)));
+/** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
+  b => (b.onclick = () => abreAba(b.dataset.tab))
+);
 $('#chips').innerHTML =
   '<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button>' +
   CHIPS.map((c, i) => `<button data-c="${i}">${esc(c.split('|')[0])}</button>`).join('');

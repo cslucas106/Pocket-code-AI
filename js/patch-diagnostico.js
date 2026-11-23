@@ -285,7 +285,9 @@ function failHtml(m, src, d, lvl, big) {
   return `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div><button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-pa="again"]');
+  const b = /** @type {HTMLButtonElement} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-pa="again"]')
+  );
   if (!b) return;
   const f = PFIX[b.dataset.k];
   if (!f) return toast('Toque em Preparar alteração de novo.');

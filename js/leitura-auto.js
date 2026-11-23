@@ -264,7 +264,7 @@ async function lerFetch(want, sent) {
     }
     let f = estado.tree.find(x => x.path === p);
     /* lista incompleta (repositório muito grande): o arquivo pode existir fora dela; tenta ler direto (se não existir, o GitHub responde 404) */
-    if (!f && estado.treeCut && !soNoChat().includes(p)) f = { path: p, fora: 1 };
+    if (!f && estado.treeCut && !soNoChat().includes(p)) f = { path: p, type: 'blob', fora: 1 };
     if (!f) {
       /* não está na branch, mas a IA entregou no chat (o usuário não enviou): manda a versão do chat */
       const v = soNoChat().includes(p) && !sent.has(p) ? await arquivoParaPrevia(p) : null;
@@ -431,6 +431,7 @@ function packAuto() {
     }
   });
 }
+/** mensagem da IA para o chat (com o raciocínio, se houver) @returns {Mensagem} */
 const mensagemIa = (txt, meta) => ({
   role: 'assistant',
   content: txt,

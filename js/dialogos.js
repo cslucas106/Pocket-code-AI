@@ -49,7 +49,7 @@ function janela(texto, o) {
       esc(o.nao || 'Cancelar') +
       '</button></form>';
     const f = d.querySelector('form'),
-      inp = d.querySelector('.dlg-i');
+      inp = /** @type {HTMLInputElement} */ (d.querySelector('.dlg-i'));
     if (inp) inp.value = o.padrao == null ? '' : String(o.padrao);
     const fim = i => {
       if (d.dataset.fim) return;
@@ -62,7 +62,9 @@ function janela(texto, o) {
       fim(bs.length ? 0 : null);
     };
     f.onclick = e => {
-      const b = e.target.closest('button');
+      const b = /** @type {HTMLButtonElement} */ (
+        /** @type {HTMLElement} */ (e.target).closest('button')
+      );
       if (!b || b.type === 'submit') return;
       fim(b.classList.contains('dlg-c') ? null : +b.dataset.i);
     };
@@ -79,7 +81,7 @@ function janela(texto, o) {
         try {
           inp.select();
         } catch {}
-      } else d.querySelector('.dlg-t').focus();
+      } else /** @type {HTMLElement} */ (d.querySelector('.dlg-t')).focus();
     }, 50);
   });
 }

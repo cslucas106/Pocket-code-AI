@@ -77,7 +77,7 @@ function anunciaLeitorTela(m) {
     if (e.key !== 'Escape') return;
     const ds = document.querySelectorAll('.dlg');
     if (ds.length) {
-      const c = ds[ds.length - 1].querySelector('.dlg-c');
+      const c = /** @type {HTMLButtonElement} */ (ds[ds.length - 1].querySelector('.dlg-c'));
       if (c) c.click();
       return;
     }

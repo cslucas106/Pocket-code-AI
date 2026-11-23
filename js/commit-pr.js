@@ -12,6 +12,12 @@ function setSt(k, h) {
   const e = document.getElementById('s-' + k);
   if (e) e.innerHTML = h;
 }
+/**
+ * commit (ou PR) do arquivo de um card
+ * @param {string} k chave do card (estado.cards)
+ * @param {'commit'|'pr'|string} mode
+ * @param {string} [auto] mensagem automática (sem perguntar)
+ */
 async function apply(k, mode, auto) {
   const c = estado.cards[k];
   if (!c) return;
@@ -34,7 +40,9 @@ async function apply(k, mode, auto) {
       sim: mode === 'pr' ? 'Criar PR' : 'Fazer commit'
     }));
   if (msg === null) return;
-  const btns = document.querySelectorAll(`[data-k="${k}"]`);
+  const btns = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll(`[data-k="${k}"]`)
+  );
   btns.forEach(b => (b.disabled = true));
   try {
     let target = estado.branch;

@@ -205,6 +205,15 @@ const transient = e =>
   /quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message || '');
 /* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
    Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
+/**
+ * pede uma resposta à IA em uso (com streaming quando onT é dado). Tenta de novo nos erros passageiros.
+ * @param {{role: string, content: string, images?: any[]}[]} msgs histórico
+ * @param {string} sys prompt de sistema
+ * @param {string} [mdl] modelo (padrão: o escolhido)
+ * @param {{k?: string, [x: string]: any}} [meta] dados para o painel de teste (k = tipo do pedido)
+ * @param {(t: string) => void} [onT] recebe o texto acumulado enquanto chega
+ * @returns {Promise<string>} a resposta, sem o raciocínio
+ */
 async function ai(msgs, sys, mdl, meta, onT) {
   if (servidor.ok === false || servidor.locked) throw Error(offMsg());
   let got = false;

@@ -67,6 +67,8 @@ function onLive(t) {
       paintLive();
     }, 120);
 }
+/** timer do redesenho (no máximo a cada 120 ms) */
+onLive.t = /** @type {any} */ (0);
 /* "pensando…" mostra os segundos da tentativa atual (inicioTentativa, no app4) e avisa quando o proxy diz que a IA está raciocinando (ultimoSinalRaciocinio) */
 setInterval(() => {
   const e = document.querySelector('#msgs .typing');

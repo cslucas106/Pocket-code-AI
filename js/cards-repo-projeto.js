@@ -37,7 +37,9 @@ async function mkRepo(k, priv) {
   const c = estado.cards[k];
   if (!c || !c.rn) return;
   if (estado.busy) return toast('Espere a IA terminar antes de criar o repositório.');
-  const btns = document.querySelectorAll(`[data-k="${k}"]`);
+  const btns = /** @type {NodeListOf<HTMLButtonElement>} */ (
+    document.querySelectorAll(`[data-k="${k}"]`)
+  );
   btns.forEach(b => (b.disabled = true));
   let ok = false;
   try {

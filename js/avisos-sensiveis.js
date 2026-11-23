@@ -4,6 +4,7 @@ import { esc } from './base.js';
 /* Alguns arquivos fazem o código rodar sozinho (workflows do GitHub, scripts, dependências) ou mexem em segredos e publicação. Uma mudança neles
    pode parecer pequena no diff e ainda assim executar coisa na máquina do GitHub ou no seu site. O app avisa em destaque nos cards, em "Ver
    mudanças", antes de commit direto e na confirmação do merge. É só aviso: nada é bloqueado. [padrão do caminho, motivo] */
+/** [padrão do caminho, motivo] @type {[RegExp, string][]} */
 const SENS = [
   [
     /^\.github\/(workflows|actions)\//i,

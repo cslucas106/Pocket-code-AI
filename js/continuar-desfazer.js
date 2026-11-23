@@ -54,7 +54,7 @@ async function cont() {
       }, 120);
   };
   try {
-    const sys = await buildSys(false, '');
+    const sys = await buildSys(false);
     const hist = histOf();
     hist.push({
       role: 'user',

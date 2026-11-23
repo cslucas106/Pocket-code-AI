@@ -13,16 +13,16 @@ function askPw() {
     d.innerHTML =
       '<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small><input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app"><label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button></form>';
     document.body.appendChild(d);
-    const i = d.querySelector('#pwd-i'),
+    const i = /** @type {HTMLInputElement} */ (d.querySelector('#pwd-i')),
       end = v => {
         d.remove();
         res(v);
       };
-    d.querySelector('#pwd-v').onchange = e => {
-      i.type = e.target.checked ? 'text' : 'password';
+    /** @type {HTMLInputElement} */ (d.querySelector('#pwd-v')).onchange = e => {
+      i.type = /** @type {HTMLInputElement} */ (e.target).checked ? 'text' : 'password';
     };
-    d.querySelector('#pwd-c').onclick = () => end(null);
-    d.querySelector('#pwd-f').onsubmit = e => {
+    /** @type {HTMLButtonElement} */ (d.querySelector('#pwd-c')).onclick = () => end(null);
+    /** @type {HTMLFormElement} */ (d.querySelector('#pwd-f')).onsubmit = e => {
       e.preventDefault();
       end(i.value.trim() || null);
     };

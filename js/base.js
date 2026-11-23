@@ -6,7 +6,8 @@
    busy: a IA (ou o app) está trabalhando | stopReq: o usuário tocou em ⏹ | live: texto da resposta chegando | telemetria: painel de teste das IAs
    askedPw: já pediu a senha | imgs: imagens anexadas à próxima mensagem
    pvErrs/pvFiles/pvPR: erros, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
-const estado = {};
+/** @type {Estado} (a forma completa está em tipos/app.d.ts) */
+const estado = /** @type {Estado} */ ({});
 /* GANCHOS: funções da tela que a base precisa chamar. A base não pode importar da tela (a tela usa a base ao carregar: seria um ciclo),
    então cada tela se pendura aqui ao carregar (ganchos.desenhaAjustes no painel-apis.js etc.). Antes disso, não fazem nada. */
 const ganchos = {
@@ -18,7 +19,15 @@ const ganchos = {
   },
   ctxSync() {}
 };
-const $ = s => document.querySelector(s);
+/** primeiro elemento da página que bate com o seletor CSS (sem achar: null) */
+const $ = (/** @type {string} */ s) => /** @type {any} */ (document.querySelector(s));
+/**
+ * lê do localStorage (JSON); se não existe ou não dá para ler, devolve o padrão d
+ * @template T
+ * @param {string} k chave
+ * @param {T} [d] padrão
+ * @returns {T}
+ */
 const carregar = (k, d) => {
   try {
     const v = JSON.parse(localStorage.getItem(k));
@@ -29,6 +38,7 @@ const carregar = (k, d) => {
 };
 let svWarn = 0;
 /* grava no navegador; devolve false se não coube (armazenamento cheio). q=1 não avisa na tela */
+/** @param {string} k chave @param {any} v valor (vira JSON) @param {number|boolean} [q] 1 = não avisa na tela @returns {boolean} */
 const salvar = (k, v, q) => {
   try {
     localStorage.setItem(k, JSON.stringify(v));
@@ -50,6 +60,7 @@ const salvar = (k, v, q) => {
 const ERRMAX = 20;
 let ERRS = carregar('errs', []);
 if (!Array.isArray(ERRS)) ERRS = [];
+/** @param {string} onde @param {any} e erro ou texto @param {string} [aviso] texto de toast */
 function logErr(onde, e, aviso) {
   try {
     ERRS.push({
@@ -62,12 +73,14 @@ function logErr(onde, e, aviso) {
     if (aviso) toast(aviso, 6000);
   } catch {}
 }
+/** escapa texto para entrar no HTML (& < > " ') @param {any} s @returns {string} */
 const esc = s =>
   String(s)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+/** provedores de IA do menu: os embutidos e, com c:1, os personalizados (mergeCustom) @type {Record<string, Provedor>} */
 const PROV = {
   gemini: {
     n: 'Gemini',
@@ -94,8 +107,10 @@ const CHIPS = [
   '🚀 Adicionar uma função|Adicione esta nova função ao app: ',
   '📖 Explicar código|Explique como o código em contexto funciona, de forma resumida.'
 ];
-let prefs = carregar('pf', { prov: '', models: {} }),
-  servidor = { github: false, protected: false, ai: {}, ok: null };
+/** preferências do aparelho (localStorage 'pf') */
+let prefs = /** @type {Prefs} */ (carregar('pf', { prov: '', models: {} })),
+  /** o que o servidor tem configurado (/api/config) */
+  servidor = /** @type {Servidor} */ ({ github: false, protected: false, ai: {}, ok: null });
 /* IAs personalizadas: o app guarda nome, endereço, modelo, formato (f) e autenticação (a) em prefs.custom; a chave fica no Cloudflare como segredo CUSTOM_..._KEY.
    Cada uma entra em PROV com a chave 'c_<id>' e c:1, então o resto do app trata como qualquer provedor. */
 function mergeCustom() {
@@ -121,12 +136,14 @@ const syncCustom = () => {
   for (const k in PROV) if (PROV[k].c) servidor.ai[k] = (servidor.custom || []).includes(PROV[k].e);
 };
 /* o que o proxy precisa saber sobre o provedor (corpo do /api/chat e consulta do /api/models) */
+/** @param {string} k provedor @returns {object} o que o /api/chat precisa saber do provedor */
 const corpoProvedor = k => {
   const p = PROV[k];
   return p && p.c
     ? { provider: 'custom', custom: { u: p.url, k: p.e, f: p.f || 'openai', a: p.a || '' } }
     : { provider: k };
 };
+/** @param {string} k provedor @returns {string} consulta (query string) do /api/models */
 const consultaProvedor = k => {
   const p = PROV[k];
   return p && p.c
@@ -146,8 +163,11 @@ if (['plan', 'task', 'fila', 'perfis', 'teste', 'resumo'].some(k => k in prefs))
   for (const k of ['plan', 'task', 'fila', 'perfis', 'teste', 'resumo']) delete prefs[k];
   salvar('pf', prefs);
 }
+/** chave do chat no armazenamento @param {string} r dono (repositório ou '_livre') @param {string} [id] @returns {string} */
 const chaveChat = (r, id) => 'chat:' + (r || '') + (id && id !== 'c1' ? '#' + id : '');
+/** @param {string} r dono @returns {string} */
 const chaveIndiceChats = r => 'chats:' + (r || '');
+/** lista de chats do dono (cria a padrão se não existe) @param {string} r @returns {ListaChats} */
 const indiceChats = r => {
   let x = carregar(chaveIndiceChats(r), null);
   if (!x || !Array.isArray(x.list) || !x.list.length) {
@@ -175,6 +195,7 @@ estado.repo = carregar('repo', '');
 estado.branch = carregar('branch', '');
 estado.ctx = carregar('ctx', []);
 estado.chat = [];
+/** @returns {string} '_livre' (Chat livre) ou o repositório */
 const donoDosChats = () =>
   estado.free ? FREE : estado.repo; /* dono dos chats: '_livre' ou o repositório */
 estado.chatKey = chaveChat(donoDosChats(), estado.listaChats.cur);
@@ -193,6 +214,7 @@ estado.busy = false;
    - fora disso, ``` seguido de texto na mesma linha fecha o bloco (o resto da linha volta a ser texto).
    Devolve [{info, code, a, b, ok}]: a = início da linha de abertura, b = fim do bloco no texto, ok = fechado (false = a resposta acabou dentro dele). */
 const ENTREGA = /^(file|patch|repo):|^(ler|buscar|projeto|tarefas)\s*$/i;
+/** blocos de código cercados (```) de um texto @param {string} t */
 function blocos(t) {
   t = String(t || '');
   const out = [];
@@ -256,6 +278,7 @@ function blocos(t) {
   return out;
 }
 /* versão curta de uma resposta antiga: blocos de código com mais de 8 linhas viram uma linha de aviso (economiza limite da IA e espaço salvo) */
+/** @param {string} t @returns {string} */
 const versaoCurta = t => {
   t = String(t);
   let o = '',
@@ -276,6 +299,7 @@ const versaoCurta = t => {
   return o + t.slice(p);
 };
 /* histórico enviado à IA: últimas 20 mensagens; só a última resposta da IA vai inteira (as antigas ficam resumidas) */
+/** histórico que vai para a IA: as últimas mensagens, sem avisos do app @returns {Mensagem[]} */
 const histOf = () => {
   const a = estado.chat.filter(m => m.role !== 'err' && m.role !== 'info').slice(-20),
     li = a.map(m => m.role).lastIndexOf('assistant');
@@ -320,6 +344,7 @@ function telMark(id, o) {
   Object.assign(r, o);
   telSave();
 }
+/** tipo do erro para o painel de teste: cota, servidor, tempo, vazia, chave, pedido, parado, outro @param {any} e @returns {string} */
 function telErr(e) {
   if (e && e.stopped) return 'parado';
   const m = String((e && e.message) || ''),
@@ -388,6 +413,7 @@ function telSum(list) {
     }))
     .sort((a, b) => b.n - a.n);
 }
+/** modelo em uso no provedor atual @returns {string} */
 const model = () => prefs.models[prefs.prov] || (PROV[prefs.prov] || {}).m || '';
 /* Limite de contexto por modelo. prefs.ctx[provedor][modelo] = janela do modelo em tokens, como o provedor informa no /api/models
    (Gemini inputTokenLimit, OpenRouter context_length, Groq context_window...; guardada por listaModelos em modelos-ia.js).
@@ -398,6 +424,7 @@ const CTXMIN = 12000,
   CTXMAX = 240000,
   CTXPAD = 40000;
 const ctxTok = (k = prefs.prov, m = model()) => +((prefs.ctx || {})[k] || {})[m] || 0;
+/** @returns {number} caracteres por arquivo enviados à IA */
 function ctxLim() {
   const t = ctxTok();
   let c = t ? Math.round(t * 3.5 * 0.35) : prefs.prov === 'gemini' ? 120000 : CTXPAD;
@@ -405,15 +432,18 @@ function ctxLim() {
   return prefs.prov === 'groq' ? Math.min(c, CTXPAD) : c;
 }
 /* limites derivados: lista de caminhos da leitura automática e resultado do bloco buscar (mesmos valores de antes com 40.000 e 120.000) */
+/** @returns {number} */
 const ctxLista = () => {
   const c = ctxLim();
   return Math.round(c >= 120000 ? c / 6 : c / 10);
 };
+/** @returns {number} */
 const ctxBusca = () => {
   const c = ctxLim();
   return Math.round(c >= 120000 ? c / 2 : c * 0.375);
 };
 /* "1,2 mil", "1 milhão" etc., para os avisos */
+/** @param {number} n @returns {string} */
 const milTxt = n =>
   n >= 1e6
     ? (Math.round(n / 1e5) / 10).toLocaleString('pt-BR') + (n < 2e6 ? ' milhão' : ' milhões')
@@ -421,6 +451,7 @@ const milTxt = n =>
       ? (Math.round(n / 100) / 10).toLocaleString('pt-BR') + ' mil'
       : String(n);
 /* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
+/** aviso rápido no rodapé @param {string} m @param {number} [ms] */
 function toast(m, ms = 3200) {
   const t = $('#toast');
   $('#toast-t').textContent = m;
@@ -428,8 +459,11 @@ function toast(m, ms = 3200) {
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.style.display = 'none'), ms);
 }
+/** timer do aviso (some sozinho) */
+toast.t = /** @type {any} */ (0);
 document.addEventListener('click', e => {
-  if (e.target && e.target.closest && e.target.closest('#toast-x')) {
+  const t = /** @type {HTMLElement} */ (e.target);
+  if (t && t.closest && t.closest('#toast-x')) {
     clearTimeout(toast.t);
     $('#toast').style.display = 'none';
   }
@@ -471,6 +505,12 @@ function tokExp() {
   );
 }
 /* Proxy (as chaves ficam no Cloudflare) */
+/**
+ * chama a API do GitHub pelo proxy (/api/github + path). Erro HTTP vira exceção com st = código.
+ * @param {string} path ex.: /repos/dono/nome/branches
+ * @param {RequestInit} [o]
+ * @returns {Promise<Response>}
+ */
 async function gh(path, o = {}) {
   if (servidor.ok === false || servidor.locked) throw Error(offMsg());
   if (!servidor.github) throw Error('Configure GITHUB_TOKEN no Cloudflare (aba Ajustes).');
@@ -508,7 +548,10 @@ async function gh(path, o = {}) {
   }
   return r;
 }
+/** 1 = já avisou que o token do GitHub vence logo (avisa uma vez por abertura) */
+gh.w = 0;
 /* sha do arquivo na branch (para atualizar em vez de criar). Arquivo novo (404) = undefined; qualquer outro erro é lançado, em vez de esconder */
+/** @param {string} path @param {string} ref branch @returns {Promise<string|undefined>} */
 async function ghSha(path, ref) {
   try {
     return (
@@ -585,6 +628,7 @@ async function loadTree() {
 /* Lista paginada do GitHub (repositórios, branches, PRs, arquivos de PR): pede página por página, 100 por vez, até vir uma página
    incompleta ou juntar max itens. O proxy não repassa o cabeçalho Link, então a última página é a que vem com menos de 100. */
 const PAGMAX = 100;
+/** @param {string} path @param {number} [max] @returns {Promise<any[]>} */
 async function ghAll(path, max = 1000) {
   const sep = path.includes('?') ? '&' : '?',
     out = [];
@@ -596,6 +640,7 @@ async function ghAll(path, max = 1000) {
   }
   return out.slice(0, max);
 }
+/** texto de um arquivo da branch ativa @param {string} p caminho @returns {Promise<string>} */
 const readFile = async p =>
   (
     await gh(
@@ -605,6 +650,7 @@ const readFile = async p =>
   ).text();
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 /* Memória do projeto: PROJETO.md na raiz da branch ativa (opcional). Devolve o texto, ou null se não existir (o app segue normal). */
+/** @returns {Promise<string|null>} conteúdo do PROJETO.md, ou null */
 async function loadProjeto() {
   if (estado.free || !estado.repo || !estado.branch) return null;
   if (estado.tree.length && !estado.tree.some(f => f.path === 'PROJETO.md')) return null;

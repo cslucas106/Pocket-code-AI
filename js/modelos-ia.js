@@ -172,6 +172,7 @@ async function listaModelos(k) {
 /* Janela de contexto de cada modelo (info.ctx do /api/models, em tokens) fica em prefs.ctx[provedor], para o ctxLim() de base.js.
    prefs.ctxT[provedor] = quando a lista foi buscada (para o ctxSync não buscar de novo a toda hora). */
 function guardaCtx(k, inf) {
+  /** @type {Record<string, number>} */
   const o = {};
   for (const m in inf) if (inf[m] && inf[m].ctx > 0) o[m] = inf[m].ctx;
   prefs.ctx = prefs.ctx || {};
@@ -206,6 +207,7 @@ async function testAll() {
   list = paraTestar(k, list, inf);
   const good = [],
     cota = [],
+    /** @type {Record<string, string>} */
     falha = {};
   for (let i = 0; i < list.length; i++) {
     toast('Testando ' + (i + 1) + '/' + list.length + ': ' + list[i], 60000);

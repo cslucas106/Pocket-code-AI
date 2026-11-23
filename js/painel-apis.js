@@ -32,7 +32,7 @@ async function appReload() {
   location.reload();
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-a="reload"]')) appReload();
+  if (/** @type {HTMLElement} */ (e.target).closest('[data-a="reload"]')) appReload();
 });
 /* Painel de teste das IAs (Etapa 1): resumo por modelo a partir de estado.telemetria. Tudo passa por esc(). */
 const telSeg = ms => (ms == null ? '–' : (ms / 1000).toFixed(1).replace('.', ',') + ' s');

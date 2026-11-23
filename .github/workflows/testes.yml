@@ -3,7 +3,7 @@ name: Testes e deploy
 # Roda a cada commit (em qualquer branch) e também sob demanda (aba Actions > Run workflow).
 # Os testes não precisam instalar nada: só usam o Node que já vem no GitHub.
 #
-# Deploy: na branch main, o PocketCode só é publicado no Cloudflare Pages DEPOIS que os testes passam (os de lógica e os no navegador).
+# Deploy: na branch main, o PocketCode só é publicado no Cloudflare Pages DEPOIS que os testes passam (os de lógica, os tipos e os no navegador).
 # Com teste vermelho, o site continua na versão anterior. Para funcionar:
 #   1. Segredos do repositório (Settings > Secrets and variables > Actions):
 #      CLOUDFLARE_API_TOKEN (permissão "Cloudflare Pages: Edit") e CLOUDFLARE_ACCOUNT_ID.
@@ -32,6 +32,10 @@ jobs:
           for f in js/*.js sw.js; do node --check "$f"; done
       - name: Rodar os testes
         run: node --experimental-vm-modules --test
+      # Tipos: o TypeScript lê o JavaScript (jsconfig.json + tipos/app.d.ts) e acusa campo com nome errado, argumento errado e
+      # elemento da página usado do jeito errado. Não gera nada nem muda o app; se acusar erro, o deploy não acontece.
+      - name: Conferir os tipos (TypeScript)
+        run: npx --yes -p typescript@5.9.3 tsc -p jsconfig.json
       # Formatação (Prettier, regras em .prettierrc.json): só AVISA, não trava o deploy. Código entregue pela IA pelo celular pode vir
       # sem formatar; para arrumar, rode no computador: npx prettier@3 --write "js/*.js"
       - name: Conferir a formatação (só aviso)

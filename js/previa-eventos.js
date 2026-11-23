@@ -23,7 +23,9 @@ async function preview(k) {
 }
 /* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-a="cprev"]');
+  const b = /** @type {HTMLButtonElement} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-a="cprev"]')
+  );
   if (!b) return;
   const code = estado.blocosCodigo[+b.dataset.n];
   if (code) showPreview([{ path: 'index.html', code }]);

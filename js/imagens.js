@@ -219,7 +219,9 @@ async function gsave(id, btn) {
   }
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-a="gdl"],[data-a="gsave"]');
+  const b = /** @type {HTMLButtonElement} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-a="gdl"],[data-a="gsave"]')
+  );
   if (!b) return;
   if (b.dataset.a === 'gdl') gdl(b.dataset.id);
   else gsave(b.dataset.id, b);

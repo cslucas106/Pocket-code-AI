@@ -30,6 +30,7 @@ function projTxt(pj) {
 }
 let cutFiles =
   []; /* arquivos marcados que passam do limite de caracteres e serão cortados (preenchido por buildSys) */
+/** prompt de sistema: regras, arquivos em contexto, PROJETO.md, leitura automática @param {any} [u] @returns {Promise<string>} */
 async function buildSys(u) {
   cutFiles = [];
   if (estado.free) return FREESYS + tamTxt() + resumoTxt();

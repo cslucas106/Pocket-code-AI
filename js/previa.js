@@ -231,6 +231,8 @@ function hiddenRun(files, main, ms = 3500) {
     document.body.appendChild(fr);
   });
 }
+/** encerra a prévia escondida em andamento (null = nenhuma) @type {null | (() => void)} */
+hiddenRun.stop = null;
 /* arquivo de teste (roda só no GitHub Actions, nunca na prévia escondida) */
 const TESTRE = /\.test\.m?js$/i;
 /* blocos file:/patch: de HTML, CSS e JS de uma resposta da IA (arquivos *.test.js ficam de fora: não fazem parte do app) */

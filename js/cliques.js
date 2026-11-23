@@ -23,7 +23,9 @@ import { closePR, mergePR, previewPR } from './pull-requests.js';
 import { pwaAsk } from './pwa-apps.js';
 import { loginFlow, logout } from './senha.js';
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-a]');
+  const b = /** @type {HTMLButtonElement} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-a]')
+  );
   if (!b) return;
   const a = b.dataset.a;
   if (a === 'commit' || a === 'pr') apply(b.dataset.k, a);

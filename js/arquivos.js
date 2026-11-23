@@ -72,7 +72,7 @@ async function renameFile(p) {
   if (estado.tree.some(x => x.path === np)) return toast('Já existe um arquivo com esse nome.');
   try {
     toast('Renomeando…', 60000);
-    const f = estado.tree.find(x => x.path === p) || {};
+    const f = estado.tree.find(x => x.path === p) || /** @type {ArquivoArvore} */ ({});
     const sha =
       f.sha ||
       (
