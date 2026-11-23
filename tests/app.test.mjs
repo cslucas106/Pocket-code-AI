@@ -242,3 +242,15 @@ test('md: no Chat livre um bloco file: vira código comum; no repositório vira 
 test('esc: escapa & < > "', () => {
   F.__e = '<a href="x">&</a>'; assert.equal(run(F, 'esc(__e)'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
 });
+
+/* ---------- Acessibilidade: todo botão só com ícone e todo campo do index.html tem nome ---------- */
+test('index.html: botões sem texto e campos de texto têm aria-label; janelas têm role="dialog"', () => {
+  const h = ler('index.html'), semNome = [];
+  for (const m of h.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+    const texto = m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, '');
+    if (!/[A-Za-zÀ-ÿ]/.test(texto) && !/aria-label=/.test(m[1])) semNome.push(m[0].slice(0, 80));
+  }
+  for (const m of h.matchAll(/<(input|textarea)\b([^>]*)>/g)) if (!/aria-label=/.test(m[2])) semNome.push(m[0].slice(0, 80));
+  assert.deepEqual(semNome, []);
+  for (const id of ['shb', 'pvw', 'edw']) assert.match(h, new RegExp('id="' + id + '"[^>]*role="dialog"'));
+});
