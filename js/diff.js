@@ -107,6 +107,9 @@ async function showDiff(k) {
     }
     $('#toast').style.display = 'none';
     estado.pvErrs = [];
+    estado.pvLog = [];
+    $('#pvc').classList.remove('on');
+    $('#pvcb').hidden = true; /* o diff não tem console */
     estado.pvFiles = [];
     estado.pvPR = null;
     $('#pve').classList.remove('on');

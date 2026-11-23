@@ -5,7 +5,7 @@
    ctx: arquivos marcados no contexto | tree: arquivos da branch | cards/blocosCodigo/statusCards: cards, blocos de código e status dos cards desenhados
    busy: a IA (ou o app) está trabalhando | stopReq: o usuário tocou em ⏹ | live: texto da resposta chegando | telemetria: painel de teste das IAs
    askedPw: já pediu a senha | imgs: imagens anexadas à próxima mensagem
-   pvErrs/pvFiles/pvPR: erros, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
+   pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
 const VERSAO = '1.0.0',

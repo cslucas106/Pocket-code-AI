@@ -108,6 +108,12 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #pve.on{display:block}
 #pvet{white-space:pre-wrap}
 #pve .btn{width:100%;margin:8px 0 0}
+#pvc{display:none;max-height:40%;overflow-y:auto;border-bottom:1px solid var(--b);background:var(--c);font:12px/1.45 var(--mono)}
+#pvc.on{display:block}
+#pvc div{padding:3px 12px;border-bottom:1px solid #30363d66;white-space:pre-wrap;overflow-wrap:anywhere}
+#pvc .warn{color:#f0b429;background:none;border:0;margin:0;border-bottom:1px solid #30363d66;border-radius:0}
+#pvc .error{color:#ff7b72}
+#pvc .em{color:var(--m)}
 .chips button.on{border-color:var(--g2);color:var(--g2)}
 .card.tarefas .tl{padding:6px 10px 8px;font-size:14px;line-height:1.5}
 .card.tarefas .tl .ok{color:var(--g2)}

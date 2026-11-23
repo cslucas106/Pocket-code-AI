@@ -1,6 +1,6 @@
 /* Botões e eventos da prévia: preview, cprev, fechar, mensagens do iframe e "Pedir à IA para corrigir". */
 /* junta os .css/.js que a página usa e não vieram nesta resposta (previaCompleta, previa.js) e avisa de onde vieram */
-import { $, estado, logErr, toast } from './base.js';
+import { $, estado, html, logErr, toast } from './base.js';
 import { abreAba } from './cabecalho-abas.js';
 import { send } from './chat-envio.js';
 import { previaCompleta, showPreview } from './previa.js';
@@ -63,8 +63,38 @@ $('#pvx').onclick = () => {
   $('#pvf').removeAttribute('srcdoc');
   $('#pvf').src = 'about:blank';
   estado.pvErrs = [];
+  estado.pvLog = [];
   $('#pve').classList.remove('on');
+  $('#pvc').classList.remove('on');
+  $('#pvcb').setAttribute('aria-pressed', 'false');
+  desenhaConsole();
 };
+/* 🧾 Console da prévia: o app gerado manda cada console.log/info/warn/error (PVSHIM, previa.js); o botão 🧾 mostra a lista */
+const CONSOLE_MAX = 200;
+const desenhaConsole = () => {
+  const b = $('#pvcb'),
+    n = estado.pvLog.length;
+  b.textContent = n ? '🧾 ' + n : '🧾';
+  $('#pvc').innerHTML = n
+    ? html`${estado.pvLog.map(x => html`<div class="${x.n}">${x.n === 'log' ? '' : x.n + ': '}${x.m}</div>`)}`
+    : html`<div class="em">Nada no console ainda (console.log, avisos e erros do app aparecem aqui).</div>`;
+};
+$('#pvcb').onclick = () => {
+  const on = !$('#pvc').classList.contains('on');
+  $('#pvc').classList.toggle('on', on);
+  $('#pvcb').setAttribute('aria-pressed', String(on));
+  desenhaConsole();
+};
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d || !d.pclog || e.source !== $('#pvf').contentWindow) return;
+  if (estado.pvLog.length >= CONSOLE_MAX) estado.pvLog.shift();
+  estado.pvLog.push({
+    n: ['log', 'info', 'warn', 'error', 'debug'].includes(d.n) ? d.n : 'log',
+    m: String(d.m).slice(0, 500)
+  });
+  desenhaConsole();
+});
 window.addEventListener('message', e => {
   const d = e.data;
   if (!d || !d.pc || e.source !== $('#pvf').contentWindow || estado.pvErrs.length >= 3) return;

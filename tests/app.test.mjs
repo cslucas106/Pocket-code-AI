@@ -679,6 +679,18 @@ test('🔍 busca nos chats: acha sem ligar para acento e maiúscula, conta as me
   assert.equal(run(F, 'buscaNoChat(__m, "nada disso")'), null);
   assert.equal(run(F, 'buscaNoChat(__m, "  ")'), null);
 });
+test('🧾 console da prévia: o quadro da prévia repassa console.log/warn/error ao app', () => {
+  const doc = run(
+    F,
+    'previewDoc([{path:"index.html",code:"<head></head><p>oi</p>"}],"index.html")'
+  );
+  assert.match(doc, /pclog:1/);
+  assert.match(doc, /\["log","info","warn","error","debug"\]/);
+  assert.ok(
+    !/'/.test(doc.slice(doc.indexOf('pclog') - 400, doc.indexOf('pclog') + 200)),
+    'sem aspas simples no shim'
+  );
+});
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
   const h = run(

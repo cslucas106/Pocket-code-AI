@@ -3,7 +3,7 @@
 import { $, blocos, estado, logErr, readFile, toast } from './base.js';
 import { applyPairs, parsePatch } from './patch.js';
 const PVSHIM =
-  '<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
+  '<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}try{const fm=x=>{try{return x instanceof Error?x.name+": "+x.message:typeof x=="string"?x:x===undefined?"undefined":JSON.stringify(x)}catch(e){return String(x)}};for(const n of["log","info","warn","error","debug"]){const o=console[n];console[n]=(...a)=>{try{parent.postMessage({pclog:1,n:n,m:a.map(fm).join(" ").slice(0,500)},"*")}catch(e){}try{o.apply(console,a)}catch(e){}}}}catch(e){}<\/script>';
 function previewDoc(files, main) {
   const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
   const get = u => {
@@ -38,6 +38,7 @@ function pvLoad(fr, doc, after) {
   fr.src = 'previa-quadro.html?' + Date.now();
 }
 estado.pvErrs = [];
+estado.pvLog = [];
 estado.pvFiles = [];
 estado.pvPR = null;
 function showPreview(files, pr) {
@@ -46,9 +47,13 @@ function showPreview(files, pr) {
     files.find(x => /\.html?$/i.test(x.path));
   if (!f) return toast('Nenhum HTML para pré-visualizar.');
   estado.pvErrs = [];
+  estado.pvLog = [];
   estado.pvFiles = files;
   estado.pvPR = pr || null;
   $('#pve').classList.remove('on');
+  $('#pvcb').textContent = '🧾';
+  $('#pvcb').hidden = false;
+  $('#pvc').textContent = '';
   $('#pvt').textContent = 'Prévia · ' + f.path;
   pvLoad($('#pvf'), previewDoc(files, f.path));
   $('#pvw').classList.add('on');

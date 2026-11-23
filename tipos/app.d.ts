@@ -157,6 +157,8 @@ declare global {
     /** imagens anexadas à próxima mensagem (url = prévia na tela) */
     imgs: { mime: string; data: string; name?: string; url?: string }[];
     pvErrs: any[];
+    /** 🧾 console da prévia: {n: log|info|warn|error|debug, m: texto} (até 200) */
+    pvLog: { n: string; m: string }[];
     pvFiles: { path: string; code: string }[];
     pvPR: any;
   }
