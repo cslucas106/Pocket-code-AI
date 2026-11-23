@@ -791,3 +791,34 @@ test('chats: antes de carregar, enviar, limpar e trocar de chat esperam (não ap
   assert.deepEqual(run(A, 'chat'), MSG('guardado'));
   assert.equal(run(A, 'chatEsperando()'), false);
 });
+
+test('proteção dos chats (navigator.storage.persist): só pede quando há o que proteger; mostra o estado na aba APIs', async () => {
+  const storage = ({ ja = false, aceita = true, quebra = false } = {}) => {
+    const s = { pedidos: 0, persisted: async () => ja, persist: async () => { s.pedidos++; if (quebra) throw new Error('falhou'); return aceita; } };
+    return s;
+  };
+  const abrir = async (ls, st) => { const A = appNovo({ idb: idbFalso(), ls }); A.navigator = st === undefined ? {} : { storage: st }; await vm.runInContext('carregarChats()', A); return A; };
+  // sem chat com mensagem: não pede (não incomoda à toa)
+  let s = storage(), A = await abrir({ repo: 'eu/app' }, s);
+  assert.equal(await vm.runInContext('chatProteger()', A), 'nao'); assert.equal(s.pedidos, 0);
+  assert.match(run(A, 'chatProtHtml()'), /comum[\s\S]*data-a="proteger"/);
+  // o botão da aba APIs pede mesmo assim
+  assert.equal(await vm.runInContext('chatProteger(true)', A), 'sim'); assert.equal(s.pedidos, 1);
+  assert.match(run(A, 'chatProtHtml()'), /ativa/);
+  // com chat: pede; navegador aceita ou recusa
+  s = storage(); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vm.runInContext('chatProteger()', A), 'sim'); assert.equal(s.pedidos, 1);
+  s = storage({ aceita: false }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vm.runInContext('chatProteger()', A), 'nao');
+  // já protegido: não pede de novo
+  s = storage({ ja: true }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vm.runInContext('chatProteger()', A), 'sim'); assert.equal(s.pedidos, 0);
+  // navegador sem o recurso, ou erro: o app segue normal
+  A = await abrir({ repo: 'eu/app' }, undefined);
+  assert.equal(await vm.runInContext('chatProteger(true)', A), 'sem'); assert.match(run(A, 'chatProtHtml()'), /não oferece/);
+  s = storage({ quebra: true }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vm.runInContext('chatProteger()', A), 'nao'); assert.match(run(A, 'ERRS.map(e=>e.w).join()'), /persistente/);
+  // antes de conferir, a aba APIs não mostra nada sobre isso
+  A = await abrir({ repo: 'eu/app' }, storage());
+  assert.equal(run(A, 'chatProtHtml()'), '');
+});

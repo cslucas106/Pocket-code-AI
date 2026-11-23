@@ -90,3 +90,31 @@ if(chatBC)chatBC.onmessage=e=>{
  if(d.k===chatKey&&!busy){chat=chatLer(chatKey)||[];CS={};live='';rChat()}
  if($('#v-chats').classList.contains('on'))rChats();
 };
+
+/* ---------- armazenamento persistente ----------
+   Por padrão o navegador guarda os dados de um site "se der": com o aparelho quase sem espaço, ele pode apagar sozinho os dados de sites
+   (inclusive os chats). Com navigator.storage.persist() aceito, o navegador só apaga se a pessoa mandar (ex.: limpar dados do site).
+   Quem decide é o navegador: o Chrome decide sozinho, sem perguntar (costuma aceitar quando o app está instalado na tela inicial ou é
+   muito usado); o Firefox pode mostrar uma pergunta. Por isso o pedido automático só acontece quando já há chat com mensagem sua (há o que
+   proteger), uma vez por abertura do app; na aba APIs há um botão para pedir de novo. Vale também para o localStorage (modo CHATLS).
+   CHATPER: 'sim' (protegido) | 'nao' (comum) | 'sem' (o navegador não tem esse recurso) | '' (ainda não conferido). */
+let CHATPER='';
+const chatTemMsg=()=>[...CHATC.values()].some(a=>Array.isArray(a)&&a.some(x=>x&&x.role==='user'));
+/* pedir=true: pede mesmo sem chat (botão da aba APIs). Devolve o novo CHATPER. */
+async function chatProteger(pedir){
+ try{
+  const s=typeof navigator==='object'&&navigator?navigator.storage:null;
+  if(!s||typeof s.persisted!=='function'||typeof s.persist!=='function')return CHATPER='sem';
+  if(await s.persisted())return CHATPER='sim';
+  if(!pedir&&!chatTemMsg())return CHATPER='nao';
+  CHATPER=await s.persist()?'sim':'nao';
+ }catch(e){logErr('pedir armazenamento persistente',e);CHATPER='nao'}
+ return CHATPER;
+}
+/* texto para a aba APIs (Últimos erros) */
+function chatProtHtml(){
+ if(CHATPER==='sim')return ' Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).';
+ if(CHATPER==='nao')return ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">Pedir proteção</button>';
+ if(CHATPER==='sem')return ' Proteção: este navegador não oferece (faça backups).';
+ return '';
+}
