@@ -65,9 +65,11 @@ async function genHome(btn, auto, pre) {
       items.push({ d, ti });
     }
     const html =
-      '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="generator" content="' +
+      '<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '\n<meta name="generator" content="' +
       HOMEMARK +
-      '">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n' +
+      ('">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>' +
+        '\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n') +
       (items.length
         ? items
             .map(

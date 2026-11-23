@@ -11,7 +11,12 @@ function askPw() {
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', 'pwd-t');
     d.innerHTML =
-      '<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small><input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app"><label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button></form>';
+      '<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. ' +
+      'Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small>' +
+      '<input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app">' +
+      '<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">' +
+      'Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button>' +
+      '</form>';
     document.body.appendChild(d);
     const i = /** @type {HTMLInputElement} */ (d.querySelector('#pwd-i')),
       end = v => {

@@ -1,7 +1,7 @@
 /* Site publicado, card de projeto novo e applyProject. */
 import { esc, estado, gh, toast } from './base.js';
 import { avisoSens, avisoTxt } from './avisos-sensiveis.js';
-import { setSt } from './commit-pr.js';
+import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { actBtn } from './github-actions.js';
 import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
@@ -37,11 +37,29 @@ function projCard(files, mi, h) {
     files
       .map(f => {
         const ls = f.code.split('\n');
-        return `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : ''))}</pre></details>`;
+        return (
+          `<details><summary class="dt">${esc(f.path)}</summary><pre>${esc(ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : ''))}</pre>` +
+          `</details>`
+        );
       })
       .join('') +
     avisoSens(files.map(f => f.path)) +
-    `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>${h === true ? HOLD : `${files.some(f => /\.(html?|css|m?js)$/i.test(f.path)) ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}${h || `<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button><button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`}`}</div>`
+    `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
+    (h === true ? HOLD : botoesProjeto(key, files, h)) +
+    `</div>`
+  );
+}
+/* botões do card de projeto (vários arquivos); h = texto no lugar dos botões enquanto a resposta chega */
+function botoesProjeto(key, files, h) {
+  const previa = files.some(f => /\.(html?|css|m?js)$/i.test(f.path))
+    ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
+    : '';
+  return (
+    previa +
+    (h ||
+      `<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>` +
+        `<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button>` +
+        `<button class="btn gh2" data-a="ppr" data-k="${key}">Criar Branch + Abrir PR</button>`)
   );
 }
 async function applyProject(k, mode, auto) {
@@ -71,12 +89,12 @@ async function applyProject(k, mode, auto) {
   );
   btns.forEach(b => (b.disabled = true));
   try {
-    setSt(k, 'Lendo branch…');
+    mostraStatusCard(k, 'Lendo branch…');
     const ref = await (
       await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
     ).json();
     const base = await (await gh(`/repos/${estado.repo}/git/commits/${ref.object.sha}`)).json();
-    setSt(k, 'Montando commit…');
+    mostraStatusCard(k, 'Montando commit…');
     const tr = await (
       await gh(`/repos/${estado.repo}/git/trees`, {
         method: 'POST',
@@ -112,18 +130,24 @@ async function applyProject(k, mode, auto) {
           })
         })
       ).json();
-      setSt(
+      mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
+        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">` +
+          `#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">` +
+          `Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">` +
+          `✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
       );
     } else {
       await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`, {
         method: 'PATCH',
         body: JSON.stringify({ sha: cm.sha })
       });
-      setSt(
+      mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>${esc(estado.branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div><button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        `<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>` +
+          `${esc(estado.branch)}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>` +
+          `<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${esc(estado.branch)}">` +
+          `↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
       );
     }
     paths.forEach(p => {
@@ -131,7 +155,7 @@ async function applyProject(k, mode, auto) {
     });
     desenhaArquivos();
   } catch (e) {
-    setSt(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }

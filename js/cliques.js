@@ -1,6 +1,6 @@
 /* Tratamento central dos cliques (data-a) de todo o app. */
 import { ERRS, salvar, estado, gh, loadCfg, prefs, toast } from './base.js';
-import { rPrev } from './anexos.js';
+import { desenhaAnexos } from './anexos.js';
 import { chatProteger } from './armazem-chats.js';
 import { fileMenu } from './arquivos.js';
 import { exportBackup, importBackup, telClear, telExport } from './backup.js';
@@ -8,7 +8,7 @@ import { escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
 import { mkRepo, openRepo } from './cards-repo-projeto.js';
 import { chatMenu, newChat, useChat } from './chats-lista.js';
 import { ateToggle } from './ate-terminar.js';
-import { apply } from './commit-pr.js';
+import { commitDoCard } from './commit-pr.js';
 import { menu as cmdMenu, usar as cmdUsar } from './comandos.js';
 import { cont, undoCommit } from './continuar-desfazer.js';
 import { showDiff } from './diff.js';
@@ -28,7 +28,7 @@ document.addEventListener('click', async e => {
   );
   if (!b) return;
   const a = b.dataset.a;
-  if (a === 'commit' || a === 'pr') apply(b.dataset.k, a);
+  if (a === 'commit' || a === 'pr') commitDoCard(b.dataset.k, a);
   else if (a === 'pcommit' || a === 'ppr') applyProject(b.dataset.k, a === 'ppr' ? 'pr' : 'commit');
   else if (a === 'cont') cont();
   else if (a === 'home') genHome(b);
@@ -100,7 +100,7 @@ document.addEventListener('click', async e => {
     }
   } else if (a === 'rmimg') {
     estado.imgs.splice(+b.dataset.i, 1);
-    rPrev();
+    desenhaAnexos();
   } else if (a === 'fmenu') {
     e.preventDefault();
     fileMenu(b.dataset.p);

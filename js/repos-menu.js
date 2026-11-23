@@ -23,12 +23,12 @@ function setFree(on) {
     4000
   );
 }
-const freeIt = () => ({
+const itemChatLivre = () => ({
   t: estado.free ? '💬 Chat livre · ativo' : '💬 Chat livre (sem GitHub)',
   s: 'conversar com a IA sem repositório, arquivos nem commits',
   fr: 1
 });
-const backIt = () =>
+const itemVoltarAoRepo = () =>
   estado.free && estado.repo
     ? [{ t: '↩ Voltar para ' + estado.repo, s: 'branch ' + estado.branch, back: 1 }]
     : [];
@@ -50,14 +50,18 @@ async function openRepos() {
     loadTree();
     openBranches();
   };
-  sheet('Repositórios', [freeIt(), ...backIt(), { t: 'Carregando…', nop: 1 }], pick);
+  sheet(
+    'Repositórios',
+    [itemChatLivre(), ...itemVoltarAoRepo(), { t: 'Carregando…', nop: 1 }],
+    pick
+  );
   try {
     const a = await ghAll('/user/repos?sort=updated');
     sheet(
       'Repositórios (ou digite dono/nome e Enter)',
       [
-        freeIt(),
-        ...backIt(),
+        itemChatLivre(),
+        ...itemVoltarAoRepo(),
         { t: '+ Criar novo repositório', s: 'cria no GitHub já com README', nw: 1 },
         ...a.map(r => ({
           t: r.full_name,
@@ -71,10 +75,14 @@ async function openRepos() {
   } catch (e) {
     sheet(
       'Repositórios',
-      [freeIt(), ...backIt(), { t: 'Não consegui listar os repositórios', s: e.message, nop: 1 }],
+      [
+        itemChatLivre(),
+        ...itemVoltarAoRepo(),
+        { t: 'Não consegui listar os repositórios', s: e.message, nop: 1 }
+      ],
       pick
     );
   }
 }
 
-export { setFree, freeIt, backIt, openRepos };
+export { setFree, itemChatLivre, itemVoltarAoRepo, openRepos };

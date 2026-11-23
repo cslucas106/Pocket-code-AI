@@ -534,7 +534,7 @@ test('findFuzzy: ignora espaços nas pontas e linhas vazias nas bordas', () => {
 const md = (t, free = true) => {
   F.__m = t;
   run(F, 'free=' + free + ';blocosCodigo.length=0');
-  return run(F, 'md(__m,0)');
+  return run(F, 'markdownParaHtml(__m,0)');
 };
 test('md: nunca deixa HTML da IA virar HTML da página', () => {
   const h = md('<script>alert(1)</script> e <img src=x onerror=alert(1)>');
@@ -1262,9 +1262,9 @@ test('commit direto: pede confirmação se o arquivo é sensível; PR e arquivo 
       F
     );
     for (const c of [
-      'apply("t1","commit")',
-      'apply("t1","pr")',
-      'apply("t2","commit")',
+      'commitDoCard("t1","commit")',
+      'commitDoCard("t1","pr")',
+      'commitDoCard("t2","commit")',
       'applyProject("t3","commit")',
       'applyProject("t3","pr")',
       'applyProject("t4","commit")'
@@ -2253,12 +2253,12 @@ test('💭 raciocínio: <think> do começo sai da resposta e vai para o bloco Pe
     'texto <think>no meio</think>',
     'só o do começo'
   );
-  const h = run(F, 'md("<think>a b c</think>Oi","3")');
+  const h = run(F, 'markdownParaHtml("<think>a b c</think>Oi","3")');
   assert.match(h, /<details class="pens" data-w="th-3">/);
   assert.match(h, /3 palavras/);
   assert.match(h, /Oi/);
   assert.match(
-    run(F, 'md("<think>ainda pensando","live")'),
+    run(F, 'markdownParaHtml("<think>ainda pensando","live")'),
     /💭 Pensando…/,
     'sem </think>: ainda pensando'
   );
@@ -2268,7 +2268,7 @@ test('💭 raciocínio: <think> do começo sai da resposta e vai para o bloco Pe
 test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o último bloco mostra que está sendo escrito)', () => {
   const live = run(
     F,
-    'md("Vou criar:\\n```js\\nlet a=1\\nlet b=2\\n```\\nE agora:\\n```file:app/index.html\\n<h1>oi","live")'
+    'markdownParaHtml("Vou criar:\\n```js\\nlet a=1\\nlet b=2\\n```\\nE agora:\\n```file:app/index.html\\n<h1>oi","live")'
   );
   assert.match(
     live,
@@ -2281,7 +2281,7 @@ test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o �
     'bloco aberto: escrevendo'
   );
   assert.doesNotMatch(live, /data-a="commit"/, 'nada de botões enquanto chega');
-  const fim = run(F, 'md("```js\\nlet a=1\\n```","5")');
+  const fim = run(F, 'markdownParaHtml("```js\\nlet a=1\\n```","5")');
   assert.doesNotMatch(fim, /class="esc/, 'resposta pronta: código normal, com Copiar');
   assert.match(fim, /data-a="copy"/);
 });
@@ -2511,7 +2511,7 @@ test('tarefas: lê [x] [>] [ ], mostra o card (também ao vivo) e não vira "Esc
   assert.match(h, /⏳ Criar a tela/);
   assert.match(h, /⬜ Testar/);
   F.__t = '```tarefas\n[x] Ler\n[>] Cri';
-  const vivo = run(F, 'free=false;md(__t,"live")');
+  const vivo = run(F, 'free=false;markdownParaHtml(__t,"live")');
   assert.match(vivo, /📋 Tarefas · 1 de 2/);
   assert.doesNotMatch(vivo, /Escrevendo/);
   assert.equal(run(F, 'parseTarefas("sem lista")'), null);
@@ -2656,7 +2656,7 @@ test('ateLoop: entrega → commit na branch própria → a IA continua → concl
     const tela = run(F, 'msgHtml(chat[__i],__i,-1)');
     assert.match(tela, /PR #7/);
     assert.match(tela, /data-a="mergepr" data-n="7"/);
-    const card = run(F, 'md(chat[1].content,1)');
+    const card = run(F, 'markdownParaHtml(chat[1].content,1)');
     assert.match(card, /O modo Até terminar envia estes arquivos sozinho/);
     assert.doesNotMatch(card, /data-a="commit"/);
   } finally {
@@ -2825,7 +2825,7 @@ test('ateLoop: entregar e dizer "concluída" na mesma resposta não encerra; vem
     assert.match(chat.find(m => m.auto).show, /a IA revisa o que entregou/);
     assert.match(chat.find(m => m.role === 'info').content, /concluiu em 2 rodada\(s\)/);
     // a lista repetida fora do bloco não aparece duas vezes
-    const h = run(F, 'md(chat[1].content,1)');
+    const h = run(F, 'markdownParaHtml(chat[1].content,1)');
     assert.equal((h.match(/Controles/g) || []).length, 1, 'só no card');
   } finally {
     fimAte(g);
@@ -2874,7 +2874,7 @@ test('blocos: tolera bloco esquecido aberto, README com código, fechamento cola
   assert.doesNotMatch(h, /<p>npm i<\/p>/);
   F.__t = `Aqui\n${B}file:app/game.js\nconst a=1;`;
   vmApp('chat=[{role:"assistant",content:__t,cut:1}]', F);
-  const c = run(F, 'free=false;md(chat[0].content,0)');
+  const c = run(F, 'free=false;markdownParaHtml(chat[0].content,0)');
   assert.match(c, /✂️ incompleto/);
   assert.doesNotMatch(c, /data-a="commit"/);
   assert.doesNotMatch(c, /<p>const a=1;<\/p>/);

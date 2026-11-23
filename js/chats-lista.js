@@ -1,4 +1,4 @@
-/* Aba Chats: vários chats por repositório (rChats, useChat, newChat, chatMenu). */
+/* Aba Chats: vários chats por repositório (desenhaListaChats, useChat, newChat, chatMenu). */
 /* Chats (vários por repositório) */
 import {
   $,
@@ -17,7 +17,7 @@ import { desenhaChat } from './chat-render.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { resumirChat } from './resumo-chat.js';
 import { sheet } from './sheet.js';
-function rChats() {
+function desenhaListaChats() {
   const el = $('#cl');
   $('#cr').textContent = estado.free
     ? 'Chat livre'
@@ -40,7 +40,12 @@ function rChats() {
               .replace(/\s+/g, ' ')
               .slice(0, 60)
           : 'vazio';
-      return `<div class="fi"><button class="fn" data-a="openchat" data-id="${esc(c.id)}"><b>${esc(c.name)}</b>${c.id === estado.listaChats.cur ? ' <small style="color:var(--g2)">· aberto</small>' : ''}<br><small>${esc(pv)} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat ${esc(c.name)}">⋯</button></div>`;
+      return (
+        `<div class="fi"><button class="fn" data-a="openchat" data-id="${esc(c.id)}"><b>${esc(c.name)}</b>` +
+        `${c.id === estado.listaChats.cur ? ' <small style="color:var(--g2)">· aberto</small>' : ''}<br>` +
+        `<small>${esc(pv)} · ${m.length} msg</small></button><button class="mn" data-a="chatmenu" data-id="${esc(c.id)}" aria-label="Opções do chat ${esc(c.name)}">` +
+        `⋯</button></div>`
+      );
     })
     .join('');
 }
@@ -113,7 +118,7 @@ function chatMenu(id) {
         if (!nm) return;
         c.name = nm;
         salvar(chaveIndiceChats(donoDosChats()), estado.listaChats);
-        rChats();
+        desenhaListaChats();
         desenhaChat();
       } else {
         if (estado.listaChats.list.length < 2)
@@ -141,11 +146,11 @@ function chatMenu(id) {
           estado.live = '';
         }
         salvar(chaveIndiceChats(donoDosChats()), estado.listaChats);
-        rChats();
+        desenhaListaChats();
         desenhaChat();
       }
     }
   );
 }
 
-export { rChats, useChat, newChat, chatMenu };
+export { desenhaListaChats, useChat, newChat, chatMenu };

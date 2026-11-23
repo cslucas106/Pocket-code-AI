@@ -1,7 +1,7 @@
 /* Editar arquivo na mão (sem IA). */
 /* Editar arquivo na mão (sem IA) */
 import { $, estado, readFile, toast } from './base.js';
-import { apply } from './commit-pr.js';
+import { commitDoCard } from './commit-pr.js';
 import { pergunta } from './dialogos.js';
 import { showDiff } from './diff.js';
 let caminhoEditado = '',
@@ -27,7 +27,7 @@ async function editFile(p) {
     toast(e.message, 8000);
   }
 }
-const edGet = () => {
+const cardDoEditor = () => {
   estado.cards.ed = {
     path: caminhoEditado,
     code: $('#edta').value,
@@ -38,10 +38,10 @@ const edGet = () => {
 async function edSave(mode) {
   const code = $('#edta').value;
   if (code === textoOriginal) return toast('Nenhuma mudança para salvar.');
-  await apply(edGet(), mode);
+  await commitDoCard(cardDoEditor(), mode);
   if (/Commit feito|PR criado/.test(estado.statusCards.ed || '')) textoOriginal = code;
 }
-$('#eddf').onclick = () => showDiff(edGet());
+$('#eddf').onclick = () => showDiff(cardDoEditor());
 $('#edsv').onclick = () => edSave('commit');
 $('#edpr').onclick = () => edSave('pr');
 $('#edx').onclick = async () => {
@@ -58,4 +58,4 @@ $('#edx').onclick = async () => {
   $('#edta').value = '';
 };
 
-export { caminhoEditado, textoOriginal, editFile, edGet, edSave };
+export { caminhoEditado, textoOriginal, editFile, cardDoEditor, edSave };

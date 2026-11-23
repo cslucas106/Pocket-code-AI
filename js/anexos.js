@@ -5,9 +5,9 @@ import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 import { abreAba } from './cabecalho-abas.js';
-import { genImage } from './imagens.js';
+import { geraImagem } from './imagens.js';
 estado.imgs = [];
-function rPrev() {
+function desenhaAnexos() {
   const e = $('#prev');
   e.classList.toggle('on', estado.imgs.length > 0);
   e.innerHTML = estado.imgs
@@ -58,7 +58,7 @@ async function addImgs(files) {
       toast(e.message);
     }
   }
-  rPrev();
+  desenhaAnexos();
 }
 function uploadFile() {
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
@@ -131,9 +131,9 @@ $('#att').onclick = () =>
     i => {
       if (i.k === 'img') pickFile('image/*', true, addImgs);
       else if (i.k === 'ctx') abreAba('files');
-      else if (i.k === 'gerar') genImage();
+      else if (i.k === 'gerar') geraImagem();
       else uploadFile();
     }
   );
 
-export { rPrev, pickFile, shrink, addImgs, uploadFile };
+export { desenhaAnexos, pickFile, shrink, addImgs, uploadFile };

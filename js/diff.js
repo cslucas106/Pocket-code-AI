@@ -132,7 +132,9 @@ async function showDiff(k) {
     $('#pve').classList.remove('on');
     $('#pvt').textContent = 'Mudanças · ' + (fl.length > 1 ? fl.length + ' arquivos' : fl[0].path);
     $('#pvf').srcdoc =
-      '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style></head><body>' +
+      '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style>' +
+      '</head><body>' +
       body +
       '</body></html>';
     $('#pvw').classList.add('on');

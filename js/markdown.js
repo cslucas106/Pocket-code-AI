@@ -17,7 +17,7 @@ const formataTrecho = s =>
       /\[([^\]]+)\]\((https?:[^)\s]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>'
     );
-const txt = s =>
+const textoParaHtml = s =>
   s
     .split('\n')
     .map(l => {
@@ -48,16 +48,26 @@ function pensou(th, ativo, w, seg) {
     return ativo
       ? `<div class="pens ativo"><span class="pens-s">💭 Pensando…${seg != null ? ' ' + seg + 's' : ''}</span></div>`
       : '';
-  return `<details class="pens${ativo ? ' ativo' : ''}" data-w="${esc(w)}"${abre(w)}><summary class="pens-s">${ativo ? '💭 Pensando…' + (seg != null ? ' ' + seg + 's' : '') : '💭 Raciocínio'} <small>${palavras(th)} palavras · toque para ${ativo ? 'acompanhar' : 'ver'}</small></summary><div class="pens-t">${esc(String(th).trim())}</div></details>`;
+  return (
+    `<details class="pens${ativo ? ' ativo' : ''}" data-w="${esc(w)}"${abre(w)}><summary class="pens-s">` +
+    `${ativo ? '💭 Pensando…' + (seg != null ? ' ' + seg + 's' : '') : '💭 Raciocínio'} <small>` +
+    `${palavras(th)} palavras · toque para ${ativo ? 'acompanhar' : 'ver'}</small></summary>` +
+    `<div class="pens-t">${esc(String(th).trim())}</div></details>`
+  );
 }
 /* código enquanto a resposta chega: uma linha que abre (o último bloco, ainda sendo escrito, mostra as linhas finais ao vivo) */
 function escrevendo(nome, code, ativo, w) {
   const ls = code.split('\n'),
     n = ls.length,
     pv = ls.slice(-80).join('\n');
-  return `<details class="esc${ativo ? ' ativo' : ''}" data-w="${esc(w)}"${abre(w)}><summary>${ativo ? '✍️ Escrevendo' : '✔️'} <b>${esc(nome)}</b>${ativo ? '…' : ''} <small>${n} linha${n === 1 ? '' : 's'}</small></summary><pre>${n > 80 ? '…\n' : ''}${esc(pv)}</pre></details>`;
+  return (
+    `<details class="esc${ativo ? ' ativo' : ''}" data-w="${esc(w)}"${abre(w)}><summary>` +
+    `${ativo ? '✍️ Escrevendo' : '✔️'} <b>${esc(nome)}</b>${ativo ? '…' : ''} <small>` +
+    `${n} linha${n === 1 ? '' : 's'}</small></summary><pre>${n > 80 ? '…\n' : ''}${esc(pv)}</pre>` +
+    `</details>`
+  );
 }
-function md(t, mi) {
+function markdownParaHtml(t, mi) {
   t = String(t || '');
   let pre = '';
   const vivo = mi === 'live';
@@ -88,14 +98,17 @@ function md(t, mi) {
     grp = !estado.free && ks.filter(k => /^file:/i.test(k.info)).length > 1;
   for (let bi = 0; bi < ks.length; bi++) {
     const k = ks[bi];
-    out += txt(semLista(t.slice(last, k.a)));
+    out += textoParaHtml(semLista(t.slice(last, k.a)));
     last = k.b;
     const info = k.info,
       code = k.code.replace(/\n$/, '');
     /* resposta salva que acabou dentro deste bloco (cortada): mostra o código, sem botões de commit */
     if (!vivo && !k.ok && !/^(tarefas|ler|buscar)$/i.test(info)) {
       estado.blocosCodigo.push(code);
-      out += `<div class="cb"><div><span>${esc(info || 'código')} · ✂️ incompleto (a resposta foi cortada)</span><button class="cpy" data-a="copy" data-n="${estado.blocosCodigo.length - 1}">Copiar</button></div><pre>${esc(code)}</pre></div>`;
+      out +=
+        `<div class="cb"><div><span>${esc(info || 'código')} · ✂️ incompleto (a resposta foi cortada)</span>` +
+        `<button class="cpy" data-a="copy" data-n="${estado.blocosCodigo.length - 1}">Copiar</button>` +
+        `</div><pre>${esc(code)}</pre></div>`;
       continue;
     }
     if (vivo) {
@@ -152,20 +165,38 @@ function md(t, mi) {
       estado.cards[key] = { path, code };
       const ls = code.split('\n'),
         pv = ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '');
-      out += `<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre>${avisoSens([path])}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>${hold === true ? HOLD : `${/\.(html?|css|m?js)$/i.test(path) ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}${hold || `<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`}`}</div>`;
+      /* botões do card: 👁 só para HTML/CSS/JS; hold = resposta ainda chegando (true: ⏳; texto: no lugar dos botões) */
+      const botaoPrevia = /\.(html?|css|m?js)$/i.test(path)
+        ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
+        : '';
+      const botoes =
+        hold ||
+        `<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>` +
+          `<button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>` +
+          `<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`;
+      out +=
+        `<div class="card"><div class="cp">${esc(path)}</div><pre>${esc(pv)}</pre>` +
+        avisoSens([path]) +
+        `<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
+        (hold === true ? HOLD : botaoPrevia + botoes) +
+        `</div>`;
     } else {
       estado.blocosCodigo.push(code);
       const pv =
         !hold &&
         (/^(html?|file:.*\.html?)$/i.test(info) || /^\s*(<!doctype html|<html[\s>])/i.test(code));
-      out += `<div class="cb"><div><span>${esc(info || 'código')}</span><button class="cpy" data-a="copy" data-n="${estado.blocosCodigo.length - 1}">Copiar</button></div><pre>${esc(code)}</pre>${pv ? `<button class="btn ai" data-a="cprev" data-n="${estado.blocosCodigo.length - 1}">👁 Ver prévia</button>` : ''}</div>`;
+      out +=
+        `<div class="cb"><div><span>${esc(info || 'código')}</span><button class="cpy" data-a="copy" data-n="${estado.blocosCodigo.length - 1}">` +
+        `Copiar</button></div><pre>${esc(code)}</pre>${pv ? `<button class="btn ai" data-a="cprev" data-n="${estado.blocosCodigo.length - 1}">👁 Ver prévia</button>` : ''}</div>`;
     }
   }
-  return out + txt(semLista(t.slice(last))) + (files.length ? projCard(files, mi, hold) : '');
+  return (
+    out + textoParaHtml(semLista(t.slice(last))) + (files.length ? projCard(files, mi, hold) : '')
+  );
 }
 function scrollEnd() {
   const m = $('#msgs');
   m.scrollTop = m.scrollHeight;
 }
 
-export { ABRE, pensou, escrevendo, formataTrecho, txt, md, scrollEnd };
+export { ABRE, pensou, escrevendo, formataTrecho, textoParaHtml, markdownParaHtml, scrollEnd };

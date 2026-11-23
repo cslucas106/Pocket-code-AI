@@ -15,7 +15,7 @@ import {
   toast
 } from './base.js';
 import { openBranches } from './branches.js';
-import { ai } from './chamada-ia.js';
+import { pedeIa } from './chamada-ia.js';
 import { openRepos } from './repos-menu.js';
 import { sheet } from './sheet.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
@@ -135,7 +135,7 @@ async function testModel() {
     m = model();
   toast('Testando ' + m + '…', 60000);
   try {
-    const t = await ai(
+    const t = await pedeIa(
       [{ role: 'user', content: 'Responda apenas: ok' }],
       'Responda de forma curta.'
     );
@@ -212,7 +212,7 @@ async function testAll() {
   for (let i = 0; i < list.length; i++) {
     toast('Testando ' + (i + 1) + '/' + list.length + ': ' + list[i], 60000);
     try {
-      await ai(
+      await pedeIa(
         [{ role: 'user', content: 'Responda apenas: ok' }],
         'Responda de forma curta.',
         list[i]

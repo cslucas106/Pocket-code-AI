@@ -1,4 +1,4 @@
-/* Cabeçalho (desenhaCabecalho), abas (abreAba), atalhos e botões de plano (rPlan). */
+/* Cabeçalho (desenhaCabecalho), abas (abreAba), atalhos e botões de plano (desenhaBotaoTamanho). */
 import {
   $,
   CHIPS,
@@ -13,13 +13,13 @@ import {
   toast
 } from './base.js';
 import { rAte } from './ate-terminar.js';
-import { rCmds } from './comandos.js';
+import { desenhaComandos } from './comandos.js';
 import { sheet } from './sheet.js';
 import { TAMS, tamAtual } from './tamanhos.js';
 import { ctxInfo } from './aviso-contexto.js';
 import { openBranches } from './branches.js';
 import { grow } from './chat-envio.js';
-import { rChats } from './chats-lista.js';
+import { desenhaListaChats } from './chats-lista.js';
 import { scrollEnd } from './markdown.js';
 import { desenhaAjustes } from './painel-apis.js';
 function desenhaCabecalho() {
@@ -91,7 +91,7 @@ function abreAba(n) {
   );
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + n));
   if (n === 'chat') scrollEnd();
-  if (n === 'chats') rChats();
+  if (n === 'chats') desenhaListaChats();
   if (n === 'set') desenhaAjustes(); /* atualiza o painel de teste das IAs */
 }
 /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
@@ -107,7 +107,7 @@ $('#chips').onclick = e => {
   grow();
   $('#ta').focus();
 };
-function rPlan() {
+function desenhaBotaoTamanho() {
   const z = $('#tamb');
   z.textContent = '📐 Tamanho: ' + TAMS[tamAtual()].n;
   z.setAttribute('aria-label', 'Tamanho dos apps: ' + TAMS[tamAtual()].n + '. Toque para trocar');
@@ -121,7 +121,7 @@ function escolherTamanho() {
     it => {
       prefs.tam = it.k;
       salvar('pf', prefs);
-      rPlan();
+      desenhaBotaoTamanho();
       ganchos.desenhaAjustes();
       toast(
         'Tamanho dos apps: ' +
@@ -133,10 +133,10 @@ function escolherTamanho() {
     }
   );
 }
-rPlan();
+desenhaBotaoTamanho();
 rAte();
-rCmds();
+desenhaComandos();
 
-export { desenhaCabecalho, abreAba, rPlan, escolherTamanho };
+export { desenhaCabecalho, abreAba, desenhaBotaoTamanho, escolherTamanho };
 /* a base chama desenhaCabecalho por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */
 ganchos.desenhaCabecalho = desenhaCabecalho;

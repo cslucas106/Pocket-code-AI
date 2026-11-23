@@ -35,8 +35,10 @@ function pwaIcon(sz, ch) {
   return c.toDataURL('image/png').split(',')[1];
 }
 /* sw.js dos apps instalados: tenta a internet primeiro (o app sempre atualiza) e, sem internet, abre a cópia guardada */
-const PWA_SW_OLD =
-  'self.addEventListener("install",()=>self.skipWaiting());\nself.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));\nself.addEventListener("fetch",()=>{});\n';
+const PWA_SW_OLD = [
+  'self.addEventListener("install",()=>self.skipWaiting());\nself.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));\n',
+  'self.addEventListener("fetch",()=>{});\n'
+].join('');
 const PWA_SW =
   [
     'const C="pc-"+self.registration.scope;',
@@ -146,7 +148,8 @@ async function pwaApp(d, btn, imgFile) {
       !(await pergunta(
         'Tornar "' +
           d +
-          '/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch ' +
+          ('/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head>' +
+            ' do index.html. É um commit na branch ') +
           estado.branch +
           '.',
         { sim: 'Tornar instalável' }
@@ -193,7 +196,8 @@ async function pwaApp(d, btn, imgFile) {
     };
     const sw = PWA_SW;
     const tags =
-      '\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n' +
+      '\n<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href="icon-192.png">' +
+      '\n<link rel="apple-touch-icon" href="icon-192.png">\n' +
       (/name=["']theme-color["']/i.test(h) ? '' : '<meta name="theme-color" content="#0d1117">\n') +
       '<meta name="mobile-web-app-capable" content="yes">\n<script>if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})<\/script>\n';
     const nh = h.replace(/<head[^>]*>/i, x => x + tags);

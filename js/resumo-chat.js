@@ -31,8 +31,17 @@ async function resumirChat() {
   if (estado.busy) return;
   salvar('sum:' + estado.chatKey, userMsgs(), 1);
   abreAba('chat');
-  const body =
-    'O usuário pediu para registrar no PROJETO.md o que foi feito e decidido neste chat. Use SÓ o que está nesta conversa e no conteúdo atual do PROJETO.md (já está no prompt do sistema): não invente nada. Entregue o arquivo COMPLETO atualizado em UM bloco cuja linha de abertura seja exatamente ```projeto, em Markdown curto (até ~60 linhas). Se o PROJETO.md atual já tem seções próprias, mantenha as dele; se não existe, use: Objetivo, Estrutura (pastas e arquivos principais), Decisões, Feito, Pendências. Mantenha o que continua valendo, atualize o que mudou, mova para Feito o que foi concluído e tire as pendências resolvidas; não copie código, só descreva. Antes do bloco escreva no máximo 3 linhas dizendo o que mudou. Se não houver nada novo para registrar, diga isso em uma frase e NÃO envie o bloco. Não entregue outros arquivos nesta resposta.';
+  const body = [
+    'O usuário pediu para registrar no PROJETO.md o que foi feito e decidido neste chat. ',
+    'Use SÓ o que está nesta conversa e no conteúdo atual do PROJETO.md (já está no prompt do sistema): ',
+    'não invente nada. ',
+    'Entregue o arquivo COMPLETO atualizado em UM bloco cuja linha de abertura seja exatamente ```projeto, em Markdown curto (até ~60 linhas). ',
+    'Se o PROJETO.md atual já tem seções próprias, mantenha as dele; se não existe, use: ',
+    'Objetivo, Estrutura (pastas e arquivos principais), Decisões, Feito, Pendências. ',
+    'Mantenha o que continua valendo, atualize o que mudou, mova para Feito o que foi concluído e tire as pendências resolvidas; ',
+    'não copie código, só descreva. Antes do bloco escreva no máximo 3 linhas dizendo o que mudou. ',
+    'Se não houver nada novo para registrar, diga isso em uma frase e NÃO envie o bloco. Não entregue outros arquivos nesta resposta.'
+  ].join('');
   return send(body, '📝 Resumir este chat no PROJETO.md', {
     auto: 1,
     pk: '[O app pediu à IA o resumo deste chat para o PROJETO.md.]'

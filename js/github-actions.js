@@ -25,70 +25,90 @@ const WFPATH = '.github/workflows/pocketcode.yml',
   ACTT = 300000,
   ACTMAX = 2,
   ACTLOG = 6000;
-const WFTXT = `name: PocketCode verificação
-# Só roda quando o PocketCode manda (botão "Rodar verificação"). Não gasta minutos sozinho.
+const WFTXT =
+  `name: PocketCode verificação
+# Só roda quando o PocketCode manda (botão "Rodar verificação"). ` +
+  `Não gasta minutos sozinho.
 on:
   workflow_dispatch:
     inputs:
       pasta:
-        description: Pasta do app (. = raiz do repositório)
+        description: ` +
+  `Pasta do app (. = raiz do repositório)
         required: false
-        default: '.'
+        default: ` +
+  `'.'
 permissions:
   contents: read
 jobs:
   verificar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: ` +
+  `10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ` +
+  `22
       - name: Verificar o projeto
         env:
           PASTA: \${{ inputs.pasta }}
-        run: |
+        run: ` +
+  `|
           cd "$PASTA"
           fail=0
           if [ -f package.json ]; then
             echo "== package.json encontrado em $PASTA =="
-            if [ -f package-lock.json ]; then npm ci || fail=1; else npm install || fail=1; fi
-            for s in lint test build; do
-              if node -e "process.exit((require('./package.json').scripts||{})['$s']?0:1)"; then
+            if [ -f package-lock.json ]; ` +
+  `then npm ci || fail=1; else npm install || fail=1; fi
+            for s in lint test build; ` +
+  `do
+              if node -e "process.exit((require('./package.json').scripts||{})['$s']?0:1)"; ` +
+  `then
                 echo "== npm run $s =="
                 npm run "$s" || fail=1
               else
-                echo "== sem script $s: pulado =="
+                echo "== sem script $s: ` +
+  `pulado =="
               fi
             done
           else
-            echo "== sem package.json em $PASTA: conferindo a sintaxe dos arquivos .js =="
+            echo "== sem package.json em $PASTA: ` +
+  `conferindo a sintaxe dos arquivos .js =="
             n=0
-            while IFS= read -r f; do
+            while IFS= read -r f; ` +
+  `do
               n=$((n+1))
               echo "conferindo $f"
               node --check "$f" || fail=1
-            done < <(find . -name '*.js' -not -path '*/node_modules/*' -not -path './.git/*')
+            done < <(find . ` +
+  `-name '*.js' -not -path '*/node_modules/*' -not -path './.git/*')
             echo "$n arquivo(s) .js conferido(s)"
           fi
           exit $fail
-      - name: Rodar testes (*.test.js)
+      - name: ` +
+  `Rodar testes (*.test.js)
         env:
           PASTA: \${{ inputs.pasta }}
-        run: |
+        run: ` +
+  `|
           cd "$PASTA"
-          if [ -f package.json ] && node -e "process.exit((require('./package.json').scripts||{}).test?0:1)"; then
+          if [ -f package.json ] && node -e "process.exit((require('./package.json').scripts||{}).test?0:1)"; ` +
+  `then
             echo "== package.json tem o script test: ele já rodou no passo anterior =="
             exit 0
           fi
-          n=$(find . -type f -name '*.test.*js' -not -path '*/node_modules/*' -not -path './.git/*' | wc -l)
-          if [ "$n" -eq 0 ]; then
+          n=$(find . ` +
+  `-type f -name '*.test.*js' -not -path '*/node_modules/*' -not -path './.git/*' | wc -l)
+          if [ "$n" -eq 0 ]; ` +
+  `then
             echo "== nenhum arquivo *.test.js em $PASTA: pulado =="
             exit 0
           fi
           echo "== rodando $n arquivo(s) de teste =="
-          find . -type f -name '*.test.*js' -not -path '*/node_modules/*' -not -path './.git/*' -print0 | xargs -0 node --test --test-reporter=spec
+          find . ` +
+  `-type f -name '*.test.*js' -not -path '*/node_modules/*' -not -path './.git/*' -print0 | xargs -0 node --test --test-reporter=spec
 `;
 let actTry = {},
   actBz = false; /* actTry: pedidos de correção à IA por repositório@branch (zera ao recarregar o app); actBz: acompanhando o Actions (desenhaChat não mostra "pensando…") */
@@ -241,8 +261,10 @@ async function actRun(br, dir) {
       await gh(wf);
     } catch (e) {
       if (/not found|404/i.test(e.message)) {
-        st.content =
-          'ℹ️ GitHub Actions: este repositório ainda não tem o workflow modelo na branch principal. Crie-o pelo botão abaixo, aceite o Pull Request e depois rode a verificação.';
+        st.content = [
+          'ℹ️ GitHub Actions: este repositório ainda não tem o workflow modelo na branch principal. ',
+          'Crie-o pelo botão abaixo, aceite o Pull Request e depois rode a verificação.'
+        ].join('');
         st.act = { mk: 1, end: 1 };
         return;
       }
@@ -357,7 +379,10 @@ async function actFix(run, br, dir) {
     });
   }
   const tst = /\.test\.m?js|# fail|not ok/i.test((rep.log || '') + (rep.steps || ''))
-    ? ' Se o erro vem de um arquivo *.test.js, o defeito pode estar no teste ou no código: decida qual dos dois está errado e corrija esse (se o teste estiver errado, entregue o teste corrigido).'
+    ? [
+        ' Se o erro vem de um arquivo *.test.js, o defeito pode estar no teste ou no código: ',
+        'decida qual dos dois está errado e corrija esse (se o teste estiver errado, entregue o teste corrigido).'
+      ].join('')
     : '';
   const body =
     'O GitHub Actions rodou o workflow de verificação na branch ' +
@@ -369,7 +394,10 @@ async function actFix(run, br, dir) {
     (rep.log || '(sem log)').replace(/```/g, "'''") +
     '\n```\n\nEncontre a causa e corrija.' +
     tst +
-    ' Entregue cada arquivo alterado em um bloco ```file:caminho (arquivo COMPLETO) ou, para um arquivo que já está em "Arquivos em contexto", em um bloco ```patch:. O usuário fará o commit na branch ' +
+    [
+      ' Entregue cada arquivo alterado em um bloco ```file:caminho (arquivo COMPLETO) ou, para um arquivo que já está em "Arquivos em contexto", em um bloco ```patch:. ',
+      'O usuário fará o commit na branch '
+    ].join('') +
     br +
     '. Se precisar ver algum arquivo antes, peça com um bloco ```ler.';
   return send(
@@ -405,7 +433,12 @@ function wfMake() {
   estado.chat.push({
     role: 'assistant',
     content:
-      'Este é o **workflow modelo** do PocketCode. Ele só roda quando você manda (botão **▶ Rodar verificação**) e não gasta minutos sozinho. Confere a sintaxe dos `.js` (ou roda `lint`/`test`/`build` se há `package.json`) e roda os arquivos `*.test.js`. Toque em **Criar Branch + Abrir PR**, aceite o PR e depois rode a verificação. Se o repositório já tinha uma versão antiga, este PR a atualiza; use branches criadas **depois** do merge.\n\n```file:' +
+      [
+        'Este é o **workflow modelo** do PocketCode. Ele só roda quando você manda (botão **▶ Rodar verificação**) e não gasta minutos sozinho. ',
+        'Confere a sintaxe dos `.js` (ou roda `lint`/`test`/`build` se há `package.json`) e roda os arquivos `*.test.js`. ',
+        'Toque em **Criar Branch + Abrir PR**, aceite o PR e depois rode a verificação. Se o repositório já tinha uma versão antiga, este PR a atualiza; ',
+        'use branches criadas **depois** do merge.\n\n```file:'
+      ].join('') +
       WFPATH +
       '\n' +
       WFTXT.replace(/\n$/, '') +

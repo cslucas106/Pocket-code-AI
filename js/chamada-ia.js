@@ -1,4 +1,4 @@
-/* Chamada à IA: medição (aiOne), rede (aiOne0) e troca automática de provedor (ai). */
+/* Chamada à IA: medição (pedeIaMedindo), rede (pedeIaNaRede) e troca automática de provedor (pedeIa). */
 /* IA */
 /* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
 import {
@@ -16,7 +16,7 @@ import {
   telErr,
   toast
 } from './base.js';
-async function aiOne(prov, msgs, sys, mdl, onT, meta) {
+async function pedeIaMedindo(prov, msgs, sys, mdl, onT, meta) {
   const t0 = Date.now();
   const rec = er => {
     try {
@@ -35,7 +35,7 @@ async function aiOne(prov, msgs, sys, mdl, onT, meta) {
     }
   };
   try {
-    const t = await aiOne0(prov, msgs, sys, mdl, onT);
+    const t = await pedeIaNaRede(prov, msgs, sys, mdl, onT);
     rec(null);
     return t;
   } catch (e) {
@@ -51,7 +51,7 @@ function tiraThink(s) {
   pensamentoIa += (pensamentoIa ? '\n' : '') + m[1].trim();
   return String(s).slice(m[0].length);
 }
-async function aiOne0(prov, msgs, sys, mdl, onT) {
+async function pedeIaNaRede(prov, msgs, sys, mdl, onT) {
   primeiroTextoEm = 0;
   pensamentoIa = '';
   const ac = new AbortController();
@@ -214,7 +214,7 @@ const transient = e =>
  * @param {(t: string) => void} [onT] recebe o texto acumulado enquanto chega
  * @returns {Promise<string>} a resposta, sem o raciocínio
  */
-async function ai(msgs, sys, mdl, meta, onT) {
+async function pedeIa(msgs, sys, mdl, meta, onT) {
   if (servidor.ok === false || servidor.locked) throw Error(offMsg());
   let got = false;
   const onT2 =
@@ -227,7 +227,7 @@ async function ai(msgs, sys, mdl, meta, onT) {
   const prov = prefs.prov,
     m0 = mdl || model();
   try {
-    return await aiOne(prov, msgs, sys, m0, onT2, meta);
+    return await pedeIaMedindo(prov, msgs, sys, m0, onT2, meta);
   } catch (e) {
     if (got || !meta || prefs.auto === false || mdl || img || !transient(e)) throw e;
     for (const k of Object.keys(PROV)) {
@@ -235,7 +235,7 @@ async function ai(msgs, sys, mdl, meta, onT) {
       const m2 = ((prefs.ok || {})[k] || [])[0] || prefs.models[k] || PROV[k].m;
       toast((PROV[prov] || { n: 'O provedor' }).n + ' falhou. Tentando ' + PROV[k].n + '…', 60000);
       try {
-        const t = await aiOne(k, msgs, sys, m2, onT2, meta);
+        const t = await pedeIaMedindo(k, msgs, sys, m2, onT2, meta);
         meta.via = PROV[k].n + ' · ' + m2;
         $('#toast').style.display = 'none';
         return t;
@@ -252,13 +252,13 @@ export {
   tiraThink,
   semAbertura,
   vazia,
-  aiOne,
-  aiOne0,
+  pedeIaMedindo,
+  pedeIaNaRede,
   lastCut,
   inicioTentativa,
   primeiroTextoEm,
   ultimoSinalRaciocinio,
   aiAbort,
   transient,
-  ai
+  pedeIa
 };

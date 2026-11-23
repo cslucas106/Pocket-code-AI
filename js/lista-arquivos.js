@@ -21,7 +21,10 @@ function desenhaArquivos() {
             .slice(0, 400)
             .map(
               f =>
-                `<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" aria-label="Enviar ${esc(f.path)} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}><span class="fn">${esc(f.path)}</span><small>${f.size ? Math.max(1, Math.round(f.size / 1024)) + 'k' : ''}</small><button class="mn" data-a="fmenu" data-p="${esc(f.path)}" aria-label="Opções de ${esc(f.path)}">⋯</button></label>`
+                `<label class="fi"><input type="checkbox" data-p="${esc(f.path)}" aria-label="Enviar ${esc(f.path)} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>` +
+                `<span class="fn">${esc(f.path)}</span><small>${f.size ? Math.max(1, Math.round(f.size / 1024)) + 'k' : ''}</small>` +
+                `<button class="mn" data-a="fmenu" data-p="${esc(f.path)}" aria-label="Opções de ${esc(f.path)}">` +
+                `⋯</button></label>`
             )
             .join('') +
           (a.length > 400

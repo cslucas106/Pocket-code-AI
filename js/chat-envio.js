@@ -7,22 +7,28 @@ import {
   chaveChat,
   donoDosChats,
   estado,
-  histOf,
+  historicoParaIa,
   chaveIndiceChats,
   toast
 } from './base.js';
 import { anunciaLeitorTela } from './acessibilidade.js';
-import { rPrev } from './anexos.js';
+import { desenhaAnexos } from './anexos.js';
 import { chatEsperando, chatGravar, chatLer, saveChat } from './armazem-chats.js';
 import { checkLoop } from './autoverificacao.js';
-import { ai, aiAbort, ultimoSinalRaciocinio, inicioTentativa, pensamentoIa } from './chamada-ia.js';
+import {
+  pedeIa,
+  aiAbort,
+  ultimoSinalRaciocinio,
+  inicioTentativa,
+  pensamentoIa
+} from './chamada-ia.js';
 import { desenhaChat } from './chat-render.js';
 import { pergunta } from './dialogos.js';
 import { ATETXT, ateLoop, ateOn } from './ate-terminar.js';
 import { expande } from './comandos.js';
 import { resApagar, resumoAuto } from './resumo-auto.js';
 import { mensagemIa, lerLoop, packAuto } from './leitura-auto.js';
-import { md, pensou, scrollEnd } from './markdown.js';
+import { markdownParaHtml, pensou, scrollEnd } from './markdown.js';
 import { hiddenRun } from './previa.js';
 import { buildSys, cutFiles, cutWarn } from './prompts.js';
 estado.live = '';
@@ -48,7 +54,7 @@ function paintLive() {
           'live-th',
           inicioTentativa ? Math.max(0, Math.round((Date.now() - inicioTentativa) / 1000)) : null
         )
-      : '') + md(estado.live, 'live');
+      : '') + markdownParaHtml(estado.live, 'live');
   e.querySelectorAll('details[open]>pre,details[open]>.pens-t').forEach(p => {
     p.scrollTop = p.scrollHeight;
   });
@@ -92,7 +98,7 @@ async function send(v0, show, extra) {
     estado.imgs = [];
     $('#ta').value = '';
   }
-  rPrev();
+  desenhaAnexos();
   grow();
   estado.chat.push({
     role: 'user',
@@ -127,10 +133,10 @@ async function send(v0, show, extra) {
       estado.chat.push({ role: 'err', content: cutWarn() });
       desenhaChat();
     }
-    const hist = histOf();
+    const hist = historicoParaIa();
     if (im.length) hist[hist.length - 1].images = im.map(({ mime, data }) => ({ mime, data }));
     const meta = { k: 'chat' };
-    const txt = await ai(hist, sys, undefined, meta, onLive);
+    const txt = await pedeIa(hist, sys, undefined, meta, onLive);
     const am = mensagemIa(txt, meta);
     if (ate) am.ate = 1;
     estado.chat.push(am);
@@ -143,7 +149,7 @@ async function send(v0, show, extra) {
     estado.chat.push({ role: 'err', content: e.message });
     if (im.length) {
       estado.imgs = im;
-      rPrev();
+      desenhaAnexos();
     }
   }
   estado.busy = false;

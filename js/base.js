@@ -300,7 +300,7 @@ const versaoCurta = t => {
 };
 /* histórico enviado à IA: últimas 20 mensagens; só a última resposta da IA vai inteira (as antigas ficam resumidas) */
 /** histórico que vai para a IA: as últimas mensagens, sem avisos do app @returns {Mensagem[]} */
-const histOf = () => {
+const historicoParaIa = () => {
   const a = estado.chat.filter(m => m.role !== 'err' && m.role !== 'info').slice(-20),
     li = a.map(m => m.role).lastIndexOf('assistant');
   return a.map((m, i) => ({
@@ -687,7 +687,7 @@ export {
   donoDosChats,
   chatName,
   versaoCurta,
-  histOf,
+  historicoParaIa,
   TELMAX,
   telSave,
   telAdd,

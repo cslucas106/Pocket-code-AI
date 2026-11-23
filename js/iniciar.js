@@ -5,7 +5,7 @@ import { carregarChats, chatInicial, chatProteger } from './armazem-chats.js';
 import { bkRemind } from './backup.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { desenhaChat } from './chat-render.js';
-import { rChats } from './chats-lista.js';
+import { desenhaListaChats } from './chats-lista.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 import { desenhaAjustes } from './painel-apis.js';
 desenhaCabecalho();
@@ -16,7 +16,7 @@ loadCfg();
 carregarChats().then(() => {
   chatInicial();
   desenhaChat();
-  if ($('#v-chats').classList.contains('on')) rChats();
+  if ($('#v-chats').classList.contains('on')) desenhaListaChats();
   desenhaAjustes();
   bkRemind();
   chatProteger().then(() => desenhaAjustes());

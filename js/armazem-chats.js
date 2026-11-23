@@ -1,6 +1,6 @@
 /* Chats guardados no IndexedDB do navegador, sem o limite de ~5 MB do localStorage.
    O resto do app continua lendo e gravando chats na hora (de forma síncrona), como antes: todos os chats ficam numa cópia em memória
-   (CHATC), carregada UMA vez ao abrir o app (carregarChats, que o iniciar.js espera antes de mostrar o chat). Cada gravação atualiza a
+   (cacheChats), carregada UMA vez ao abrir o app (carregarChats, que o iniciar.js espera antes de mostrar o chat). Cada gravação atualiza a
    cópia na hora e é salva no IndexedDB logo em seguida, na ordem em que aconteceu.
    Só as mensagens (chaves chat:...) vão para o IndexedDB. A lista de chats de cada repositório (chats:...), as preferências e o resto
    continuam no localStorage, porque são pequenos.
@@ -11,11 +11,11 @@
    API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
 import { $, carregar, salvar, chaveChat, estado, versaoCurta, logErr, toast } from './base.js';
 import { desenhaChat } from './chat-render.js';
-import { rChats } from './chats-lista.js';
-const CHATMAX = 200; /* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
+import { desenhaListaChats } from './chats-lista.js';
+const CHATMAX = 200; /* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja historicoParaIa no base.js) */
 const CHATDB = 'pocketcode-chats',
   CHATST = 'chats';
-const CHATC = new Map();
+const cacheChats = new Map();
 let chatDb = null,
   CHATLS = false,
   chatPronto = false,
@@ -24,10 +24,10 @@ const ehChat = k => typeof k === 'string' && k.startsWith('chat:');
 /* cópia "limpa" (igual ao que o JSON do localStorage guardava): tira funções e undefined, e quem recebe pode mexer sem afetar a cópia guardada */
 const chatNorm = v => (Array.isArray(v) ? JSON.parse(JSON.stringify(v)) : []);
 function chatLer(k) {
-  const a = CHATC.get(k);
+  const a = cacheChats.get(k);
   return a ? a.slice() : null;
 }
-const chatChaves = () => [...CHATC.keys()];
+const chatChaves = () => [...cacheChats.keys()];
 /* avisa (no máximo a cada 20 s) que o navegador recusou gravar; o erro fica em Últimos erros */
 function chatFalhou(onde, e) {
   logErr(onde + ' (IndexedDB)', e);
@@ -60,7 +60,7 @@ function chatGravar(k, v) {
     return false;
   }
   const a = chatNorm(v);
-  CHATC.set(k, a);
+  cacheChats.set(k, a);
   chatAbas({ k, v: a });
   if (CHATLS) return salvar(k, a, 1);
   chatIdb(o => o.put(a, k), 'salvar o chat');
@@ -68,7 +68,7 @@ function chatGravar(k, v) {
 }
 function chatApagar(k) {
   if (!chatPronto) return;
-  CHATC.delete(k);
+  cacheChats.delete(k);
   chatAbas({ k, del: 1 });
   if (CHATLS) {
     try {
@@ -178,9 +178,9 @@ async function carregarChats() {
       await idbFim(tx);
     }
     ks.forEach((k, i) => {
-      if (Array.isArray(vs[i])) CHATC.set(k, vs[i]);
+      if (Array.isArray(vs[i])) cacheChats.set(k, vs[i]);
     });
-    for (const [k, v] of novos) CHATC.set(k, v);
+    for (const [k, v] of novos) cacheChats.set(k, v);
     /* só depois que a cópia terminou, e só o que está garantido no IndexedDB (texto estragado, que nem dá para ler, fica onde está) */
     for (const k of lsk)
       if (tem.has(k) || novos.some(n => n[0] === k))
@@ -191,10 +191,10 @@ async function carregarChats() {
   } catch (e) {
     logErr('abrir os chats no IndexedDB (usando o localStorage)', e);
     CHATLS = true;
-    CHATC.clear();
+    cacheChats.clear();
     for (const k of chatsNoLS()) {
       const v = carregar(k, null);
-      if (Array.isArray(v)) CHATC.set(k, v);
+      if (Array.isArray(v)) cacheChats.set(k, v);
     }
   }
   chatPronto = true;
@@ -236,8 +236,8 @@ if (chatBC)
   chatBC.onmessage = e => {
     const d = e.data;
     if (!d || !ehChat(d.k) || !chatPronto) return;
-    if (d.del) CHATC.delete(d.k);
-    else if (Array.isArray(d.v)) CHATC.set(d.k, d.v);
+    if (d.del) cacheChats.delete(d.k);
+    else if (Array.isArray(d.v)) cacheChats.set(d.k, d.v);
     else return;
     /* o chat aberto aqui mudou na outra aba: redesenha, a não ser que esta aba esteja no meio de uma resposta (aí a próxima gravação daqui vale) */
     if (d.k === estado.chatKey && !estado.busy) {
@@ -246,7 +246,7 @@ if (chatBC)
       estado.live = '';
       desenhaChat();
     }
-    if ($('#v-chats').classList.contains('on')) rChats();
+    if ($('#v-chats').classList.contains('on')) desenhaListaChats();
   };
 
 /* ---------- armazenamento persistente ----------
@@ -258,7 +258,7 @@ if (chatBC)
    CHATPER: 'sim' (protegido) | 'nao' (comum) | 'sem' (o navegador não tem esse recurso) | '' (ainda não conferido). */
 let CHATPER = '';
 const chatTemMsg = () =>
-  [...CHATC.values()].some(a => Array.isArray(a) && a.some(x => x && x.role === 'user'));
+  [...cacheChats.values()].some(a => Array.isArray(a) && a.some(x => x && x.role === 'user'));
 /* pedir=true: pede mesmo sem chat (botão da aba Ajustes). Devolve o novo CHATPER. */
 async function chatProteger(pedir) {
   try {
@@ -279,7 +279,11 @@ function chatProtHtml() {
   if (CHATPER === 'sim')
     return ' Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).';
   if (CHATPER === 'nao')
-    return ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">Pedir proteção</button>';
+    return (
+      ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; ' +
+      'instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">' +
+      'Pedir proteção</button>'
+    );
   if (CHATPER === 'sem') return ' Proteção: este navegador não oferece (faça backups).';
   return '';
 }
@@ -288,7 +292,7 @@ export {
   CHATMAX,
   CHATDB,
   CHATST,
-  CHATC,
+  cacheChats,
   ehChat,
   chatNorm,
   chatLer,

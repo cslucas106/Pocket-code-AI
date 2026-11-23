@@ -95,7 +95,11 @@ function patchCard(key, path, pairs, raw, h) {
   /* sem alterações reconhecidas: mostra as primeiras linhas do que a IA mandou, para dar para ver o que veio */
   if (!pairs || !pairs.length) {
     estado.cards[key] = { path };
-    return `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">${pairs ? 'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).' : 'Alteração incompleta (a resposta pode ter sido cortada).'}</div>${raw ? `<pre>${esc(String(raw).split('\n').slice(0, 10).join('\n'))}</pre>` : ''}</div>`;
+    return (
+      `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)}</div><div class="st">` +
+      `${pairs ? 'Nenhuma alteração encontrada neste bloco (o app não reconheceu o formato).' : 'Alteração incompleta (a resposta pode ter sido cortada).'}</div>` +
+      `${raw ? `<pre>${esc(String(raw).split('\n').slice(0, 10).join('\n'))}</pre>` : ''}</div>`
+    );
   }
   const pa =
     patchesPreparados[key] && patchesPreparados[key].sig === assinaturaPatch(path, pairs)
@@ -119,11 +123,14 @@ function patchCard(key, path, pairs, raw, h) {
     )
     .join('');
   return (
-    `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
+    `<div class="card" id="pc-${key}"><div class="cp">🩹 ${esc(path)} · ${pairs.length} alteração(ões)</div>` +
+    `${pv}${avisoSens([path])}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>` +
     (typeof h === 'string'
       ? h
       : pa
-        ? `${/\.(html?|css|m?js)$/i.test(path) ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button><button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
+        ? `${/\.(html?|css|m?js)$/i.test(path) ? `<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">` +
+          `🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>` +
+          `<button class="btn gh2" data-a="pr" data-k="${key}">Criar Branch + Abrir PR</button>`
         : `<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`) +
     `</div>`
   );

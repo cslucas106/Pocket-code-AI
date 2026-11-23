@@ -2,7 +2,7 @@
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
 import { ctxLim, esc, estado, readFile, telMark, toast } from './base.js';
-import { setSt } from './commit-pr.js';
+import { mostraStatusCard } from './commit-pr.js';
 import { patchesPreparados, applyPairs, findFuzzy, patchCard, assinaturaPatch } from './patch.js';
 import { abreAba } from './cabecalho-abas.js';
 import { send } from './chat-envio.js';
@@ -254,7 +254,10 @@ function fixMsg(path, m, src, pairs, lvl, d, key) {
       head +
       '\n\nReenvie UM bloco ```patch:' +
       path +
-      ' com TODAS as alterações (as que já batem, iguais; as que falharam, corrigidas), sem reescrever o arquivo inteiro. O BUSCAR precisa ser copiado exatamente do texto real abaixo, com os mesmos espaços e recuos, e aparecer uma única vez no arquivo (inclua linhas vizinhas se precisar).' +
+      [
+        ' com TODAS as alterações (as que já batem, iguais; as que falharam, corrigidas), sem reescrever o arquivo inteiro. ',
+        'O BUSCAR precisa ser copiado exatamente do texto real abaixo, com os mesmos espaços e recuos, e aparecer uma única vez no arquivo (inclua linhas vizinhas se precisar).'
+      ].join('') +
       win
   };
 }
@@ -282,7 +285,11 @@ function failHtml(m, src, d, lvl, big) {
       : lvl === 2
         ? '🔁 Pedir de novo, com mais contexto'
         : '📄 Pedir o arquivo inteiro';
-  return `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div><button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`;
+  return (
+    `<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">` +
+    `${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div>` +
+    `<button class="btn ai" data-pa="again" data-k="@K">${lb}</button>`
+  );
 }
 document.addEventListener('click', e => {
   const b = /** @type {HTMLButtonElement} */ (
@@ -313,10 +320,10 @@ async function preparePatch(k, btn) {
       lvl = src ? Math.min((PTRY[key] || 0) + 1, big ? 2 : 3) : 0,
       d = src ? diagPatch(src, c.pairs, r) : null;
     PFIX[k] = fixMsg(c.path, m, src, c.pairs, lvl, d, key);
-    setSt(k, failHtml(m, src, d, lvl, big).replace(/@K/g, k));
+    mostraStatusCard(k, failHtml(m, src, d, lvl, big).replace(/@K/g, k));
   };
   try {
-    setSt(k, 'Lendo ' + c.path + '…');
+    mostraStatusCard(k, 'Lendo ' + c.path + '…');
     let src;
     try {
       src = await readFile(c.path);
@@ -327,7 +334,7 @@ async function preparePatch(k, btn) {
     }
     const r = applyPairs(src, c.pairs);
     if (r.err) return bad(r.err, src, r);
-    if (r.code === src) return setSt(k, 'Essa alteração não muda nada no arquivo.');
+    if (r.code === src) return mostraStatusCard(k, 'Essa alteração não muda nada no arquivo.');
     delete PTRY[key];
     patchesPreparados[k] = { sig: assinaturaPatch(c.path, c.pairs), code: r.code };
     estado.statusCards[k] = '';
@@ -338,7 +345,7 @@ async function preparePatch(k, btn) {
     const el = document.getElementById('pc-' + k);
     if (el) el.outerHTML = patchCard(k, c.path, c.pairs);
   } catch (e) {
-    setSt(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
   } finally {
     if (btn) btn.disabled = false;
   }

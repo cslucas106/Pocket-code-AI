@@ -15,7 +15,7 @@ import {
 import { pickFile } from './anexos.js';
 import { CHATMAX, chatChaves, chatEsperando, chatGravar, chatLer } from './armazem-chats.js';
 import { desenhaChat } from './chat-render.js';
-import { rChats } from './chats-lista.js';
+import { desenhaListaChats } from './chats-lista.js';
 import { pergunta } from './dialogos.js';
 import { cleanAct } from './github-actions.js';
 import { cleanPr } from './ate-terminar.js';
@@ -183,7 +183,7 @@ function importBackup() {
       estado.statusCards = {};
       estado.live = '';
       desenhaChat();
-      rChats();
+      desenhaListaChats();
       toast(n + ' chat(s) importado(s).', 6000);
     } catch (e) {
       toast(e instanceof SyntaxError ? 'Esse arquivo não é um backup válido.' : e.message, 8000);

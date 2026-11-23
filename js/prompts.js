@@ -4,14 +4,31 @@ import { lerTxt } from './leitura-auto.js';
 import { FREESYS } from './chat-render.js';
 import { tamTxt } from './tamanhos.js';
 import { resumoTxt } from './resumo-auto.js';
-const PATCHTXT =
-  ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. Use o bloco file: com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.';
+const PATCHTXT = [
+  ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. ',
+  'Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n',
+  '=======\n(trecho novo)\n>>>>>>> TROCAR\nRegras: ',
+  'o trecho BUSCAR deve ser copiado exatamente do arquivo em contexto (mesmos espaços e recuos) e aparecer uma única vez nele; ',
+  'para apagar algo, deixe o trecho novo vazio; para inserir algo, use como BUSCAR uma linha vizinha existente e repita-a no trecho novo; ',
+  'coloque todas as alterações do mesmo arquivo no mesmo bloco patch, na ordem em que aparecem. ',
+  'Use o bloco file: ',
+  'com o arquivo COMPLETO quando o arquivo for novo, quando não estiver em contexto, quando estiver marcado como cortado ou quando a mudança atingir mais da metade do arquivo.'
+].join('');
 /* só entra no pedido quando o usuário fala em repositório */
-const REPOTXT =
-  ' Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: depois que o usuário criar e abrir o repositório, gere os arquivos.';
+const REPOTXT = [
+  ' Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:nome-do-repositorio (minúsculas e hifens) com uma descrição curta de uma linha dentro; ',
+  'o usuário escolhe público ou privado no card. Não entregue arquivos na mesma resposta, pois eles iriam para o repositório atual: ',
+  'depois que o usuário criar e abrir o repositório, gere os arquivos.'
+].join('');
 const PJMAX = 8000; /* limite de caracteres do PROJETO.md enviados à IA */
-const PROJTXT =
-  ' Memória do projeto: o arquivo PROJETO.md na raiz guarda o resumo do projeto (objetivo, estrutura, decisões, pendências), em Markdown curto (até ~60 linhas). Para criá-lo ou atualizá-lo, entregue o arquivo COMPLETO em um bloco cercado cuja linha de abertura seja exatamente ```projeto (só essa palavra, sem caminho); o usuário revisa e aprova por Pull Request. Proponha isso só quando o usuário pedir ou quando uma decisão importante mudar, no máximo uma vez por resposta. Nunca use ```file:PROJETO.md.';
+const PROJTXT = [
+  ' Memória do projeto: ',
+  'o arquivo PROJETO.md na raiz guarda o resumo do projeto (objetivo, estrutura, decisões, pendências), em Markdown curto (até ~60 linhas). ',
+  'Para criá-lo ou atualizá-lo, entregue o arquivo COMPLETO em um bloco cercado cuja linha de abertura seja exatamente ```projeto (só essa palavra, sem caminho); ',
+  'o usuário revisa e aprova por Pull Request. ',
+  'Proponha isso só quando o usuário pedir ou quando uma decisão importante mudar, no máximo uma vez por resposta. ',
+  'Nunca use ```file:PROJETO.md.'
+].join('');
 function projTxt(pj) {
   if (!pj) return PROJTXT + '\n\n(PROJETO.md ainda não existe neste repositório.)';
   const cut = pj.length > PJMAX;
@@ -56,7 +73,19 @@ async function buildSys(u) {
     (estado.repo || '(nenhum)') +
     ', branch: ' +
     (estado.branch || '-') +
-    '. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), tudo na mesma resposta, um bloco file: por arquivo, sem build: um index.html curto que só chama os outros, um style.css, e o código JavaScript dividido em arquivos pequenos por assunto (ex.: game.js, controls.js, ui.js, cada um com no máximo uns 300 linhas), carregados com <script src="arquivo.js"></script> na ordem certa (scripts comuns, sem import/export), mais um README.md curto. Nunca ponha tudo num arquivo só. Nunca crie arquivos de um app na raiz de um repositório que guarda vários apps em pastas, e nunca substitua o index.html da raiz quando ele for a página inicial gerada pelo PocketCode (tem meta generator pocketcode-home). Trechos como [trecho de código antigo omitido pelo app: …] no histórico foram encurtados pelo app: não os copie nem os imite. ' +
+    [
+      '. ',
+      'Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). ',
+      'Use blocos de código comuns apenas para trechos explicativos. ',
+      'Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), tudo na mesma resposta, um bloco file: ',
+      'por arquivo, sem build: ',
+      'um index.html curto que só chama os outros, um style.css, e o código JavaScript dividido em arquivos pequenos por assunto (ex.: ',
+      'game.js, controls.js, ui.js, cada um com no máximo uns 300 linhas), carregados com <script src="arquivo.js"></script> na ordem certa (scripts comuns, sem import/export), mais um README.md curto. ',
+      'Nunca ponha tudo num arquivo só. ',
+      'Nunca crie arquivos de um app na raiz de um repositório que guarda vários apps em pastas, e nunca substitua o index.html da raiz quando ele for a página inicial gerada pelo PocketCode (tem meta generator pocketcode-home). ',
+      'Trechos como [trecho de código antigo omitido pelo app: …] no histórico foram encurtados pelo app: ',
+      'não os copie nem os imite. '
+    ].join('') +
     PATCHTXT +
     (/reposit[óo]ri|\brepo\b/i.test(u || '') ? REPOTXT : '') +
     projTxt(pj) +

@@ -4,7 +4,8 @@ import { $, esc } from './base.js';
 /* Sheet. Cada item: t (título), s (linha de baixo), tg (etiquetas [texto, classe]: ok, ruim, uso), nop (não dá para escolher), k (código). */
 /* um item da lista (botão) */
 const itemHtml = (i, n) =>
-  `<button class="it ${i.nop ? 'off' : ''}" data-n="${n}"${i.nop ? ' aria-disabled="true"' : ''}><b>${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`;
+  `<button class="it ${i.nop ? 'off' : ''}" data-n="${n}"${i.nop ? ' aria-disabled="true"' : ''}>` +
+  `<b>${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`;
 function closeSh() {
   $('#sh').classList.remove('on');
 }
@@ -63,11 +64,13 @@ function sheetVarios(title, items, rotulo, acao) {
     const v = vis(),
       todas = v.length && v.every(([, n]) => sel.has(n));
     $('#sh-l').innerHTML =
-      `<div class="shv-bar"><button class="lk" data-v="todas">${todas ? 'Desmarcar todas' : 'Marcar todas'}${f.value ? ' (filtradas)' : ''}</button><span class="hint">${sel.size} marcada(s)</span></div>` +
+      `<div class="shv-bar"><button class="lk" data-v="todas">${todas ? 'Desmarcar todas' : 'Marcar todas'}${f.value ? ' (filtradas)' : ''}</button>` +
+      `<span class="hint">${sel.size} marcada(s)</span></div>` +
       (v
         .map(
           ([i, n]) =>
-            `<button class="it shv${sel.has(n) ? ' sel' : ''}" data-n="${n}" role="checkbox" aria-checked="${sel.has(n)}"><b>${sel.has(n) ? '☑' : '☐'} ${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`
+            `<button class="it shv${sel.has(n) ? ' sel' : ''}" data-n="${n}" role="checkbox" aria-checked="${sel.has(n)}">` +
+            `<b>${sel.has(n) ? '☑' : '☐'} ${esc(i.t)}</b>${i.s ? '<small>' + esc(i.s) + '</small>' : ''}${i.tg && i.tg.length ? '<span class="tgs">' + i.tg.map(([t, c]) => '<span class="tg ' + esc(c || '') + '">' + esc(t) + '</span>').join('') + '</span>' : ''}</button>`
         )
         .join('') || '<div class="em">Nada encontrado</div>') +
       `<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : ' disabled'}>${esc(rotulo(sel.size))}</button>`;

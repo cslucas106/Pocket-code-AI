@@ -1,4 +1,4 @@
-/* Commit e Pull Request dos arquivos entregues pela IA: setSt, apply. */
+/* Commit e Pull Request dos arquivos entregues pela IA: mostraStatusCard, commitDoCard. */
 /* Commit / PR */
 import { b64, esc, estado, gh, ghSha, toast } from './base.js';
 import { avisoTxt } from './avisos-sensiveis.js';
@@ -7,7 +7,7 @@ import { siteLink } from './entrega-projeto.js';
 import { actBtn } from './github-actions.js';
 import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
 import { desenhaArquivos } from './lista-arquivos.js';
-function setSt(k, h) {
+function mostraStatusCard(k, h) {
   estado.statusCards[k] = h;
   const e = document.getElementById('s-' + k);
   if (e) e.innerHTML = h;
@@ -18,7 +18,7 @@ function setSt(k, h) {
  * @param {'commit'|'pr'|string} mode
  * @param {string} [auto] mensagem automática (sem perguntar)
  */
-async function apply(k, mode, auto) {
+async function commitDoCard(k, mode, auto) {
   const c = estado.cards[k];
   if (!c) return;
   if (estado.busy && k !== 'ed') return toast('Espere a IA terminar a resposta atual.');
@@ -47,7 +47,7 @@ async function apply(k, mode, auto) {
   try {
     let target = estado.branch;
     if (mode === 'pr') {
-      setSt(k, 'Criando branch…');
+      mostraStatusCard(k, 'Criando branch…');
       const ref = await (
         await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
       ).json();
@@ -64,7 +64,7 @@ async function apply(k, mode, auto) {
         body: JSON.stringify({ ref: 'refs/heads/' + target, sha: ref.object.sha })
       });
     }
-    setSt(k, 'Enviando commit…');
+    mostraStatusCard(k, 'Enviando commit…');
     const sha = await ghSha(c.path, target);
     const put = await (
       await gh(`/repos/${estado.repo}/contents/${encodeURI(c.path)}`, {
@@ -94,19 +94,24 @@ async function apply(k, mode, auto) {
           })
         })
       ).json();
-      setSt(
+      mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target, [c.path])}`
+        `<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">` +
+          `#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">` +
+          `Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">` +
+          `✖ Fechar sem aceitar</button>${actBtn(target, [c.path])}`
       );
     } else
-      setSt(
+      mostraStatusCard(
         k,
-        `<span style="color:var(--g2)">Commit feito em</span> <code>${esc(estado.branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+        `<span style="color:var(--g2)">Commit feito em</span> <code>${esc(estado.branch)}</code>` +
+          `${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">` +
+          `↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
       );
   } catch (e) {
-    setSt(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+    mostraStatusCard(k, `<span style="color:var(--r)">${esc(e.message)}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }
 
-export { setSt, apply };
+export { mostraStatusCard, commitDoCard };

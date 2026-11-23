@@ -1,13 +1,13 @@
 /* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba Ajustes. */
 /* IAs personalizadas: adicionar, remover, ver modelos e usar */
-/* Formatos (FMT) = como a IA espera a conversa; autenticações (AUTHN) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
+/* Formatos (FORMATOS_IA) = como a IA espera a conversa; autenticações (AUTENTICACOES_IA) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
 import { $, PROV, servidor, salvar, prefs, syncCustom, toast } from './base.js';
 import { avisa, pedeTexto, pergunta } from './dialogos.js';
 import { pickModel } from './modelos-ia.js';
 import { sheet } from './sheet.js';
 import { desenhaAjustes } from './painel-apis.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
-const FMT = {
+const FORMATOS_IA = {
   openai: {
     n: 'OpenAI',
     s: 'DeepSeek, xAI, Mistral, Together, Perplexity, Ollama, Azure…',
@@ -37,7 +37,7 @@ const FMT = {
     a: 'bearer'
   }
 };
-const AUTHN = {
+const AUTENTICACOES_IA = {
   bearer: { t: 'Authorization: Bearer', s: 'OpenAI, Groq, DeepSeek, xAI, Cohere…' },
   'x-api-key': { t: 'x-api-key', s: 'Anthropic (Claude)' },
   'x-goog-api-key': { t: 'x-goog-api-key', s: 'Google Gemini' },
@@ -74,7 +74,7 @@ function fixAddr(f, u) {
   return /\/chat\/completions$/.test(u) ? u : u + '/chat/completions';
 }
 /* IAs personalizadas: adicionar (nome → formato → endereço e modelo → autenticação), remover, ver modelos e usar */
-async function addAI() {
+async function adicionaIaPersonalizada() {
   const n = (
     (await pedeTexto('Nome da IA (ex.: DeepSeek):', '', { sim: 'Continuar' })) || ''
   ).trim();
@@ -90,12 +90,12 @@ async function addAI() {
   if (PROV['c_' + id]) return toast('Já existe uma IA com esse nome.');
   sheet(
     'Formato da API de ' + n + ' (na dúvida, OpenAI)',
-    Object.entries(FMT).map(([f, x]) => ({ t: x.n, s: x.s, f })),
+    Object.entries(FORMATOS_IA).map(([f, x]) => ({ t: x.n, s: x.s, f })),
     it => addAI2(n, id, it.f)
   );
 }
 async function addAI2(n, id, f) {
-  const x = FMT[f];
+  const x = FORMATOS_IA[f];
   let u = (
     (await pedeTexto('Endereço da API (ex.: ' + x.ex + '):', '', { sim: 'Continuar' })) || ''
   ).trim();
@@ -110,10 +110,14 @@ async function addAI2(n, id, f) {
     (await pedeTexto('Nome do modelo (ex.: ' + x.mx + '):', '', { sim: 'Continuar' })) || ''
   ).trim();
   if (!m) return;
-  const as = [x.a, ...Object.keys(AUTHN).filter(a => a !== x.a)];
+  const as = [x.a, ...Object.keys(AUTENTICACOES_IA).filter(a => a !== x.a)];
   sheet(
     'Como a chave é enviada',
-    as.map(a => ({ t: AUTHN[a].t + (a === x.a ? ' · recomendado' : ''), s: AUTHN[a].s, a })),
+    as.map(a => ({
+      t: AUTENTICACOES_IA[a].t + (a === x.a ? ' · recomendado' : ''),
+      s: AUTENTICACOES_IA[a].s,
+      a
+    })),
     it => addAI3(n, id, f, u, m, it.a)
   );
 }
@@ -128,9 +132,9 @@ function addAI3(n, id, f, u, m, a) {
     'IA "' +
       n +
       '" cadastrada (formato ' +
-      FMT[f].n +
+      FORMATOS_IA[f].n +
       ', chave enviada em ' +
-      AUTHN[a].t +
+      AUTENTICACOES_IA[a].t +
       ').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: ' +
       e +
       '\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.' +
@@ -138,12 +142,15 @@ function addAI3(n, id, f, u, m, a) {
         ? ''
         : '\n\nATENÇÃO: o domínio ' +
           hostDe(u) +
-          ' ainda não está liberado no proxy (proteção contra envio da chave para endereços desconhecidos). Crie também no Cloudflare a variável CUSTOM_HOSTS, tipo Texto, com o valor ' +
+          [
+            ' ainda não está liberado no proxy (proteção contra envio da chave para endereços desconhecidos). ',
+            'Crie também no Cloudflare a variável CUSTOM_HOSTS, tipo Texto, com o valor '
+          ].join('') +
           hostDe(u) +
           '.')
   );
 }
-async function delAI(k) {
+async function removeIaPersonalizada(k) {
   const p = PROV[k];
   if (!p || !p.c) return;
   if (
@@ -175,8 +182,8 @@ $('#st').addEventListener('click', e => {
   e.preventDefault();
   const x = a.dataset.x,
     k = a.dataset.p;
-  if (x === 'addai') addAI();
-  else if (x === 'delai') delAI(k);
+  if (x === 'addai') adicionaIaPersonalizada();
+  else if (x === 'delai') removeIaPersonalizada(k);
   else if ((x === 'use' || x === 'models') && PROV[k]) {
     if (prefs.prov !== k) {
       prefs.prov = k;
@@ -196,4 +203,14 @@ $('#st').onchange = e => {
   toast('Modelo salvo');
 };
 
-export { FMT, AUTHN, hostDe, hostLib, fixAddr, addAI, addAI2, addAI3, delAI };
+export {
+  FORMATOS_IA,
+  AUTENTICACOES_IA,
+  hostDe,
+  hostLib,
+  fixAddr,
+  adicionaIaPersonalizada,
+  addAI2,
+  addAI3,
+  removeIaPersonalizada
+};

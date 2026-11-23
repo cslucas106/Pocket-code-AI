@@ -1,8 +1,8 @@
 /* Continuar resposta cortada (cont) e desfazer commit (undoCommit, undoLast). */
 /* Continuar resposta cortada e desfazer commit */
-import { $, blocos, estado, gh, histOf, loadTree, toast } from './base.js';
+import { $, blocos, estado, gh, historicoParaIa, loadTree, toast } from './base.js';
 import { saveChat } from './armazem-chats.js';
-import { ai, lastCut } from './chamada-ia.js';
+import { pedeIa, lastCut } from './chamada-ia.js';
 import { pergunta } from './dialogos.js';
 import { buildSys } from './prompts.js';
 import { msgHtml, desenhaChat } from './chat-render.js';
@@ -55,14 +55,17 @@ async function cont() {
   };
   try {
     const sys = await buildSys(false);
-    const hist = histOf();
+    const hist = historicoParaIa();
     hist.push({
       role: 'user',
-      content:
-        'Sua resposta anterior foi cortada. Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'
+      content: [
+        'Sua resposta anterior foi cortada. ',
+        'Continue exatamente do ponto onde parou, sem repetir nada do que já escreveu e sem abrir um novo bloco de código se você estava dentro de um. ',
+        'Escreva só o que falta e feche o bloco com ``` quando o arquivo terminar.'
+      ].join('')
     });
     const meta = { k: 'cont' };
-    const t = await ai(hist, sys, undefined, meta, onT);
+    const t = await pedeIa(hist, sys, undefined, meta, onT);
     last.content = base + contFix(base, t);
     if (lastCut || openFence(last.content)) last.cut = 1;
     else delete last.cut;

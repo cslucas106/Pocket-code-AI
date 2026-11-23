@@ -14,11 +14,11 @@ import {
   telSum,
   tokExp
 } from './base.js';
-import { CHATC, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
+import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
 import { TAMS, tamAtual } from './tamanhos.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
-import { AUTHN, FMT, hostDe, hostLib } from './ias-personalizadas.js';
+import { AUTENTICACOES_IA, FORMATOS_IA, hostDe, hostLib } from './ias-personalizadas.js';
 
 async function appReload() {
   if (
@@ -73,7 +73,12 @@ function errsHtml() {
         `<div class="hint" style="margin:6px 0"><b>${esc(hh(e.t))}</b> · ${esc(e.w)}<br><code>${esc(e.m)}</code></div>`
     )
     .join('');
-  return `<div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). Espaço usado no localStorage (preferências${CHATLS ? ' e chats' : ''}): <b style="color:${pc >= 80 ? 'var(--r)' : 'inherit'}">${kb} KB de ~5.000 KB (${pc}%)</b>${pc >= 80 ? '. Perto do limite: exporte o backup e apague chats antigos.' : '.'}</div>${li || '<div class="hint">Nenhum erro registrado.</div>'}${ERRS.length ? '<button class="btn gh2" data-a="errclr" style="width:100%;margin:10px 0 0">Limpar lista</button>' : ''}`;
+  return (
+    `<div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). ` +
+    `Espaço usado no localStorage (preferências${CHATLS ? ' e chats' : ''}): <b style="color:${pc >= 80 ? 'var(--r)' : 'inherit'}">` +
+    `${kb} KB de ~5.000 KB (${pc}%)</b>${pc >= 80 ? '. Perto do limite: exporte o backup e apague chats antigos.' : '.'}</div>` +
+    `${li || '<div class="hint">Nenhum erro registrado.</div>'}${ERRS.length ? '<button class="btn gh2" data-a="errclr" style="width:100%;margin:10px 0 0">Limpar lista</button>' : ''}`
+  );
 }
 function telHtml() {
   const real = estado.telemetria.filter(x => x.k !== 'teste').length,
@@ -97,10 +102,21 @@ function telHtml() {
             (x.cor / x.vN).toFixed(1).replace('.', ',') +
             ' correção/entrega)'
         );
-      return `<div class="hint" style="margin-top:10px"><b>${esc(x.p)}</b> · <code>${esc(x.m)}</code><br>${x.n} resposta(s) · sucesso <b>${x.rate}%</b> · 1º texto ${telSeg(x.m1)} · total ${telSeg(x.mt)} <small>(medianas)</small>${er ? '<br>erros: ' + er : ''}${ex.length ? '<br>' + ex.join(' · ') : ''}</div>`;
+      return (
+        `<div class="hint" style="margin-top:10px"><b>${esc(x.p)}</b> · <code>${esc(x.m)}</code>` +
+        `<br>${x.n} resposta(s) · sucesso <b>${x.rate}%</b> · 1º texto ${telSeg(x.m1)} · total ${telSeg(x.mt)} <small>` +
+        `(medianas)</small>${er ? '<br>erros: ' + er : ''}${ex.length ? '<br>' + ex.join(' · ') : ''}</div>`
+      );
     })
     .join('');
-  return `<div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst ? ' (' + tst + ' teste(s) guardado(s))' : ''}.</div>${cards || '<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${estado.telemetria.length ? '' : ' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${estado.telemetria.length ? '' : ' disabled'}>🗑 Limpar registros</button>`;
+  return (
+    `<div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; ` +
+    `nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. ` +
+    `Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst ? ' (' + tst + ' teste(s) guardado(s))' : ''}.</div>` +
+    `${cards || '<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${estado.telemetria.length ? '' : ' disabled'}>` +
+    `⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${estado.telemetria.length ? '' : ' disabled'}>` +
+    `🗑 Limpar registros</button>`
+  );
 }
 /* Peças da aba Ajustes.
    Grupos e linhas que abrem são <details>; quais estão abertos fica em ABERTOS, porque desenhaAjustes redesenha a aba inteira muitas vezes
@@ -121,13 +137,19 @@ const CHEV =
   '<svg class="aj-chev" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>';
 /* grupo: ícone, título, resumo de uma linha e o conteúdo */
 const grupo = (g, ic, t, res, miolo) =>
-  `<details class="aj-g" data-g="${g}"${abre(g)}><summary><span class="aj-ic" aria-hidden="true">${ic}</span><span class="aj-tt"><b>${t}</b><small>${res}</small></span>${CHEV}</summary><div class="aj-in">${miolo}</div></details>`;
+  `<details class="aj-g" data-g="${g}"${abre(g)}><summary><span class="aj-ic" aria-hidden="true">` +
+  `${ic}</span><span class="aj-tt"><b>${t}</b><small>${res}</small></span>${CHEV}</summary>` +
+  `<div class="aj-in">${miolo}</div></details>`;
 /* linha que abre por dentro de um grupo (Teste das IAs, Últimos erros, Como configurar) */
 const sub = (g, t, res, miolo) =>
-  `<details class="aj-sub" data-g="${g}"${abre(g)}><summary><span class="aj-tt"><b>${t}</b>${res ? '<small>' + res + '</small>' : ''}</span>${CHEV}</summary><div class="aj-sin">${miolo}</div></details>`;
+  `<details class="aj-sub" data-g="${g}"${abre(g)}><summary><span class="aj-tt"><b>` +
+  `${t}</b>${res ? '<small>' + res + '</small>' : ''}</span>${CHEV}</summary><div class="aj-sin">` +
+  `${miolo}</div></details>`;
 /* interruptor: on = ligado; a = ação já tratada em cliques.js (só inverte a preferência) */
 const chave = (a, on, t, dica) =>
-  `<div class="aj-row"><span class="aj-tt"><b>${t}</b><small>${dica}</small></span><button class="aj-sw" role="switch" aria-checked="${on}" aria-label="${t}" data-a="${a}"></button></div>`;
+  `<div class="aj-row"><span class="aj-tt"><b>${t}</b><small>${dica}</small></span>` +
+  `<button class="aj-sw" role="switch" aria-checked="${on}" aria-label="${t}" data-a="${a}">` +
+  `</button></div>`;
 const ponto = ok =>
   `<span class="dot${ok === true ? ' ok' : ok === 'av' ? ' av' : ok === false ? ' no' : ''}" aria-hidden="true"></span>`;
 const lig = on => (on ? 'ligada' : 'desligada');
@@ -158,9 +180,14 @@ function provCard(k, p) {
   if (p.c) {
     extra.push(
       'Formato ' +
-        esc((FMT[p.f] || FMT.openai).n) +
+        esc((FORMATOS_IA[p.f] || FORMATOS_IA.openai).n) +
         ' · ' +
-        esc((AUTHN[p.a || (FMT[p.f] || FMT.openai).a] || AUTHN.bearer).t)
+        esc(
+          (
+            AUTENTICACOES_IA[p.a || (FORMATOS_IA[p.f] || FORMATOS_IA.openai).a] ||
+            AUTENTICACOES_IA.bearer
+          ).t
+        )
     );
     if (!hostLib(p.url))
       extra.push(
@@ -169,7 +196,12 @@ function provCard(k, p) {
           ' não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio.</span>'
       );
   }
-  return `<div class="aj-prov${ativo ? ' ativo' : ''}${tem ? '' : ' sem'}"><div class="aj-pl">${ponto(tem || null)}<span class="aj-tt"><b>${esc(p.n)}${ativo ? ' <em>ativo</em>' : ''}</b><code class="aj-mod" title="${mod}">${mod}</code></span></div>${extra.length ? '<div class="hint">' + extra.join(' ') + '</div>' : ''}<div class="aj-acts">${acoes.join('')}</div></div>`;
+  return (
+    `<div class="aj-prov${ativo ? ' ativo' : ''}${tem ? '' : ' sem'}"><div class="aj-pl">` +
+    `${ponto(tem || null)}<span class="aj-tt"><b>${esc(p.n)}${ativo ? ' <em>ativo</em>' : ''}</b>` +
+    `<code class="aj-mod" title="${mod}">${mod}</code></span></div>${extra.length ? '<div class="hint">' + extra.join(' ') + '</div>' : ''}<div class="aj-acts">` +
+    `${acoes.join('')}</div></div>`
+  );
 }
 
 function desenhaAjustes() {
@@ -188,10 +220,18 @@ function desenhaAjustes() {
       ? 'Protegida por senha' + (servidor.session ? ' · sessão ativa' : '')
       : 'Sem senha: defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy';
   const conOk = off ? false : servidor.protected && !segr ? true : 'av';
-  const resumo = `<div class="aj-card">
-<div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>Conexão</b><small>${conTxt}</small></span>${!servidor.session && !off ? '<button class="aj-lk aj-pri" data-a="pw">Entrar</button>' : ''}</div>${segr ? '<div class="hint" style="color:#f0b429">' + segr + '</div>' : ''}
-<div class="aj-row">${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Token <code>GITHUB_TOKEN</code> configurado' : 'Falta o segredo <code>GITHUB_TOKEN</code> no Cloudflare'}</small></span>${servidor.github ? '<button class="aj-lk" data-a="testgh">Testar</button>' : ''}</div>${tokExp()}
-<div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b><small>${ia ? esc(ia.n) + (iaOk ? '' : ' · sem chave') : 'nenhuma'}</small>${ia ? '<code class="aj-mod" title="' + esc(prefs.models[prefs.prov] || ia.m) + '">' + esc(prefs.models[prefs.prov] || ia.m) + '</code>' : ''}</span></div></div>`;
+  const resumo =
+    `<div class="aj-card">
+<div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>` +
+    `Conexão</b><small>${conTxt}</small></span>${!servidor.session && !off ? '<button class="aj-lk aj-pri" data-a="pw">Entrar</button>' : ''}</div>` +
+    `${segr ? '<div class="hint" style="color:#f0b429">' + segr + '</div>' : ''}
+<div class="aj-row">` +
+    `${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Token <code>GITHUB_TOKEN</code> configurado' : 'Falta o segredo <code>GITHUB_TOKEN</code> no Cloudflare'}</small>` +
+    `</span>${servidor.github ? '<button class="aj-lk" data-a="testgh">Testar</button>' : ''}</div>` +
+    `${tokExp()}
+<div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>` +
+    `<small>${ia ? esc(ia.n) + (iaOk ? '' : ' · sem chave') : 'nenhuma'}</small>${ia ? '<code class="aj-mod" title="' + esc(prefs.models[prefs.prov] || ia.m) + '">' + esc(prefs.models[prefs.prov] || ia.m) + '</code>' : ''}</span>` +
+    `</div></div>`;
 
   const lista = Object.entries(PROV),
     comChave = lista.filter(([k]) => servidor.ai[k]).length;
@@ -213,7 +253,10 @@ function desenhaAjustes() {
           esc(outros || 'outro provedor (nenhum outro com chave agora)') +
           '. Mensagem com imagem não troca.'
       ) +
-      `<div class="aj-bts"><button class="btn gh2" data-x="addai">➕ Adicionar outra IA</button>${iaOk ? `<button class="btn gh2" ${ia && ia.c ? 'data-x' : 'data-a'}="models" data-p="${prefs.prov}">✅ Testar modelos</button>` : ''}</div><div class="hint">Outra IA: formatos OpenAI (DeepSeek, xAI, Mistral, Ollama…), Anthropic, Gemini e Cohere. A chave fica como segredo no Cloudflare, nunca neste app.</div>`
+      (`<div class="aj-bts"><button class="btn gh2" data-x="addai">➕ Adicionar outra IA</button>` +
+        `${iaOk ? `<button class="btn gh2" ${ia && ia.c ? 'data-x' : 'data-a'}="models" data-p="${prefs.prov}">✅ Testar modelos</button>` : ''}</div>` +
+        (`<div class="hint">Outra IA: formatos OpenAI (DeepSeek, xAI, Mistral, Ollama…), Anthropic, Gemini e Cohere. ` +
+          `A chave fica como segredo no Cloudflare, nunca neste app.</div>`))
   );
 
   const tam = TAMS[tamAtual()].n;
@@ -240,10 +283,11 @@ function desenhaAjustes() {
         'Resumo automático de conversa longa',
         'A IA só vê as últimas 20 mensagens. Passou disso, o app resume o começo e manda junto (1 resposta a mais a cada ~3 mensagens).'
       ) +
-      `<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b><small>${esc(tam)} · ${esc(TAMS[tamAtual()].s)}</small></span>${CHEV}</button>`
+      (`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>` +
+        `<small>${esc(tam)} · ${esc(TAMS[tamAtual()].s)}</small></span>${CHEV}</button>`)
   );
 
-  const nch = chatPronto ? CHATC.size : '…',
+  const nch = chatPronto ? cacheChats.size : '…',
     prot =
       CHATPER === 'sim'
         ? 'ativa'
@@ -257,9 +301,14 @@ function desenhaAjustes() {
     '💾',
     'Dados e backup',
     `${nch} chat(s) · proteção ${prot}`,
-    `<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div><b style="color:${CHATPER === 'sim' ? 'var(--g2)' : CHATPER === 'nao' ? '#f0b429' : 'inherit'}">${prot}</b><small>Proteção</small></div></div>` +
-      `<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto ? 'carregando…' : CHATLS ? '<b style="color:#f0b429">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>' : 'no IndexedDB do navegador, sem o limite de 5 MB'}). Limpar os dados do navegador apaga tudo: faça backup.${chatPronto ? chatProtHtml() : ''}</div>` +
-      `<div class="aj-bts"><button class="btn gh" data-a="bkexp">⬇️ Exportar backup</button><button class="btn gh2" data-a="bkimp">⬆️ Importar</button></div><div class="hint">O arquivo .json vai para Downloads. Não inclui senha nem chaves.</div>`
+    `<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div>` +
+      `<b style="color:${CHATPER === 'sim' ? 'var(--g2)' : CHATPER === 'nao' ? '#f0b429' : 'inherit'}">` +
+      `${prot}</b><small>Proteção</small></div></div>` +
+      (`<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto ? 'carregando…' : CHATLS ? '<b style="color:#f0b429">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>' : 'no IndexedDB do navegador, sem o limite de 5 MB'}). ` +
+        `Limpar os dados do navegador apaga tudo: faça backup.${chatPronto ? chatProtHtml() : ''}</div>`) +
+      (`<div class="aj-bts"><button class="btn gh" data-a="bkexp">⬇️ Exportar backup</button>` +
+        `<button class="btn gh2" data-a="bkimp">⬆️ Importar</button></div><div class="hint">` +
+        `O arquivo .json vai para Downloads. Não inclui senha nem chaves.</div>`)
   );
 
   const gAv = grupo(
@@ -292,7 +341,10 @@ function desenhaAjustes() {
         'como',
         'Como configurar',
         '',
-        `<div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: é ela que protege o app. O workflow de verificação fica em <code>.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`
+        `<div class="hint">Cloudflare → Workers e Pages → seu projeto → Configurações → Variáveis e segredos. Adicione as chaves como <b>` +
+          (`Secret</b> e faça um novo deploy. Defina também <code>APP_PASSWORD</code> com uma senha longa: ` +
+            `é ela que protege o app. O workflow de verificação fica em <code>`) +
+          `.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`
       ) +
       (servidor.session
         ? '<button class="btn aj-sair" data-a="logout">Sair deste aparelho</button>'
@@ -300,7 +352,9 @@ function desenhaAjustes() {
   );
 
   $('#st').innerHTML =
-    `<div class="aj-top"><h2>Ajustes</h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; os chats continuam)">↻ Atualizar app</button></div>` +
+    `<div class="aj-top"><h2>Ajustes</h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; ` +
+    `os chats continuam)">` +
+    `↻ Atualizar app</button></div>` +
     resumo +
     gIas +
     gAg +

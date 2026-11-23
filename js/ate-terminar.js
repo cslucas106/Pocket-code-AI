@@ -12,14 +12,14 @@ import {
   estado,
   ganchos,
   gh,
-  histOf,
+  historicoParaIa,
   loadTree,
   prefs,
   readFile,
   toast
 } from './base.js';
 import { sensivel } from './avisos-sensiveis.js';
-import { ai } from './chamada-ia.js';
+import { pedeIa } from './chamada-ia.js';
 import { onLive } from './chat-envio.js';
 import { desenhaChat } from './chat-render.js';
 import { actBtn } from './github-actions.js';
@@ -34,9 +34,32 @@ const ateOn = () =>
   !estado.free && !!estado.repo && !!estado.branch && !!servidor.github && prefs.ate === true;
 const FIMRE = /^[ \t*_]*✅?[ \t]*TAREFA CONCLU[IÍ]DA[ \t.!*_]*$/im;
 const ATETXT =
-  ' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem até ' +
+  [
+    ' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. ',
+    'Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: ',
+    '[x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; ',
+    'mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). ',
+    'Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). ',
+    'O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. ',
+    'Você tem até '
+  ].join('') +
   ATEMAX +
-  ' rodadas: em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Cada app novo vai numa pasta própria (ex.: nave-espacial/): nunca crie arquivos de app na raiz nem substitua o index.html da raiz quando ele é a página inicial do repositório; o app recusa. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ela NÃO testa controles, toque, lógica, física nem aparência. Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.';
+  [
+    ' rodadas: ',
+    'em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; ',
+    'o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: ',
+    'decida o mais razoável e siga. Cada app novo vai numa pasta própria (ex.: nave-espacial/): ',
+    'nunca crie arquivos de app na raiz nem substitua o index.html da raiz quando ele é a página inicial do repositório; ',
+    'o app recusa. ',
+    'Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); ',
+    'se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ',
+    'ela NÃO testa controles, toque, lógica, física nem aparência. ',
+    'Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: ',
+    'depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. ',
+    'Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: ',
+    'lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ',
+    '✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.'
+  ].join('');
 
 /* ---------- Lista de tarefas ---------- */
 /* [{s:'ok'|'faz'|'', t}] do bloco ```tarefas (aceita a lista ainda sendo escrita); null se não há */
@@ -366,7 +389,10 @@ async function ateLoop(pedido, i0) {
           rel.push(
             'NÃO enviados, porque estão na RAIZ do repositório: ' +
               rz.map(x => x.path + ' (' + x.w + ')').join('; ') +
-              '. Este repositório guarda cada app numa pasta própria: entregue o app inteiro numa pasta com o nome dele (ex.: nave-espacial/index.html, nave-espacial/game.js…) e não mexa no index.html nem no README.md da raiz.'
+              [
+                '. Este repositório guarda cada app numa pasta própria: entregue o app inteiro numa pasta com o nome dele (ex.: ',
+                'nave-espacial/index.html, nave-espacial/game.js…) e não mexa no index.html nem no README.md da raiz.'
+              ].join('')
           );
         }
         if (r.prob.length) {
@@ -428,7 +454,10 @@ async function ateLoop(pedido, i0) {
         rel.push(
           'Sua resposta foi CORTADA pelo limite de tamanho' +
             (ab ? ' no meio de ' + ab + ': esse arquivo NÃO foi enviado' : '') +
-            '. Entregue de novo só o que faltou, completo, e menos coisa por resposta (no máximo 3 arquivos ou ~400 linhas); se o arquivo for grande, divida em arquivos menores.'
+            [
+              '. Entregue de novo só o que faltou, completo, e menos coisa por resposta (no máximo 3 arquivos ou ~400 linhas); ',
+              'se o arquivo for grande, divida em arquivos menores.'
+            ].join('')
         );
       } else cortes = 0;
       if (concl && !problema && !es.length) {
@@ -477,7 +506,13 @@ async function ateLoop(pedido, i0) {
         (st.arqs.size ? [...st.arqs].join(', ') : 'nenhum ainda') +
         '. Só conta o que está nesta lista: o que você escreveu e não aparece aqui não foi enviado.' +
         (revisar
-          ? '\n\nREVISÃO: antes de seguir, releia o pedido do usuário e o código que você acabou de entregar como um revisor exigente. A autoverificação só prova que a página abre sem erro de JavaScript; ela não testa controles, toque, lógica nem aparência. Procure de verdade: entradas que brigam entre si ou travam, eventos de toque e teclado, valores e escalas, casos que o usuário citou como problema, partes do pedido que ficaram de fora. Se achar algo, corrija e entregue. Se tudo estiver certo, diga em uma linha por item da lista como conferiu e conclua.'
+          ? [
+              '\n\nREVISÃO: antes de seguir, releia o pedido do usuário e o código que você acabou de entregar como um revisor exigente. ',
+              'A autoverificação só prova que a página abre sem erro de JavaScript; ela não testa controles, toque, lógica nem aparência. ',
+              'Procure de verdade: ',
+              'entradas que brigam entre si ou travam, eventos de toque e teclado, valores e escalas, casos que o usuário citou como problema, partes do pedido que ficaram de fora. ',
+              'Se achar algo, corrija e entregue. Se tudo estiver certo, diga em uma linha por item da lista como conferiu e conclua.'
+            ].join('')
           : '') +
         '\n\nContinue: comece com o bloco ```tarefas atualizado e faça a próxima etapa' +
         (problema ? ', corrigindo primeiro os problemas acima' : '') +
@@ -485,7 +520,10 @@ async function ateLoop(pedido, i0) {
         (st.work
           ? ' O que você já entregou está na branch ' +
             st.work +
-            ' (a branch ativa agora): para alterar de novo, use ```patch: se o arquivo estiver em contexto ou entregue o arquivo completo; para ver o conteúdo atual, peça com ```ler.'
+            [
+              ' (a branch ativa agora): para alterar de novo, use ```patch: se o arquivo estiver em contexto ou entregue o arquivo completo; ',
+              'para ver o conteúdo atual, peça com ```ler.'
+            ].join('')
           : '') +
         (ult ? ' Esta é a ÚLTIMA rodada: termine o essencial.' : '') +
         ' Quando tudo estiver pronto e sem erros, responda só com a lista toda [x], um resumo curto e a linha ✅ TAREFA CONCLUÍDA.';
@@ -514,7 +552,7 @@ async function ateLoop(pedido, i0) {
       if (estado.stopReq) throw stopped();
       estado.live = '';
       const meta = { k: 'ate' };
-      const txt = await ai(histOf(), sys, undefined, meta, onLive);
+      const txt = await pedeIa(historicoParaIa(), sys, undefined, meta, onLive);
       estado.chat.push(mensagemIa(txt, meta));
       estado.live = '';
       marcar(i0);
@@ -653,7 +691,16 @@ function ateBtns(m, i) {
   if (!p) return '';
   const k = 'ate' + i,
     d = estado.busy ? ' disabled' : '';
-  return `<div class="st" id="s-${k}">${estado.statusCards[k] || `<div>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>` : 'PR #' + p.n} · <code>${esc(p.br)}</code></div><button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${esc(p.br)}"${d}>👁 Ver prévia</button><button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>${actBtn(p.br, p.ps)}`}</div>`;
+  const link = p.url
+    ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>`
+    : 'PR #' + p.n;
+  const padrao =
+    `<div>${link} · <code>${esc(p.br)}</code></div>` +
+    `<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${esc(p.br)}"${d}>👁 Ver prévia</button>` +
+    `<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>` +
+    `<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>` +
+    actBtn(p.br, p.ps);
+  return `<div class="st" id="s-${k}">${estado.statusCards[k] || padrao}</div>`;
 }
 /* chip 🔁 acima da caixa de texto */
 function rAte() {

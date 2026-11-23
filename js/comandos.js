@@ -24,7 +24,7 @@ const nomeOk = n =>
 function grava(a) {
   prefs.cmds = a.slice(0, CMDMAX);
   salvar('pf', prefs);
-  rCmds();
+  desenhaComandos();
 }
 /* "/nome resto" → texto do comando + resto; null se não é comando seu */
 function expande(v) {
@@ -36,7 +36,7 @@ function expande(v) {
   return c.t + (r ? '\n\n' + r : '');
 }
 /* chips: um por comando, depois do 🔁, e o ⚡ para gerenciar */
-function rCmds() {
+function desenhaComandos() {
   const ch = $('#chips');
   if (!ch) return;
   ch.querySelectorAll('.cmd').forEach(b => b.remove());
@@ -49,7 +49,8 @@ function rCmds() {
           `<button class="cmd" data-a="cmdusar" data-i="${i}" aria-label="Comando /${esc(c.n)}">⚡ /${esc(c.n)}</button>`
       )
       .join('') +
-    `<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: criar, editar ou apagar">⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`;
+    (`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: criar, editar ou apagar">` +
+      `⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`);
   const after = ref && ref.nextSibling;
   [...frag.children].forEach(b => ch.insertBefore(b, after || null));
 }
@@ -118,4 +119,4 @@ function menu() {
   );
 }
 
-export { CMDMAX, cmds, nomeOk, expande, rCmds, usar, novo, menu };
+export { CMDMAX, cmds, nomeOk, expande, desenhaComandos, usar, novo, menu };

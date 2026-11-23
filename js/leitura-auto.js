@@ -1,7 +1,17 @@
 /* Leitura automática de arquivos: a IA pede o que precisa (bloco ler) e busca onde algo aparece (bloco buscar). */
 /* Etapa 2: a IA escolhe os arquivos que quer ler (bloco ```ler). Limites: LERMAX rodadas, LERN arquivos por rodada, orçamento de caracteres por rodada; botão ⏹ (stopAi) */
-import { ctxBusca, ctxLim, ctxLista, esc, estado, gh, histOf, prefs, readFile } from './base.js';
-import { ai, pensamentoIa, lastCut } from './chamada-ia.js';
+import {
+  ctxBusca,
+  ctxLim,
+  ctxLista,
+  esc,
+  estado,
+  gh,
+  historicoParaIa,
+  prefs,
+  readFile
+} from './base.js';
+import { pedeIa, pensamentoIa, lastCut } from './chamada-ia.js';
 import { openFence } from './continuar-desfazer.js';
 import { desenhaChat } from './chat-render.js';
 import { onLive } from './chat-envio.js';
@@ -21,13 +31,25 @@ const NOISE =
   /(^|\/)(node_modules|\.git|dist|build|vendor|\.next|__pycache__)\/|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/;
 const lerOn = () => !estado.free && !!estado.repo && prefs.ler !== false;
 const LERTXT =
-  ' Leitura de arquivos: você NÃO vê o repositório inteiro, só a lista de caminhos abaixo e os "Arquivos em contexto". Se precisar ler arquivos que não estão em contexto antes de responder, responda SÓ com uma frase curta e um bloco cercado cuja linha de abertura seja exatamente ```ler, com um caminho por linha (até ' +
+  [
+    ' Leitura de arquivos: você NÃO vê o repositório inteiro, só a lista de caminhos abaixo e os "Arquivos em contexto". ',
+    'Se precisar ler arquivos que não estão em contexto antes de responder, responda SÓ com uma frase curta e um bloco cercado cuja linha de abertura seja exatamente ```ler, com um caminho por linha (até '
+  ].join('') +
   LERN +
   ' por vez; uma linha terminada em / lista os arquivos daquela pasta). O app busca os arquivos e continua a conversa sozinho, em no máximo ' +
   LERMAX +
-  ' rodadas. Peça só o necessário, use apenas caminhos da lista e não misture o bloco ler com ```file:, ```patch: ou outras entregas. Arquivos que você leu assim também podem ser alterados com ```patch:. Busca no código: para descobrir ONDE algo aparece (uma função, um texto, uma classe), em vez de adivinhar qual arquivo abrir, use um bloco cercado cuja linha de abertura seja exatamente ```buscar, com um texto por linha (até ' +
+  [
+    ' rodadas. Peça só o necessário, use apenas caminhos da lista e não misture o bloco ler com ```file:, ```patch: ',
+    'ou outras entregas. Arquivos que você leu assim também podem ser alterados com ```patch:. ',
+    'Busca no código: ',
+    'para descobrir ONDE algo aparece (uma função, um texto, uma classe), em vez de adivinhar qual arquivo abrir, use um bloco cercado cuja linha de abertura seja exatamente ```buscar, com um texto por linha (até '
+  ].join('') +
   BUSN +
-  '; maiúsculas e minúsculas não importam; termine a linha com " @ pasta/" para buscar só naquela pasta). O app procura o texto nos arquivos da branch e devolve as linhas encontradas, com o arquivo e o número da linha; depois peça com ```ler só os arquivos certos. Pode mandar ```buscar e ```ler na mesma resposta, e eles contam nas mesmas ' +
+  [
+    '; maiúsculas e minúsculas não importam; termine a linha com " @ pasta/" para buscar só naquela pasta). ',
+    'O app procura o texto nos arquivos da branch e devolve as linhas encontradas, com o arquivo e o número da linha; ',
+    'depois peça com ```ler só os arquivos certos. Pode mandar ```buscar e ```ler na mesma resposta, e eles contam nas mesmas '
+  ].join('') +
   LERMAX +
   ' rodadas. A busca vê só a branch: o que foi entregue no chat e ainda não foi enviado não aparece nela. Quando já tiver o que precisa, responda normalmente.';
 function fileList() {
@@ -55,7 +77,10 @@ function lerTxt() {
       ? ' de ' + l.t + '; lista cortada, peça uma pasta terminando em / para listá-la'
       : '') +
     (estado.treeCut
-      ? '; ATENÇÃO: o repositório é muito grande e o GitHub mandou a lista INCOMPLETA, então podem existir arquivos e pastas fora dela: peça a pasta terminando em / para listá-la, ou o caminho do arquivo'
+      ? [
+          '; ATENÇÃO: o repositório é muito grande e o GitHub mandou a lista INCOMPLETA, então podem existir arquivos e pastas fora dela: ',
+          'peça a pasta terminando em / para listá-la, ou o caminho do arquivo'
+        ].join('')
       : '') +
     '):\n' +
     l.s.trimEnd() +
@@ -223,14 +248,20 @@ function buscarCard(code) {
     .split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  return `<div class="card"><div class="cp">🔍 A IA pediu para buscar (${a.length})</div><pre>${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`;
+  return (
+    `<div class="card"><div class="cp">🔍 A IA pediu para buscar (${a.length})</div><pre>` +
+    `${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`
+  );
 }
 function lerCard(code) {
   const a = code
     .split('\n')
     .map(x => x.trim())
     .filter(Boolean);
-  return `<div class="card"><div class="cp">🔎 A IA pediu para ler (${a.length})</div><pre>${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`;
+  return (
+    `<div class="card"><div class="cp">🔎 A IA pediu para ler (${a.length})</div><pre>` +
+    `${esc(a.slice(0, 8).join('\n'))}${a.length > 8 ? '\n…' : ''}</pre></div>`
+  );
 }
 /* busca os arquivos pedidos no GitHub, só os que existem na lista, são texto e cabem no orçamento da rodada (o mesmo limite de contexto de um arquivo) */
 async function lerFetch(want, sent) {
@@ -417,7 +448,7 @@ async function lerLoop(txt, sys) {
     estado.live = '';
     desenhaChat();
     const meta = { k: 'ler' };
-    txt = await ai(histOf(), sys, undefined, meta, onLive);
+    txt = await pedeIa(historicoParaIa(), sys, undefined, meta, onLive);
     estado.chat.push(mensagemIa(txt, meta));
     estado.live = '';
   }

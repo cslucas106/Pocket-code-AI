@@ -1,8 +1,8 @@
 /* Autoverificação do código entregue (checkLoop). */
 /* Etapa 3: autoverificação (ciclo automático: roda a prévia escondida; com erro, pede correção à IA, no máximo CHKMAX vezes; ⏹ interrompe).
    O progresso aparece no chat como mensagens de status (role 'info': fora do histórico enviado à IA). */
-import { estado, histOf, prefs, telMark } from './base.js';
-import { ai } from './chamada-ia.js';
+import { estado, historicoParaIa, prefs, telMark } from './base.js';
+import { pedeIa } from './chamada-ia.js';
 import { mensagemIa, stopped } from './leitura-auto.js';
 import { checkSet, hiddenRun, webBlocks } from './previa.js';
 import { desenhaChat } from './chat-render.js';
@@ -107,7 +107,11 @@ async function checkLoop(sys) {
       CHKMAX +
       ') e encontrou erro(s) de JavaScript:\n' +
       er +
-      '\n\nCorrija e entregue de novo os arquivos COMPLETOS e corrigidos, cada um em um bloco ```file:caminho. Não use ```patch: nem ```ler nesta resposta, porque a versão anterior ainda não foi enviada ao GitHub. Se o erro estiver em outro arquivo do projeto, entregue-o também.' +
+      [
+        '\n\nCorrija e entregue de novo os arquivos COMPLETOS e corrigidos, cada um em um bloco ```file:caminho. ',
+        'Não use ```patch: nem ```ler nesta resposta, porque a versão anterior ainda não foi enviada ao GitHub. ',
+        'Se o erro estiver em outro arquivo do projeto, entregue-o também.'
+      ].join('') +
       (cod
         ? '\n\nCódigo atual dos arquivos que você alterou por patch (já com a sua alteração aplicada):' +
           cod
@@ -123,7 +127,7 @@ async function checkLoop(sys) {
     estado.live = '';
     desenhaChat();
     const meta = { k: 'corr' };
-    const t = await ai(histOf(), sys, undefined, meta, onLive);
+    const t = await pedeIa(historicoParaIa(), sys, undefined, meta, onLive);
     estado.chat.push(mensagemIa(t, meta));
     estado.live = '';
   }
