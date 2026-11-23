@@ -143,7 +143,7 @@ js/acessibilidade.js       acessibilidade (sr: aviso para leitor de tela; janela
 js/iniciar.js               início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, md, esc; carrega todos os scripts na ordem do index.html)
-.github/workflows/testes.yml  roda a sintaxe (`node --check`) e os testes a cada commit
+.github/workflows/testes.yml  roda a sintaxe (`node --check`) e os testes a cada commit; na main, publica no Cloudflare Pages (wrangler) só se passarem
 README.md                   apresentação curta do projeto
 GUIA-COMPLETO.md            instalação, configuração, segurança e limitações
 _headers                    cabeçalhos do Cloudflare Pages (segurança, Content-Security-Policy só na página principal; sw.js e manifesto sem cache)
