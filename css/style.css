@@ -133,3 +133,9 @@ textarea,input[type=text],input[type=search],input[type=password]{border-color:#
 #toast{padding-right:40px}
 #toast-x{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:32px;height:32px;color:#fff;opacity:.75;font-size:15px;line-height:32px;text-align:center}
 #toast-x:hover,#toast-x:focus-visible{opacity:1}
+
+/* ⛶ tela cheia da prévia: só o app gerado e um ✕ pequeno no canto */
+#pvsair{display:none}
+#pvw:fullscreen .pvb,#pvw:-webkit-full-screen .pvb{display:none}
+#pvw:fullscreen #pvsair,#pvw:-webkit-full-screen #pvsair{display:block;position:absolute;top:calc(6px + env(safe-area-inset-top));right:6px;z-index:2;width:36px;height:36px;border-radius:50%;background:#000a;color:#fff;font-size:16px;border:1px solid #fff5}
+#pvfs{font-size:18px;padding:4px 10px}
