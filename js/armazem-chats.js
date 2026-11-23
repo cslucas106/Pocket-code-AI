@@ -1,0 +1,92 @@
+/* Chats guardados no IndexedDB do navegador, sem o limite de ~5 MB do localStorage.
+   O resto do app continua lendo e gravando chats na hora (de forma síncrona), como antes: todos os chats ficam numa cópia em memória
+   (CHATC), carregada UMA vez ao abrir o app (carregarChats, que o iniciar.js espera antes de mostrar o chat). Cada gravação atualiza a
+   cópia na hora e é salva no IndexedDB logo em seguida, na ordem em que aconteceu.
+   Só as mensagens (chaves chat:...) vão para o IndexedDB. A lista de chats de cada repositório (chats:...), as preferências e o resto
+   continuam no localStorage, porque são pequenos.
+   Migração: ao abrir, os chats que estão no localStorage e ainda não existem no IndexedDB são copiados para lá. Só DEPOIS que a cópia
+   termina eles saem do localStorage. Se já existirem no IndexedDB, vale o do IndexedDB (o do localStorage é uma sobra antiga).
+   Se o IndexedDB não abrir (alguns modos privados), o app continua usando o localStorage como antes (CHATLS = true).
+   Outra aba aberta do app recebe as mudanças pelo BroadcastChannel e redesenha o chat, se for o mesmo e ela não estiver ocupada.
+   API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
+const CHATMAX=200;/* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
+const CHATDB='pocketcode-chats',CHATST='chats';
+const CHATC=new Map();
+let chatDb=null,CHATLS=false,chatPronto=false,chatFalhaT=0;
+const ehChat=k=>typeof k==='string'&&k.startsWith('chat:');
+/* cópia "limpa" (igual ao que o JSON do localStorage guardava): tira funções e undefined, e quem recebe pode mexer sem afetar a cópia guardada */
+const chatNorm=v=>Array.isArray(v)?JSON.parse(JSON.stringify(v)):[];
+function chatLer(k){const a=CHATC.get(k);return a?a.slice():null}
+const chatChaves=()=>[...CHATC.keys()];
+/* avisa (no máximo a cada 20 s) que o navegador recusou gravar; o erro fica em Últimos erros */
+function chatFalhou(onde,e){logErr(onde+' (IndexedDB)',e);if(Date.now()-chatFalhaT>20000){chatFalhaT=Date.now();try{toast('Não consegui salvar o chat no navegador. Exporte o backup (aba APIs) para não perder nada.',8000)}catch{}}}
+function chatIdb(op,onde){
+ try{const tx=chatDb.transaction(CHATST,'readwrite');let f=0;tx.onerror=tx.onabort=()=>{if(!f++)chatFalhou(onde,tx.error||Error('transação cancelada'))};op(tx.objectStore(CHATST))}
+ catch(e){chatFalhou(onde,e)}
+}
+/* Antes de os chats carregarem nada é gravado (devolve false): gravar a cópia vazia do início por cima do chat guardado apagaria mensagens. */
+function chatGravar(k,v){
+ if(!chatPronto){logErr('salvar chat antes de carregar',k);return false}
+ const a=chatNorm(v);CHATC.set(k,a);chatAbas({k,v:a});
+ if(CHATLS)return Sv(k,a,1);
+ chatIdb(o=>o.put(a,k),'salvar o chat');return true;
+}
+function chatApagar(k){
+ if(!chatPronto)return;
+ CHATC.delete(k);chatAbas({k,del:1});
+ if(CHATLS){try{localStorage.removeItem(k)}catch{}return}
+ chatIdb(o=>o.delete(k),'apagar o chat');
+}
+/* devolve true (e avisa) se os chats ainda estão carregando; quem vai mexer no chat chama isto antes */
+function chatEsperando(){if(chatPronto)return false;toast('Carregando os chats… tente de novo em um instante.');return true}
+
+/* ---------- abrir e migrar ---------- */
+const idbReq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error||Error('falha no IndexedDB'))});
+const idbFim=tx=>new Promise((ok,no)=>{tx.oncomplete=()=>ok();tx.onerror=tx.onabort=()=>no(tx.error||Error('transação cancelada'))});
+function chatAbrirDb(){
+ return new Promise((ok,no)=>{
+  let q;try{q=indexedDB.open(CHATDB,1)}catch(e){return no(e)}
+  q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains(CHATST))db.createObjectStore(CHATST)};
+  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error||Error('o IndexedDB não abriu'));q.onblocked=()=>no(Error('o IndexedDB está bloqueado por outra aba'));
+  setTimeout(()=>no(Error('o IndexedDB demorou demais para abrir')),8000);
+ });
+}
+const chatsNoLS=()=>{const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(ehChat(k))o.push(k)}}catch{}return o};
+async function carregarChats(){
+ try{
+  if(typeof indexedDB==='undefined'||!indexedDB)throw Error('este navegador não tem IndexedDB');
+  const db=await chatAbrirDb();
+  let tx=db.transaction(CHATST,'readonly'),st=tx.objectStore(CHATST);
+  const [ks,vs]=await Promise.all([idbReq(st.getAllKeys()),idbReq(st.getAll())]);/* as duas listas vêm na mesma ordem (a das chaves) */
+  const tem=new Set(ks),lsk=chatsNoLS(),novos=[];
+  for(const k of lsk)if(!tem.has(k)){const v=L(k,null);if(Array.isArray(v))novos.push([k,v])}
+  if(novos.length){tx=db.transaction(CHATST,'readwrite');st=tx.objectStore(CHATST);for(const [k,v] of novos)st.put(v,k);await idbFim(tx)}
+  ks.forEach((k,i)=>{if(Array.isArray(vs[i]))CHATC.set(k,vs[i])});
+  for(const [k,v] of novos)CHATC.set(k,v);
+  /* só depois que a cópia terminou, e só o que está garantido no IndexedDB (texto estragado, que nem dá para ler, fica onde está) */
+  for(const k of lsk)if(tem.has(k)||novos.some(n=>n[0]===k))try{localStorage.removeItem(k)}catch{}
+  chatDb=db;
+ }catch(e){
+  logErr('abrir os chats no IndexedDB (usando o localStorage)',e);
+  CHATLS=true;CHATC.clear();
+  for(const k of chatsNoLS()){const v=L(k,null);if(Array.isArray(v))CHATC.set(k,v)}
+ }
+ chatPronto=true;
+}
+/* depois de carregar: abre o chat atual (e migra o formato bem antigo, de um chat só, guardado na chave 'chat') */
+function chatInicial(){
+ let a=chatLer(chatKey);
+ if(a===null){const first=chatKey===ck(repo);a=first?L('chat',[]):[];if(!Array.isArray(a))a=[];chatGravar(chatKey,a);if(first){try{localStorage.removeItem('chat')}catch{}}}
+ chat=a;
+}
+
+/* ---------- outras abas ---------- */
+const chatBC=(()=>{try{return typeof BroadcastChannel==='function'?new BroadcastChannel('pocketcode-chats'):null}catch{return null}})();
+function chatAbas(m){if(chatBC)try{chatBC.postMessage(m)}catch(e){logErr('avisar outra aba do app',e)}}
+if(chatBC)chatBC.onmessage=e=>{
+ const d=e.data;if(!d||!ehChat(d.k)||!chatPronto)return;
+ if(d.del)CHATC.delete(d.k);else if(Array.isArray(d.v))CHATC.set(d.k,d.v);else return;
+ /* o chat aberto aqui mudou na outra aba: redesenha, a não ser que esta aba esteja no meio de uma resposta (aí a próxima gravação daqui vale) */
+ if(d.k===chatKey&&!busy){chat=chatLer(chatKey)||[];CS={};live='';rChat()}
+ if($('#v-chats').classList.contains('on'))rChats();
+};

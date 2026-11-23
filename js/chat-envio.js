@@ -11,7 +11,7 @@ function onLive(t){live=t;clearTimeout(onLive.t);const n=Date.now();if(n-liveT>=
 /* "pensando…" mostra os segundos da tentativa atual (aiT0, no app4) e avisa quando o proxy diz que a IA está raciocinando (aiR) */
 setInterval(()=>{const e=document.querySelector('#msgs .typing');if(!e||!busy||!aiT0)return;e.textContent='pensando… '+Math.max(0,Math.round((Date.now()-aiT0)/1000))+'s'+(Date.now()-aiR<8000?' · a IA está raciocinando':'')},1000);
 async function send(v0,show,extra){
- const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy)return;
+ const fromTa=typeof v0!=='string',v=(fromTa?$('#ta').value:v0).trim();if(!v||busy||chatEsperando())return;
  const pm=chat[chat.length-1],taskOn=!!pf.task&&fromTa&&!free&&!!repo,planOn=!taskOn&&!!pf.plan&&fromTa&&!free&&!(pm&&pm.plan&&v.length<40&&/^(ok|okay|sim|pode|manda|vai|bora|blz|beleza)\b/i.test(v));
  const im=fromTa?imgs:[];if(fromTa){imgs=[];$('#ta').value=''}rPrev();grow();chat.push({role:'user',content:v,...(show?{show}:{}),...(extra||{}),...(im.length?{img:im.length}:{})});
  if(fromTa&&(free||repo)&&chat.filter(m=>m.role==='user').length===1&&/^Chat \d+$/.test(chatName())){const c=CI.list.find(x=>x.id===CI.cur),t=v.replace(/\s+/g,' ').trim();if(c&&t){c.name=t.length>30?t.slice(0,30).trim()+'…':t;Sv(ik(cr()),CI)}}
@@ -29,9 +29,9 @@ async function send(v0,show,extra){
 $('#snd').onclick=()=>$('#snd').dataset.stop?stopAi():send();
 function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 $('#ta').oninput=grow;
-$('#clr').onclick=async()=>{if(await pergunta('Limpar o histórico deste chat?',{sim:'Limpar',perigo:true})){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+$('#clr').onclick=async()=>{if(chatEsperando())return;if(await pergunta('Limpar o histórico deste chat?',{sim:'Limpar',perigo:true})){chat=[];CS={};chatGravar(chatKey,chat);rChat()}};
 /* ao trocar de repositório, carrega a conversa daquele projeto */
-function swChat(){CI=cidx(cr());const k=ck(cr(),CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
+function swChat(){CI=cidx(cr());const k=ck(cr(),CI.cur);if(k===chatKey)return;chatKey=k;chat=chatLer(chatKey)||[];CS={};live='';rChat()}
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */
 let sndL=null;
 function setStop(on){

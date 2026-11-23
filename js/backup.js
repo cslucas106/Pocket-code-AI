@@ -2,8 +2,10 @@
 /* Backup dos chats */
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function exportBackup(){
+ if(chatEsperando())return;
  const data={};
- try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chats?:/.test(k))data[k]=L(k,null)}}catch{}
+ for(const k of chatChaves())data[k]=chatLer(k);/* mensagens: IndexedDB (armazem-chats.js) */
+ try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chats:/.test(k))data[k]=L(k,null)}}catch{}/* listas de chats: localStorage */
  const n=Object.keys(data).filter(k=>k.startsWith('chat:')).length;
  if(!n)return toast('Ainda não há chats para exportar.');
  dl('pocketcode-backup-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-chats',v:1,date:new Date().toISOString(),data}));
@@ -12,7 +14,7 @@ function exportBackup(){
 }
 /* Lembrete: ao abrir o app, se há chats e o último backup passou de 7 dias (ou nunca houve), pergunta se quer exportar. Se disser que não, só volta a perguntar no dia seguinte. */
 const BKDAYS=7;
-function bkChats(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^chat:/.test(k)){const a=L(k,null);if(Array.isArray(a)&&a.some(x=>x&&x.role==='user'))n++}}}catch{}return n}
+function bkChats(){let n=0;for(const k of chatChaves()){const a=chatLer(k);if(Array.isArray(a)&&a.some(x=>x&&x.role==='user'))n++}return n}
 function bkRemind(){
  try{
   if(!bkChats())return;
@@ -34,8 +36,9 @@ function telExport(){
  toast(TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
 }
 async function telClear(){if(!TEL.length)return;if(!await pergunta('Apagar os '+TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.',{sim:'Apagar',perigo:true}))return;TEL=[];telSave();rSet();toast('Registros apagados.')}
-const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
+const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-CHATMAX).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
+ if(chatEsperando())return;
  if(busy)return toast('Espere a IA terminar antes de importar.');
  pickFile('.json,application/json',false,async([f])=>{
   if(!f)return;
@@ -46,7 +49,7 @@ function importBackup(){
    if(!n)throw Error('O backup não tem nenhum chat.');
    if(!await pergunta('Importar '+n+' chat(s) deste backup? Chats com o mesmo código serão substituídos pelos do backup; os outros continuam como estão.',{sim:'Importar'}))return;
    for(const k of ks){
-    if(k.startsWith('chat:'))Sv(k,cleanMsgs(d[k]));
+    if(k.startsWith('chat:'))chatGravar(k,cleanMsgs(d[k]));
     else{
      const o=d[k],ol=o&&Array.isArray(o.list)?o.list.filter(x=>x&&/^c[a-z0-9]*$/.test(x.id)&&typeof x.name==='string').map(x=>({id:x.id,name:x.name.slice(0,60)})):[];
      if(!ol.length)continue;
@@ -55,7 +58,7 @@ function importBackup(){
      else Sv(k,{list:ol,cur:ol.some(x=>x.id===o.cur)?o.cur:ol[0].id});
     }
    }
-   CI=cidx(cr());chatKey=ck(cr(),CI.cur);chat=L(chatKey,[]);CS={};live='';rChat();rChats();
+   CI=cidx(cr());chatKey=ck(cr(),CI.cur);chat=chatLer(chatKey)||[];CS={};live='';rChat();rChats();
    toast(n+' chat(s) importado(s).',6000);
   }catch(e){toast(e instanceof SyntaxError?'Esse arquivo não é um backup válido.':e.message,8000)}
  });
