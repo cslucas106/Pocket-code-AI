@@ -1,7 +1,7 @@
 /* Quando o patch não bate: diagnóstico, motivo e novo pedido à IA. */
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
-import{esc,estado,gemCtx,readFile,telMark,toast}from'./base.js';
+import{ctxLim,esc,estado,readFile,telMark,toast}from'./base.js';
 import{setSt}from'./commit-pr.js';
 import{PA,applyPairs,findFuzzy,patchCard,psig}from'./patch.js';
 import{tab}from'./cabecalho-abas.js';
@@ -94,7 +94,7 @@ function cutWin(sl,f,t,cap){
 }
 function fixMsg(path,m,src,pairs,lvl,d,key){
  if(!src||!d)return {key,show:'Pedir os trechos de novo ('+path+')',text:'A alteração em '+path+' não pôde ser aplicada: '+m+'\nSe o arquivo ainda não existe na branch, entregue-o COMPLETO em um bloco ```file:'+path+'. Se existe, reenvie SÓ os blocos ```patch:'+path+' corrigidos, com o BUSCAR copiado exatamente do arquivo.'};
- const lim=gemCtx()?120000:40000,mot=d.items.map(motivoTxt).map(x=>'- '+x).join('\n');
+ const lim=ctxLim(),mot=d.items.map(motivoTxt).map(x=>'- '+x).join('\n');
  const bate=d.okI.length?'\n'+(d.okI.length>1?'As alterações '+d.okI.join(', ')+' batem':'A alteração '+d.okI[0]+' bate')+' com o arquivo: repita-'+(d.okI.length>1?'as':'a')+' exatamente como está'+(d.okI.length>1?'m':'')+'.':'';
  const head='A alteração em '+path+' não pôde ser aplicada (tentativa '+lvl+' de 3). Motivo:\n'+mot+bate;
  if(lvl>=3)return {key,show:'Pedir o arquivo inteiro ('+path+')',text:head+'\n\nOs trechos não bateram nas tentativas anteriores. Entregue agora o arquivo COMPLETO em um bloco ```file:'+path+', já com todas as alterações pedidas, copiando o restante exatamente como está na branch.'};
@@ -119,7 +119,7 @@ async function preparePatch(k,btn){
  if(btn)btn.disabled=true;
  const tid=(estado.chat[parseInt(k,10)]||{}).tid; /* a chave do card é <índice da mensagem>_<n> */
  const key=estado.repo+'|'+estado.branch+'|'+c.path;
- const bad=(m,src,r)=>{telMark(tid,{pa:'falhou'});const lim=gemCtx()?120000:40000,big=!!src&&src.length>lim,lvl=src?Math.min((PTRY[key]||0)+1,big?2:3):0,d=src?diagPatch(src,c.pairs,r):null;PFIX[k]=fixMsg(c.path,m,src,c.pairs,lvl,d,key);setSt(k,failHtml(m,src,d,lvl,big).replace(/@K/g,k))};
+ const bad=(m,src,r)=>{telMark(tid,{pa:'falhou'});const lim=ctxLim(),big=!!src&&src.length>lim,lvl=src?Math.min((PTRY[key]||0)+1,big?2:3):0,d=src?diagPatch(src,c.pairs,r):null;PFIX[k]=fixMsg(c.path,m,src,c.pairs,lvl,d,key);setSt(k,failHtml(m,src,d,lvl,big).replace(/@K/g,k))};
  try{
   setSt(k,'Lendo '+c.path+'…');
   let src;

@@ -137,9 +137,18 @@ function preco(m) {
   return v.every(x => x === 0) ? 1 : 0;
 }
 // Informação extra de um modelo para o menu: imagem/vídeo/conversa (media) e livre/pago (g). null = nada a dizer.
+// Janela de contexto do modelo em tokens (o app usa para decidir quanto de cada arquivo mandar), ou 0 se o provedor não informa.
+// Gemini: inputTokenLimit; OpenRouter, Cohere e outros: context_length; Groq: context_window; Mistral: max_context_length;
+// Anthropic: max_input_tokens. Valores absurdos (fora de 1 mil a 10 milhões) são ignorados.
+function janela(m) {
+  m = m || {};
+  const v = +(m.inputTokenLimit || m.context_length || m.context_window || m.max_context_length || m.max_input_tokens || (m.top_provider && m.top_provider.context_length)) || 0;
+  return v >= 1000 && v <= 1e7 ? Math.round(v) : 0;
+}
 function infoDe(id, m) {
-  const x = media(id, m) || {}, g = preco(m);
+  const x = media(id, m) || {}, g = preco(m), ctx = janela(m);
   if (g !== null) x.g = g;
+  if (ctx) x.ctx = ctx;
   return Object.keys(x).length ? x : null;
 }
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...h } });
@@ -387,7 +396,7 @@ export async function onRequest({ request, env, params }) {
       if (p.f === 'gemini') {
         const ms = (j.models || []).filter(m => { const g = m.supportedGenerationMethods || []; return g.includes('generateContent') || (/imagen|veo/i.test(m.name) && (g.includes('predict') || g.includes('predictLongRunning'))); });
         const info = {};
-        ms.forEach(m => { const id = m.name.replace('models/', ''), x = media(id, m); if (x) info[id] = x; });
+        ms.forEach(m => { const id = m.name.replace('models/', ''), x = infoDe(id, m); if (x) info[id] = x; });
         return J({ models: ms.map(m => m.name.replace('models/', '')), info });
       }
       const arr = p.f === 'cohere' ? (j.models || []).map(m => ({ ...m, id: m.name })) : (j.data || []);

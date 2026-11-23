@@ -1,5 +1,5 @@
 /* Textos de instrução enviados à IA (prompts) e montagem do pedido (buildSys). */
-import{PROV,estado,gemCtx,loadProjeto,pf,readFile}from'./base.js';
+import{PROV,estado,ctxLim,loadProjeto,pf,readFile}from'./base.js';
 import{lerTxt}from'./leitura-auto.js';
 import{FREESYS}from'./chat-render.js';
 import{tamTxt}from'./tamanhos.js';
@@ -17,7 +17,7 @@ function projTxt(pj){
 let cutFiles=[]; /* arquivos marcados que passam do limite de caracteres e serão cortados (preenchido por buildSys) */
 async function buildSys(u){
   cutFiles=[];if(estado.free)return FREESYS+tamTxt()+resumoTxt();
-  let files='';const lim=gemCtx()?120000:40000;
+  let files='';const lim=ctxLim();
   /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
   const parts=await Promise.all(estado.ctx.map(async p=>{try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});return `\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){return `\n\n### ${p}\n(não foi possível ler: ${e.message})`}}));
   const pj=await loadProjeto();files=parts.join('');cutFiles.sort((x,y)=>estado.ctx.indexOf(x.p)-estado.ctx.indexOf(y.p));
@@ -27,7 +27,7 @@ async function buildSys(u){
 /* aviso vermelho no chat quando um arquivo marcado é grande demais e a IA só vai ver o começo dele */
 function cutWarn(){
  const nm=(PROV[pf.prov]||{n:'esta IA'}).n,fmt=x=>x.toLocaleString('pt-BR'),f=cutFiles.slice(0,3).map(x=>x.p+' ('+fmt(x.n)+' caracteres)').join(', ')+(cutFiles.length>3?' e mais '+(cutFiles.length-3):'');
- return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(gemCtx()?'Use um arquivo menor.':'Use um arquivo menor ou troque para o Gemini (limite de 120.000).');
+ return '⚠️ Arquivo grande demais para '+nm+': '+f+'. O limite é '+fmt(cutFiles[0].lim)+' caracteres por arquivo, então a IA só vê o começo dele e pode errar ao editar o resto (e os trechos podem não casar). '+(cutFiles[0].lim>=120000?'Use um arquivo menor.':'Use um arquivo menor ou troque para um modelo com janela maior (o Gemini aceita 240.000).');
 }
 
 export{PATCHTXT,REPOTXT,PJMAX,PROJTXT,projTxt,cutFiles,buildSys,cutWarn};

@@ -1,5 +1,5 @@
 /* Escolha e teste de provedor/modelo de IA (pickModel, testModel, testAll). */
-import{$,H,PROV,SRV,Sv,model,pf,pq,telErr,toast}from'./base.js';
+import{$,H,PROV,SRV,Sv,ctxTok,ganchos,milTxt,model,pf,pq,telErr,toast}from'./base.js';
 import{openBranches}from'./branches.js';
 import{ai}from'./chamada-ia.js';
 import{openRepos}from'./repos-menu.js';
@@ -8,7 +8,7 @@ import{hdr}from'./cabecalho-abas.js';
 import{TELERR,rSet}from'./painel-apis.js';
 $('#repoBtn').onclick=e=>{e.target.closest('em')?openBranches():openRepos()};
 $('#pill').onclick=()=>sheet('Provedor e modelo de IA',[...Object.entries(PROV).map(([k,p])=>({t:p.n,s:SRV.ai[k]?(pf.models[k]||p.m):'sem chave no Cloudflare',k,nop:!SRV.ai[k],tg:k===pf.prov?[['em uso','uso']]:[]})),{t:'Trocar o modelo de '+((PROV[pf.prov]||{}).n||'IA'),s:'lista, etiquetas livre/pago e teste',k:'_m'}],i=>{
- if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf)}hdr();rSet()});
+ if(i.k==='_m'){pickModel()}else{pf.prov=i.k;Sv('pf',pf);ctxSync()}hdr();rSet()});
 /* ---- Menu de modelos ----
    Modelos que não servem para conversar (voz, imagem, vídeo, embeddings, moderação…) ficam escondidos atrás de "Mostrar todos".
    Ordem: em uso, testados (✅, pf.ok), livres, os demais, pagos; por último os que falharam no último teste por outro motivo
@@ -45,6 +45,7 @@ function etiquetas(k,m,inf,atual){
  else if(okl.includes(m))tg.push(['✅ testado','ok']);
  if(c==='livre')tg.push(['livre','ok']);else if(c==='pago')tg.push(['pago','ruim']);else if(c==='limite')tg.push(['livre com limite','ok']);
  if(naoConversa(m,inf))tg.push(['não conversa','ruim']);
+ if(inf[m]&&inf[m].ctx)tg.push(['janela '+milTxt(inf[m].ctx)+' tokens','']);
  return tg;
 }
 const marca=(k,m,lista)=>{pf[lista]=pf[lista]||{};pf[lista][k]=[...new Set([...(pf[lista][k]||[]),m])]};
@@ -62,8 +63,22 @@ const MODC={};
 async function listaModelos(k){
  const c=MODC[k];if(c&&Date.now()-c.t<5*60e3)return c;
  const r=await fetch('/api/models?'+pq(k),{headers:H()});const j=await r.json();if(!r.ok)throw Error(j.error||r.status);
+ guardaCtx(k,j.info||{});
  return MODC[k]={t:Date.now(),list:j.models||[],inf:j.info||{}};
 }
+/* Janela de contexto de cada modelo (info.ctx do /api/models, em tokens) fica em pf.ctx[provedor], para o ctxLim() de base.js.
+   pf.ctxT[provedor] = quando a lista foi buscada (para o ctxSync não buscar de novo a toda hora). */
+function guardaCtx(k,inf){
+ const o={};for(const m in inf)if(inf[m]&&inf[m].ctx>0)o[m]=inf[m].ctx;
+ pf.ctx=pf.ctx||{};pf.ctxT=pf.ctxT||{};pf.ctx[k]=o;pf.ctxT[k]=Date.now();Sv('pf',pf);
+}
+/* ao abrir o app ou trocar de provedor: se a janela do modelo em uso não é conhecida, busca a lista uma vez por dia (em segundo plano) */
+function ctxSync(){
+ const k=pf.prov;if(!k||!SRV.ai[k]||ctxTok(k,model()))return;
+ if(Date.now()-((pf.ctxT||{})[k]||0)<864e5)return;
+ listaModelos(k).then(()=>ganchos.rFiles()).catch(()=>{});
+}
+ganchos.ctxSync=ctxSync;
 /* quais modelos o "Testar todos" testa: os visíveis; onde o provedor diz o preço, só os livres (pago com chave grátis só falharia) */
 function paraTestar(k,list,inf){
  const v=separa(k,list,inf,'').vis;
@@ -101,4 +116,4 @@ async function pickModel(todos){
  },'free');
 }
 
-export{INUTIL,naoConversa,ehInutil,custo,semCota,falhou,anota,separa,etiquetas,listaModelos,paraTestar,MODC,testModel,testAll,pickModel};
+export{INUTIL,naoConversa,ehInutil,custo,semCota,falhou,anota,separa,etiquetas,listaModelos,guardaCtx,ctxSync,paraTestar,MODC,testModel,testAll,pickModel};

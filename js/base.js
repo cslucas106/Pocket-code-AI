@@ -9,7 +9,7 @@
 const estado={};
 /* GANCHOS: funções da tela que a base precisa chamar. A base não pode importar da tela (a tela usa a base ao carregar: seria um ciclo),
    então cada tela se pendura aqui ao carregar (ganchos.rSet=rSet no painel-apis.js etc.). Antes disso, não fazem nada. */
-const ganchos={hdr(){},rFiles(){},rSet(){},async loginFlow(){return false}};
+const ganchos={hdr(){},rFiles(){},rSet(){},async loginFlow(){return false},ctxSync(){}};
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}};
 let svWarn=0;
@@ -130,8 +130,23 @@ function telSum(list){
  return Object.values(g).map(x=>({...x,rate:x.n?Math.round(100*x.ok/x.n):0,m1:telMed(x.t1),mt:telMed(x.tt)})).sort((a,b)=>b.n-a.n);
 }
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
-/* limite de contexto de arquivos: 120.000 caracteres quando a IA ativa é o Gemini embutido; senão 40.000 */
-const gemCtx=()=>pf.prov==='gemini';
+/* Limite de contexto por modelo. pf.ctx[provedor][modelo] = janela do modelo em tokens, como o provedor informa no /api/models
+   (Gemini inputTokenLimit, OpenRouter context_length, Groq context_window...; guardada por listaModelos em modelos-ia.js).
+   ctxLim() = caracteres por arquivo enviados à IA: ~35% da janela, a ~3,5 caracteres por token (sobra espaço para o histórico,
+   o prompt e a resposta), entre CTXMIN e CTXMAX. Sem a janela conhecida: 120.000 no Gemini embutido e 40.000 nos demais.
+   Groq embutido: no máximo 40.000, porque a conta grátis limita os tokens por minuto e recusa um pedido maior que isso. */
+const CTXMIN=12000,CTXMAX=240000,CTXPAD=40000;
+const ctxTok=(k=pf.prov,m=model())=>+(((pf.ctx||{})[k]||{})[m])||0;
+function ctxLim(){
+ const t=ctxTok();let c=t?Math.round(t*3.5*0.35):pf.prov==='gemini'?120000:CTXPAD;
+ c=Math.max(CTXMIN,Math.min(CTXMAX,c));
+ return pf.prov==='groq'?Math.min(c,CTXPAD):c;
+}
+/* limites derivados: lista de caminhos da leitura automática e resultado do bloco buscar (mesmos valores de antes com 40.000 e 120.000) */
+const ctxLista=()=>{const c=ctxLim();return Math.round(c>=120000?c/6:c/10)};
+const ctxBusca=()=>{const c=ctxLim();return Math.round(c>=120000?c/2:c*0.375)};
+/* "1,2 mil" etc., para os avisos */
+const milTxt=n=>n>=1000?(Math.round(n/100)/10).toLocaleString('pt-BR')+' mil':String(n);
 /* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
 function toast(m,ms=3200){const t=$('#toast');$('#toast-t').textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#toast-x')){clearTimeout(toast.t);$('#toast').style.display='none'}});
@@ -172,7 +187,7 @@ async function loadCfg(){
  syncCustom();
  if(SRV.locked&&!SRV.setup&&!estado.askedPw){estado.askedPw=1;if(await ganchos.loginFlow())return loadCfg()}
  if(!SRV.ok||!pf.prov||!SRV.ai[pf.prov]){const f=Object.keys(PROV).find(k=>SRV.ai[k]);pf.prov=f||pf.prov||'gemini';Sv('pf',pf)}
- ganchos.hdr();ganchos.rSet();if(SRV.ok&&SRV.github&&estado.repo&&!estado.free)loadTree();
+ ganchos.hdr();ganchos.rSet();if(SRV.ok)ganchos.ctxSync();if(SRV.ok&&SRV.github&&estado.repo&&!estado.free)loadTree();
 }
 async function loadTree(){
  estado.tree=[];ganchos.rFiles();if(!estado.repo||!estado.branch)return;
@@ -188,5 +203,5 @@ async function loadProjeto(){
  try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
 }
 
-export{ENTREGA,blocos,estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
+export{ENTREGA,blocos,estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,ctxTok,ctxLim,ctxLista,ctxBusca,milTxt,CTXPAD,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
 

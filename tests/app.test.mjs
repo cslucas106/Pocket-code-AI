@@ -12,7 +12,7 @@ const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 /* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
 const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe };\n');
+fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe, janela };\n');
 const P = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp, { force: true });
 
@@ -1069,6 +1069,43 @@ test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, 
     // Testar todos: onde há preço, só os livres; senão, todos os visíveis
     assert.deepEqual(run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`), ['a/gratis']);
     assert.deepEqual(run(F, `paraTestar("gemini",["g-a","text-embedding-004","g-b"],{})`), ['g-a', 'g-b']);
+  } finally { vmApp('Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+});
+
+test('proxy: janela de contexto de cada provedor vai em info.ctx (tokens)', () => {
+  assert.equal(P.janela({ inputTokenLimit: 1048576 }), 1048576, 'Gemini');
+  assert.equal(P.janela({ context_length: 131072 }), 131072, 'OpenRouter');
+  assert.equal(P.janela({ context_window: 32768 }), 32768, 'Groq');
+  assert.equal(P.janela({ max_context_length: 128000 }), 128000, 'Mistral');
+  assert.equal(P.janela({ max_input_tokens: 200000 }), 200000, 'Anthropic');
+  assert.equal(P.janela({ top_provider: { context_length: 65536 } }), 65536);
+  assert.equal(P.janela({ context_length: 'x' }), 0);
+  assert.equal(P.janela({ context_length: 5 }), 0, 'valor absurdo é ignorado');
+  assert.equal(P.janela(null), 0);
+  assert.deepEqual(P.infoDe('llama-3.3-70b', { context_window: 131072 }), { ctx: 131072 });
+  assert.deepEqual(P.infoDe('a:free', { context_length: 8192, pricing: { prompt: '0', completion: '0' } }), { g: 1, ctx: 8192 });
+});
+
+test('limite de contexto por modelo: usa a janela informada, com mínimo, máximo e teto do Groq', () => {
+  const pf0 = run(F, 'JSON.stringify(pf)');
+  try {
+    const lim = (prov, m, ctx) => { vmApp(`pf.prov=${JSON.stringify(prov)};pf.models[${JSON.stringify(prov)}]=${JSON.stringify(m)};pf.ctx=${JSON.stringify(ctx || {})}`, F); return run(F, 'ctxLim()'); };
+    assert.equal(lim('gemini', 'g', {}), 120000, 'Gemini sem janela conhecida: como antes');
+    assert.equal(lim('openrouter', 'x', {}), 40000, 'outro sem janela conhecida: como antes');
+    assert.equal(lim('openrouter', 'x', { openrouter: { x: 131072 } }), Math.round(131072 * 3.5 * 0.35), '~35% da janela');
+    assert.equal(lim('openrouter', 'x', { openrouter: { x: 8192 } }), 12000, 'mínimo');
+    assert.equal(lim('gemini', 'g', { gemini: { g: 1048576 } }), 240000, 'máximo');
+    assert.equal(lim('groq', 'l', { groq: { l: 131072 } }), 40000, 'Groq grátis: no máximo 40.000');
+    assert.equal(lim('groq', 'l', { groq: { l: 8192 } }), 12000);
+    assert.equal(lim('openrouter', 'y', { openrouter: { x: 131072 } }), 40000, 'a janela é por modelo');
+    // limites derivados: os mesmos de antes com 40.000 e 120.000
+    lim('openrouter', 'x', {}); assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [4000, 15000]);
+    lim('gemini', 'g', {}); assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [20000, 60000]);
+    // a lista de modelos guarda as janelas e a etiqueta aparece no menu
+    vmApp('guardaCtx("openrouter",{"a/b":{ctx:65536,g:1},"c/d":{g:0}})', F);
+    assert.deepEqual(run(F, 'pf.ctx.openrouter'), { 'a/b': 65536 });
+    assert.ok(run(F, 'pf.ctxT.openrouter') > 0);
+    assert.ok(run(F, 'etiquetas("openrouter","a/b",{"a/b":{ctx:65536}},"")').some(x => x[0] === 'janela 65,5 mil tokens'));
   } finally { vmApp('Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
 });
 
