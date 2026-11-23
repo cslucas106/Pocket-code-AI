@@ -1,0 +1,7 @@
+# Só o JavaScript é formatado. HTML, CSS e Markdown ficam como estão.
+*.html
+*.css
+*.md
+*.yml
+*.webmanifest
+_headers

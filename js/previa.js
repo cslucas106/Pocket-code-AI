@@ -1,144 +1,349 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, checkSet. */
 /* Prévia e Pull Requests */
-import{$,blocos,estado,logErr,readFile,toast}from'./base.js';
-import{applyPairs,parsePatch}from'./patch.js';
-const PVSHIM='<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
-function previewDoc(files,main){
- const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
- const get=u=>{if(/^(https?:)?\/\/|^\//.test(u))return null;const f=files.find(x=>x.path===dir+u.replace(/^\.\//,''));return f?f.code.replace(/<\/script/gi,'<\\/script'):null};
- let h=files.find(x=>x.path===main).code;
- h=h.replace(/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,(m,u)=>{const c=get(u);return c==null?m:'<style>'+c+'</style>'});
- h=h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const c=get(u);return c==null?m:'<script'+a+b+'>'+c+'<\/script>'});
- return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+PVSHIM):PVSHIM+h;
+import { $, blocos, estado, logErr, readFile, toast } from './base.js';
+import { applyPairs, parsePatch } from './patch.js';
+const PVSHIM =
+  '<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
+function previewDoc(files, main) {
+  const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
+  const get = u => {
+    if (/^(https?:)?\/\/|^\//.test(u)) return null;
+    const f = files.find(x => x.path === dir + u.replace(/^\.\//, ''));
+    return f ? f.code.replace(/<\/script/gi, '<\\/script') : null;
+  };
+  let h = files.find(x => x.path === main).code;
+  h = h.replace(/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi, (m, u) => {
+    const c = get(u);
+    return c == null ? m : '<style>' + c + '</style>';
+  });
+  h = h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi, (m, a, u, b) => {
+    const c = get(u);
+    return c == null ? m : '<script' + a + b + '>' + c + '<\/script>';
+  });
+  return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + PVSHIM) : PVSHIM + h;
 }
 /* Carrega o app gerado num iframe: abre o documento previa-quadro.html (sem CSP) e manda o HTML por postMessage.
    (srcdoc herdaria o CSP da página principal e quebraria bibliotecas por CDN.) after() roda depois do envio. */
-function pvLoad(fr,doc,after){
- fr.removeAttribute('srcdoc');
- fr.onload=()=>{fr.onload=null;try{fr.contentWindow.postMessage({pcdoc:doc},'*')}catch(e){logErr('prévia (postMessage)',e)}if(after)after()};
- fr.src='previa-quadro.html?'+Date.now();
+function pvLoad(fr, doc, after) {
+  fr.removeAttribute('srcdoc');
+  fr.onload = () => {
+    fr.onload = null;
+    try {
+      fr.contentWindow.postMessage({ pcdoc: doc }, '*');
+    } catch (e) {
+      logErr('prévia (postMessage)', e);
+    }
+    if (after) after();
+  };
+  fr.src = 'previa-quadro.html?' + Date.now();
 }
-estado.pvErrs=[];estado.pvFiles=[];estado.pvPR=null;
-function showPreview(files,pr){
- const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
- if(!f)return toast('Nenhum HTML para pré-visualizar.');
- estado.pvErrs=[];estado.pvFiles=files;estado.pvPR=pr||null;$('#pve').classList.remove('on');
- $('#pvt').textContent='Prévia · '+f.path;pvLoad($('#pvf'),previewDoc(files,f.path));$('#pvw').classList.add('on');
+estado.pvErrs = [];
+estado.pvFiles = [];
+estado.pvPR = null;
+function showPreview(files, pr) {
+  const f =
+    files.find(x => /(^|\/)index\.html?$/i.test(x.path)) ||
+    files.find(x => /\.html?$/i.test(x.path));
+  if (!f) return toast('Nenhum HTML para pré-visualizar.');
+  estado.pvErrs = [];
+  estado.pvFiles = files;
+  estado.pvPR = pr || null;
+  $('#pve').classList.remove('on');
+  $('#pvt').textContent = 'Prévia · ' + f.path;
+  pvLoad($('#pvf'), previewDoc(files, f.path));
+  $('#pvw').classList.add('on');
 }
 /* Prévia completa: a página pode usar .css/.js que não vieram nesta resposta (ex.: a IA corrigiu só o HTML e o CSS e o JavaScript do jogo
    ficou numa resposta anterior, sem commit). Para cada um que falta, previaCompleta procura (arquivoParaPrevia):
    1) no chat aberto: a versão mais recente entregue num bloco file:, com os blocos patch: seguintes aplicados por cima;
    2) na branch ativa (se o arquivo existe na árvore), com os patch: do chat aplicados por cima. Patch que não encaixa (por exemplo, já
       enviado ao GitHub) é pulado. Devolve {files, notas}; notas diz de onde veio cada arquivo, para o aviso na tela. */
-const pastaDe=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'';
+const pastaDe = p => (p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '');
 /* caminhos dos .css/.js LOCAIS que um HTML usa, já resolvidos a partir da pasta dele (endereço externo ou absoluto fica de fora: o navegador carrega sozinho) */
-function refsDe(html,htmlPath){
- const dir=pastaDe(htmlPath),out=[];let m;
- for(const re of [/<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,/<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi])
-  while(m=re.exec(html)){const u=m[1];if(!/^(https?:)?\/\/|^\/|^data:/i.test(u))out.push(dir+u.replace(/^\.\//,''))}
- return out;
+function refsDe(html, htmlPath) {
+  const dir = pastaDe(htmlPath),
+    out = [];
+  let m;
+  for (const re of [
+    /<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,
+    /<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi
+  ])
+    while ((m = re.exec(html))) {
+      const u = m[1];
+      if (!/^(https?:)?\/\/|^\/|^data:/i.test(u)) out.push(dir + u.replace(/^\.\//, ''));
+    }
+  return out;
 }
 /* Resposta sem HTML (ex.: a IA corrigiu só o CSS e o JS): acha o index.html da pasta desses arquivos ou das pastas acima, no chat aberto e
    na branch (arquivoParaPrevia). Só vale um HTML que use pelo menos um deles (o index.html da raiz, a página inicial, em geral não usa).
    Devolve {path, code, de} ou null. Usado pela prévia (previaCompleta) e pela autoverificação (checkSet). */
-async function htmlQueUsa(paths){
- const vistos=new Set();
- for(const p0 of paths){
-  let d=pastaDe(p0);
-  for(;;){
-   const p=d+'index.html';
-   if(!vistos.has(p)){vistos.add(p);const r=await arquivoParaPrevia(p);if(r&&refsDe(r.code,p).some(x=>paths.includes(x)))return{path:p,...r}}
-   if(!d)break;d=pastaDe(d.slice(0,-1));
+async function htmlQueUsa(paths) {
+  const vistos = new Set();
+  for (const p0 of paths) {
+    let d = pastaDe(p0);
+    for (;;) {
+      const p = d + 'index.html';
+      if (!vistos.has(p)) {
+        vistos.add(p);
+        const r = await arquivoParaPrevia(p);
+        if (r && refsDe(r.code, p).some(x => paths.includes(x))) return { path: p, ...r };
+      }
+      if (!d) break;
+      d = pastaDe(d.slice(0, -1));
+    }
   }
- }
- return null;
+  return null;
 }
-async function previaCompleta(files){
- const out=[...files],notas=[];
- let f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
- if(!f){const h=await htmlQueUsa(files.map(x=>x.path));if(!h)return{files,notas};f={path:h.path,code:h.code};out.unshift(f);notas.push(h.path+' ('+h.de+')')}
- const tem=new Set(out.map(x=>x.path));
- for(const p of refsDe(f.code,f.path)){
-  if(tem.has(p))continue;tem.add(p);
-  const r=await arquivoParaPrevia(p);
-  if(r){out.push({path:p,code:r.code});notas.push(p+' ('+r.de+')')}else notas.push(p+' (não encontrado)');
- }
- return{files:out,notas};
+async function previaCompleta(files) {
+  const out = [...files],
+    notas = [];
+  let f =
+    files.find(x => /(^|\/)index\.html?$/i.test(x.path)) ||
+    files.find(x => /\.html?$/i.test(x.path));
+  if (!f) {
+    const h = await htmlQueUsa(files.map(x => x.path));
+    if (!h) return { files, notas };
+    f = { path: h.path, code: h.code };
+    out.unshift(f);
+    notas.push(h.path + ' (' + h.de + ')');
+  }
+  const tem = new Set(out.map(x => x.path));
+  for (const p of refsDe(f.code, f.path)) {
+    if (tem.has(p)) continue;
+    tem.add(p);
+    const r = await arquivoParaPrevia(p);
+    if (r) {
+      out.push({ path: p, code: r.code });
+      notas.push(p + ' (' + r.de + ')');
+    } else notas.push(p + ' (não encontrado)');
+  }
+  return { files: out, notas };
 }
 /* arquivos que a IA entregou inteiros (file:) no chat aberto e que ainda NÃO estão na branch ativa (o usuário não enviou) */
-function soNoChat(){
- const ps=new Set();
- for(const m of estado.chat){if(m.role!=='assistant')continue;for(const k of blocos(m.content)){if(!k.ok)continue;const b=/^file:\s*(.+)$/i.exec(k.info);if(b)ps.add(b[1].trim().replace(/^\/+/,''))}}
- return [...ps].filter(p=>p&&!estado.tree.some(x=>x.path===p));
+function soNoChat() {
+  const ps = new Set();
+  for (const m of estado.chat) {
+    if (m.role !== 'assistant') continue;
+    for (const k of blocos(m.content)) {
+      if (!k.ok) continue;
+      const b = /^file:\s*(.+)$/i.exec(k.info);
+      if (b) ps.add(b[1].trim().replace(/^\/+/, ''));
+    }
+  }
+  return [...ps].filter(p => p && !estado.tree.some(x => x.path === p));
 }
 /* versão de um arquivo para a prévia: {code, de} (de = de onde veio) ou null se não há em lugar nenhum */
-async function arquivoParaPrevia(p,ate){
- const bls=[];
- for(const [mi,msg] of estado.chat.entries()){
-  if(ate!=null&&mi>=ate)break; /* ate: só as mensagens antes desta (a resposta que está sendo aplicada não conta duas vezes) */
-  if(msg.role!=='assistant')continue;
-  for(const k of blocos(msg.content)){if(!k.ok)continue;const b=/^(file|patch):\s*(.+)$/i.exec(k.info);if(b&&b[2].trim().replace(/^\/+/,'')===p)bls.push({t:b[1].toLowerCase(),code:k.code.replace(/\n$/,'')})}
- }
- const i=bls.map(b=>b.t).lastIndexOf('file');let code=null,de='';
- if(i>=0){code=bls[i].code;de='de uma resposta anterior'}
- else if(estado.repo&&estado.branch&&estado.tree.some(x=>x.path===p)){try{code=await readFile(p);de='da branch '+estado.branch}catch(e){logErr('prévia: ler '+p,e)}}
- if(code==null)return null;
- let n=0;
- for(const b of bls.slice(i+1)){if(b.t!=='patch')continue;const pr=parsePatch(b.code);if(!pr||!pr.length)continue;const r=applyPairs(code,pr);if(!r.err){code=r.code;n++}}
- return{code,de:de+(n?' + '+n+' alteração(ões) do chat':'')};
+async function arquivoParaPrevia(p, ate) {
+  const bls = [];
+  for (const [mi, msg] of estado.chat.entries()) {
+    if (ate != null && mi >= ate)
+      break; /* ate: só as mensagens antes desta (a resposta que está sendo aplicada não conta duas vezes) */
+    if (msg.role !== 'assistant') continue;
+    for (const k of blocos(msg.content)) {
+      if (!k.ok) continue;
+      const b = /^(file|patch):\s*(.+)$/i.exec(k.info);
+      if (b && b[2].trim().replace(/^\/+/, '') === p)
+        bls.push({ t: b[1].toLowerCase(), code: k.code.replace(/\n$/, '') });
+    }
+  }
+  const i = bls.map(b => b.t).lastIndexOf('file');
+  let code = null,
+    de = '';
+  if (i >= 0) {
+    code = bls[i].code;
+    de = 'de uma resposta anterior';
+  } else if (estado.repo && estado.branch && estado.tree.some(x => x.path === p)) {
+    try {
+      code = await readFile(p);
+      de = 'da branch ' + estado.branch;
+    } catch (e) {
+      logErr('prévia: ler ' + p, e);
+    }
+  }
+  if (code == null) return null;
+  let n = 0;
+  for (const b of bls.slice(i + 1)) {
+    if (b.t !== 'patch') continue;
+    const pr = parsePatch(b.code);
+    if (!pr || !pr.length) continue;
+    const r = applyPairs(code, pr);
+    if (!r.err) {
+      code = r.code;
+      n++;
+    }
+  }
+  return { code, de: de + (n ? ' + ' + n + ' alteração(ões) do chat' : '') };
 }
 /* Etapa 3: autoverificação. Roda o app numa prévia ESCONDIDA (a mesma área isolada da prévia, sem acesso ao PocketCode) e devolve os erros de JavaScript.
    Só pega erros que acontecem ao abrir e nos ~3 s seguintes (nada de toques/cliques). */
-const WEB=/\.(html?|js|css)$/i,NOISEERR=/^Script error\.?$|ResizeObserver loop/i,CKMAX=15,CKCHARS=400000;
-function hiddenRun(files,main,ms=3500){
- return new Promise(res=>{
-  const fr=document.createElement('iframe'),errs=[];let done=false,t1=0,t2=0;
-  const fin=()=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);removeEventListener('message',on);hiddenRun.stop=null;fr.remove();res(errs)};
-  const on=e=>{const d=e.data;if(e.source===fr.contentWindow&&d&&d.pcload){clearTimeout(t2);t2=setTimeout(fin,ms);return}if(e.source!==fr.contentWindow||!d||!d.pc)return;const m=String(d.m).slice(0,300);if(NOISEERR.test(m)||errs.length>=3||errs.some(x=>x.m===m))return;errs.push({m,l:d.l|0})};
-  addEventListener('message',on);hiddenRun.stop=fin;
-  fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
-  fr.style.cssText='position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
-  t1=setTimeout(fin,ms+9000);
-  let doc;try{doc=previewDoc(files,main)}catch(e){errs.push({m:'Erro ao montar a prévia: '+e.message,l:0});return fin()}
-  pvLoad(fr,doc,()=>{clearTimeout(t2);t2=setTimeout(fin,ms)});/* o aviso de "load" do app (PVSHIM) reinicia esta contagem quando ele termina de carregar */
-  document.body.appendChild(fr);
- });
+const WEB = /\.(html?|js|css)$/i,
+  NOISEERR = /^Script error\.?$|ResizeObserver loop/i,
+  CKMAX = 15,
+  CKCHARS = 400000;
+function hiddenRun(files, main, ms = 3500) {
+  return new Promise(res => {
+    const fr = document.createElement('iframe'),
+      errs = [];
+    let done = false,
+      t1 = 0,
+      t2 = 0;
+    const fin = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(t1);
+      clearTimeout(t2);
+      removeEventListener('message', on);
+      hiddenRun.stop = null;
+      fr.remove();
+      res(errs);
+    };
+    const on = e => {
+      const d = e.data;
+      if (e.source === fr.contentWindow && d && d.pcload) {
+        clearTimeout(t2);
+        t2 = setTimeout(fin, ms);
+        return;
+      }
+      if (e.source !== fr.contentWindow || !d || !d.pc) return;
+      const m = String(d.m).slice(0, 300);
+      if (NOISEERR.test(m) || errs.length >= 3 || errs.some(x => x.m === m)) return;
+      errs.push({ m, l: d.l | 0 });
+    };
+    addEventListener('message', on);
+    hiddenRun.stop = fin;
+    fr.setAttribute('sandbox', 'allow-scripts');
+    fr.setAttribute('aria-hidden', 'true');
+    fr.tabIndex = -1;
+    fr.style.cssText =
+      'position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
+    t1 = setTimeout(fin, ms + 9000);
+    let doc;
+    try {
+      doc = previewDoc(files, main);
+    } catch (e) {
+      errs.push({ m: 'Erro ao montar a prévia: ' + e.message, l: 0 });
+      return fin();
+    }
+    pvLoad(fr, doc, () => {
+      clearTimeout(t2);
+      t2 = setTimeout(fin, ms);
+    }); /* o aviso de "load" do app (PVSHIM) reinicia esta contagem quando ele termina de carregar */
+    document.body.appendChild(fr);
+  });
 }
 /* arquivo de teste (roda só no GitHub Actions, nunca na prévia escondida) */
-const TESTRE=/\.test\.m?js$/i;
+const TESTRE = /\.test\.m?js$/i;
 /* blocos file:/patch: de HTML, CSS e JS de uma resposta da IA (arquivos *.test.js ficam de fora: não fazem parte do app) */
-function webBlocks(t){
- const map=new Map();let f;
- for(const k of blocos(t)){
-  if(!k.ok)continue;const info=k.info,code=k.code.replace(/\n$/,'');
-  if(f=/^file:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,'');if(WEB.test(p)&&!TESTRE.test(p))map.set(p,{path:p,code})}
-  else if(f=/^patch:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,''),pr=WEB.test(p)&&!TESTRE.test(p)?parsePatch(code):null;if(pr&&pr.length)map.set(p,{path:p,pairs:pr})}
- }
- return [...map.values()];
+function webBlocks(t) {
+  const map = new Map();
+  let f;
+  for (const k of blocos(t)) {
+    if (!k.ok) continue;
+    const info = k.info,
+      code = k.code.replace(/\n$/, '');
+    if ((f = /^file:\s*(.+)$/i.exec(info))) {
+      const p = f[1].trim().replace(/^\/+/, '');
+      if (WEB.test(p) && !TESTRE.test(p)) map.set(p, { path: p, code });
+    } else if ((f = /^patch:\s*(.+)$/i.exec(info))) {
+      const p = f[1].trim().replace(/^\/+/, ''),
+        pr = WEB.test(p) && !TESTRE.test(p) ? parsePatch(code) : null;
+      if (pr && pr.length) map.set(p, { path: p, pairs: pr });
+    }
+  }
+  return [...map.values()];
 }
 /* monta os arquivos a rodar: o que a IA entregou (patch aplicado em memória sobre a branch ativa) + o index.html que os usa e os .js/.css que ele chama */
-async function checkSet(blocks){
- const ch=new Map(),notes=[];
- for(const b of blocks){
-  if(b.code!=null){ch.set(b.path,b.code);continue}
-  try{const src=await readFile(b.path),r=applyPairs(src,b.pairs);if(r.err)notes.push(b.path+': '+r.err);else ch.set(b.path,r.code)}
-  catch(e){notes.push(b.path+': '+(/not found/i.test(e.message)?'o arquivo não existe na branch':e.message))}
- }
- if(!ch.size)return{notes,files:null};
- /* o HTML: o que veio nesta resposta ou, se não veio, o index.html que usa esses arquivos (chat aberto e branch, htmlQueUsa) */
- let main=[...ch.keys()].find(p=>/(^|\/)index\.html?$/i.test(p))||[...ch.keys()].find(p=>/\.html?$/i.test(p))||'',mc=main?ch.get(main):null;
- if(!main){try{const h=await htmlQueUsa([...ch.keys()]);if(h){main=h.path;mc=h.code}}catch(e){notes.push(e.message)}}
- if(!main||mc==null)return{notes:[...notes,'não achei um index.html que use esses arquivos (nem no chat nem na branch)'],files:null};
- /* os outros arquivos que o HTML usa: os desta resposta; senão, a versão do chat ou da branch (arquivoParaPrevia, igual à prévia) */
- const get=async p=>{if(ch.has(p))return ch.get(p);const r=await arquivoParaPrevia(p);return r?r.code:null};
- const files=[{path:main,code:mc}],used=new Set([main]);
- for(const p of refsDe(mc,main)){
-  if(used.has(p)||files.length>=CKMAX)continue;
-  try{const c=await get(p);if(c!=null){files.push({path:p,code:c});used.add(p)}}catch(e){notes.push(p+': '+e.message)}
- }
- if(![...ch.keys()].some(p=>used.has(p)))return{notes:[...notes,'os arquivos alterados não são usados por '+main],files:null};
- if(files.reduce((n,f)=>n+f.code.length,0)>CKCHARS)return{notes:[...notes,'o app é grande demais para a verificação'],files:null};
- return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
+async function checkSet(blocks) {
+  const ch = new Map(),
+    notes = [];
+  for (const b of blocks) {
+    if (b.code != null) {
+      ch.set(b.path, b.code);
+      continue;
+    }
+    try {
+      const src = await readFile(b.path),
+        r = applyPairs(src, b.pairs);
+      if (r.err) notes.push(b.path + ': ' + r.err);
+      else ch.set(b.path, r.code);
+    } catch (e) {
+      notes.push(
+        b.path +
+          ': ' +
+          (/not found/i.test(e.message) ? 'o arquivo não existe na branch' : e.message)
+      );
+    }
+  }
+  if (!ch.size) return { notes, files: null };
+  /* o HTML: o que veio nesta resposta ou, se não veio, o index.html que usa esses arquivos (chat aberto e branch, htmlQueUsa) */
+  let main =
+      [...ch.keys()].find(p => /(^|\/)index\.html?$/i.test(p)) ||
+      [...ch.keys()].find(p => /\.html?$/i.test(p)) ||
+      '',
+    mc = main ? ch.get(main) : null;
+  if (!main) {
+    try {
+      const h = await htmlQueUsa([...ch.keys()]);
+      if (h) {
+        main = h.path;
+        mc = h.code;
+      }
+    } catch (e) {
+      notes.push(e.message);
+    }
+  }
+  if (!main || mc == null)
+    return {
+      notes: [
+        ...notes,
+        'não achei um index.html que use esses arquivos (nem no chat nem na branch)'
+      ],
+      files: null
+    };
+  /* os outros arquivos que o HTML usa: os desta resposta; senão, a versão do chat ou da branch (arquivoParaPrevia, igual à prévia) */
+  const get = async p => {
+    if (ch.has(p)) return ch.get(p);
+    const r = await arquivoParaPrevia(p);
+    return r ? r.code : null;
+  };
+  const files = [{ path: main, code: mc }],
+    used = new Set([main]);
+  for (const p of refsDe(mc, main)) {
+    if (used.has(p) || files.length >= CKMAX) continue;
+    try {
+      const c = await get(p);
+      if (c != null) {
+        files.push({ path: p, code: c });
+        used.add(p);
+      }
+    } catch (e) {
+      notes.push(p + ': ' + e.message);
+    }
+  }
+  if (![...ch.keys()].some(p => used.has(p)))
+    return { notes: [...notes, 'os arquivos alterados não são usados por ' + main], files: null };
+  if (files.reduce((n, f) => n + f.code.length, 0) > CKCHARS)
+    return { notes: [...notes, 'o app é grande demais para a verificação'], files: null };
+  return { files, main, notes, changed: [...ch].map(([path, code]) => ({ path, code })) };
 }
 
-export{soNoChat,PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,checkSet};
+export {
+  soNoChat,
+  PVSHIM,
+  previewDoc,
+  pvLoad,
+  showPreview,
+  pastaDe,
+  refsDe,
+  htmlQueUsa,
+  previaCompleta,
+  arquivoParaPrevia,
+  WEB,
+  NOISEERR,
+  CKMAX,
+  CKCHARS,
+  hiddenRun,
+  TESTRE,
+  webBlocks,
+  checkSet
+};

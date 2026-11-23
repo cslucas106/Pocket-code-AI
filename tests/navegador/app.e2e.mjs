@@ -13,14 +13,24 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const alvo = { github: null, ia: null };
 let srv, nav, ctx, pg, erros;
 const ARQ = { 'index.html': '<h1>Oi</h1>', 'js/app.js': 'let pontos = 0;', 'README.md': '# App' };
-const RESP = 'Pronto, criei a página.\n```file:index.html\n<!DOCTYPE html>\n<html><body>\n<h1>Olá mundo</h1>\n</body></html>\n```\nPode testar.';
+const RESP =
+  'Pronto, criei a página.\n```file:index.html\n<!DOCTYPE html>\n<html><body>\n<h1>Olá mundo</h1>\n</body></html>\n```\nPode testar.';
 
 /* espera uma condição do lado do teste (estado do GitHub falso, pedidos à IA...) */
 async function ate(f, msg, ms = 8000) {
   const fim = Date.now() + ms;
-  for (;;) { const v = await f(); if (v) return v; if (Date.now() > fim) throw new Error('Esperei demais: ' + msg); await new Promise(r => setTimeout(r, 50)); }
+  for (;;) {
+    const v = await f();
+    if (v) return v;
+    if (Date.now() > fim) throw new Error('Esperei demais: ' + msg);
+    await new Promise(r => setTimeout(r, 50));
+  }
 }
-const texto = (sel, t, ms) => pg.locator(sel, { hasText: t }).first().waitFor({ timeout: ms || 8000 });
+const texto = (sel, t, ms) =>
+  pg
+    .locator(sel, { hasText: t })
+    .first()
+    .waitFor({ timeout: ms || 8000 });
 const toast = t => pg.locator('#toast-t', { hasText: t }).waitFor({ timeout: 8000 });
 /* janela própria do app (pergunta/pedeTexto): espera aparecer, confere o texto e toca no botão principal (ou cancela) */
 async function janela(t, { cancelar = false, campo } = {}) {
@@ -56,18 +66,34 @@ async function respostaPronta() {
 }
 
 before(async () => {
-  alvo.github = criaGitHub(); alvo.ia = iaFalsa();
+  alvo.github = criaGitHub();
+  alvo.ia = iaFalsa();
   srv = await iniciaServidor(alvo);
-  nav = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+  nav = await chromium.launch(
+    process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}
+  );
 });
-after(async () => { await nav?.close(); await srv?.fecha(); });
+after(async () => {
+  await nav?.close();
+  await srv?.fecha();
+});
 beforeEach(async () => {
-  alvo.github = criaGitHub({ arquivos: { ...ARQ }, outros: ['eu/outro'] }); alvo.ia = iaFalsa();
-  ctx = await nav.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'pt-BR' });
-  pg = await ctx.newPage(); erros = [];
+  alvo.github = criaGitHub({ arquivos: { ...ARQ }, outros: ['eu/outro'] });
+  alvo.ia = iaFalsa();
+  ctx = await nav.newContext({
+    viewport: { width: 412, height: 860 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'pt-BR'
+  });
+  pg = await ctx.newPage();
+  erros = [];
   pg.on('pageerror', e => erros.push('erro de JavaScript: ' + e.message));
   /* "Failed to load resource" = resposta de erro esperada no teste (senha errada, 404...); o resto é erro de verdade */
-  pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) erros.push('console: ' + m.text()); });
+  pg.on('console', m => {
+    if (m.type() === 'error' && !/Failed to load resource/.test(m.text()))
+      erros.push('console: ' + m.text());
+  });
 });
 afterEach(async () => {
   await ctx.close();
@@ -97,7 +123,11 @@ test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivo
   assert.equal(await pg.locator('#repoT').textContent(), 'app');
   await pg.locator('nav [data-tab=files]').click();
   await texto('#fl', 'js/app.js');
-  assert.deepEqual((await pg.locator('#fl .fn').allTextContents()).sort(), ['README.md', 'index.html', 'js/app.js']);
+  assert.deepEqual((await pg.locator('#fl .fn').allTextContents()).sort(), [
+    'README.md',
+    'index.html',
+    'js/app.js'
+  ]);
   await pg.locator('#fl input[data-p="js/app.js"]').check();
   await texto('#cx', '1 arquivo(s) marcado(s)');
   await texto('#cx', /janela de 1 milhão tokens/);
@@ -106,28 +136,46 @@ test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivo
 });
 
 test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo marcado à IA e continua lá depois de recarregar', async () => {
-  await entra(); await escolheRepo();
+  await entra();
+  await escolheRepo();
   await pg.locator('nav [data-tab=files]').click();
   await pg.locator('#fl input[data-p="js/app.js"]').check();
   await pg.locator('nav [data-tab=chat]').click();
-  alvo.ia.espera = 120; alvo.ia.fila.push(RESP);
+  alvo.ia.espera = 120;
+  alvo.ia.fila.push(RESP);
   await envia('Crie a página inicial');
-  await texto('#msgs', '✍️ Escrevendo index.html');                  // ainda chegando
+  await texto('#msgs', '✍️ Escrevendo index.html'); // ainda chegando
   assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'o card só aparece no fim');
   await respostaPronta();
   const card = pg.locator('.card', { hasText: 'index.html' }).last();
-  for (const b of ['👁 Ver prévia', '🔍 Ver mudanças', 'Fazer Commit na Branch', 'Criar Branch + Abrir PR']) await card.getByRole('button', { name: b }).waitFor();
+  for (const b of [
+    '👁 Ver prévia',
+    '🔍 Ver mudanças',
+    'Fazer Commit na Branch',
+    'Criar Branch + Abrir PR'
+  ])
+    await card.getByRole('button', { name: b }).waitFor();
   const p = alvo.ia.pedidos[0];
-  assert.match(JSON.stringify(p.systemInstruction), /js\/app\.js[\s\S]*let pontos = 0;/, 'o arquivo marcado foi junto');
+  assert.match(
+    JSON.stringify(p.systemInstruction),
+    /js\/app\.js[\s\S]*let pontos = 0;/,
+    'o arquivo marcado foi junto'
+  );
   assert.equal(p.contents.at(-1).parts[0].text, 'Crie a página inicial');
   await pg.reload();
   await texto('#msgs', 'Crie a página inicial');
-  await pg.locator('.card', { hasText: 'index.html' }).getByRole('button', { name: 'Fazer Commit na Branch' }).waitFor();
+  await pg
+    .locator('.card', { hasText: 'index.html' })
+    .getByRole('button', { name: 'Fazer Commit na Branch' })
+    .waitFor();
 });
 
 test('commit na branch e desfazer: o GitHub muda e volta', async () => {
-  await entra(); await escolheRepo();
-  alvo.ia.fila.push(RESP); await envia('Crie a página'); await respostaPronta();
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Crie a página');
+  await respostaPronta();
   await pg.locator('button[data-a=commit]').last().click();
   await janela(/Mensagem do commit/, { campo: 'Página nova' });
   await texto('.st', 'Commit feito em');
@@ -141,8 +189,11 @@ test('commit na branch e desfazer: o GitHub muda e volta', async () => {
 });
 
 test('PR: cria a branch e o PR, e o merge leva a mudança para a main e apaga a branch', async () => {
-  await entra(); await escolheRepo();
-  alvo.ia.fila.push(RESP); await envia('Crie a página'); await respostaPronta();
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Crie a página');
+  await respostaPronta();
   await pg.locator('button[data-a=pr]').last().click();
   await janela(/Mensagem do commit/);
   await texto('.st', 'PR criado:');
@@ -157,22 +208,37 @@ test('PR: cria a branch e o PR, e o merge leva a mudança para a main e apaga a 
 });
 
 test('prévia: abre o app gerado num quadro isolado (sandbox, sem acesso ao PocketCode) e fecha', async () => {
-  await entra(); await escolheRepo();
-  alvo.ia.fila.push(RESP); await envia('Crie a página'); await respostaPronta();
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Crie a página');
+  await respostaPronta();
   await pg.locator('button[data-a=prev]').last().click();
   await pg.locator('#pvw.on').waitFor();
   await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).waitFor();
   const sb = await pg.locator('#pvf').getAttribute('sandbox');
   assert.ok(sb && !/allow-same-origin/.test(sb), 'sandbox sem allow-same-origin: ' + sb);
   const quadro = pg.frames().find(f => f.url().includes('previa-quadro.html'));
-  assert.equal(await quadro.evaluate(() => { try { return String(parent.document.title); } catch { return 'bloqueado'; } }), 'bloqueado');
+  assert.equal(
+    await quadro.evaluate(() => {
+      try {
+        return String(parent.document.title);
+      } catch {
+        return 'bloqueado';
+      }
+    }),
+    'bloqueado'
+  );
   await pg.locator('#pvx').click();
   await pg.locator('#pvw.on').waitFor({ state: 'detached' });
 });
 
 test('arquivo sensível: o card avisa e o commit direto pede confirmação (cancelar não envia nada)', async () => {
-  await entra(); await escolheRepo();
-  alvo.ia.fila.push('Criei o workflow.\n```file:.github/workflows/deploy.yml\nname: x\non: push\n```');
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(
+    'Criei o workflow.\n```file:.github/workflows/deploy.yml\nname: x\non: push\n```'
+  );
   await envia('Crie um workflow');
   await pg.locator('button[data-a=commit]').last().waitFor();
   await texto('.card', 'Arquivo sensível');
@@ -180,12 +246,17 @@ test('arquivo sensível: o card avisa e o commit direto pede confirmação (canc
   await pg.locator('button[data-a=commit]').last().click();
   await janela(/Fazer o commit direto na branch mesmo assim\?/, { cancelar: true });
   await pg.waitForTimeout(300);
-  assert.equal(alvo.github.pedidos.filter((p, i) => i >= antes && p.metodo !== 'GET').length, 0, 'nada foi gravado no GitHub');
+  assert.equal(
+    alvo.github.pedidos.filter((p, i) => i >= antes && p.metodo !== 'GET').length,
+    0,
+    'nada foi gravado no GitHub'
+  );
   assert.ok(!('.github/workflows/deploy.yml' in alvo.github.arvoreDe('main')));
 });
 
 test('erro da IA: a mensagem do provedor aparece no chat e o app volta a aceitar mensagens', async () => {
-  await entra(); await escolheRepo();
+  await entra();
+  await escolheRepo();
   alvo.ia.fila.push({ erro: 'Cota esgotada para este modelo.', status: 429 });
   await envia('Oi');
   await texto('#msgs', 'Cota esgotada para este modelo.');

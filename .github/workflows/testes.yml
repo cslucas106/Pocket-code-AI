@@ -32,6 +32,12 @@ jobs:
           for f in js/*.js sw.js; do node --check "$f"; done
       - name: Rodar os testes
         run: node --experimental-vm-modules --test
+      # Formatação (Prettier, regras em .prettierrc.json): só AVISA, não trava o deploy. Código entregue pela IA pelo celular pode vir
+      # sem formatar; para arrumar, rode no computador: npx prettier@3 --write "js/*.js"
+      - name: Conferir a formatação (só aviso)
+        run: |
+          npx --yes prettier@3.10.1 --check 'js/*.js' 'functions/api/[[path]].js' sw.js previa-quadro.js 'tests/**/*.mjs' \
+            || echo "::warning::Há arquivos fora da formatação do Prettier (veja acima). Não impede o deploy."
 
   # O app inteiro num Chrome de verdade, com tela de celular: login, menus, chat com resposta aos poucos, card, commit, desfazer,
   # PR e merge, prévia, arquivo sensível e erro da IA. O /api é o proxy de verdade; só o GitHub e o Gemini são de mentira.

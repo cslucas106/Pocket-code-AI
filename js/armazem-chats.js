@@ -9,102 +9,245 @@
    Se o IndexedDB não abrir (alguns modos privados), o app continua usando o localStorage como antes (CHATLS = true).
    Outra aba aberta do app recebe as mudanças pelo BroadcastChannel e redesenha o chat, se for o mesmo e ela não estiver ocupada.
    API: chatLer(chave) → cópia do array ou null; chatGravar(chave, array) → true/false; chatApagar(chave); chatChaves() → lista. */
-import{$,L,Sv,ck,estado,lite,logErr,toast}from'./base.js';
-import{rChat}from'./chat-render.js';
-import{rChats}from'./chats-lista.js';
-const CHATMAX=200;/* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
-const CHATDB='pocketcode-chats',CHATST='chats';
-const CHATC=new Map();
-let chatDb=null,CHATLS=false,chatPronto=false,chatFalhaT=0;
-const ehChat=k=>typeof k==='string'&&k.startsWith('chat:');
+import { $, carregar, salvar, chaveChat, estado, versaoCurta, logErr, toast } from './base.js';
+import { desenhaChat } from './chat-render.js';
+import { rChats } from './chats-lista.js';
+const CHATMAX = 200; /* mensagens guardadas por chat (a IA continua recebendo só as últimas 20, veja histOf no base.js) */
+const CHATDB = 'pocketcode-chats',
+  CHATST = 'chats';
+const CHATC = new Map();
+let chatDb = null,
+  CHATLS = false,
+  chatPronto = false,
+  chatFalhaT = 0;
+const ehChat = k => typeof k === 'string' && k.startsWith('chat:');
 /* cópia "limpa" (igual ao que o JSON do localStorage guardava): tira funções e undefined, e quem recebe pode mexer sem afetar a cópia guardada */
-const chatNorm=v=>Array.isArray(v)?JSON.parse(JSON.stringify(v)):[];
-function chatLer(k){const a=CHATC.get(k);return a?a.slice():null}
-const chatChaves=()=>[...CHATC.keys()];
+const chatNorm = v => (Array.isArray(v) ? JSON.parse(JSON.stringify(v)) : []);
+function chatLer(k) {
+  const a = CHATC.get(k);
+  return a ? a.slice() : null;
+}
+const chatChaves = () => [...CHATC.keys()];
 /* avisa (no máximo a cada 20 s) que o navegador recusou gravar; o erro fica em Últimos erros */
-function chatFalhou(onde,e){logErr(onde+' (IndexedDB)',e);if(Date.now()-chatFalhaT>20000){chatFalhaT=Date.now();try{toast('Não consegui salvar o chat no navegador. Exporte o backup (aba Ajustes) para não perder nada.',8000)}catch{}}}
-function chatIdb(op,onde){
- try{const tx=chatDb.transaction(CHATST,'readwrite');let f=0;tx.onerror=tx.onabort=()=>{if(!f++)chatFalhou(onde,tx.error||Error('transação cancelada'))};op(tx.objectStore(CHATST))}
- catch(e){chatFalhou(onde,e)}
+function chatFalhou(onde, e) {
+  logErr(onde + ' (IndexedDB)', e);
+  if (Date.now() - chatFalhaT > 20000) {
+    chatFalhaT = Date.now();
+    try {
+      toast(
+        'Não consegui salvar o chat no navegador. Exporte o backup (aba Ajustes) para não perder nada.',
+        8000
+      );
+    } catch {}
+  }
+}
+function chatIdb(op, onde) {
+  try {
+    const tx = chatDb.transaction(CHATST, 'readwrite');
+    let f = 0;
+    tx.onerror = tx.onabort = () => {
+      if (!f++) chatFalhou(onde, tx.error || Error('transação cancelada'));
+    };
+    op(tx.objectStore(CHATST));
+  } catch (e) {
+    chatFalhou(onde, e);
+  }
 }
 /* Antes de os chats carregarem nada é gravado (devolve false): gravar a cópia vazia do início por cima do chat guardado apagaria mensagens. */
-function chatGravar(k,v){
- if(!chatPronto){logErr('salvar chat antes de carregar',k);return false}
- const a=chatNorm(v);CHATC.set(k,a);chatAbas({k,v:a});
- if(CHATLS)return Sv(k,a,1);
- chatIdb(o=>o.put(a,k),'salvar o chat');return true;
+function chatGravar(k, v) {
+  if (!chatPronto) {
+    logErr('salvar chat antes de carregar', k);
+    return false;
+  }
+  const a = chatNorm(v);
+  CHATC.set(k, a);
+  chatAbas({ k, v: a });
+  if (CHATLS) return salvar(k, a, 1);
+  chatIdb(o => o.put(a, k), 'salvar o chat');
+  return true;
 }
-function chatApagar(k){
- if(!chatPronto)return;
- CHATC.delete(k);chatAbas({k,del:1});
- if(CHATLS){try{localStorage.removeItem(k)}catch{}return}
- chatIdb(o=>o.delete(k),'apagar o chat');
+function chatApagar(k) {
+  if (!chatPronto) return;
+  CHATC.delete(k);
+  chatAbas({ k, del: 1 });
+  if (CHATLS) {
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+    return;
+  }
+  chatIdb(o => o.delete(k), 'apagar o chat');
 }
 /* devolve true (e avisa) se os chats ainda estão carregando; quem vai mexer no chat chama isto antes */
-function chatEsperando(){if(chatPronto)return false;toast('Carregando os chats… tente de novo em um instante.');return true}
+function chatEsperando() {
+  if (chatPronto) return false;
+  toast('Carregando os chats… tente de novo em um instante.');
+  return true;
+}
 
 /* salva o chat atual (IndexedDB; ou localStorage, se o IndexedDB não abriu). No localStorage cheio, tenta uma versão mais leve e depois uma
    mais curta. Antes de os chats carregarem não grava nada (chatGravar devolve false), para não apagar o chat guardado. */
-function saveChat(){
- if(!chatPronto)return false;
- const a=estado.chat.slice(-CHATMAX);if(chatGravar(estado.chatKey,a))return true;
- const n=a.length,b=a.map((m,i)=>m.role==='assistant'&&i<n-4?{...m,content:lite(m.content)}:m);
- if(chatGravar(estado.chatKey,b)){toast('Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',8000);return true}
- if(chatGravar(estado.chatKey,b.slice(-20))){toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.',8000);return true}
- toast('Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',8000);
- return false;
+function saveChat() {
+  if (!chatPronto) return false;
+  const a = estado.chat.slice(-CHATMAX);
+  if (chatGravar(estado.chatKey, a)) return true;
+  const n = a.length,
+    b = a.map((m, i) =>
+      m.role === 'assistant' && i < n - 4 ? { ...m, content: versaoCurta(m.content) } : m
+    );
+  if (chatGravar(estado.chatKey, b)) {
+    toast(
+      'Armazenamento quase cheio: guardei os chats com código antigo resumido. Apague chats que não usa mais.',
+      8000
+    );
+    return true;
+  }
+  if (chatGravar(estado.chatKey, b.slice(-20))) {
+    toast('Armazenamento cheio: guardei só as últimas 20 mensagens. Apague chats antigos.', 8000);
+    return true;
+  }
+  toast(
+    'Não consegui salvar este chat: o armazenamento do navegador está cheio. Exporte o backup e apague chats antigos.',
+    8000
+  );
+  return false;
 }
 
 /* ---------- abrir e migrar ---------- */
-const idbReq=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error||Error('falha no IndexedDB'))});
-const idbFim=tx=>new Promise((ok,no)=>{tx.oncomplete=()=>ok();tx.onerror=tx.onabort=()=>no(tx.error||Error('transação cancelada'))});
-function chatAbrirDb(){
- return new Promise((ok,no)=>{
-  let q;try{q=indexedDB.open(CHATDB,1)}catch(e){return no(e)}
-  q.onupgradeneeded=()=>{const db=q.result;if(!db.objectStoreNames.contains(CHATST))db.createObjectStore(CHATST)};
-  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error||Error('o IndexedDB não abriu'));q.onblocked=()=>no(Error('o IndexedDB está bloqueado por outra aba'));
-  setTimeout(()=>no(Error('o IndexedDB demorou demais para abrir')),8000);
- });
+const idbReq = r =>
+  new Promise((ok, no) => {
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error || Error('falha no IndexedDB'));
+  });
+const idbFim = tx =>
+  new Promise((ok, no) => {
+    tx.oncomplete = () => ok();
+    tx.onerror = tx.onabort = () => no(tx.error || Error('transação cancelada'));
+  });
+function chatAbrirDb() {
+  return new Promise((ok, no) => {
+    let q;
+    try {
+      q = indexedDB.open(CHATDB, 1);
+    } catch (e) {
+      return no(e);
+    }
+    q.onupgradeneeded = () => {
+      const db = q.result;
+      if (!db.objectStoreNames.contains(CHATST)) db.createObjectStore(CHATST);
+    };
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => no(q.error || Error('o IndexedDB não abriu'));
+    q.onblocked = () => no(Error('o IndexedDB está bloqueado por outra aba'));
+    setTimeout(() => no(Error('o IndexedDB demorou demais para abrir')), 8000);
+  });
 }
-const chatsNoLS=()=>{const o=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(ehChat(k))o.push(k)}}catch{}return o};
-async function carregarChats(){
- try{
-  if(typeof indexedDB==='undefined'||!indexedDB)throw Error('este navegador não tem IndexedDB');
-  const db=await chatAbrirDb();
-  let tx=db.transaction(CHATST,'readonly'),st=tx.objectStore(CHATST);
-  const [ks,vs]=await Promise.all([idbReq(st.getAllKeys()),idbReq(st.getAll())]);/* as duas listas vêm na mesma ordem (a das chaves) */
-  const tem=new Set(ks),lsk=chatsNoLS(),novos=[];
-  for(const k of lsk)if(!tem.has(k)){const v=L(k,null);if(Array.isArray(v))novos.push([k,v])}
-  if(novos.length){tx=db.transaction(CHATST,'readwrite');st=tx.objectStore(CHATST);for(const [k,v] of novos)st.put(v,k);await idbFim(tx)}
-  ks.forEach((k,i)=>{if(Array.isArray(vs[i]))CHATC.set(k,vs[i])});
-  for(const [k,v] of novos)CHATC.set(k,v);
-  /* só depois que a cópia terminou, e só o que está garantido no IndexedDB (texto estragado, que nem dá para ler, fica onde está) */
-  for(const k of lsk)if(tem.has(k)||novos.some(n=>n[0]===k))try{localStorage.removeItem(k)}catch{}
-  chatDb=db;
- }catch(e){
-  logErr('abrir os chats no IndexedDB (usando o localStorage)',e);
-  CHATLS=true;CHATC.clear();
-  for(const k of chatsNoLS()){const v=L(k,null);if(Array.isArray(v))CHATC.set(k,v)}
- }
- chatPronto=true;
+const chatsNoLS = () => {
+  const o = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (ehChat(k)) o.push(k);
+    }
+  } catch {}
+  return o;
+};
+async function carregarChats() {
+  try {
+    if (typeof indexedDB === 'undefined' || !indexedDB)
+      throw Error('este navegador não tem IndexedDB');
+    const db = await chatAbrirDb();
+    let tx = db.transaction(CHATST, 'readonly'),
+      st = tx.objectStore(CHATST);
+    const [ks, vs] = await Promise.all([
+      idbReq(st.getAllKeys()),
+      idbReq(st.getAll())
+    ]); /* as duas listas vêm na mesma ordem (a das chaves) */
+    const tem = new Set(ks),
+      lsk = chatsNoLS(),
+      novos = [];
+    for (const k of lsk)
+      if (!tem.has(k)) {
+        const v = carregar(k, null);
+        if (Array.isArray(v)) novos.push([k, v]);
+      }
+    if (novos.length) {
+      tx = db.transaction(CHATST, 'readwrite');
+      st = tx.objectStore(CHATST);
+      for (const [k, v] of novos) st.put(v, k);
+      await idbFim(tx);
+    }
+    ks.forEach((k, i) => {
+      if (Array.isArray(vs[i])) CHATC.set(k, vs[i]);
+    });
+    for (const [k, v] of novos) CHATC.set(k, v);
+    /* só depois que a cópia terminou, e só o que está garantido no IndexedDB (texto estragado, que nem dá para ler, fica onde está) */
+    for (const k of lsk)
+      if (tem.has(k) || novos.some(n => n[0] === k))
+        try {
+          localStorage.removeItem(k);
+        } catch {}
+    chatDb = db;
+  } catch (e) {
+    logErr('abrir os chats no IndexedDB (usando o localStorage)', e);
+    CHATLS = true;
+    CHATC.clear();
+    for (const k of chatsNoLS()) {
+      const v = carregar(k, null);
+      if (Array.isArray(v)) CHATC.set(k, v);
+    }
+  }
+  chatPronto = true;
 }
 /* depois de carregar: abre o chat atual (e migra o formato bem antigo, de um chat só, guardado na chave 'chat') */
-function chatInicial(){
- let a=chatLer(estado.chatKey);
- if(a===null){const first=estado.chatKey===ck(estado.repo);a=first?L('chat',[]):[];if(!Array.isArray(a))a=[];chatGravar(estado.chatKey,a);if(first){try{localStorage.removeItem('chat')}catch{}}}
- estado.chat=a;
+function chatInicial() {
+  let a = chatLer(estado.chatKey);
+  if (a === null) {
+    const first = estado.chatKey === chaveChat(estado.repo);
+    a = first ? carregar('chat', []) : [];
+    if (!Array.isArray(a)) a = [];
+    chatGravar(estado.chatKey, a);
+    if (first) {
+      try {
+        localStorage.removeItem('chat');
+      } catch {}
+    }
+  }
+  estado.chat = a;
 }
 
 /* ---------- outras abas ---------- */
-const chatBC=(()=>{try{return typeof BroadcastChannel==='function'?new BroadcastChannel('pocketcode-chats'):null}catch{return null}})();
-function chatAbas(m){if(chatBC)try{chatBC.postMessage(m)}catch(e){logErr('avisar outra aba do app',e)}}
-if(chatBC)chatBC.onmessage=e=>{
- const d=e.data;if(!d||!ehChat(d.k)||!chatPronto)return;
- if(d.del)CHATC.delete(d.k);else if(Array.isArray(d.v))CHATC.set(d.k,d.v);else return;
- /* o chat aberto aqui mudou na outra aba: redesenha, a não ser que esta aba esteja no meio de uma resposta (aí a próxima gravação daqui vale) */
- if(d.k===estado.chatKey&&!estado.busy){estado.chat=chatLer(estado.chatKey)||[];estado.CS={};estado.live='';rChat()}
- if($('#v-chats').classList.contains('on'))rChats();
-};
+const chatBC = (() => {
+  try {
+    return typeof BroadcastChannel === 'function' ? new BroadcastChannel('pocketcode-chats') : null;
+  } catch {
+    return null;
+  }
+})();
+function chatAbas(m) {
+  if (chatBC)
+    try {
+      chatBC.postMessage(m);
+    } catch (e) {
+      logErr('avisar outra aba do app', e);
+    }
+}
+if (chatBC)
+  chatBC.onmessage = e => {
+    const d = e.data;
+    if (!d || !ehChat(d.k) || !chatPronto) return;
+    if (d.del) CHATC.delete(d.k);
+    else if (Array.isArray(d.v)) CHATC.set(d.k, d.v);
+    else return;
+    /* o chat aberto aqui mudou na outra aba: redesenha, a não ser que esta aba esteja no meio de uma resposta (aí a próxima gravação daqui vale) */
+    if (d.k === estado.chatKey && !estado.busy) {
+      estado.chat = chatLer(estado.chatKey) || [];
+      estado.statusCards = {};
+      estado.live = '';
+      desenhaChat();
+    }
+    if ($('#v-chats').classList.contains('on')) rChats();
+  };
 
 /* ---------- armazenamento persistente ----------
    Por padrão o navegador guarda os dados de um site "se der": com o aparelho quase sem espaço, ele pode apagar sozinho os dados de sites
@@ -113,25 +256,63 @@ if(chatBC)chatBC.onmessage=e=>{
    muito usado); o Firefox pode mostrar uma pergunta. Por isso o pedido automático só acontece quando já há chat com mensagem sua (há o que
    proteger), uma vez por abertura do app; na aba Ajustes há um botão para pedir de novo. Vale também para o localStorage (modo CHATLS).
    CHATPER: 'sim' (protegido) | 'nao' (comum) | 'sem' (o navegador não tem esse recurso) | '' (ainda não conferido). */
-let CHATPER='';
-const chatTemMsg=()=>[...CHATC.values()].some(a=>Array.isArray(a)&&a.some(x=>x&&x.role==='user'));
+let CHATPER = '';
+const chatTemMsg = () =>
+  [...CHATC.values()].some(a => Array.isArray(a) && a.some(x => x && x.role === 'user'));
 /* pedir=true: pede mesmo sem chat (botão da aba Ajustes). Devolve o novo CHATPER. */
-async function chatProteger(pedir){
- try{
-  const s=typeof navigator==='object'&&navigator?navigator.storage:null;
-  if(!s||typeof s.persisted!=='function'||typeof s.persist!=='function')return CHATPER='sem';
-  if(await s.persisted())return CHATPER='sim';
-  if(!pedir&&!chatTemMsg())return CHATPER='nao';
-  CHATPER=await s.persist()?'sim':'nao';
- }catch(e){logErr('pedir armazenamento persistente',e);CHATPER='nao'}
- return CHATPER;
+async function chatProteger(pedir) {
+  try {
+    const s = typeof navigator === 'object' && navigator ? navigator.storage : null;
+    if (!s || typeof s.persisted !== 'function' || typeof s.persist !== 'function')
+      return (CHATPER = 'sem');
+    if (await s.persisted()) return (CHATPER = 'sim');
+    if (!pedir && !chatTemMsg()) return (CHATPER = 'nao');
+    CHATPER = (await s.persist()) ? 'sim' : 'nao';
+  } catch (e) {
+    logErr('pedir armazenamento persistente', e);
+    CHATPER = 'nao';
+  }
+  return CHATPER;
 }
 /* texto para a aba Ajustes (Últimos erros) */
-function chatProtHtml(){
- if(CHATPER==='sim')return ' Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).';
- if(CHATPER==='nao')return ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">Pedir proteção</button>';
- if(CHATPER==='sem')return ' Proteção: este navegador não oferece (faça backups).';
- return '';
+function chatProtHtml() {
+  if (CHATPER === 'sim')
+    return ' Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).';
+  if (CHATPER === 'nao')
+    return ' Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">Pedir proteção</button>';
+  if (CHATPER === 'sem') return ' Proteção: este navegador não oferece (faça backups).';
+  return '';
 }
 
-export{CHATMAX,CHATDB,CHATST,CHATC,ehChat,chatNorm,chatLer,chatChaves,chatFalhou,chatIdb,chatGravar,chatApagar,chatEsperando,saveChat,idbReq,idbFim,chatAbrirDb,chatsNoLS,carregarChats,chatInicial,chatBC,chatAbas,chatTemMsg,chatProteger,chatProtHtml,chatDb,CHATLS,chatPronto,chatFalhaT,CHATPER};
+export {
+  CHATMAX,
+  CHATDB,
+  CHATST,
+  CHATC,
+  ehChat,
+  chatNorm,
+  chatLer,
+  chatChaves,
+  chatFalhou,
+  chatIdb,
+  chatGravar,
+  chatApagar,
+  chatEsperando,
+  saveChat,
+  idbReq,
+  idbFim,
+  chatAbrirDb,
+  chatsNoLS,
+  carregarChats,
+  chatInicial,
+  chatBC,
+  chatAbas,
+  chatTemMsg,
+  chatProteger,
+  chatProtHtml,
+  chatDb,
+  CHATLS,
+  chatPronto,
+  chatFalhaT,
+  CHATPER
+};

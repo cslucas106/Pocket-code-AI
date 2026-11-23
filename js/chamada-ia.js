@@ -1,70 +1,255 @@
 /* Chamada à IA: medição (aiOne), rede (aiOne0) e troca automática de provedor (ai). */
 /* IA */
 /* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
-import{$,H,PROV,SRV,estado,logErr,model,offMsg,pbody,pf,telAdd,telErr,toast}from'./base.js';
-async function aiOne(prov,msgs,sys,mdl,onT,meta){
- const t0=Date.now();
- const rec=er=>{try{const id=telAdd({k:(meta&&meta.k)||'teste',p:(PROV[prov]||{}).n||String(prov),m:String(mdl||''),t1:onT&&aiT1?aiT1-t0:null,tt:Date.now()-t0,e:er?telErr(er):'',c:!er&&lastCut?1:0});if(meta)meta.tid=id}catch(e){logErr('painel de teste das IAs',e)}};
- try{const t=await aiOne0(prov,msgs,sys,mdl,onT);rec(null);return t}
- catch(e){rec(e);throw e}
+import {
+  $,
+  cabecalhosApp,
+  PROV,
+  servidor,
+  estado,
+  logErr,
+  model,
+  offMsg,
+  corpoProvedor,
+  prefs,
+  telAdd,
+  telErr,
+  toast
+} from './base.js';
+async function aiOne(prov, msgs, sys, mdl, onT, meta) {
+  const t0 = Date.now();
+  const rec = er => {
+    try {
+      const id = telAdd({
+        k: (meta && meta.k) || 'teste',
+        p: (PROV[prov] || {}).n || String(prov),
+        m: String(mdl || ''),
+        t1: onT && primeiroTextoEm ? primeiroTextoEm - t0 : null,
+        tt: Date.now() - t0,
+        e: er ? telErr(er) : '',
+        c: !er && lastCut ? 1 : 0
+      });
+      if (meta) meta.tid = id;
+    } catch (e) {
+      logErr('painel de teste das IAs', e);
+    }
+  };
+  try {
+    const t = await aiOne0(prov, msgs, sys, mdl, onT);
+    rec(null);
+    return t;
+  } catch (e) {
+    rec(e);
+    throw e;
+  }
 }
 /* Raciocínio ("💭 Pensando"): vem em j.rt (provedor que manda separado) ou no começo do texto entre <think>…</think> (DeepSeek R1, Qwen…).
-   tiraThink passa o <think> do começo para aiTh e devolve só a resposta (é ela que vai para o histórico, os cards e a leitura de arquivos). */
-function tiraThink(s){
- const m=/^\s*<think>([\s\S]*?)(?:<\/think>\s*|$)/i.exec(String(s||''))||semAbertura(s);if(!m)return s;
- aiTh+=(aiTh?'\n':'')+m[1].trim();return String(s).slice(m[0].length);
+   tiraThink passa o <think> do começo para pensamentoIa e devolve só a resposta (é ela que vai para o histórico, os cards e a leitura de arquivos). */
+function tiraThink(s) {
+  const m = /^\s*<think>([\s\S]*?)(?:<\/think>\s*|$)/i.exec(String(s || '')) || semAbertura(s);
+  if (!m) return s;
+  pensamentoIa += (pensamentoIa ? '\n' : '') + m[1].trim();
+  return String(s).slice(m[0].length);
 }
-async function aiOne0(prov,msgs,sys,mdl,onT){
- aiT1=0;aiTh='';const ac=new AbortController();let tm,acc='';aiAbort=ac;if(estado.stopReq)ac.abort();
- /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
- const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),onT?(acc?45000:120000):60000)};arm();
- if(onT){aiT0=Date.now();aiR=0}
- try{
-  const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
-  if(onT&&r.ok&&r.body){
-   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false,fr='';
-   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.rt){aiTh+=j.rt;aiR=Date.now();onT(acc)}if(j.t){if(!aiT1)aiT1=Date.now();acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut;fr=j.fr||''}};
-   for(;;){const{done,value}=await rd.read();if(done)break;const n0=acc.length;buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}if(acc.length>n0)arm()}
-   ev(buf);
-   acc=tiraThink(acc);
-   /* resposta vazia: vira erro (e tenta uma IA reserva) em vez de aparecer "(sem resposta)" no chat */
-   if(!acc){const er=Error(vazia(fr));er.status=502;throw er}
-   if(!fin)lastCut=true;return acc;
+async function aiOne0(prov, msgs, sys, mdl, onT) {
+  primeiroTextoEm = 0;
+  pensamentoIa = '';
+  const ac = new AbortController();
+  let tm,
+    acc = '';
+  aiAbort = ac;
+  if (estado.stopReq) ac.abort();
+  /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
+  const arm = () => {
+    clearTimeout(tm);
+    tm = setTimeout(() => ac.abort(), onT ? (acc ? 45000 : 120000) : 60000);
+  };
+  arm();
+  if (onT) {
+    inicioTentativa = Date.now();
+    ultimoSinalRaciocinio = 0;
   }
-  const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
-  if(!r.ok){const er=Error(j.error||r.status);er.status=r.status;throw er}lastCut=!!j.cut;return tiraThink(j.text);
- }catch(e){ac.abort();if(e.name==='AbortError'&&estado.stopReq)throw Object.assign(Error('Parado por você.'),{stopped:1});if(e.name==='AbortError')throw Error(acc?'A resposta parou de chegar (45s sem texto novo).':onT?'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.':'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.');throw e}
- finally{clearTimeout(tm)}
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      signal: ac.signal,
+      headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
+      body: JSON.stringify({
+        ...corpoProvedor(prov),
+        model: mdl,
+        system: sys,
+        messages: msgs,
+        ...(onT ? { stream: true } : {})
+      })
+    });
+    if (onT && r.ok && r.body) {
+      const rd = r.body.getReader(),
+        dc = new TextDecoder();
+      let buf = '',
+        fin = false,
+        fr = '';
+      const ev = l => {
+        if (!l.startsWith('data:')) return;
+        let j;
+        try {
+          j = JSON.parse(l.slice(5));
+        } catch {
+          return;
+        }
+        if (j.error) throw Error(j.error);
+        if (j.r) ultimoSinalRaciocinio = Date.now();
+        if (j.rt) {
+          pensamentoIa += j.rt;
+          ultimoSinalRaciocinio = Date.now();
+          onT(acc);
+        }
+        if (j.t) {
+          if (!primeiroTextoEm) primeiroTextoEm = Date.now();
+          acc += j.t;
+          onT(acc);
+        }
+        if (j.done) {
+          fin = true;
+          lastCut = !!j.cut;
+          fr = j.fr || '';
+        }
+      };
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        const n0 = acc.length;
+        buf += dc.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          ev(buf.slice(0, i).replace(/\r$/, ''));
+          buf = buf.slice(i + 1);
+        }
+        if (acc.length > n0) arm();
+      }
+      ev(buf);
+      acc = tiraThink(acc);
+      /* resposta vazia: vira erro (e tenta uma IA reserva) em vez de aparecer "(sem resposta)" no chat */
+      if (!acc) {
+        const er = Error(vazia(fr));
+        er.status = 502;
+        throw er;
+      }
+      if (!fin) lastCut = true;
+      return acc;
+    }
+    const j = await r
+      .json()
+      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+    if (!r.ok) {
+      const er = Error(j.error || r.status);
+      er.status = r.status;
+      throw er;
+    }
+    lastCut = !!j.cut;
+    return tiraThink(j.text);
+  } catch (e) {
+    ac.abort();
+    if (e.name === 'AbortError' && estado.stopReq)
+      throw Object.assign(Error('Parado por você.'), { stopped: 1 });
+    if (e.name === 'AbortError')
+      throw Error(
+        acc
+          ? 'A resposta parou de chegar (45s sem texto novo).'
+          : onT
+            ? 'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.'
+            : 'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.'
+      );
+    throw e;
+  } finally {
+    clearTimeout(tm);
+  }
 }
-let aiTh='',lastCut=false,aiT0=0,aiT1=0,aiR=0,aiAbort=null;estado.stopReq=false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* aiT0: início da tentativa atual; aiR: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
+let pensamentoIa = '',
+  lastCut = false,
+  inicioTentativa = 0,
+  primeiroTextoEm = 0,
+  ultimoSinalRaciocinio = 0,
+  aiAbort = null;
+estado.stopReq = false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* inicioTentativa: início da tentativa atual; ultimoSinalRaciocinio: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
 /* alguns modelos (NVIDIA, Qwen…) mandam o raciocínio sem o <think> de abertura, só com o </think> no fim: o que vem antes dele é raciocínio */
-function semAbertura(s){s=String(s||'');const i=s.indexOf('</think>');if(i<0||s.slice(0,i).includes('<think>'))return null;return [s.slice(0,i+8)+(/^\s*/.exec(s.slice(i+8))[0]),s.slice(0,i)]}
-/* resposta vazia: o motivo que o provedor deu (fr) vira uma explicação */
-function vazia(fr){
- const f=String(fr||'').toUpperCase();
- if(/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY|OTHER_BLOCK|^BLOCK/.test(f))return 'O provedor bloqueou a resposta (motivo: '+fr+'). Reformule o pedido ou tente outro modelo.';
- if(/MAX_TOKENS|LENGTH/.test(f))return 'A IA gastou todo o limite raciocinando e não escreveu a resposta (motivo: '+fr+'). Em conversa longa isso piora: limpe o chat ou abra um novo, ou tente outro modelo.';
- return 'A IA terminou sem escrever nada'+(f&&f!=='STOP'?' (motivo: '+fr+')':'')+'. Tente de novo; se repetir, a conversa pode estar longa demais: abra um chat novo ou tente outro modelo.';
+function semAbertura(s) {
+  s = String(s || '');
+  const i = s.indexOf('</think>');
+  if (i < 0 || s.slice(0, i).includes('<think>')) return null;
+  return [s.slice(0, i + 8) + /^\s*/.exec(s.slice(i + 8))[0], s.slice(0, i)];
 }
-const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
+/* resposta vazia: o motivo que o provedor deu (fr) vira uma explicação */
+function vazia(fr) {
+  const f = String(fr || '').toUpperCase();
+  if (/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY|OTHER_BLOCK|^BLOCK/.test(f))
+    return (
+      'O provedor bloqueou a resposta (motivo: ' +
+      fr +
+      '). Reformule o pedido ou tente outro modelo.'
+    );
+  if (/MAX_TOKENS|LENGTH/.test(f))
+    return (
+      'A IA gastou todo o limite raciocinando e não escreveu a resposta (motivo: ' +
+      fr +
+      '). Em conversa longa isso piora: limpe o chat ou abra um novo, ou tente outro modelo.'
+    );
+  return (
+    'A IA terminou sem escrever nada' +
+    (f && f !== 'STOP' ? ' (motivo: ' + fr + ')' : '') +
+    '. Tente de novo; se repetir, a conversa pode estar longa demais: abra um chat novo ou tente outro modelo.'
+  );
+}
+const transient = e =>
+  e.status >= 500 ||
+  e.status === 429 ||
+  /quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message || '');
 /* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
    Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
-async function ai(msgs,sys,mdl,meta,onT){
- if(SRV.ok===false||SRV.locked)throw Error(offMsg());
- let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
- const img=msgs.some(m=>m.images&&m.images.length);
- const prov=pf.prov,m0=mdl||model();
- try{return await aiOne(prov,msgs,sys,m0,onT2,meta)}
- catch(e){
-  if(got||!meta||pf.auto===false||mdl||img||!transient(e))throw e;
-  for(const k of Object.keys(PROV)){
-   if(k===prov||!SRV.ai[k])continue;
-   const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
-   toast((PROV[prov]||{n:'O provedor'}).n+' falhou. Tentando '+PROV[k].n+'…',60000);
-   try{const t=await aiOne(k,msgs,sys,m2,onT2,meta);meta.via=PROV[k].n+' · '+m2;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
-   break;
+async function ai(msgs, sys, mdl, meta, onT) {
+  if (servidor.ok === false || servidor.locked) throw Error(offMsg());
+  let got = false;
+  const onT2 =
+    onT &&
+    (a => {
+      got = true;
+      onT(a);
+    });
+  const img = msgs.some(m => m.images && m.images.length);
+  const prov = prefs.prov,
+    m0 = mdl || model();
+  try {
+    return await aiOne(prov, msgs, sys, m0, onT2, meta);
+  } catch (e) {
+    if (got || !meta || prefs.auto === false || mdl || img || !transient(e)) throw e;
+    for (const k of Object.keys(PROV)) {
+      if (k === prov || !servidor.ai[k]) continue;
+      const m2 = ((prefs.ok || {})[k] || [])[0] || prefs.models[k] || PROV[k].m;
+      toast((PROV[prov] || { n: 'O provedor' }).n + ' falhou. Tentando ' + PROV[k].n + '…', 60000);
+      try {
+        const t = await aiOne(k, msgs, sys, m2, onT2, meta);
+        meta.via = PROV[k].n + ' · ' + m2;
+        $('#toast').style.display = 'none';
+        return t;
+      } catch (e2) {
+        if (got) throw e2;
+      }
+      break;
+    }
+    throw e;
   }
-  throw e;
- }
 }
-export{aiTh,tiraThink,semAbertura,vazia,aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,transient,ai};
+export {
+  pensamentoIa,
+  tiraThink,
+  semAbertura,
+  vazia,
+  aiOne,
+  aiOne0,
+  lastCut,
+  inicioTentativa,
+  primeiroTextoEm,
+  ultimoSinalRaciocinio,
+  aiAbort,
+  transient,
+  ai
+};

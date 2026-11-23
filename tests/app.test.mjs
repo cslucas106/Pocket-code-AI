@@ -12,7 +12,11 @@ const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 /* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
 const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe, janela };\n');
+fs.writeFileSync(
+  tmp,
+  ler('functions/api/[[path]].js') +
+    '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe, janela };\n'
+);
 const P = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp, { force: true });
 
@@ -22,51 +26,74 @@ test('pickProv: provedores fixos', () => {
   assert.ok(P.pickProv('xyz', {}, {}).error);
 });
 
-const cu = (o = {}) => ({ u: 'https://api.deepseek.com/v1/chat/completions', k: 'CUSTOM_DEEP_KEY', ...o });
+const cu = (o = {}) => ({
+  u: 'https://api.deepseek.com/v1/chat/completions',
+  k: 'CUSTOM_DEEP_KEY',
+  ...o
+});
 test('pickProv: IA personalizada válida usa o formato e a autenticação padrão', () => {
   const r = P.pickProv('custom', cu(), {});
-  assert.equal(r.p.f, 'openai'); assert.equal(r.p.a, 'bearer'); assert.equal(r.p.k, 'CUSTOM_DEEP_KEY');
-  assert.equal(P.pickProv('custom', cu({ u: 'https://api.anthropic.com/v1/messages', f: 'anthropic' }), {}).p.a, 'x-api-key');
+  assert.equal(r.p.f, 'openai');
+  assert.equal(r.p.a, 'bearer');
+  assert.equal(r.p.k, 'CUSTOM_DEEP_KEY');
+  assert.equal(
+    P.pickProv('custom', cu({ u: 'https://api.anthropic.com/v1/messages', f: 'anthropic' }), {}).p
+      .a,
+    'x-api-key'
+  );
 });
 test('pickProv: recusa endereços e segredos perigosos', () => {
   const ruim = [
-    cu({ u: 'http://api.deepseek.com/x' }),            // sem https
-    cu({ u: 'https://127.0.0.1/x' }),                  // IP
-    cu({ u: 'https://localhost/x' }),                  // sem ponto
-    cu({ u: 'https://api.openai.com.evil.com/x' }),    // domínio parecido
-    cu({ u: 'https://evil.com/x' }),                   // fora da lista
+    cu({ u: 'http://api.deepseek.com/x' }), // sem https
+    cu({ u: 'https://127.0.0.1/x' }), // IP
+    cu({ u: 'https://localhost/x' }), // sem ponto
+    cu({ u: 'https://api.openai.com.evil.com/x' }), // domínio parecido
+    cu({ u: 'https://evil.com/x' }), // fora da lista
     cu({ u: 'nao é endereço' }),
-    cu({ k: 'GITHUB_TOKEN' }), cu({ k: 'APP_PASSWORD' }), cu({ k: 'custom_x_key' }),
-    cu({ f: 'inventado' }), cu({ a: 'x-qualquer' })
+    cu({ k: 'GITHUB_TOKEN' }),
+    cu({ k: 'APP_PASSWORD' }),
+    cu({ k: 'custom_x_key' }),
+    cu({ f: 'inventado' }),
+    cu({ a: 'x-qualquer' })
   ];
   for (const c of ruim) assert.ok(P.pickProv('custom', c, {}).error, JSON.stringify(c));
 });
 test('hostOk: lista padrão, CUSTOM_HOSTS e subdomínios', () => {
   assert.ok(P.hostOk('api.openai.com', {}));
   assert.ok(P.hostOk('meu.openai.azure.com', {}));
-  assert.ok(!P.hostOk('openai.azure.com', {}));          // o ponto inicial exige subdomínio
+  assert.ok(!P.hostOk('openai.azure.com', {})); // o ponto inicial exige subdomínio
   assert.ok(!P.hostOk('api.minhaia.com', {}));
   assert.ok(P.hostOk('api.minhaia.com', { CUSTOM_HOSTS: 'api.minhaia.com' }));
   assert.ok(P.hostOk('x.minhaia.com', { CUSTOM_HOSTS: 'https://*.minhaia.com/v1, outro.com' }));
   assert.ok(P.hostOk('outro.com', { CUSTOM_HOSTS: 'https://*.minhaia.com/v1, outro.com' }));
 });
 
-const msgs = [{ role: 'assistant', content: 'oi' }, { role: 'user', content: 'faça' }, { role: 'assistant', content: '' }, { role: 'user', content: 'ok', images: [{ mime: 'image/png', data: 'AAA' }] }];
+const msgs = [
+  { role: 'assistant', content: 'oi' },
+  { role: 'user', content: 'faça' },
+  { role: 'assistant', content: '' },
+  { role: 'user', content: 'ok', images: [{ mime: 'image/png', data: 'AAA' }] }
+];
 test('buildReq: Gemini', () => {
   const g = P.pickProv('gemini', {}, {}).p;
-  const s = P.buildReq(g, 'gemini 2.5/flash', 'SYS', msgs, true, 100), n = P.buildReq(g, 'm', 'SYS', msgs, false, 100);
+  const s = P.buildReq(g, 'gemini 2.5/flash', 'SYS', msgs, true, 100),
+    n = P.buildReq(g, 'm', 'SYS', msgs, false, 100);
   assert.match(s.url, /models\/gemini%202\.5%2Fflash:streamGenerateContent\?alt=sse$/);
   assert.match(n.url, /models\/m:generateContent$/);
   assert.equal(s.body.systemInstruction.parts[0].text, 'SYS');
   assert.equal(s.body.contents[0].role, 'model');
-  assert.deepEqual(s.body.contents[3].parts[1], { inlineData: { mimeType: 'image/png', data: 'AAA' } });
+  assert.deepEqual(s.body.contents[3].parts[1], {
+    inlineData: { mimeType: 'image/png', data: 'AAA' }
+  });
 });
 test('buildReq: Anthropic começa pelo usuário, tira vazios e põe imagem antes do texto', () => {
   const a = { f: 'anthropic', u: 'https://api.anthropic.com/v1/messages' };
   const r = P.buildReq(a, 'claude', 'SYS', msgs, true, 777);
   assert.equal(r.body.messages[0].role, 'user');
-  assert.equal(r.body.messages.length, 2);                // o assistant do começo e o vazio saíram
-  assert.equal(r.body.max_tokens, 777); assert.equal(r.body.stream, true); assert.equal(r.body.system, 'SYS');
+  assert.equal(r.body.messages.length, 2); // o assistant do começo e o vazio saíram
+  assert.equal(r.body.max_tokens, 777);
+  assert.equal(r.body.stream, true);
+  assert.equal(r.body.system, 'SYS');
   assert.equal(r.body.messages[1].content[0].type, 'image');
   assert.equal(P.buildReq(a, 'c', '', msgs, false, 5).body.system, undefined);
   assert.equal(P.buildReq(a, 'c', '', msgs, false, 5).body.stream, undefined);
@@ -75,63 +102,171 @@ test('buildReq: OpenAI e Cohere', () => {
   const o = { f: 'openai', u: 'https://x.com/v1/chat/completions' };
   const r = P.buildReq(o, 'm', 'SYS', msgs, true, 50);
   assert.deepEqual(r.body.messages[0], { role: 'system', content: 'SYS' });
-  assert.equal(r.body.stream, true); assert.equal(r.body.max_tokens, 50);
+  assert.equal(r.body.stream, true);
+  assert.equal(r.body.max_tokens, 50);
   assert.match(r.body.messages[4].content[1].image_url.url, /^data:image\/png;base64,AAA$/);
   assert.equal(P.buildReq(o, 'm', 'S', msgs, false, 50).body.stream, undefined);
   const c = P.buildReq({ f: 'cohere', u: 'https://x.com/v2/chat' }, 'm', '', msgs, true, 50);
-  assert.equal(c.body.messages[0].role, 'assistant');     // sem system, a conversa vai como veio
+  assert.equal(c.body.messages[0].role, 'assistant'); // sem system, a conversa vai como veio
   assert.equal(c.body.stream, true);
 });
 
 test('evText: cada formato lê texto, raciocínio e corte', () => {
-  assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] }, finishReason: 'MAX_TOKENS' }] }), { t: 'ab', rt: '', cut: true, fr: 'MAX_TOKENS' });
+  assert.deepEqual(
+    P.evText('gemini', {
+      candidates: [
+        { content: { parts: [{ text: 'a' }, { text: 'b' }] }, finishReason: 'MAX_TOKENS' }
+      ]
+    }),
+    { t: 'ab', rt: '', cut: true, fr: 'MAX_TOKENS' }
+  );
   assert.deepEqual(P.evText('gemini', {}), { t: '', rt: '', cut: false, fr: '' });
-  assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'pensei', thought: true }, { text: 'resposta' }] } }] }), { t: 'resposta', rt: 'pensei', cut: false, fr: '' }, 'resumo do raciocínio do Gemini vai para o 💭, não para a resposta');
+  assert.deepEqual(
+    P.evText('gemini', {
+      candidates: [
+        { content: { parts: [{ text: 'pensei', thought: true }, { text: 'resposta' }] } }
+      ]
+    }),
+    { t: 'resposta', rt: 'pensei', cut: false, fr: '' },
+    'resumo do raciocínio do Gemini vai para o 💭, não para a resposta'
+  );
   assert.equal(P.evText('gemini', { promptFeedback: { blockReason: 'SAFETY' } }).fr, 'SAFETY');
-  assert.deepEqual(P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }), { t: 'oi', rt: '', r: false, cut: true, fr: 'length' });
-  assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).r, true);
-  assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).rt, 'pensando', 'repassa o texto do raciocínio');
-  assert.equal(P.evText('openai', { choices: [{ delta: { reasoning: 'via openrouter' } }] }).rt, 'via openrouter');
-  assert.deepEqual(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'text_delta', text: 'x' } }), { t: 'x', rt: '', r: false, cut: false });
-  assert.equal(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta' } }).r, true);
-  assert.equal(P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hmm' } }).rt, 'hmm');
-  assert.equal(P.evText('anthropic', { type: 'message_delta', delta: { stop_reason: 'max_tokens' } }).cut, true);
-  assert.equal(P.evText('cohere', { type: 'content-delta', delta: { message: { content: { text: 'c' } } } }).t, 'c');
-  assert.equal(P.evText('cohere', { type: 'message-end', delta: { finish_reason: 'MAX_TOKENS' } }).cut, true);
+  assert.deepEqual(
+    P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }),
+    { t: 'oi', rt: '', r: false, cut: true, fr: 'length' }
+  );
+  assert.equal(
+    P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).r,
+    true
+  );
+  assert.equal(
+    P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).rt,
+    'pensando',
+    'repassa o texto do raciocínio'
+  );
+  assert.equal(
+    P.evText('openai', { choices: [{ delta: { reasoning: 'via openrouter' } }] }).rt,
+    'via openrouter'
+  );
+  assert.deepEqual(
+    P.evText('anthropic', {
+      type: 'content_block_delta',
+      delta: { type: 'text_delta', text: 'x' }
+    }),
+    { t: 'x', rt: '', r: false, cut: false }
+  );
+  assert.equal(
+    P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta' } }).r,
+    true
+  );
+  assert.equal(
+    P.evText('anthropic', {
+      type: 'content_block_delta',
+      delta: { type: 'thinking_delta', thinking: 'hmm' }
+    }).rt,
+    'hmm'
+  );
+  assert.equal(
+    P.evText('anthropic', { type: 'message_delta', delta: { stop_reason: 'max_tokens' } }).cut,
+    true
+  );
+  assert.equal(
+    P.evText('cohere', { type: 'content-delta', delta: { message: { content: { text: 'c' } } } }).t,
+    'c'
+  );
+  assert.equal(
+    P.evText('cohere', { type: 'message-end', delta: { finish_reason: 'MAX_TOKENS' } }).cut,
+    true
+  );
 });
 test('fullText: resposta inteira em cada formato', () => {
-  assert.deepEqual(P.fullText('openai', { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }), { t: 'ok', cut: false });
-  assert.deepEqual(P.fullText('anthropic', { content: [{ type: 'thinking' }, { type: 'text', text: 'a' }], stop_reason: 'max_tokens' }), { t: 'a', cut: true });
+  assert.deepEqual(
+    P.fullText('openai', { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
+    { t: 'ok', cut: false }
+  );
+  assert.deepEqual(
+    P.fullText('anthropic', {
+      content: [{ type: 'thinking' }, { type: 'text', text: 'a' }],
+      stop_reason: 'max_tokens'
+    }),
+    { t: 'a', cut: true }
+  );
   assert.equal(P.fullText('cohere', { message: { content: [{ text: 'z' }] } }).t, 'z');
-  assert.equal(P.fullText('gemini', { candidates: [{ content: { parts: [{ text: 'g' }] } }] }).t, 'g');
+  assert.equal(
+    P.fullText('gemini', { candidates: [{ content: { parts: [{ text: 'g' }] } }] }).t,
+    'g'
+  );
 });
 
 test('ghPermitido: só as rotas da lista', () => {
-  const ok = [['GET', 'user'], ['GET', 'repos/a/b/contents/js/x.js'], ['PUT', 'repos/a/b/contents/x.md'], ['POST', 'repos/a/b/pulls'], ['PUT', 'repos/a/b/pulls/12/merge'],
-    ['DELETE', 'repos/a/b/git/refs/heads/ai/minha-branch'], ['POST', 'repos/a/b/actions/workflows/pocketcode.yml/dispatches'], ['HEAD', 'user']];
-  const no = [['DELETE', 'repos/a/b'], ['DELETE', 'repos/a/b/git/refs/heads/main'], ['DELETE', 'repos/a/b/git/refs/heads/master'], ['DELETE', 'repos/a/b/contents/x.js'],
-    ['PATCH', 'repos/a/b'], ['GET', 'repos/a/b/collaborators'], ['GET', 'repos/a/b/actions/secrets'], ['PUT', 'repos/a/b/collaborators/fulano'], ['POST', 'repos/a/b/hooks'], ['GET', 'user/keys'], ['TRACE', 'user']];
+  const ok = [
+    ['GET', 'user'],
+    ['GET', 'repos/a/b/contents/js/x.js'],
+    ['PUT', 'repos/a/b/contents/x.md'],
+    ['POST', 'repos/a/b/pulls'],
+    ['PUT', 'repos/a/b/pulls/12/merge'],
+    ['DELETE', 'repos/a/b/git/refs/heads/ai/minha-branch'],
+    ['POST', 'repos/a/b/actions/workflows/pocketcode.yml/dispatches'],
+    ['HEAD', 'user']
+  ];
+  const no = [
+    ['DELETE', 'repos/a/b'],
+    ['DELETE', 'repos/a/b/git/refs/heads/main'],
+    ['DELETE', 'repos/a/b/git/refs/heads/master'],
+    ['DELETE', 'repos/a/b/contents/x.js'],
+    ['PATCH', 'repos/a/b'],
+    ['GET', 'repos/a/b/collaborators'],
+    ['GET', 'repos/a/b/actions/secrets'],
+    ['PUT', 'repos/a/b/collaborators/fulano'],
+    ['POST', 'repos/a/b/hooks'],
+    ['GET', 'user/keys'],
+    ['TRACE', 'user']
+  ];
   for (const [m, s] of ok) assert.ok(P.ghPermitido(m, s), m + ' ' + s);
   for (const [m, s] of no) assert.ok(!P.ghPermitido(m, s), m + ' ' + s);
-  assert.ok(P.ghPermitido('DELETE', 'repos/a/b/git/refs/heads/main-novo'));  // só "main" e "master" exatos ficam protegidos
+  assert.ok(P.ghPermitido('DELETE', 'repos/a/b/git/refs/heads/main-novo')); // só "main" e "master" exatos ficam protegidos
 });
 test('ghCaminho: recusa caminhos disfarçados', () => {
   assert.equal(P.ghCaminho('/api/github/user'), 'user');
-  assert.equal(P.ghCaminho('/api/github/repos/a/b/contents/a%20b.js'), 'repos/a/b/contents/a%20b.js');
-  for (const x of ['/api/github/', '/api/github/repos/../x', '/api/github/repos/%2e%2e/x', '/api/github/repos/a%2Fb', '/api/github/a//b', '/api/github/a/%5Cb', '/api/github/a/%00', '/api/github/%E0%A4%A', '/api/outra'])
+  assert.equal(
+    P.ghCaminho('/api/github/repos/a/b/contents/a%20b.js'),
+    'repos/a/b/contents/a%20b.js'
+  );
+  for (const x of [
+    '/api/github/',
+    '/api/github/repos/../x',
+    '/api/github/repos/%2e%2e/x',
+    '/api/github/repos/a%2Fb',
+    '/api/github/a//b',
+    '/api/github/a/%5Cb',
+    '/api/github/a/%00',
+    '/api/github/%E0%A4%A',
+    '/api/outra'
+  ])
     assert.equal(P.ghCaminho(x), null, x);
 });
 
 test('sessão por cookie: vale, expira, falha com senha errada ou cookie alterado', async () => {
   const c = await P.novaSessao('senha-longa');
   assert.ok(await P.sessaoOk(c, 'senha-longa'));
-  assert.ok(!await P.sessaoOk(c, 'outra-senha'));
+  assert.ok(!(await P.sessaoOk(c, 'outra-senha')));
   const [exp, sig] = c.split('.');
-  assert.ok(!await P.sessaoOk((+exp + 1) + '.' + sig, 'senha-longa'));
-  assert.ok(!await P.sessaoOk(exp + '.' + sig.replace(/^./, sig[0] === 'a' ? 'b' : 'a'), 'senha-longa'));
+  assert.ok(!(await P.sessaoOk(+exp + 1 + '.' + sig, 'senha-longa')));
+  assert.ok(
+    !(await P.sessaoOk(exp + '.' + sig.replace(/^./, sig[0] === 'a' ? 'b' : 'a'), 'senha-longa'))
+  );
   const velho = Date.now() - 1000;
-  assert.ok(!await P.sessaoOk(velho + '.' + await P.assina('senha-longa', 'pc1.' + velho), 'senha-longa'));
-  assert.ok(!await P.sessaoOk('', 'x') && !await P.sessaoOk(undefined, 'x') && !await P.sessaoOk('lixo', 'x'));
+  assert.ok(
+    !(await P.sessaoOk(
+      velho + '.' + (await P.assina('senha-longa', 'pc1.' + velho)),
+      'senha-longa'
+    ))
+  );
+  assert.ok(
+    !(await P.sessaoOk('', 'x')) &&
+      !(await P.sessaoOk(undefined, 'x')) &&
+      !(await P.sessaoOk('lixo', 'x'))
+  );
 });
 test('cookieDe: acha o cookie certo', () => {
   const rq = h => ({ headers: { get: () => h } });
@@ -141,62 +276,163 @@ test('cookieDe: acha o cookie certo', () => {
 });
 
 /* ---------- Front: carrega os scripts na ordem do index.html, num Node sem navegador ---------- */
-const dummy = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : dummy(), apply: () => dummy(), construct: () => dummy(), set: () => true });
+const dummy = () =>
+  new Proxy(function () {}, {
+    get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : dummy()),
+    apply: () => dummy(),
+    construct: () => dummy(),
+    set: () => true
+  });
 /* document de mentira: tudo é "qualquer coisa" (dummy), menos o texto do aviso (#toast-t), que guarda os avisos mostrados (ctx.__toasts), e o #msgs, que
    guarda cada vez que o chat é desenhado (ctx.__telas) */
 function docFalso(toasts, telas) {
-  const el = { style: {}, set textContent(v) { toasts.push(String(v)); }, get textContent() { return toasts.at(-1) || ''; } };
-  const msgs = new Proxy({}, { set: (t, k, v) => { if (k === 'innerHTML') telas.push(String(v)); t[k] = v; return true; }, get: (t, k) => k in t ? t[k] : /^(scroll|client)/.test(String(k)) ? 0 : dummy() });
-  const caixa = { style: {} };   // #toast (a caixa); o texto fica no #toast-t
-  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast-t' ? el : q === '#toast' ? caixa : q === '#msgs' ? msgs : dummy()) : dummy(), set: () => true });
+  const el = {
+    style: {},
+    set textContent(v) {
+      toasts.push(String(v));
+    },
+    get textContent() {
+      return toasts.at(-1) || '';
+    }
+  };
+  const msgs = new Proxy(
+    {},
+    {
+      set: (t, k, v) => {
+        if (k === 'innerHTML') telas.push(String(v));
+        t[k] = v;
+        return true;
+      },
+      get: (t, k) => (k in t ? t[k] : /^(scroll|client)/.test(String(k)) ? 0 : dummy())
+    }
+  );
+  const caixa = { style: {} }; // #toast (a caixa); o texto fica no #toast-t
+  return new Proxy(dummy(), {
+    get: (t, k) =>
+      k === 'querySelector'
+        ? q => (q === '#toast-t' ? el : q === '#toast' ? caixa : q === '#msgs' ? msgs : dummy())
+        : dummy(),
+    set: () => true
+  });
 }
 function novoFront() {
-  const store = new Map(), toasts = [], telas = [];
+  const store = new Map(),
+    toasts = [],
+    telas = [];
   const ctx = {
-    console, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},   /* timers falsos: o app cria alguns ao carregar e o Node não terminaria */
-    URL, Blob, btoa, atob, encodeURIComponent, decodeURIComponent, encodeURI, escape, unescape, Date, JSON, Math,
-    localStorage: { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size } },
-    document: docFalso(toasts, telas), __toasts: toasts, __telas: telas, navigator: {}, location: { href: 'http://x/', hash: '' }, addEventListener() {}, indexedDB: dummy(),
-    fetch: async () => ({ ok: false, status: 500, json: async () => ({}), text: async () => '', headers: { get: () => null } })
+    console,
+    setTimeout: () => 0,
+    clearTimeout() {},
+    setInterval: () => 0,
+    clearInterval() {} /* timers falsos: o app cria alguns ao carregar e o Node não terminaria */,
+    URL,
+    Blob,
+    btoa,
+    atob,
+    encodeURIComponent,
+    decodeURIComponent,
+    encodeURI,
+    escape,
+    unescape,
+    Date,
+    JSON,
+    Math,
+    localStorage: {
+      getItem: k => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: k => store.delete(k),
+      key: i => [...store.keys()][i] ?? null,
+      get length() {
+        return store.size;
+      }
+    },
+    document: docFalso(toasts, telas),
+    __toasts: toasts,
+    __telas: telas,
+    navigator: {},
+    location: { href: 'http://x/', hash: '' },
+    addEventListener() {},
+    indexedDB: dummy(),
+    fetch: async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({}),
+      text: async () => '',
+      headers: { get: () => null }
+    })
   };
-  ctx.window = ctx; vm.createContext(ctx);
+  ctx.window = ctx;
+  vm.createContext(ctx);
   return ctx;
 }
 /* scripts do index.html, na ordem: type="module" = módulo (import/export); defer = script comum (transição, veja ARQUITETURA.md) */
-const tags = [...ler('index.html').matchAll(/<script ([^>]*?)src="([^"]+)"><\/script>/g)].map(m => ({ src: m[2], mod: /type="module"/.test(m[1]), defer: /\bdefer\b/.test(m[1]) }));
+const tags = [...ler('index.html').matchAll(/<script ([^>]*?)src="([^"]+)"><\/script>/g)].map(
+  m => ({ src: m[2], mod: /type="module"/.test(m[1]), defer: /\bdefer\b/.test(m[1]) })
+);
 const scripts = tags.map(t => t.src);
-if (typeof vm.SourceTextModule !== 'function') throw new Error('Os testes carregam os módulos do app: rode com  node --experimental-vm-modules --test');
+if (typeof vm.SourceTextModule !== 'function')
+  throw new Error(
+    'Os testes carregam os módulos do app: rode com  node --experimental-vm-modules --test'
+  );
 /* carrega o app num contexto (como o navegador): módulos de verdade (vm.SourceTextModule: import errado já falha aqui), na ordem do
    index.html. iniciar.js fica de fora (ele liga o app). Devolve a lista de falhas.
    Para os testes, ctx.__app junta o que todos os módulos exportam e o objeto estado (estado.repo vira só "repo"). As expressões dos testes
    rodam com vmApp/run, dentro de with(__app). Os módulos do app NÃO enxergam o __app: um import esquecido continua dando erro. */
 async function carregarApp(ctx) {
-  const mods = new Map(), falhas = [];
-  const pegar = p => { if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(ler(p), { context: ctx, identifier: p })); return mods.get(p); };
+  const mods = new Map(),
+    falhas = [];
+  const pegar = p => {
+    if (!mods.has(p)) mods.set(p, new vm.SourceTextModule(ler(p), { context: ctx, identifier: p }));
+    return mods.get(p);
+  };
   for (const t of tags) {
     if (t.src === 'js/iniciar.js') continue;
     try {
-      if (!t.mod) { vm.runInContext(ler(t.src), ctx, { filename: t.src }); continue; }
+      if (!t.mod) {
+        vm.runInContext(ler(t.src), ctx, { filename: t.src });
+        continue;
+      }
       const m = pegar(t.src);
-      if (m.status === 'unlinked') await m.link((spec, quem) => pegar(path.posix.join(path.posix.dirname(quem.identifier), spec)));
+      if (m.status === 'unlinked')
+        await m.link((spec, quem) =>
+          pegar(path.posix.join(path.posix.dirname(quem.identifier), spec))
+        );
       if (m.status === 'linked') await m.evaluate();
       if (m.status === 'errored') throw m.error;
-    } catch (e) { falhas.push(t.src + ': ' + e.message); }
+    } catch (e) {
+      falhas.push(t.src + ': ' + e.message);
+    }
   }
   const ns = [...mods.values()].filter(m => m.status === 'evaluated').map(m => m.namespace);
   const estado = (ns.find(n => 'estado' in n) || {}).estado || {};
-  const dono = k => typeof k === 'string' ? (k in estado ? estado : ns.find(n => k in n)) : undefined;
-  ctx.__app = new Proxy({}, {
-    has: (t, k) => !!dono(k),
-    get: (t, k) => { const d = dono(k); return d ? d[k] : undefined; },
-    set: (t, k, v) => { if (k in estado) { estado[k] = v; return true; } throw new TypeError('o teste tentou trocar ' + String(k) + ', que só o módulo dono troca'); }
-  });
+  const dono = k =>
+    typeof k === 'string' ? (k in estado ? estado : ns.find(n => k in n)) : undefined;
+  ctx.__app = new Proxy(
+    {},
+    {
+      has: (t, k) => !!dono(k),
+      get: (t, k) => {
+        const d = dono(k);
+        return d ? d[k] : undefined;
+      },
+      set: (t, k, v) => {
+        if (k in estado) {
+          estado[k] = v;
+          return true;
+        }
+        throw new TypeError('o teste tentou trocar ' + String(k) + ', que só o módulo dono troca');
+      }
+    }
+  );
   return falhas;
 }
 /* roda uma expressão de teste no app (com os nomes exportados e o estado à mão) */
 const vmApp = (code, ctx) => vm.runInContext('with(__app){' + code + '\n}', ctx);
 /* devolve cópia simples (JSON) dos objetos, porque objetos criados dentro do vm têm outro "protótipo" e o assert.deepEqual reclamaria */
-const run = (ctx, code) => { const v = vmApp(code, ctx); return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v; };
+const run = (ctx, code) => {
+  const v = vmApp(code, ctx);
+  return v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v;
+};
 const F = novoFront();
 const falhas = await carregarApp(F);
 
@@ -205,19 +441,36 @@ test('front: todos os scripts do index.html existem e carregam na ordem, sem err
   assert.ok(scripts.at(-1) === 'js/iniciar.js', 'iniciar.js deve ser o último');
   // sem defer, um script comum rodaria ANTES dos módulos (que sempre esperam a página carregar) e não acharia o que eles publicam
   for (const t of tags) assert.ok(t.mod || t.defer, t.src + ' precisa de type="module" ou defer');
-  assert.equal(ler('index.html').match(/<script\b/g).length, tags.length, 'todo <script> do index.html tem src (sem código solto)');
+  assert.equal(
+    ler('index.html').match(/<script\b/g).length,
+    tags.length,
+    'todo <script> do index.html tem src (sem código solto)'
+  );
   assert.deepEqual(falhas, []);
 });
 test('front: todo arquivo de js/ está no index.html (e vice-versa)', () => {
-  const emDisco = fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f).sort();
+  const emDisco = fs
+    .readdirSync(path.join(RAIZ, 'js'))
+    .filter(f => f.endsWith('.js'))
+    .map(f => 'js/' + f)
+    .sort();
   assert.deepEqual([...scripts].sort(), emDisco);
 });
 
-const pp = t => { F.__t = t; return run(F, 'parsePatch(__t)'); };
+const pp = t => {
+  F.__t = t;
+  return run(F, 'parsePatch(__t)');
+};
 test('parsePatch: lê trechos, aceita qualquer rótulo e CRLF', () => {
   assert.deepEqual(pp('<<<<<<< BUSCAR\na\nb\n=======\nc\n>>>>>>> TROCAR'), [{ a: 'a\nb', n: 'c' }]);
-  assert.deepEqual(pp('<<<<<<< SEARCH\r\nx\r\n=======\r\ny\r\n>>>>>>> REPLACE\r\n'), [{ a: 'x', n: 'y' }]);
-  assert.equal(pp('<<<<<<< A\n1\n=======\n2\n>>>>>>> B\ntexto solto\n<<<<<<< A\n3\n=======\n4\n>>>>>>> B').length, 2);
+  assert.deepEqual(pp('<<<<<<< SEARCH\r\nx\r\n=======\r\ny\r\n>>>>>>> REPLACE\r\n'), [
+    { a: 'x', n: 'y' }
+  ]);
+  assert.equal(
+    pp('<<<<<<< A\n1\n=======\n2\n>>>>>>> B\ntexto solto\n<<<<<<< A\n3\n=======\n4\n>>>>>>> B')
+      .length,
+    2
+  );
   assert.deepEqual(pp('<<<<<<< A\n1\n=======\n>>>>>>> B'), [{ a: '1', n: '' }]);
 });
 test('parsePatch: resposta cortada devolve null; sem trechos devolve lista vazia', () => {
@@ -226,10 +479,20 @@ test('parsePatch: resposta cortada devolve null; sem trechos devolve lista vazia
   assert.deepEqual(pp('nada aqui'), []);
 });
 
-const ap = (src, pairs) => { F.__s = src; F.__p = pairs; return run(F, 'applyPairs(__s,__p)'); };
+const ap = (src, pairs) => {
+  F.__s = src;
+  F.__p = pairs;
+  return run(F, 'applyPairs(__s,__p)');
+};
 test('applyPairs: troca exata, em sequência e sem interpretar $', () => {
   assert.equal(ap('a\nb\nc', [{ a: 'b', n: 'X' }]).code, 'a\nX\nc');
-  assert.equal(ap('um dois', [{ a: 'um', n: 'UM' }, { a: 'dois', n: 'DOIS' }]).code, 'UM DOIS');
+  assert.equal(
+    ap('um dois', [
+      { a: 'um', n: 'UM' },
+      { a: 'dois', n: 'DOIS' }
+    ]).code,
+    'UM DOIS'
+  );
   assert.equal(ap('preço', [{ a: 'preço', n: 'US$& $1 $$' }]).code, 'US$& $1 $$');
 });
 test('applyPairs: apagar trecho leva junto a quebra de linha', () => {
@@ -237,7 +500,7 @@ test('applyPairs: apagar trecho leva junto a quebra de linha', () => {
   assert.equal(ap('a\nb', [{ a: 'a', n: '' }]).code, 'b');
 });
 test('applyPairs: aceita diferença de espaços/indentação (busca aproximada)', () => {
-  const r = ap('function f(){\n    return 1;\n}\n', [{ a: 'return 1;', n: 'return 2;' }]);   // trecho exato dentro da linha: mantém a indentação
+  const r = ap('function f(){\n    return 1;\n}\n', [{ a: 'return 1;', n: 'return 2;' }]); // trecho exato dentro da linha: mantém a indentação
   assert.equal(r.code, 'function f(){\n    return 2;\n}\n');
   const r2 = ap('if(x){\n    a();\n    b();\n}', [{ a: '  a();\n  b();', n: 'c();' }]);
   assert.equal(r2.code, 'if(x){\nc();\n}');
@@ -246,57 +509,89 @@ test('applyPairs: erros claros (vazio, repetido, não achou)', () => {
   assert.equal(ap('abc', [{ a: '  ', n: 'x' }]).kind, 'vazio');
   assert.equal(ap('x x', [{ a: 'x', n: 'y' }]).kind, 'varias');
   assert.equal(ap('  x\nx', [{ a: 'x', n: 'y' }]).kind, 'varias');
-  const r = ap('abc', [{ a: 'zzz', n: 'y' }]); assert.equal(r.kind, 'nao'); assert.match(r.err, /não achei/);
-  assert.equal(ap('a b', [{ a: 'a', n: '1' }, { a: 'inexistente', n: '2' }]).i, 1);   // diz qual alteração falhou
+  const r = ap('abc', [{ a: 'zzz', n: 'y' }]);
+  assert.equal(r.kind, 'nao');
+  assert.match(r.err, /não achei/);
+  assert.equal(
+    ap('a b', [
+      { a: 'a', n: '1' },
+      { a: 'inexistente', n: '2' }
+    ]).i,
+    1
+  ); // diz qual alteração falhou
 });
 test('findFuzzy: ignora espaços nas pontas e linhas vazias nas bordas', () => {
-  F.__sl = ['x', '  a  ', 'b', 'y', 'a', 'b']; F.__a = '\n a\nb \n';
-  assert.deepEqual(run(F, 'findFuzzy(__sl,__a)'), [[1, 2], [4, 2]]);
-  F.__a = '   '; assert.deepEqual(run(F, 'findFuzzy(__sl,__a)'), []);
+  F.__sl = ['x', '  a  ', 'b', 'y', 'a', 'b'];
+  F.__a = '\n a\nb \n';
+  assert.deepEqual(run(F, 'findFuzzy(__sl,__a)'), [
+    [1, 2],
+    [4, 2]
+  ]);
+  F.__a = '   ';
+  assert.deepEqual(run(F, 'findFuzzy(__sl,__a)'), []);
 });
 
-const md = (t, free = true) => { F.__m = t; run(F, 'free=' + free + ';CB.length=0'); return run(F, 'md(__m,0)'); };
+const md = (t, free = true) => {
+  F.__m = t;
+  run(F, 'free=' + free + ';blocosCodigo.length=0');
+  return run(F, 'md(__m,0)');
+};
 test('md: nunca deixa HTML da IA virar HTML da página', () => {
   const h = md('<script>alert(1)</script> e <img src=x onerror=alert(1)>');
-  assert.ok(!/<script|<img/i.test(h)); assert.match(h, /&lt;script&gt;/);
+  assert.ok(!/<script|<img/i.test(h));
+  assert.match(h, /&lt;script&gt;/);
   const c = md('```html\n<script>x()</script>\n```');
-  assert.ok(!/<script>x/.test(c)); assert.match(c, /&lt;script&gt;x\(\)&lt;\/script&gt;/);
+  assert.ok(!/<script>x/.test(c));
+  assert.match(c, /&lt;script&gt;x\(\)&lt;\/script&gt;/);
   assert.ok(!/ onerror=/.test(md('[a](https://x.com" onclick="y)')));
   assert.ok(!/<a /.test(md('[clique](javascript:alert(1))')));
 });
 test('md: negrito, código, links, títulos e listas', () => {
   assert.equal(md('**oi** `x<y`'), '<p><b>oi</b> <code>x&lt;y</code></p>');
-  assert.match(md('[site](https://a.com/x?y=1)'), /<a href="https:\/\/a\.com\/x\?y=1" target="_blank" rel="noopener">site<\/a>/);
+  assert.match(
+    md('[site](https://a.com/x?y=1)'),
+    /<a href="https:\/\/a\.com\/x\?y=1" target="_blank" rel="noopener">site<\/a>/
+  );
   assert.equal(md('## Título'), '<h4>Título</h4>');
   assert.equal(md('- item\n* outro'), '<div>• item</div><div>• outro</div>');
 });
 test('md: bloco de código tem Copiar, guarda o texto original e (HTML) prévia', () => {
   const h = md('antes\n```js\nlet a=1<2\n```\ndepois');
-  assert.match(h, /data-a="copy"/); assert.match(h, /let a=1&lt;2/);
-  assert.equal(run(F, 'CB[0]'), 'let a=1<2');
+  assert.match(h, /data-a="copy"/);
+  assert.match(h, /let a=1&lt;2/);
+  assert.equal(run(F, 'blocosCodigo[0]'), 'let a=1<2');
   assert.ok(!/data-a="cprev"/.test(h));
   assert.match(md('```html\n<!DOCTYPE html><p>oi</p>\n```'), /data-a="cprev"/);
 });
 test('md: no Chat livre um bloco file: vira código comum; no repositório vira card', () => {
   assert.ok(!/data-a="diff"/.test(md('```file: a/b.txt\nconteudo\n```', true)));
   const c = md('```file: pasta/a.txt\nconteudo\n```', false);
-  assert.match(c, /class="card"/); assert.match(c, /pasta\/a\.txt/); assert.match(c, /data-a="diff"/);
-  assert.match(md('```file: <b>.txt\nx\n```', false), /&lt;b&gt;\.txt/);   // o caminho também é escapado
+  assert.match(c, /class="card"/);
+  assert.match(c, /pasta\/a\.txt/);
+  assert.match(c, /data-a="diff"/);
+  assert.match(md('```file: <b>.txt\nx\n```', false), /&lt;b&gt;\.txt/); // o caminho também é escapado
 });
 test('esc: escapa & < > "', () => {
-  F.__e = '<a href="x">&</a>'; assert.equal(run(F, 'esc(__e)'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+  F.__e = '<a href="x">&</a>';
+  assert.equal(run(F, 'esc(__e)'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
 });
 
 /* ---------- Acessibilidade: todo botão só com ícone e todo campo do index.html tem nome ---------- */
 test('index.html: botões sem texto e campos de texto têm aria-label; janelas têm role="dialog"', () => {
-  const h = ler('index.html'), semNome = [];
+  const h = ler('index.html'),
+    semNome = [];
   for (const m of h.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
-    const texto = m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, '');
+    const texto = m[2]
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&[a-z#0-9]+;/gi, '');
     if (!/[A-Za-zÀ-ÿ]/.test(texto) && !/aria-label=/.test(m[1])) semNome.push(m[0].slice(0, 80));
   }
-  for (const m of h.matchAll(/<(input|textarea)\b([^>]*)>/g)) if (!/aria-label=/.test(m[2])) semNome.push(m[0].slice(0, 80));
+  for (const m of h.matchAll(/<(input|textarea)\b([^>]*)>/g))
+    if (!/aria-label=/.test(m[2])) semNome.push(m[0].slice(0, 80));
   assert.deepEqual(semNome, []);
-  for (const id of ['shb', 'pvw', 'edw']) assert.match(h, new RegExp('id="' + id + '"[^>]*role="dialog"'));
+  for (const id of ['shb', 'pvw', 'edw'])
+    assert.match(h, new RegExp('id="' + id + '"[^>]*role="dialog"'));
 });
 
 /* ---------- CSP: a página principal tem política; a prévia não usa srcdoc (herdaria a política) ---------- */
@@ -305,29 +600,72 @@ test('CSP: _headers protege / e index.html; prévia usa o quadro sem CSP e com s
   assert.match(h, /\n\/\n  Content-Security-Policy: default-src 'none'; script-src 'self'/);
   assert.match(h, /\n\/index\.html\n  Content-Security-Policy: /);
   assert.match(h, /\/previa-quadro\.html\n  Content-Security-Policy: sandbox allow-scripts/);
-  assert.ok(fs.existsSync(path.join(RAIZ, 'previa-quadro.html')) && fs.existsSync(path.join(RAIZ, 'previa-quadro.js')));
-  assert.ok(!/srcdoc\s*=\s*previewDoc/.test(ler('js/previa.js')), 'o app gerado não pode usar srcdoc');
-  assert.ok(!/<script>/i.test(ler('index.html').replace(/<!--[\s\S]*?-->/g, '')), 'index.html sem script inline (o CSP bloquearia)');
+  assert.ok(
+    fs.existsSync(path.join(RAIZ, 'previa-quadro.html')) &&
+      fs.existsSync(path.join(RAIZ, 'previa-quadro.js'))
+  );
+  assert.ok(
+    !/srcdoc\s*=\s*previewDoc/.test(ler('js/previa.js')),
+    'o app gerado não pode usar srcdoc'
+  );
+  assert.ok(
+    !/<script>/i.test(ler('index.html').replace(/<!--[\s\S]*?-->/g, '')),
+    'index.html sem script inline (o CSP bloquearia)'
+  );
   assert.ok(!/\son[a-z]+=["']/i.test(ler('index.html')), 'index.html sem onclick= e parecidos');
 });
 
 /* ---------- Login, limite de tentativas e SESSION_SECRET (proxy completo, com KV e pedidos simulados) ---------- */
-const kvFalso = () => { const m = new Map(); return { m, get: async k => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); }, delete: async k => { m.delete(k); } }; };
-const kvQuebrado = () => ({ get: async () => { throw new Error('KV fora do ar'); }, put: async () => { throw new Error('KV fora do ar'); }, delete: async () => { throw new Error('KV fora do ar'); } });
+const kvFalso = () => {
+  const m = new Map();
+  return {
+    m,
+    get: async k => (m.has(k) ? m.get(k) : null),
+    put: async (k, v) => {
+      m.set(k, v);
+    },
+    delete: async k => {
+      m.delete(k);
+    }
+  };
+};
+const kvQuebrado = () => ({
+  get: async () => {
+    throw new Error('KV fora do ar');
+  },
+  put: async () => {
+    throw new Error('KV fora do ar');
+  },
+  delete: async () => {
+    throw new Error('KV fora do ar');
+  }
+});
 const SENHA = 'frase-longa-de-teste-123';
 const SEGREDO = 'x'.repeat(40);
-const chamar = (env, caminho, { metodo = 'GET', corpo, ip = '1.1.1.1', cab = {} } = {}) => P.onRequest({
-  request: new Request('https://app.exemplo/api/' + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...cab }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }),
-  env, params: { path: caminho.split('/') }
-});
-const entrar = (env, senha, ip) => chamar(env, 'login', { metodo: 'POST', corpo: { password: senha }, ip, cab: { 'X-Requested-With': 'PocketCode' } });
+const chamar = (env, caminho, { metodo = 'GET', corpo, ip = '1.1.1.1', cab = {} } = {}) =>
+  P.onRequest({
+    request: new Request('https://app.exemplo/api/' + caminho, {
+      method: metodo,
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...cab },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo)
+    }),
+    env,
+    params: { path: caminho.split('/') }
+  });
+const entrar = (env, senha, ip) =>
+  chamar(env, 'login', {
+    metodo: 'POST',
+    corpo: { password: senha },
+    ip,
+    cab: { 'X-Requested-With': 'PocketCode' }
+  });
 const cookieDoLogin = r => /(pc_session=[^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
 
 test('chaveSessao / estadoSegredo: SESSION_SECRET só vale com 32+ caracteres', () => {
   assert.equal(P.chaveSessao({}, 'pw'), 'pw');
   assert.equal(P.chaveSessao({ SESSION_SECRET: 'curto' }, 'pw'), 'pw');
   assert.equal(P.chaveSessao({ SESSION_SECRET: SEGREDO }, 'pw'), SEGREDO + '\npw');
-  assert.equal(P.chaveSessao({ SESSION_SECRET: '  ' + SEGREDO + '  ' }, 'pw'), SEGREDO + '\npw');   // espaços nas pontas não contam
+  assert.equal(P.chaveSessao({ SESSION_SECRET: '  ' + SEGREDO + '  ' }, 'pw'), SEGREDO + '\npw'); // espaços nas pontas não contam
   assert.equal(P.estadoSegredo({}), 'nenhum');
   assert.equal(P.estadoSegredo({ SESSION_SECRET: 'curto' }), 'curto');
   assert.equal(P.estadoSegredo({ SESSION_SECRET: SEGREDO }), 'ok');
@@ -340,12 +678,23 @@ test('login: sem APP_PASSWORD recusa; senha certa devolve cookie protegido; erra
   assert.equal(bom.status, 200);
   const sc = bom.headers.get('set-cookie');
   assert.match(sc, /^pc_session=\d+\.[0-9a-f]{64};/);
-  for (const parte of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api']) assert.ok(sc.includes(parte), parte);
+  for (const parte of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api'])
+    assert.ok(sc.includes(parte), parte);
   assert.equal(bom.headers.get('cache-control'), 'no-store');
   const ruim = await entrar(env, 'senha-errada');
   assert.equal(ruim.status, 401);
   assert.equal(ruim.headers.get('set-cookie'), null);
-  assert.equal((await chamar(env, 'logout', { metodo: 'POST', cab: { Cookie: cookieDoLogin(bom), 'X-Requested-With': 'PocketCode' } })).headers.get('set-cookie').includes('Max-Age=0'), true);
+  assert.equal(
+    (
+      await chamar(env, 'logout', {
+        metodo: 'POST',
+        cab: { Cookie: cookieDoLogin(bom), 'X-Requested-With': 'PocketCode' }
+      })
+    ).headers
+      .get('set-cookie')
+      .includes('Max-Age=0'),
+    true
+  );
 });
 
 test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido que muda algo exige X-Requested-With', async () => {
@@ -354,66 +703,133 @@ test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido qu
   assert.deepEqual(await (await chamar(env, 'config')).json(), { locked: true, setup: false });
   const cfg = await (await chamar(env, 'config', { cab: { Cookie: ck } })).json();
   assert.equal(cfg.session, true);
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { Cookie: ck } })).status, 403);                                     // falta o cabeçalho do app
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { Cookie: ck, 'X-Requested-With': 'PocketCode' } })).status, 400);    // passou da trava (o corpo é que está vazio)
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {} })).status, 401);                                                         // sem sessão
+  assert.equal(
+    (await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { Cookie: ck } })).status,
+    403
+  ); // falta o cabeçalho do app
+  assert.equal(
+    (
+      await chamar(env, 'chat', {
+        metodo: 'POST',
+        corpo: {},
+        cab: { Cookie: ck, 'X-Requested-With': 'PocketCode' }
+      })
+    ).status,
+    400
+  ); // passou da trava (o corpo é que está vazio)
+  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {} })).status, 401); // sem sessão
 });
 
 test('SESSION_SECRET: cookie só vale com o mesmo segredo E a mesma senha', async () => {
   const comSeg = { APP_PASSWORD: SENHA, SESSION_SECRET: SEGREDO };
   const ck = cookieDoLogin(await entrar(comSeg, SENHA));
-  const vale = env => chamar(env, 'config', { cab: { Cookie: ck } }).then(r => r.json()).then(j => j.session === true);
+  const vale = env =>
+    chamar(env, 'config', { cab: { Cookie: ck } })
+      .then(r => r.json())
+      .then(j => j.session === true);
   assert.equal(await vale(comSeg), true);
-  assert.equal(await vale({ APP_PASSWORD: SENHA, SESSION_SECRET: 'y'.repeat(40) }), false);   // outro segredo
-  assert.equal(await vale({ APP_PASSWORD: 'outra-senha-longa-123', SESSION_SECRET: SEGREDO }), false);   // senha trocada encerra as sessões
-  assert.equal(await vale({ APP_PASSWORD: SENHA }), false);                                    // sem o segredo
+  assert.equal(await vale({ APP_PASSWORD: SENHA, SESSION_SECRET: 'y'.repeat(40) }), false); // outro segredo
+  assert.equal(
+    await vale({ APP_PASSWORD: 'outra-senha-longa-123', SESSION_SECRET: SEGREDO }),
+    false
+  ); // senha trocada encerra as sessões
+  assert.equal(await vale({ APP_PASSWORD: SENHA }), false); // sem o segredo
   // cookie do modo antigo (sem segredo) deixa de valer quando o segredo é ativado, e a assinatura não é mais adivinhável só com a senha
   const antigo = cookieDoLogin(await entrar({ APP_PASSWORD: SENHA }, SENHA));
-  assert.equal((await (await chamar(comSeg, 'config', { cab: { Cookie: antigo } })).json()).session, undefined);
+  assert.equal(
+    (await (await chamar(comSeg, 'config', { cab: { Cookie: antigo } })).json()).session,
+    undefined
+  );
   const [exp, sig] = ck.replace('pc_session=', '').split('.');
-  assert.notEqual(sig, await P.assina(SENHA, 'pc1.' + exp), 'a assinatura não pode depender só da senha');
+  assert.notEqual(
+    sig,
+    await P.assina(SENHA, 'pc1.' + exp),
+    'a assinatura não pode depender só da senha'
+  );
   // segredo curto é ignorado (comportamento antigo) e o painel é avisado
   const curto = { APP_PASSWORD: SENHA, SESSION_SECRET: 'curto' };
   const ckc = cookieDoLogin(await entrar(curto, SENHA));
-  assert.equal((await (await chamar({ APP_PASSWORD: SENHA }, 'config', { cab: { Cookie: ckc } })).json()).session, true);
-  assert.equal((await (await chamar(curto, 'config', { cab: { Cookie: ckc } })).json()).segredoSessao, 'curto');
-  assert.equal((await (await chamar(comSeg, 'config', { cab: { Cookie: ck } })).json()).segredoSessao, 'ok');
+  assert.equal(
+    (await (await chamar({ APP_PASSWORD: SENHA }, 'config', { cab: { Cookie: ckc } })).json())
+      .session,
+    true
+  );
+  assert.equal(
+    (await (await chamar(curto, 'config', { cab: { Cookie: ckc } })).json()).segredoSessao,
+    'curto'
+  );
+  assert.equal(
+    (await (await chamar(comSeg, 'config', { cab: { Cookie: ck } })).json()).segredoSessao,
+    'ok'
+  );
 });
 
 test('limite de tentativas: 5 senhas erradas bloqueiam o IP (até com a senha certa); outro IP e a contagem zerada seguem livres', async () => {
-  const kv = kvFalso(), env = { APP_PASSWORD: SENHA, LOCK: kv };
-  for (let i = 1; i <= 5; i++) assert.equal((await entrar(env, 'errada' + i, '9.9.9.9')).status, 401, 'tentativa ' + i);
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, LOCK: kv };
+  for (let i = 1; i <= 5; i++)
+    assert.equal((await entrar(env, 'errada' + i, '9.9.9.9')).status, 401, 'tentativa ' + i);
   assert.equal(kv.m.get('fail:9.9.9.9'), '5');
   const bloqueado = await entrar(env, SENHA, '9.9.9.9');
   assert.equal(bloqueado.status, 429);
   assert.equal(bloqueado.headers.get('set-cookie'), null);
-  assert.equal((await entrar(env, SENHA, '8.8.8.8')).status, 200);                                     // outro IP não é afetado
+  assert.equal((await entrar(env, SENHA, '8.8.8.8')).status, 200); // outro IP não é afetado
   // acertar antes da 5ª zera a contagem
   for (let i = 0; i < 4; i++) await entrar(env, 'errada', '7.7.7.7');
   assert.equal(kv.m.get('fail:7.7.7.7'), '4');
   assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 200);
   assert.equal(kv.m.has('fail:7.7.7.7'), false);
-  for (let i = 0; i < 5; i++) assert.equal((await entrar(env, 'errada', '7.7.7.7')).status, 401);   // recomeçou do zero
+  for (let i = 0; i < 5; i++) assert.equal((await entrar(env, 'errada', '7.7.7.7')).status, 401); // recomeçou do zero
   assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 429);
 });
 
 test('só o cookie abre o app: o cabeçalho antigo X-App-Password e o e-mail do Cloudflare Access não entram mais', async () => {
   const env = { APP_PASSWORD: SENHA, ALLOWED_EMAIL: 'eu@exemplo.com', GITHUB_TOKEN: 't' };
   const tranc = { locked: true, setup: false };
-  assert.deepEqual(await (await chamar(env, 'config', { cab: { 'X-App-Password': SENHA } })).json(), tranc);                          // nem com a senha certa
-  assert.deepEqual(await (await chamar(env, 'config', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).json(), tranc);   // cabeçalho falsificado
-  assert.equal((await chamar(env, 'github/user', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).status, 401);
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { 'X-App-Password': SENHA } })).status, 401);
+  assert.deepEqual(
+    await (await chamar(env, 'config', { cab: { 'X-App-Password': SENHA } })).json(),
+    tranc
+  ); // nem com a senha certa
+  assert.deepEqual(
+    await (
+      await chamar(env, 'config', {
+        cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' }
+      })
+    ).json(),
+    tranc
+  ); // cabeçalho falsificado
+  assert.equal(
+    (
+      await chamar(env, 'github/user', {
+        cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' }
+      })
+    ).status,
+    401
+  );
+  assert.equal(
+    (await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { 'X-App-Password': SENHA } }))
+      .status,
+    401
+  );
   // sem APP_PASSWORD o app fica no modo "configure a senha", mesmo com ALLOWED_EMAIL
-  assert.deepEqual(await (await chamar({ ALLOWED_EMAIL: 'eu@exemplo.com' }, 'config', { cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' } })).json(), { locked: true, setup: true });
+  assert.deepEqual(
+    await (
+      await chamar({ ALLOWED_EMAIL: 'eu@exemplo.com' }, 'config', {
+        cab: { 'Cf-Access-Authenticated-User-Email': 'eu@exemplo.com' }
+      })
+    ).json(),
+    { locked: true, setup: true }
+  );
   // e o login com a senha continua funcionando igual
   assert.equal((await entrar(env, SENHA)).status, 200);
 });
 
 test('limite de tentativas: cookie válido não é contado', async () => {
-  const kv = kvFalso(), env = { APP_PASSWORD: SENHA, LOCK: kv };
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, LOCK: kv };
   const ck = cookieDoLogin(await entrar(env, SENHA, '5.5.5.5'));
-  for (let i = 0; i < 8; i++) assert.equal((await chamar(env, 'config', { ip: '5.5.5.5', cab: { Cookie: ck } })).status, 200);
+  for (let i = 0; i < 8; i++)
+    assert.equal((await chamar(env, 'config', { ip: '5.5.5.5', cab: { Cookie: ck } })).status, 200);
   assert.equal(kv.m.has('fail:5.5.5.5'), false);
 });
 
@@ -423,30 +839,49 @@ test('limite de tentativas: sem KV não há limite; KV fora do ar deixa passar (
   for (let i = 0; i < 10; i++) assert.equal((await entrar(semKv, 'errada', '4.4.4.4')).status, 401);
   assert.equal((await entrar(semKv, SENHA, '4.4.4.4')).status, 200);
   const quebrado = { APP_PASSWORD: SENHA, LOCK: kvQuebrado() };
-  for (let i = 0; i < 7; i++) assert.equal((await entrar(quebrado, 'errada', '3.3.3.3')).status, 401);
+  for (let i = 0; i < 7; i++)
+    assert.equal((await entrar(quebrado, 'errada', '3.3.3.3')).status, 401);
   assert.equal((await entrar(quebrado, SENHA, '3.3.3.3')).status, 200);
 });
 
 /* ---------- Proxy do GitHub: force e branch principal (fetch do GitHub simulado) ---------- */
 // troca o fetch global por um falso durante o teste: devolve {default_branch} para GET /repos/dono/nome e 200 para o resto, e anota as chamadas
 async function comGitHubFalso(principal, fn) {
-  const orig = globalThis.fetch, chamadas = [];
+  const orig = globalThis.fetch,
+    chamadas = [];
   globalThis.fetch = async (u, o = {}) => {
-    const url = String(u), metodo = o.method || 'GET';
+    const url = String(u),
+      metodo = o.method || 'GET';
     chamadas.push(metodo + ' ' + url.replace('https://api.github.com/', ''));
     if (/^https:\/\/api\.github\.com\/repos\/[^/]+\/[^/]+$/.test(url) && metodo === 'GET')
-      return principal === null ? new Response('{"message":"Not Found"}', { status: 404 }) : Response.json({ default_branch: principal });
+      return principal === null
+        ? new Response('{"message":"Not Found"}', { status: 404 })
+        : Response.json({ default_branch: principal });
     return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
-  try { return await fn(chamadas); } finally { globalThis.fetch = orig; }
+  try {
+    return await fn(chamadas);
+  } finally {
+    globalThis.fetch = orig;
+  }
 }
 async function sessaoGitHub() {
   const env = { APP_PASSWORD: SENHA, GITHUB_TOKEN: 't' };
   const ck = cookieDoLogin(await entrar(env, SENHA));
-  const pedir = (metodo, caminho, corpoTexto) => P.onRequest({
-    request: new Request('https://app.exemplo/api/github/' + caminho, { method: metodo, headers: { Cookie: ck, 'X-Requested-With': 'PocketCode', 'Content-Type': 'application/json' }, body: corpoTexto }),
-    env, params: { path: ('github/' + caminho).split('/') }
-  });
+  const pedir = (metodo, caminho, corpoTexto) =>
+    P.onRequest({
+      request: new Request('https://app.exemplo/api/github/' + caminho, {
+        method: metodo,
+        headers: {
+          Cookie: ck,
+          'X-Requested-With': 'PocketCode',
+          'Content-Type': 'application/json'
+        },
+        body: corpoTexto
+      }),
+      env,
+      params: { path: ('github/' + caminho).split('/') }
+    });
   return pedir;
 }
 
@@ -457,8 +892,14 @@ test('temForce / refApagada: funções puras', () => {
   assert.equal(P.temForce({ sha: 'a' }), false);
   assert.equal(P.temForce([{ force: true }]), false);
   assert.equal(P.temForce(null), false);
-  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/ai/x-1'), { repo: 'eu/app', branch: 'ai/x-1' });
-  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/minha%20branch'), { repo: 'eu/app', branch: 'minha branch' });
+  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/ai/x-1'), {
+    repo: 'eu/app',
+    branch: 'ai/x-1'
+  });
+  assert.deepEqual(P.refApagada('repos/eu/app/git/refs/heads/minha%20branch'), {
+    repo: 'eu/app',
+    branch: 'minha branch'
+  });
   assert.equal(P.refApagada('repos/eu/app/pulls/3'), null);
 });
 
@@ -466,13 +907,18 @@ test('PATCH de branch: force é recusado mesmo disfarçado (\\u0066orce, 1, espa
   const pedir = await sessaoGitHub();
   await comGitHubFalso('main', async chamadas => {
     const ref = 'repos/eu/app/git/refs/heads/dev';
-    for (const corpo of ['{"sha":"abc","force":true}', '{"sha":"abc","\\u0066orce":true}', '{"sha":"abc", "force" :\n 1}', '{"sha":"abc","force":"sim"}'])
+    for (const corpo of [
+      '{"sha":"abc","force":true}',
+      '{"sha":"abc","\\u0066orce":true}',
+      '{"sha":"abc", "force" :\n 1}',
+      '{"sha":"abc","force":"sim"}'
+    ])
       assert.equal((await pedir('PATCH', ref, corpo)).status, 403, corpo);
     assert.equal((await pedir('PATCH', ref, 'isso não é json')).status, 400);
     assert.equal(chamadas.length, 0, 'nada recusado pode chegar ao GitHub');
     assert.equal((await pedir('PATCH', ref, '{"sha":"abc"}')).status, 200);
     assert.equal((await pedir('PATCH', ref, '{"sha":"abc","force":false}')).status, 200);
-    assert.equal((await pedir('PATCH', 'repos/eu/app/pulls/7', '{"state":"closed"}')).status, 200);   // fechar PR continua funcionando
+    assert.equal((await pedir('PATCH', 'repos/eu/app/pulls/7', '{"state":"closed"}')).status, 200); // fechar PR continua funcionando
     assert.equal(chamadas.length, 3);
   });
 });
@@ -484,10 +930,10 @@ test('DELETE de branch: a branch principal (qualquer nome) nunca é apagada; as 
     assert.ok(!chamadas.some(c => c.startsWith('DELETE')), 'a principal não pode chegar ao GitHub');
     assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/ai/teste-1')).status, 200);
     assert.ok(chamadas.includes('DELETE repos/eu/app/git/refs/heads/ai/teste-1'));
-    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/main')).status, 403);   // main/master continuam bloqueadas pela lista de rotas
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/main')).status, 403); // main/master continuam bloqueadas pela lista de rotas
   });
   await comGitHubFalso('feature/x', async () => {
-    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/feature/x')).status, 403);   // principal com barra no nome
+    assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/feature/x')).status, 403); // principal com barra no nome
   });
   await comGitHubFalso(null, async chamadas => {
     assert.equal((await pedir('DELETE', 'repos/eu/app/git/refs/heads/ai/teste-2')).status, 502);
@@ -497,102 +943,294 @@ test('DELETE de branch: a branch principal (qualquer nome) nunca é apagada; as 
 
 /* ---------- Service worker: a prévia não pode multiplicar o cache ---------- */
 test('sw.js: previa-quadro.html?<número> é guardado uma vez só (sem o parâmetro); outros arquivos mantêm o endereço', async () => {
-  const gravados = [], handlers = {};
+  const gravados = [],
+    handlers = {};
   const ctx = {
-    self: { addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } },
-    location: { origin: 'https://app.exemplo' }, URL, Request,
-    caches: { open: async () => ({ put: async k => { gravados.push(typeof k === 'string' ? k : k.url); } }), match: async () => undefined, keys: async () => [], delete: async () => true },
-    fetch: async () => ({ ok: true, type: 'basic', clone() { return this; } })
+    self: {
+      addEventListener: (t, f) => {
+        handlers[t] = f;
+      },
+      skipWaiting() {},
+      clients: { claim() {} }
+    },
+    location: { origin: 'https://app.exemplo' },
+    URL,
+    Request,
+    caches: {
+      open: async () => ({
+        put: async k => {
+          gravados.push(typeof k === 'string' ? k : k.url);
+        }
+      }),
+      match: async () => undefined,
+      keys: async () => [],
+      delete: async () => true
+    },
+    fetch: async () => ({
+      ok: true,
+      type: 'basic',
+      clone() {
+        return this;
+      }
+    })
   };
   vm.runInNewContext(ler('sw.js'), ctx);
-  const buscar = async url => { let p; handlers.fetch({ request: new Request(url), respondWith: x => { p = x; } }); await p; };
+  const buscar = async url => {
+    let p;
+    handlers.fetch({
+      request: new Request(url),
+      respondWith: x => {
+        p = x;
+      }
+    });
+    await p;
+  };
   await buscar('https://app.exemplo/previa-quadro.html?111');
   await buscar('https://app.exemplo/previa-quadro.html?222');
   await buscar('https://app.exemplo/js/base.js');
-  assert.deepEqual(gravados, ['https://app.exemplo/previa-quadro.html', 'https://app.exemplo/previa-quadro.html', 'https://app.exemplo/js/base.js']);
+  assert.deepEqual(gravados, [
+    'https://app.exemplo/previa-quadro.html',
+    'https://app.exemplo/previa-quadro.html',
+    'https://app.exemplo/js/base.js'
+  ]);
   assert.equal(new Set(gravados).size, 2);
-  const api = []; handlers.fetch({ request: new Request('https://app.exemplo/api/config'), respondWith: x => api.push(x) });
+  const api = [];
+  handlers.fetch({
+    request: new Request('https://app.exemplo/api/config'),
+    respondWith: x => api.push(x)
+  });
   assert.equal(api.length, 0, 'o service worker nunca mexe em /api/');
 });
 
 /* ---------- Aviso de arquivos sensíveis (js/avisos-sensiveis.js) ---------- */
-const sv = p => { F.__p = p; return run(F, 'sensivel(__p)'); };
+const sv = p => {
+  F.__p = p;
+  return run(F, 'sensivel(__p)');
+};
 test('sensivel: reconhece workflows, dependências, scripts, publicação e segredos (qualquer pasta, maiúsculas, barra invertida)', () => {
-  const sim = ['.github/workflows/ci.yml', '/.github/workflows/ci.yml', '.GITHUB/Workflows/A.YML', '.github\\workflows\\ci.yml', '.github/actions/x/action.yml', '.github/dependabot.yml',
-    'package.json', 'app/package.json', 'package-lock.json', '.npmrc', 'requirements.txt', 'Dockerfile', 'api/Dockerfile.prod', 'Makefile', 'docker-compose.yml',
-    'wrangler.toml', 'vercel.json', 'netlify.toml', '_headers', 'site/_redirects', 'CNAME', 'functions/api/x.js', 'scripts/deploy.sh', 'a.bat', 'run.ps1',
-    '.env', '.env.local', 'app/.env.production', 'chave.pem', 'id_rsa'];
+  const sim = [
+    '.github/workflows/ci.yml',
+    '/.github/workflows/ci.yml',
+    '.GITHUB/Workflows/A.YML',
+    '.github\\workflows\\ci.yml',
+    '.github/actions/x/action.yml',
+    '.github/dependabot.yml',
+    'package.json',
+    'app/package.json',
+    'package-lock.json',
+    '.npmrc',
+    'requirements.txt',
+    'Dockerfile',
+    'api/Dockerfile.prod',
+    'Makefile',
+    'docker-compose.yml',
+    'wrangler.toml',
+    'vercel.json',
+    'netlify.toml',
+    '_headers',
+    'site/_redirects',
+    'CNAME',
+    'functions/api/x.js',
+    'scripts/deploy.sh',
+    'a.bat',
+    'run.ps1',
+    '.env',
+    '.env.local',
+    'app/.env.production',
+    'chave.pem',
+    'id_rsa'
+  ];
   for (const p of sim) assert.ok(sv(p), 'deveria avisar: ' + p);
   assert.match(sv('.github/workflows/ci.yml'), /Actions/);
 });
 test('sensivel: arquivos comuns do app não geram aviso (nem nomes parecidos)', () => {
-  const nao = ['index.html', 'css/style.css', 'js/app.js', 'README.md', 'docs/package-notes.md', 'src/environment.js', 'src/github/workflows.js', 'flash.js', 'brush.png',
-    'keyboard.js', 'monkey.js', 'docs/makefile-dicas.md', 'meu.envio.txt', 'img/logo.png', 'js/functions.js', '', undefined, null];
+  const nao = [
+    'index.html',
+    'css/style.css',
+    'js/app.js',
+    'README.md',
+    'docs/package-notes.md',
+    'src/environment.js',
+    'src/github/workflows.js',
+    'flash.js',
+    'brush.png',
+    'keyboard.js',
+    'monkey.js',
+    'docs/makefile-dicas.md',
+    'meu.envio.txt',
+    'img/logo.png',
+    'js/functions.js',
+    '',
+    undefined,
+    null
+  ];
   for (const p of nao) assert.equal(sv(p), '', 'não deveria avisar: ' + p);
 });
 test('avisoSens / avisoTxt: vazio quando está tudo normal; lista, escapa HTML e limita o tamanho quando há arquivo sensível', () => {
-  const av = (fn, ps) => { F.__l = ps; return run(F, fn + '(__l)'); };
+  const av = (fn, ps) => {
+    F.__l = ps;
+    return run(F, fn + '(__l)');
+  };
   assert.equal(av('avisoSens', ['index.html', 'js/a.js']), '');
   assert.equal(av('avisoTxt', ['index.html']), '');
   assert.equal(av('avisoSens', []), '');
-  const h = av('avisoSens', ['index.html', '.github/workflows/x.yml', 'package.json', '.github/workflows/x.yml']);
-  assert.match(h, /class="warn"/); assert.match(h, /x\.yml/); assert.match(h, /package\.json/);
+  const h = av('avisoSens', [
+    'index.html',
+    '.github/workflows/x.yml',
+    'package.json',
+    '.github/workflows/x.yml'
+  ]);
+  assert.match(h, /class="warn"/);
+  assert.match(h, /x\.yml/);
+  assert.match(h, /package\.json/);
   assert.equal((h.match(/x\.yml/g) || []).length, 1, 'sem repetir o mesmo arquivo');
   assert.ok(!h.includes('index.html'));
   const t = av('avisoTxt', ['a.sh', 'package.json']);
-  assert.match(t, /ATENÇÃO/); assert.match(t, /a\.sh/); assert.match(t, /não aceite/);
-  const muitos = av('avisoTxt', Array.from({ length: 9 }, (_, i) => 'x' + i + '.sh'));
-  assert.match(muitos, /e mais 3/); assert.ok(!muitos.includes('x8.sh'));
-  assert.ok(!/<img/.test(av('avisoSens', ['<img src=x onerror=alert(1)>.sh'])), 'o caminho é escapado');
+  assert.match(t, /ATENÇÃO/);
+  assert.match(t, /a\.sh/);
+  assert.match(t, /não aceite/);
+  const muitos = av(
+    'avisoTxt',
+    Array.from({ length: 9 }, (_, i) => 'x' + i + '.sh')
+  );
+  assert.match(muitos, /e mais 3/);
+  assert.ok(!muitos.includes('x8.sh'));
+  assert.ok(
+    !/<img/.test(av('avisoSens', ['<img src=x onerror=alert(1)>.sh'])),
+    'o caminho é escapado'
+  );
   assert.match(av('avisoSens', ['<img src=x>.sh']), /&lt;img src=x&gt;\.sh/);
 });
 test('cards: arquivo e projeto sensíveis mostram o aviso; arquivo normal não', () => {
   assert.match(md('```file: .github/workflows/ci.yml\non: push\n```', false), /class="warn"/);
   assert.ok(!/class="warn"/.test(md('```file: index.html\n<p>oi</p>\n```', false)));
-  assert.match(md('```file: app/index.html\n<p>a</p>\n```\n```file: app/package.json\n{}\n```', false), /class="warn"[\s\S]*package\.json/);
-  assert.ok(!/class="warn"/.test(md('```file: app/index.html\n<p>a</p>\n```\n```file: app/style.css\nbody{}\n```', false)));
-  assert.ok(!/class="warn"/.test(md('```file: .github/workflows/ci.yml\non: push\n```', true)), 'no Chat livre não há card');
+  assert.match(
+    md('```file: app/index.html\n<p>a</p>\n```\n```file: app/package.json\n{}\n```', false),
+    /class="warn"[\s\S]*package\.json/
+  );
+  assert.ok(
+    !/class="warn"/.test(
+      md('```file: app/index.html\n<p>a</p>\n```\n```file: app/style.css\nbody{}\n```', false)
+    )
+  );
+  assert.ok(
+    !/class="warn"/.test(md('```file: .github/workflows/ci.yml\non: push\n```', true)),
+    'no Chat livre não há card'
+  );
 });
 /* Fronteiras simuladas para testar fluxos inteiros (os arquivos já são módulos e chamam gh/pergunta direto, então o teste não troca
    essas funções): a rede (fetch, que o gh usa) e a tela (as janelas do dialogos.js são respondidas sozinhas).
    responde(texto, temCampo) devolve: true = botão principal; 'texto' = digita e confirma; número = toca na opção; outra coisa = Cancelar. */
 function janelasAuto(ctx, responde) {
-  const { abertas, doc } = domFalso(), vistas = [], orig = ctx.document;
-  doc.body.appendChild = d => { d.isConnected = true; abertas.push(d); setTimeout(() => {
-    const t = (/class="dlg-t"[^>]*>([\s\S]*?)<\/div>/.exec(d.innerHTML) || [])[1] || '';
-    const texto = t.replace(/<br>/g, '\n').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-    const campo = d.innerHTML.includes('dlg-i'); vistas.push({ texto, campo });
-    const r = responde(texto, campo), clique = (i, cancelar) => d.form.onclick({ target: { closest: () => ({ type: 'button', dataset: { i: String(i) }, classList: { contains: c => !!cancelar && c === 'dlg-c' } }) } });
-    if (r === true) d.form.onsubmit({ preventDefault() {} });
-    else if (typeof r === 'string') { d.inp.value = r; d.form.onsubmit({ preventDefault() {} }); }
-    else if (typeof r === 'number') { if (r === 0) d.form.onsubmit({ preventDefault() {} }); else clique(r); }
-    else clique(0, true);
-  }, 0); };
-  doc.querySelector = q => orig.querySelector(q);   // o resto da tela (ex.: #toast) continua o de mentira de sempre
+  const { abertas, doc } = domFalso(),
+    vistas = [],
+    orig = ctx.document;
+  doc.body.appendChild = d => {
+    d.isConnected = true;
+    abertas.push(d);
+    setTimeout(() => {
+      const t = (/class="dlg-t"[^>]*>([\s\S]*?)<\/div>/.exec(d.innerHTML) || [])[1] || '';
+      const texto = t
+        .replace(/<br>/g, '\n')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&');
+      const campo = d.innerHTML.includes('dlg-i');
+      vistas.push({ texto, campo });
+      const r = responde(texto, campo),
+        clique = (i, cancelar) =>
+          d.form.onclick({
+            target: {
+              closest: () => ({
+                type: 'button',
+                dataset: { i: String(i) },
+                classList: { contains: c => !!cancelar && c === 'dlg-c' }
+              })
+            }
+          });
+      if (r === true) d.form.onsubmit({ preventDefault() {} });
+      else if (typeof r === 'string') {
+        d.inp.value = r;
+        d.form.onsubmit({ preventDefault() {} });
+      } else if (typeof r === 'number') {
+        if (r === 0) d.form.onsubmit({ preventDefault() {} });
+        else clique(r);
+      } else clique(0, true);
+    }, 0);
+  };
+  doc.querySelector = q => orig.querySelector(q); // o resto da tela (ex.: #toast) continua o de mentira de sempre
   ctx.document = doc;
-  return { vistas, fim: () => { ctx.document = orig; } };
+  return {
+    vistas,
+    fim: () => {
+      ctx.document = orig;
+    }
+  };
 }
 /* fetch falso: rota(url, opções) devolve {status?, json} ou lança erro; anota as chamadas */
 function redeFalsa(ctx, rota) {
-  const orig = ctx.fetch, chamadas = [];
+  const orig = ctx.fetch,
+    chamadas = [];
   ctx.fetch = async (url, o = {}) => {
     chamadas.push({ url: String(url), metodo: o.method || 'GET', corpo: o.body });
-    const r = await rota(String(url), o) || {}; const st = r.status || 200;
-    return { ok: st < 400, status: st, headers: { get: () => null }, json: async () => r.json, text: async () => r.text ?? JSON.stringify(r.json) };
+    const r = (await rota(String(url), o)) || {};
+    const st = r.status || 200;
+    return {
+      ok: st < 400,
+      status: st,
+      headers: { get: () => null },
+      json: async () => r.json,
+      text: async () => r.text ?? JSON.stringify(r.json)
+    };
   };
-  return { chamadas, fim: () => { ctx.fetch = orig; } };
+  return {
+    chamadas,
+    fim: () => {
+      ctx.fetch = orig;
+    }
+  };
 }
 /* GitHub de mentira só com arquivos: arquivos = {caminho: texto}; o resto responde 404. Devolve a rede (chamadas anotadas) */
-const arquivosNoGitHub = (ctx, arquivos) => redeFalsa(ctx, url => { const m = /\/contents\/([^?]+)/.exec(url); const p = m && decodeURI(m[1]); return p in arquivos ? { text: arquivos[p] } : { status: 404, json: { message: 'Not Found' } }; });
-const lidosDe = rede => rede.chamadas.map(c => (/\/contents\/([^?]+)/.exec(c.url) || [])[1]).filter(Boolean).map(decodeURI);
-const comGitHub = (ctx, f) => { vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}})', ctx); return Promise.resolve(f()).finally(() => vmApp('Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', ctx)); };
+const arquivosNoGitHub = (ctx, arquivos) =>
+  redeFalsa(ctx, url => {
+    const m = /\/contents\/([^?]+)/.exec(url);
+    const p = m && decodeURI(m[1]);
+    return p in arquivos ? { text: arquivos[p] } : { status: 404, json: { message: 'Not Found' } };
+  });
+const lidosDe = rede =>
+  rede.chamadas
+    .map(c => (/\/contents\/([^?]+)/.exec(c.url) || [])[1])
+    .filter(Boolean)
+    .map(decodeURI);
+const comGitHub = (ctx, f) => {
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false,ai:{}})', ctx);
+  return Promise.resolve(f()).finally(() =>
+    vmApp('Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})', ctx)
+  );
+};
 
 test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu para conferir e fica normal nos demais casos', async () => {
-  const pr = { title: 'Mudança', head: { ref: 'ai/x', repo: { full_name: 'a/b' } }, base: { ref: 'main' } };
+  const pr = {
+    title: 'Mudança',
+    head: { ref: 'ai/x', repo: { full_name: 'a/b' } },
+    base: { ref: 'main' }
+  };
   const perguntar = async arquivos => {
-    const rede = redeFalsa(F, url => /\/files/.test(url) ? (arquivos === 'erro' ? { status: 500, json: { message: 'falhou' } } : { json: arquivos.map(filename => ({ filename })) }) : { json: pr });
-    const jan = janelasAuto(F, () => false);   // Cancelar: nada é aceito
-    try { await vmApp('mergePR(7)', F); } finally { rede.fim(); jan.fim(); }
+    const rede = redeFalsa(F, url =>
+      /\/files/.test(url)
+        ? arquivos === 'erro'
+          ? { status: 500, json: { message: 'falhou' } }
+          : { json: arquivos.map(filename => ({ filename })) }
+        : { json: pr }
+    );
+    const jan = janelasAuto(F, () => false); // Cancelar: nada é aceito
+    try {
+      await vmApp('mergePR(7)', F);
+    } finally {
+      rede.fim();
+      jan.fim();
+    }
     assert.ok(!rede.chamadas.some(c => c.metodo === 'PUT'), 'cancelar não faz o merge');
     return jan.vistas.map(v => v.texto).join('|');
   };
@@ -600,35 +1238,61 @@ test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu
     vmApp('repo="a/b"', F);
     await comGitHub(F, async () => {
       const a = await perguntar(['index.html', '.github/workflows/ci.yml']);
-      assert.match(a, /ATENÇÃO/); assert.match(a, /\.github\/workflows\/ci\.yml/); assert.match(a, /Aceitar o PR #7/);
+      assert.match(a, /ATENÇÃO/);
+      assert.match(a, /\.github\/workflows\/ci\.yml/);
+      assert.match(a, /Aceitar o PR #7/);
       assert.ok(!a.includes('index.html'));
       const b = await perguntar(['index.html', 'css/style.css']);
-      assert.ok(!/ATENÇÃO|Não consegui/.test(b)); assert.match(b, /^Aceitar o PR #7/);
+      assert.ok(!/ATENÇÃO|Não consegui/.test(b));
+      assert.match(b, /^Aceitar o PR #7/);
       const c = await perguntar('erro');
-      assert.match(c, /Não consegui conferir/); assert.match(c, /Aceitar o PR #7/);
+      assert.match(c, /Não consegui conferir/);
+      assert.match(c, /Aceitar o PR #7/);
     });
-  } finally { vmApp('repo=""', F); }
+  } finally {
+    vmApp('repo=""', F);
+  }
 });
 test('commit direto: pede confirmação se o arquivo é sensível; PR e arquivo normal não pedem', async () => {
-  const jan = janelasAuto(F, () => false);   // recusa tudo: nada chega a ir ao GitHub
+  const jan = janelasAuto(F, () => false); // recusa tudo: nada chega a ir ao GitHub
   const rede = redeFalsa(F, () => ({ json: {} }));
   try {
-    vmApp('repo="a/b";branch="main";CH.t1={path:".github/workflows/ci.yml",code:"x"};CH.t2={path:"index.html",code:"x"};CH.t3={files:[{path:"a/index.html",code:"x"},{path:"a/deploy.sh",code:"x"}]};CH.t4={files:[{path:"a/index.html",code:"x"}]}', F);
-    for (const c of ['apply("t1","commit")', 'apply("t1","pr")', 'apply("t2","commit")', 'applyProject("t3","commit")', 'applyProject("t3","pr")', 'applyProject("t4","commit")']) await vmApp(c, F);
-    const msgs = jan.vistas.filter(v => !v.campo).map(v => v.texto);   // confirmações (as janelas com campo pedem a mensagem do commit)
+    vmApp(
+      'repo="a/b";branch="main";cards.t1={path:".github/workflows/ci.yml",code:"x"};cards.t2={path:"index.html",code:"x"};cards.t3={files:[{path:"a/index.html",code:"x"},{path:"a/deploy.sh",code:"x"}]};cards.t4={files:[{path:"a/index.html",code:"x"}]}',
+      F
+    );
+    for (const c of [
+      'apply("t1","commit")',
+      'apply("t1","pr")',
+      'apply("t2","commit")',
+      'applyProject("t3","commit")',
+      'applyProject("t3","pr")',
+      'applyProject("t4","commit")'
+    ])
+      await vmApp(c, F);
+    const msgs = jan.vistas.filter(v => !v.campo).map(v => v.texto); // confirmações (as janelas com campo pedem a mensagem do commit)
     assert.equal(msgs.length, 2);
-    assert.match(msgs[0], /ci\.yml/); assert.match(msgs[0], /commit direto/);
-    assert.match(msgs[1], /deploy\.sh/); assert.ok(!msgs[1].includes('index.html'));
-    assert.equal(jan.vistas.filter(v => v.campo).length, 4, 'os outros 4 pedem a mensagem do commit (e foram cancelados)');
+    assert.match(msgs[0], /ci\.yml/);
+    assert.match(msgs[0], /commit direto/);
+    assert.match(msgs[1], /deploy\.sh/);
+    assert.ok(!msgs[1].includes('index.html'));
+    assert.equal(
+      jan.vistas.filter(v => v.campo).length,
+      4,
+      'os outros 4 pedem a mensagem do commit (e foram cancelados)'
+    );
     assert.equal(rede.chamadas.length, 0);
-  } finally { jan.fim(); rede.fim(); vmApp('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
+  } finally {
+    jan.fim();
+    rede.fim();
+    vmApp('repo="";branch="";delete cards.t1;delete cards.t2;delete cards.t3;delete cards.t4', F);
+  }
 });
-
 
 /* ---------- Janelas próprias (dialogos.js) no lugar de confirm/prompt/alert ---------- */
 test('dialogos: nenhum arquivo do app usa confirm(), prompt() ou alert() do navegador', () => {
   for (const f of fs.readdirSync(path.join(RAIZ, 'js'))) {
-    const sem = ler('js/' + f).replace(/\/\*[\s\S]*?\*\//g, '');   // comentários podem citar os nomes
+    const sem = ler('js/' + f).replace(/\/\*[\s\S]*?\*\//g, ''); // comentários podem citar os nomes
     assert.ok(!/(^|[^\w.$])(confirm|prompt|alert)\s*\(/.test(sem), f);
   }
 });
@@ -636,57 +1300,137 @@ test('dialogos: nenhum arquivo do app usa confirm(), prompt() ou alert() do nave
 function domFalso() {
   const abertas = [];
   const el = () => {
-    const d = { dataset: {}, attrs: {}, isConnected: false, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.isConnected = false; abertas.splice(abertas.indexOf(this), 1); } };
+    const d = {
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) {
+        this.attrs[k] = v;
+      },
+      remove() {
+        this.isConnected = false;
+        abertas.splice(abertas.indexOf(this), 1);
+      }
+    };
     d.form = { onsubmit: null, onclick: null };
     d.inp = { value: '', focus() {}, select() {} };
-    d.querySelector = s => s === 'form' ? d.form : s === '.dlg-i' ? (d.innerHTML.includes('dlg-i') ? d.inp : null) : { focus() {} };
+    d.querySelector = s =>
+      s === 'form'
+        ? d.form
+        : s === '.dlg-i'
+          ? d.innerHTML.includes('dlg-i')
+            ? d.inp
+            : null
+          : { focus() {} };
     return d;
   };
-  return { abertas, doc: { createElement: el, body: { appendChild: d => { d.isConnected = true; abertas.push(d); } }, querySelector: () => null } };
+  return {
+    abertas,
+    doc: {
+      createElement: el,
+      body: {
+        appendChild: d => {
+          d.isConnected = true;
+          abertas.push(d);
+        }
+      },
+      querySelector: () => null
+    }
+  };
 }
-const botao = (i, cancelar) => ({ target: { closest: () => ({ type: i === 0 && !cancelar ? 'submit' : 'button', dataset: { i: String(i) }, classList: { contains: c => !!cancelar && c === 'dlg-c' } }) } });
+const botao = (i, cancelar) => ({
+  target: {
+    closest: () => ({
+      type: i === 0 && !cancelar ? 'submit' : 'button',
+      dataset: { i: String(i) },
+      classList: { contains: c => !!cancelar && c === 'dlg-c' }
+    })
+  }
+});
 test('dialogos: pergunta, pedeTexto, escolhe e avisa devolvem o mesmo que confirm/prompt (e cancelar = false/null)', async () => {
-  const docOrig = F.document, { abertas, doc } = domFalso();
+  const docOrig = F.document,
+    { abertas, doc } = domFalso();
   F.document = doc;
   try {
     // pergunta: botão principal = true; Cancelar, toque fora = false; texto escapado; perigo pinta de vermelho
     let p = vmApp('pergunta("Apagar <b>x</b>?\\nTem certeza?",{sim:"Apagar",perigo:true})', F);
     let d = abertas[0];
-    assert.equal(d.attrs.role, 'dialog'); assert.equal(d.attrs['aria-modal'], 'true');
+    assert.equal(d.attrs.role, 'dialog');
+    assert.equal(d.attrs['aria-modal'], 'true');
     assert.match(d.innerHTML, /Apagar &lt;b&gt;x&lt;\/b&gt;\?<br>Tem certeza\?/);
     assert.match(d.innerHTML, /class="btn dlg-p" type="submit" data-i="0">Apagar</);
     assert.match(d.innerHTML, /class="btn gh2 dlg-c"[^>]*>Cancelar</);
     d.form.onsubmit({ preventDefault() {} });
-    assert.equal(await p, true); assert.equal(abertas.length, 0, 'a janela fecha');
-    p = vmApp('pergunta("Sair?")', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, false);
-    p = vmApp('pergunta("Sair?")', F); d = abertas[0]; d.onclick({ target: d }); assert.equal(await p, false);
+    assert.equal(await p, true);
+    assert.equal(abertas.length, 0, 'a janela fecha');
+    p = vmApp('pergunta("Sair?")', F);
+    abertas[0].form.onclick(botao(0, true));
+    assert.equal(await p, false);
+    p = vmApp('pergunta("Sair?")', F);
+    d = abertas[0];
+    d.onclick({ target: d });
+    assert.equal(await p, false);
     // pedeTexto: devolve o texto (até vazio) ou null
-    p = vmApp('pedeTexto("Nome:","Chat 2",{sim:"Criar"})', F); d = abertas[0];
-    assert.equal(d.inp.value, 'Chat 2'); assert.match(d.innerHTML, /type="submit" data-i="0">Criar</);
-    d.inp.value = 'Meu chat'; d.form.onsubmit({ preventDefault() {} }); assert.equal(await p, 'Meu chat');
-    p = vmApp('pedeTexto("Nome:")', F); d = abertas[0]; assert.equal(d.inp.value, ''); d.form.onsubmit({ preventDefault() {} }); assert.equal(await p, '');
-    p = vmApp('pedeTexto("Nome:","x")', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, null);
+    p = vmApp('pedeTexto("Nome:","Chat 2",{sim:"Criar"})', F);
+    d = abertas[0];
+    assert.equal(d.inp.value, 'Chat 2');
+    assert.match(d.innerHTML, /type="submit" data-i="0">Criar</);
+    d.inp.value = 'Meu chat';
+    d.form.onsubmit({ preventDefault() {} });
+    assert.equal(await p, 'Meu chat');
+    p = vmApp('pedeTexto("Nome:")', F);
+    d = abertas[0];
+    assert.equal(d.inp.value, '');
+    d.form.onsubmit({ preventDefault() {} });
+    assert.equal(await p, '');
+    p = vmApp('pedeTexto("Nome:","x")', F);
+    abertas[0].form.onclick(botao(0, true));
+    assert.equal(await p, null);
     // escolhe: índice da opção ou null
-    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onclick(botao(1)); assert.equal(await p, 1);
-    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onsubmit({ preventDefault() {} }); assert.equal(await p, 0);
-    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, null);
+    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F);
+    abertas[0].form.onclick(botao(1));
+    assert.equal(await p, 1);
+    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F);
+    abertas[0].form.onsubmit({ preventDefault() {} });
+    assert.equal(await p, 0);
+    p = vmApp('escolhe("Visibilidade?",["Privado","Público"])', F);
+    abertas[0].form.onclick(botao(0, true));
+    assert.equal(await p, null);
     // avisa: só um botão OK, que fecha
-    p = vmApp('avisa("Pronto")', F); d = abertas[0];
-    assert.ok(!/type="submit"/.test(d.innerHTML)); assert.match(d.innerHTML, /dlg-c"[^>]*>OK</);
-    d.form.onclick(botao(0, true)); assert.equal(await p, undefined);
+    p = vmApp('avisa("Pronto")', F);
+    d = abertas[0];
+    assert.ok(!/type="submit"/.test(d.innerHTML));
+    assert.match(d.innerHTML, /dlg-c"[^>]*>OK</);
+    d.form.onclick(botao(0, true));
+    assert.equal(await p, undefined);
     // tocar duas vezes não resolve duas vezes nem quebra
-    p = vmApp('pergunta("x")', F); d = abertas[0]; d.form.onsubmit({ preventDefault() {} }); d.onclick({ target: d }); assert.equal(await p, true);
-  } finally { F.document = docOrig; }
+    p = vmApp('pergunta("x")', F);
+    d = abertas[0];
+    d.form.onsubmit({ preventDefault() {} });
+    d.onclick({ target: d });
+    assert.equal(await p, true);
+  } finally {
+    F.document = docOrig;
+  }
 });
 test('novo repositório: a escolha é Privado/Público, e cancelar não cria nada', async () => {
   const criar = async escolha => {
-    const jan = janelasAuto(F, (t, campo) => campo ? 'meu app' : /público ou privado/.test(t) ? escolha : false);
-    const rede = redeFalsa(F, (url, o) => ({ status: 422, json: { message: 'parar aqui' } }));   // o GitHub recusa: o app só mostra o erro
-    try { await comGitHub(F, () => vmApp('newRepo()', F)); } finally { jan.fim(); rede.fim(); }
+    const jan = janelasAuto(F, (t, campo) =>
+      campo ? 'meu app' : /público ou privado/.test(t) ? escolha : false
+    );
+    const rede = redeFalsa(F, (url, o) => ({ status: 422, json: { message: 'parar aqui' } })); // o GitHub recusa: o app só mostra o erro
+    try {
+      await comGitHub(F, () => vmApp('newRepo()', F));
+    } finally {
+      jan.fim();
+      rede.fim();
+    }
     return rede.chamadas.filter(c => c.metodo === 'POST').map(c => JSON.parse(c.corpo));
   };
   assert.deepEqual(await criar(null), []);
-  assert.deepEqual(JSON.parse(JSON.stringify(await criar(1))), [{ name: 'meu-app', private: false, auto_init: true }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(await criar(1))), [
+    { name: 'meu-app', private: false, auto_init: true }
+  ]);
   assert.equal((await criar(0))[0].private, true);
 });
 
@@ -694,24 +1438,53 @@ test('novo repositório: a escolha é Privado/Público, e cancelar não cria nad
 /* IndexedDB de mentira, só com o que o app usa. Como o de verdade: put() copia o valor na hora; os pedidos respondem depois (microtarefa)
    e a transação termina depois de todos eles. falha: 'abrir' (open lança erro) ou 'gravar' (transações de escrita falham). */
 function idbFalso({ falha } = {}) {
-  const dados = new Map(); let criado = false;
+  const dados = new Map();
+  let criado = false;
   const depois = f => Promise.resolve().then(f);
-  const pedido = fn => { const r = { onsuccess: null, onerror: null }; depois(() => { try { r.result = fn(); r.onsuccess && r.onsuccess(); } catch (e) { r.error = e; r.onerror && r.onerror(); } }); return r; };
+  const pedido = fn => {
+    const r = { onsuccess: null, onerror: null };
+    depois(() => {
+      try {
+        r.result = fn();
+        r.onsuccess && r.onsuccess();
+      } catch (e) {
+        r.error = e;
+        r.onerror && r.onerror();
+      }
+    });
+    return r;
+  };
   const ordem = () => [...dados.keys()].sort();
   const db = {
     objectStoreNames: { contains: () => criado },
-    createObjectStore() { criado = true; },
+    createObjectStore() {
+      criado = true;
+    },
     transaction(nome, modo) {
       const tx = { oncomplete: null, onerror: null, onabort: null, error: null };
-      const escrita = modo === 'readwrite', quebra = escrita && falha === 'gravar';
+      const escrita = modo === 'readwrite',
+        quebra = escrita && falha === 'gravar';
       const ops = [];
       setTimeout(() => {
-        if (quebra) { tx.error = new Error('QuotaExceededError'); tx.onerror && tx.onerror(); tx.onabort && tx.onabort(); return; }
-        for (const op of ops) op(); tx.oncomplete && tx.oncomplete();
+        if (quebra) {
+          tx.error = new Error('QuotaExceededError');
+          tx.onerror && tx.onerror();
+          tx.onabort && tx.onabort();
+          return;
+        }
+        for (const op of ops) op();
+        tx.oncomplete && tx.oncomplete();
       }, 0);
       tx.objectStore = () => ({
-        put(v, k) { const c = structuredClone(v); ops.push(() => dados.set(k, c)); return { }; },
-        delete(k) { ops.push(() => dados.delete(k)); return { }; },
+        put(v, k) {
+          const c = structuredClone(v);
+          ops.push(() => dados.set(k, c));
+          return {};
+        },
+        delete(k) {
+          ops.push(() => dados.delete(k));
+          return {};
+        },
         getAllKeys: () => pedido(() => ordem()),
         getAll: () => pedido(() => ordem().map(k => structuredClone(dados.get(k))))
       });
@@ -723,7 +1496,10 @@ function idbFalso({ falha } = {}) {
     open() {
       if (falha === 'abrir') throw new Error('SecurityError');
       const r = { result: db };
-      depois(() => { if (!criado) r.onupgradeneeded && r.onupgradeneeded(); r.onsuccess && r.onsuccess(); });
+      depois(() => {
+        if (!criado) r.onupgradeneeded && r.onupgradeneeded();
+        r.onsuccess && r.onsuccess();
+      });
       return r;
     }
   };
@@ -731,24 +1507,55 @@ function idbFalso({ falha } = {}) {
 /* app "novo" (como abrir o app de novo): carrega todos os scripts, menos o iniciar.js, num contexto próprio */
 async function appNovo({ ls = {}, idb, bc } = {}) {
   const ctx = novoFront();
-  for (const [k, v] of Object.entries(ls)) ctx.localStorage.setItem(k, v && v.cru ? v.cru : JSON.stringify(v));   // {cru:'...'} = texto gravado do jeito que está
-  ctx.indexedDB = idb; if (bc) ctx.BroadcastChannel = bc;
-  const f = await carregarApp(ctx); if (f.length) throw new Error(f.join('; '));
+  for (const [k, v] of Object.entries(ls))
+    ctx.localStorage.setItem(k, v && v.cru ? v.cru : JSON.stringify(v)); // {cru:'...'} = texto gravado do jeito que está
+  ctx.indexedDB = idb;
+  if (bc) ctx.BroadcastChannel = bc;
+  const f = await carregarApp(ctx);
+  if (f.length) throw new Error(f.join('; '));
   return ctx;
 }
 const esperar = () => new Promise(r => setTimeout(r, 5));
-const lsChaves = ctx => { const o = []; for (let i = 0; i < ctx.localStorage.length; i++) o.push(ctx.localStorage.key(i)); return o.sort(); };
-const MSG = t => [{ role: 'user', content: t }, { role: 'assistant', content: 'ok ' + t }];
+const lsChaves = ctx => {
+  const o = [];
+  for (let i = 0; i < ctx.localStorage.length; i++) o.push(ctx.localStorage.key(i));
+  return o.sort();
+};
+const MSG = t => [
+  { role: 'user', content: t },
+  { role: 'assistant', content: 'ok ' + t }
+];
 
 test('chats: na 1ª abertura os chats saem do localStorage e vão para o IndexedDB (o resto fica)', async () => {
   const idb = idbFalso();
-  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chat:eu/app#c2': MSG('dois'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }, { id: 'c2', name: 'Chat 2' }], cur: 'c1' }, 'chat:_livre': MSG('livre'), pf: { prov: 'gemini', models: {} }, 'chat:quebrado': { cru: '{nao é json' } } });
+  const A = await appNovo({
+    idb,
+    ls: {
+      repo: 'eu/app',
+      'chat:eu/app': MSG('um'),
+      'chat:eu/app#c2': MSG('dois'),
+      'chats:eu/app': {
+        list: [
+          { id: 'c1', name: 'Chat 1' },
+          { id: 'c2', name: 'Chat 2' }
+        ],
+        cur: 'c1'
+      },
+      'chat:_livre': MSG('livre'),
+      pf: { prov: 'gemini', models: {} },
+      'chat:quebrado': { cru: '{nao é json' }
+    }
+  });
   assert.equal(run(A, 'chatGravar("chat:x",[])'), false, 'antes de carregar não grava nada');
   await vmApp('carregarChats()', A);
   assert.equal(run(A, 'CHATLS'), false);
   assert.deepEqual([...idb.dados.keys()].sort(), ['chat:_livre', 'chat:eu/app', 'chat:eu/app#c2']);
   assert.deepEqual(idb.dados.get('chat:eu/app#c2'), MSG('dois'));
-  assert.deepEqual(lsChaves(A).filter(k => k !== 'errs'), ['chat:quebrado', 'chats:eu/app', 'pf', 'repo'], 'só os chats copiados saem; listas, preferências e texto estragado ficam');
+  assert.deepEqual(
+    lsChaves(A).filter(k => k !== 'errs'),
+    ['chat:quebrado', 'chats:eu/app', 'pf', 'repo'],
+    'só os chats copiados saem; listas, preferências e texto estragado ficam'
+  );
   vmApp('chatInicial()', A);
   assert.deepEqual(run(A, 'chat'), MSG('um'), 'abre o chat atual');
   assert.deepEqual(run(A, 'chatChaves().sort()'), ['chat:_livre', 'chat:eu/app', 'chat:eu/app#c2']);
@@ -757,38 +1564,55 @@ test('chats: na 1ª abertura os chats saem do localStorage e vão para o Indexed
 test('chats: gravar e apagar vão para o IndexedDB; ler devolve cópia; reabrir o app mostra o mesmo', async () => {
   const idb = idbFalso();
   const A = await appNovo({ idb, ls: { repo: 'eu/app' } });
-  await vmApp('carregarChats()', A); vmApp('chatInicial()', A);
+  await vmApp('carregarChats()', A);
+  vmApp('chatInicial()', A);
   assert.deepEqual(run(A, 'chat'), []);
   vmApp('chat.push({role:"user",content:"oi",f:()=>1,u:undefined});saveChat()', A);
-  vmApp('chatLer(chatKey).push({role:"user",content:"não pode entrar"})', A);   // mexer na cópia lida não muda o guardado
+  vmApp('chatLer(chatKey).push({role:"user",content:"não pode entrar"})', A); // mexer na cópia lida não muda o guardado
   await esperar();
-  assert.deepEqual(idb.dados.get('chat:eu/app'), [{ role: 'user', content: 'oi' }], 'grava como o JSON gravava (sem função e undefined)');
+  assert.deepEqual(
+    idb.dados.get('chat:eu/app'),
+    [{ role: 'user', content: 'oi' }],
+    'grava como o JSON gravava (sem função e undefined)'
+  );
   assert.equal(run(A, 'chatLer(chatKey).length'), 1);
   // 200 mensagens guardadas por chat (antes eram 60)
   vmApp('chat=[];for(let i=0;i<250;i++)chat.push({role:"user",content:"m"+i});saveChat()', A);
   await esperar();
-  assert.equal(idb.dados.get('chat:eu/app').length, 200); assert.equal(idb.dados.get('chat:eu/app')[0].content, 'm50');
+  assert.equal(idb.dados.get('chat:eu/app').length, 200);
+  assert.equal(idb.dados.get('chat:eu/app')[0].content, 'm50');
   vmApp('chatGravar("chat:eu/app#c9",[{role:"user",content:"x"}]);chatApagar("chat:eu/app#c9")', A);
   await esperar();
   assert.ok(!idb.dados.has('chat:eu/app#c9'));
-  const B = await appNovo({ idb, ls: { repo: 'eu/app' } });   // abrir o app de novo
-  await vmApp('carregarChats()', B); vmApp('chatInicial()', B);
+  const B = await appNovo({ idb, ls: { repo: 'eu/app' } }); // abrir o app de novo
+  await vmApp('carregarChats()', B);
+  vmApp('chatInicial()', B);
   assert.equal(run(B, 'chat.length'), 200);
 });
 
 test('chats: sobra no localStorage não passa por cima do IndexedDB; chat só do localStorage é importado', async () => {
   const idb = idbFalso();
   idb.dados.set('chat:eu/app', MSG('novo'));
-  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('velho'), 'chat:eu/app#c3': MSG('só aqui') } });
+  const A = await appNovo({
+    idb,
+    ls: { repo: 'eu/app', 'chat:eu/app': MSG('velho'), 'chat:eu/app#c3': MSG('só aqui') }
+  });
   await vmApp('carregarChats()', A);
   assert.deepEqual(idb.dados.get('chat:eu/app'), MSG('novo'));
   assert.deepEqual(idb.dados.get('chat:eu/app#c3'), MSG('só aqui'));
-  assert.deepEqual(lsChaves(A).filter(k => !/^(errs|chats:)/.test(k)), ['repo']);
+  assert.deepEqual(
+    lsChaves(A).filter(k => !/^(errs|chats:)/.test(k)),
+    ['repo']
+  );
 });
 
 test('chats: se o IndexedDB não abre, tudo continua no localStorage como antes', async () => {
-  const A = await appNovo({ idb: idbFalso({ falha: 'abrir' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
-  await vmApp('carregarChats()', A); vmApp('chatInicial()', A);
+  const A = await appNovo({
+    idb: idbFalso({ falha: 'abrir' }),
+    ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') }
+  });
+  await vmApp('carregarChats()', A);
+  vmApp('chatInicial()', A);
   assert.equal(run(A, 'CHATLS'), true);
   assert.deepEqual(run(A, 'chat'), MSG('um'));
   vmApp('chat.push({role:"user",content:"dois"});saveChat()', A);
@@ -799,39 +1623,68 @@ test('chats: se o IndexedDB não abre, tudo continua no localStorage como antes'
   // sem IndexedDB nenhum (navegador antigo) é igual
   const B = await appNovo({ idb: undefined, ls: { 'chat:a/b': MSG('x') } });
   await vmApp('carregarChats()', B);
-  assert.equal(run(B, 'CHATLS'), true); assert.deepEqual(run(B, 'chatChaves()'), ['chat:a/b']);
+  assert.equal(run(B, 'CHATLS'), true);
+  assert.deepEqual(run(B, 'chatChaves()'), ['chat:a/b']);
 });
 
 test('chats: se a migração falha, nada sai do localStorage', async () => {
-  const A = await appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') } });
+  const A = await appNovo({
+    idb: idbFalso({ falha: 'gravar' }),
+    ls: { repo: 'eu/app', 'chat:eu/app': MSG('um') }
+  });
   await vmApp('carregarChats()', A);
   assert.equal(run(A, 'CHATLS'), true);
   assert.deepEqual(JSON.parse(A.localStorage.getItem('chat:eu/app')), MSG('um'));
 });
 
 test('chats: gravação recusada pelo navegador vira erro registrado (e o chat continua na tela)', async () => {
-  const A = await appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app' } });   // abre e lê normal; só gravar falha (ex.: disco cheio)
-  await vmApp('carregarChats()', A); vmApp('chatInicial()', A);
+  const A = await appNovo({ idb: idbFalso({ falha: 'gravar' }), ls: { repo: 'eu/app' } }); // abre e lê normal; só gravar falha (ex.: disco cheio)
+  await vmApp('carregarChats()', A);
+  vmApp('chatInicial()', A);
   assert.equal(run(A, 'CHATLS'), false);
-  await esperar();   // a 1ª gravação (chat vazio do chatInicial) também falha
+  await esperar(); // a 1ª gravação (chat vazio do chatInicial) também falha
   const antes = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w)).length');
-  const avisos = A.__toasts;   // avisos (toast) que apareceram na tela (o aviso aparece no máximo a cada 20 s: vale o da 1ª falha)
+  const avisos = A.__toasts; // avisos (toast) que apareceram na tela (o aviso aparece no máximo a cada 20 s: vale o da 1ª falha)
   vmApp('chat.push({role:"user",content:"oi"});saveChat()', A);
   await esperar();
   const errs = run(A, 'ERRS.filter(e=>/salvar o chat/.test(e.w))');
-  assert.equal(errs.length - antes, 1, 'um registro por gravação (onerror e onabort juntos contam uma vez)'); assert.match(errs.at(-1).m, /Quota/);
+  assert.equal(
+    errs.length - antes,
+    1,
+    'um registro por gravação (onerror e onabort juntos contam uma vez)'
+  );
+  assert.match(errs.at(-1).m, /Quota/);
   assert.match(avisos.join(), /Exporte o backup/);
   assert.equal(run(A, 'chat.length'), 1);
 });
 
 test('chats: backup exporta os chats do IndexedDB e importa de volta', async () => {
   const idb = idbFalso();
-  const A = await appNovo({ idb, ls: { repo: 'eu/app', 'chat:eu/app': MSG('um'), 'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' } } });
-  await vmApp('carregarChats()', A); vmApp('chatInicial()', A);
+  const A = await appNovo({
+    idb,
+    ls: {
+      repo: 'eu/app',
+      'chat:eu/app': MSG('um'),
+      'chats:eu/app': { list: [{ id: 'c1', name: 'Chat 1' }], cur: 'c1' }
+    }
+  });
+  await vmApp('carregarChats()', A);
+  vmApp('chatInicial()', A);
   // o download do navegador: o app cria um Blob e um link; aqui o Blob é guardado
-  const blobs = [], URLorig = A.URL;
-  A.URL = class extends URL { static createObjectURL(b) { blobs.push(b); return 'blob:teste'; } static revokeObjectURL() {} };
-  try { vmApp('exportBackup()', A); } finally { A.URL = URLorig; }
+  const blobs = [],
+    URLorig = A.URL;
+  A.URL = class extends URL {
+    static createObjectURL(b) {
+      blobs.push(b);
+      return 'blob:teste';
+    }
+    static revokeObjectURL() {}
+  };
+  try {
+    vmApp('exportBackup()', A);
+  } finally {
+    A.URL = URLorig;
+  }
   const arq = JSON.parse(await blobs[0].text());
   assert.deepEqual(Object.keys(arq.data).sort(), ['chat:eu/app', 'chats:eu/app']);
   assert.deepEqual(arq.data['chat:eu/app'], MSG('um'));
@@ -839,44 +1692,81 @@ test('chats: backup exporta os chats do IndexedDB e importa de volta', async () 
   // importar num app vazio
   const idb2 = idbFalso();
   const B = await appNovo({ idb: idb2, ls: { repo: 'eu/app' } });
-  await vmApp('carregarChats()', B); vmApp('chatInicial()', B);
+  await vmApp('carregarChats()', B);
+  vmApp('chatInicial()', B);
   // o seletor de arquivo do navegador: o app cria um <input type=file> e espera o onchange
-  const jan = janelasAuto(B, () => true), ce = B.document.createElement;
-  const input = { files: [{ text: async () => JSON.stringify(arq) }], click() { setTimeout(() => this.onchange(), 0); } };
-  B.document.createElement = t => t === 'input' ? input : ce(t);
+  const jan = janelasAuto(B, () => true),
+    ce = B.document.createElement;
+  const input = {
+    files: [{ text: async () => JSON.stringify(arq) }],
+    click() {
+      setTimeout(() => this.onchange(), 0);
+    }
+  };
+  B.document.createElement = t => (t === 'input' ? input : ce(t));
   // espera o chat importado (não só a chave: ao abrir, o app já grava o chat vazio)
-  try { vmApp('importBackup()', B); for (let i = 0; i < 400 && !(idb2.dados.get('chat:eu/app') || []).length; i++) await esperar(); }
-  finally { jan.fim(); }
+  try {
+    vmApp('importBackup()', B);
+    for (let i = 0; i < 400 && !(idb2.dados.get('chat:eu/app') || []).length; i++) await esperar();
+  } finally {
+    jan.fim();
+  }
   assert.deepEqual(idb2.dados.get('chat:eu/app'), MSG('um'));
   assert.deepEqual(run(B, 'chat'), MSG('um'));
 });
 
 test('chats: a outra aba aberta recebe a mudança e redesenha o mesmo chat', async () => {
   const canais = [];
-  class BC { constructor() { canais.push(this); } postMessage(m) { const c = structuredClone(m); for (const o of canais) if (o !== this && o.onmessage) o.onmessage({ data: c }); } }
+  class BC {
+    constructor() {
+      canais.push(this);
+    }
+    postMessage(m) {
+      const c = structuredClone(m);
+      for (const o of canais) if (o !== this && o.onmessage) o.onmessage({ data: c });
+    }
+  }
   const idb = idbFalso();
-  const A = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }), B = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
-  for (const x of [A, B]) { await vmApp('carregarChats()', x); vmApp('chatInicial()', x); }
-  const desenhos = () => B.__telas.length, d0 = desenhos(); let desenhou = 0; const conta = () => { desenhou = desenhos() - d0; };
+  const A = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } }),
+    B = await appNovo({ idb, bc: BC, ls: { repo: 'eu/app' } });
+  for (const x of [A, B]) {
+    await vmApp('carregarChats()', x);
+    vmApp('chatInicial()', x);
+  }
+  const desenhos = () => B.__telas.length,
+    d0 = desenhos();
+  let desenhou = 0;
+  const conta = () => {
+    desenhou = desenhos() - d0;
+  };
   vmApp('chat.push({role:"user",content:"da aba A"});saveChat()', A);
-  conta(); assert.deepEqual(run(B, 'chat'), [{ role: 'user', content: 'da aba A' }]); assert.equal(desenhou, 1);
+  conta();
+  assert.deepEqual(run(B, 'chat'), [{ role: 'user', content: 'da aba A' }]);
+  assert.equal(desenhou, 1);
   // B ocupada (IA respondendo): guarda a cópia, mas não troca o chat da tela
   vmApp('busy=true', B);
   vmApp('chat.push({role:"user",content:"mais"});saveChat()', A);
-  conta(); assert.equal(run(B, 'chat.length'), 1); assert.equal(run(B, 'chatLer(chatKey).length'), 2); assert.equal(desenhou, 1);
+  conta();
+  assert.equal(run(B, 'chat.length'), 1);
+  assert.equal(run(B, 'chatLer(chatKey).length'), 2);
+  assert.equal(desenhou, 1);
   vmApp('busy=false;chatApagar("chat:eu/app")', A);
   assert.equal(run(B, 'chatLer("chat:eu/app")'), null);
 });
 
 test('chats: antes de carregar, enviar, limpar e trocar de chat esperam (não apagam o chat guardado)', async () => {
-  const idb = idbFalso(); idb.dados.set('chat:eu/app', MSG('guardado'));
+  const idb = idbFalso();
+  idb.dados.set('chat:eu/app', MSG('guardado'));
   const A = await appNovo({ idb, ls: { repo: 'eu/app' } });
-  const avisos = A.__toasts; avisos.length = 0;   // avisos (toast) que apareceram na tela
+  const avisos = A.__toasts;
+  avisos.length = 0; // avisos (toast) que apareceram na tela
   assert.equal(run(A, 'saveChat()'), false);
-  assert.equal(run(A, 'chatEsperando()'), true); assert.match(avisos[0], /Carregando os chats/);
+  assert.equal(run(A, 'chatEsperando()'), true);
+  assert.match(avisos[0], /Carregando os chats/);
   await vmApp('send("oi")', A);
   assert.equal(run(A, 'chat.length'), 0, 'send não roda antes de carregar');
-  await vmApp('carregarChats()', A); vmApp('chatInicial()', A);
+  await vmApp('carregarChats()', A);
+  vmApp('chatInicial()', A);
   assert.deepEqual(idb.dados.get('chat:eu/app'), MSG('guardado'));
   assert.deepEqual(run(A, 'chat'), MSG('guardado'));
   assert.equal(run(A, 'chatEsperando()'), false);
@@ -884,30 +1774,54 @@ test('chats: antes de carregar, enviar, limpar e trocar de chat esperam (não ap
 
 test('proteção dos chats (navigator.storage.persist): só pede quando há o que proteger; mostra o estado na aba APIs', async () => {
   const storage = ({ ja = false, aceita = true, quebra = false } = {}) => {
-    const s = { pedidos: 0, persisted: async () => ja, persist: async () => { s.pedidos++; if (quebra) throw new Error('falhou'); return aceita; } };
+    const s = {
+      pedidos: 0,
+      persisted: async () => ja,
+      persist: async () => {
+        s.pedidos++;
+        if (quebra) throw new Error('falhou');
+        return aceita;
+      }
+    };
     return s;
   };
-  const abrir = async (ls, st) => { const A = await appNovo({ idb: idbFalso(), ls }); A.navigator = st === undefined ? {} : { storage: st }; await vmApp('carregarChats()', A); return A; };
+  const abrir = async (ls, st) => {
+    const A = await appNovo({ idb: idbFalso(), ls });
+    A.navigator = st === undefined ? {} : { storage: st };
+    await vmApp('carregarChats()', A);
+    return A;
+  };
   // sem chat com mensagem: não pede (não incomoda à toa)
-  let s = storage(), A = await abrir({ repo: 'eu/app' }, s);
-  assert.equal(await vmApp('chatProteger()', A), 'nao'); assert.equal(s.pedidos, 0);
+  let s = storage(),
+    A = await abrir({ repo: 'eu/app' }, s);
+  assert.equal(await vmApp('chatProteger()', A), 'nao');
+  assert.equal(s.pedidos, 0);
   assert.match(run(A, 'chatProtHtml()'), /comum[\s\S]*data-a="proteger"/);
   // o botão da aba APIs pede mesmo assim
-  assert.equal(await vmApp('chatProteger(true)', A), 'sim'); assert.equal(s.pedidos, 1);
+  assert.equal(await vmApp('chatProteger(true)', A), 'sim');
+  assert.equal(s.pedidos, 1);
   assert.match(run(A, 'chatProtHtml()'), /ativa/);
   // com chat: pede; navegador aceita ou recusa
-  s = storage(); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
-  assert.equal(await vmApp('chatProteger()', A), 'sim'); assert.equal(s.pedidos, 1);
-  s = storage({ aceita: false }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  s = storage();
+  A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vmApp('chatProteger()', A), 'sim');
+  assert.equal(s.pedidos, 1);
+  s = storage({ aceita: false });
+  A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
   assert.equal(await vmApp('chatProteger()', A), 'nao');
   // já protegido: não pede de novo
-  s = storage({ ja: true }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
-  assert.equal(await vmApp('chatProteger()', A), 'sim'); assert.equal(s.pedidos, 0);
+  s = storage({ ja: true });
+  A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vmApp('chatProteger()', A), 'sim');
+  assert.equal(s.pedidos, 0);
   // navegador sem o recurso, ou erro: o app segue normal
   A = await abrir({ repo: 'eu/app' }, undefined);
-  assert.equal(await vmApp('chatProteger(true)', A), 'sem'); assert.match(run(A, 'chatProtHtml()'), /não oferece/);
-  s = storage({ quebra: true }); A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
-  assert.equal(await vmApp('chatProteger()', A), 'nao'); assert.match(run(A, 'ERRS.map(e=>e.w).join()'), /persistente/);
+  assert.equal(await vmApp('chatProteger(true)', A), 'sem');
+  assert.match(run(A, 'chatProtHtml()'), /não oferece/);
+  s = storage({ quebra: true });
+  A = await abrir({ repo: 'eu/app', 'chat:eu/app': MSG('oi') }, s);
+  assert.equal(await vmApp('chatProteger()', A), 'nao');
+  assert.match(run(A, 'ERRS.map(e=>e.w).join()'), /persistente/);
   // antes de conferir, a aba APIs não mostra nada sobre isso
   A = await abrir({ repo: 'eu/app' }, storage());
   assert.equal(run(A, 'chatProtHtml()'), '');
@@ -918,110 +1832,236 @@ test('previaCompleta: busca no chat (versão mais recente + patches seguintes), 
   const B = s => '```' + s + '```';
   F.__chat = [
     { role: 'user', content: 'crie o jogo' },
-    { role: 'assistant', content: 'Pronto\n' + B('file:jogo/index.html\n<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script>\n') + B('file:jogo/js/jogo.js\nconst v=1;desenha();\n') + B('file:jogo/style.css\nbody{}\n') },
-    { role: 'assistant', content: B('file:jogo/js/jogo.js\nconst v=2;desenha();\n') },   // versão mais nova
-    { role: 'assistant', content: B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nconst v=2;\n=======\nconst v=3;\n>>>>>>> TROCAR\n') + B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nnão existe\n=======\nx\n>>>>>>> TROCAR\n') }
+    {
+      role: 'assistant',
+      content:
+        'Pronto\n' +
+        B(
+          'file:jogo/index.html\n<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script>\n'
+        ) +
+        B('file:jogo/js/jogo.js\nconst v=1;desenha();\n') +
+        B('file:jogo/style.css\nbody{}\n')
+    },
+    { role: 'assistant', content: B('file:jogo/js/jogo.js\nconst v=2;desenha();\n') }, // versão mais nova
+    {
+      role: 'assistant',
+      content:
+        B(
+          'patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nconst v=2;\n=======\nconst v=3;\n>>>>>>> TROCAR\n'
+        ) + B('patch:jogo/js/jogo.js\n<<<<<<< BUSCAR\nnão existe\n=======\nx\n>>>>>>> TROCAR\n')
+    }
   ];
   const rede = arquivosNoGitHub(F, { 'jogo/lib.js': 'const lib=1;' });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}})', F);
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false,ai:{}})', F);
   try {
     vmApp('chat=__chat;repo="eu/app";branch="main";tree=[{path:"jogo/lib.js",type:"blob"}]', F);
     // a resposta nova trouxe só o HTML e o CSS
-    F.__f = [{ path: 'jogo/index.html', code: '<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script><script src="lib.js"></script><script src="https://cdn.x/y.js"></script><script src="/abs.js"></script><script src="falta.js"></script>' }, { path: 'jogo/style.css', code: 'body{margin:0}' }];
+    F.__f = [
+      {
+        path: 'jogo/index.html',
+        code: '<link href="style.css" rel="stylesheet"><script src="./js/jogo.js"></script><script src="lib.js"></script><script src="https://cdn.x/y.js"></script><script src="/abs.js"></script><script src="falta.js"></script>'
+      },
+      { path: 'jogo/style.css', code: 'body{margin:0}' }
+    ];
     const r = await vmApp('previaCompleta(__f)', F);
-    const files = JSON.parse(JSON.stringify(r.files)), notas = [...r.notas];
-    assert.deepEqual(files.map(f => f.path), ['jogo/index.html', 'jogo/style.css', 'jogo/js/jogo.js', 'jogo/lib.js']);
-    assert.equal(files.find(f => f.path === 'jogo/style.css').code, 'body{margin:0}', 'o que veio na resposta tem prioridade');
-    assert.equal(files.find(f => f.path === 'jogo/js/jogo.js').code, 'const v=3;desenha();', 'versão mais nova do chat + patch seguinte; o patch que não encaixa é pulado');
+    const files = JSON.parse(JSON.stringify(r.files)),
+      notas = [...r.notas];
+    assert.deepEqual(
+      files.map(f => f.path),
+      ['jogo/index.html', 'jogo/style.css', 'jogo/js/jogo.js', 'jogo/lib.js']
+    );
+    assert.equal(
+      files.find(f => f.path === 'jogo/style.css').code,
+      'body{margin:0}',
+      'o que veio na resposta tem prioridade'
+    );
+    assert.equal(
+      files.find(f => f.path === 'jogo/js/jogo.js').code,
+      'const v=3;desenha();',
+      'versão mais nova do chat + patch seguinte; o patch que não encaixa é pulado'
+    );
     assert.equal(files.find(f => f.path === 'jogo/lib.js').code, 'const lib=1;');
-    assert.deepEqual(lidosDe(rede), ['jogo/lib.js'], 'só vai à branch o que não está no chat; externos e absolutos ficam de fora');
-    assert.deepEqual(notas, ['jogo/js/jogo.js (de uma resposta anterior + 1 alteração(ões) do chat)', 'jogo/lib.js (da branch main)', 'jogo/falta.js (não encontrado)']);
+    assert.deepEqual(
+      lidosDe(rede),
+      ['jogo/lib.js'],
+      'só vai à branch o que não está no chat; externos e absolutos ficam de fora'
+    );
+    assert.deepEqual(notas, [
+      'jogo/js/jogo.js (de uma resposta anterior + 1 alteração(ões) do chat)',
+      'jogo/lib.js (da branch main)',
+      'jogo/falta.js (não encontrado)'
+    ]);
     // sem HTML: devolve como veio
     F.__f = [{ path: 'a.css', code: 'x' }];
     assert.equal((await vmApp('previaCompleta(__f)', F)).files.length, 1);
     // patch do chat por cima da branch (arquivo nunca entregue inteiro no chat)
-    F.__chat.push({ role: 'assistant', content: B('patch:jogo/lib.js\n<<<<<<< BUSCAR\nconst lib=1;\n=======\nconst lib=2;\n>>>>>>> TROCAR\n') });
+    F.__chat.push({
+      role: 'assistant',
+      content: B(
+        'patch:jogo/lib.js\n<<<<<<< BUSCAR\nconst lib=1;\n=======\nconst lib=2;\n>>>>>>> TROCAR\n'
+      )
+    });
     F.__f = [{ path: 'jogo/index.html', code: '<script src="lib.js"></script>' }];
     const r2 = await vmApp('previaCompleta(__f)', F);
-    assert.equal(r2.files[1].code, 'const lib=2;'); assert.match(r2.notas[0], /da branch main \+ 1 alteração/);
-  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+    assert.equal(r2.files[1].code, 'const lib=2;');
+    assert.match(r2.notas[0], /da branch main \+ 1 alteração/);
+  } finally {
+    rede.fim();
+    vmApp(
+      'chat=[];repo="";branch="";tree=[];Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 test('resposta só com CSS/JS (sem HTML): prévia e autoverificação acham o index.html da pasta no chat; o da raiz, que não usa, é ignorado', async () => {
   const B = s => '```' + s + '```';
   F.__chat = [
     { role: 'user', content: 'Faça um app de arremesso de faca' },
-    { role: 'assistant', content: B('file:faca/index.html\n<link rel="stylesheet" href="style.css"><canvas></canvas><script src="game.js"></script><script src="ui.js"></script>\n') + B('file:faca/style.css\ncanvas{width:900px}\n') + B('file:faca/game.js\njogo(1);\n') + B('file:faca/ui.js\nui();\n') },
+    {
+      role: 'assistant',
+      content:
+        B(
+          'file:faca/index.html\n<link rel="stylesheet" href="style.css"><canvas></canvas><script src="game.js"></script><script src="ui.js"></script>\n'
+        ) +
+        B('file:faca/style.css\ncanvas{width:900px}\n') +
+        B('file:faca/game.js\njogo(1);\n') +
+        B('file:faca/ui.js\nui();\n')
+    },
     { role: 'user', content: 'Faça caber na tela' },
-    { role: 'assistant', content: 'Aqui:\n' + B('file:faca/style.css\ncanvas{max-width:100%}\n') + B('file:faca/game.js\njogo(2);\n') }
+    {
+      role: 'assistant',
+      content:
+        'Aqui:\n' +
+        B('file:faca/style.css\ncanvas{max-width:100%}\n') +
+        B('file:faca/game.js\njogo(2);\n')
+    }
   ];
-  const rede = arquivosNoGitHub(F, { 'index.html': '<h1>Página inicial</h1><a href="faca/">faca</a>' });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}})', F);
+  const rede = arquivosNoGitHub(F, {
+    'index.html': '<h1>Página inicial</h1><a href="faca/">faca</a>'
+  });
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false,ai:{}})', F);
   try {
-    vmApp('chat=__chat;repo="eu/meus-apps";branch="main";tree=[{path:"index.html",type:"blob"}]', F);
-    const novos = [{ path: 'faca/style.css', code: 'canvas{max-width:100%}' }, { path: 'faca/game.js', code: 'jogo(2);' }];
+    vmApp(
+      'chat=__chat;repo="eu/meus-apps";branch="main";tree=[{path:"index.html",type:"blob"}]',
+      F
+    );
+    const novos = [
+      { path: 'faca/style.css', code: 'canvas{max-width:100%}' },
+      { path: 'faca/game.js', code: 'jogo(2);' }
+    ];
     // prévia do card da correção
     F.__f = novos;
     const r = await vmApp('previaCompleta(__f)', F);
     const fs_ = JSON.parse(JSON.stringify(r.files));
-    assert.deepEqual(fs_.map(f => f.path), ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']);
-    assert.equal(fs_[1].code, 'canvas{max-width:100%}'); assert.equal(fs_[2].code, 'jogo(2);', 'o que veio na resposta vale');
-    assert.deepEqual([...r.notas], ['faca/index.html (de uma resposta anterior)', 'faca/ui.js (de uma resposta anterior)']);
+    assert.deepEqual(
+      fs_.map(f => f.path),
+      ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']
+    );
+    assert.equal(fs_[1].code, 'canvas{max-width:100%}');
+    assert.equal(fs_[2].code, 'jogo(2);', 'o que veio na resposta vale');
+    assert.deepEqual(
+      [...r.notas],
+      ['faca/index.html (de uma resposta anterior)', 'faca/ui.js (de uma resposta anterior)']
+    );
     // autoverificação da mesma resposta
     F.__b = novos.map(f => ({ path: f.path, code: f.code }));
     const c = await vmApp('checkSet(__b)', F);
     assert.equal(c.main, 'faca/index.html');
-    assert.deepEqual(JSON.parse(JSON.stringify(c.files)).map(f => f.path), ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']);
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(c.files)).map(f => f.path),
+      ['faca/index.html', 'faca/style.css', 'faca/game.js', 'faca/ui.js']
+    );
     // só a raiz na branch, sem o HTML no chat: a página inicial não usa esses arquivos, então não serve
     F.__chat = [{ role: 'assistant', content: B('file:faca/game.js\njogo(2);\n') }];
     vmApp('chat=__chat', F);
-    assert.equal((await vmApp('previaCompleta(__f)', F)).files.length, 2, 'sem HTML que use os arquivos: devolve como veio');
-    assert.match((await vmApp('checkSet(__b)', F)).notes.join(), /não achei um index\.html que use esses arquivos/);
+    assert.equal(
+      (await vmApp('previaCompleta(__f)', F)).files.length,
+      2,
+      'sem HTML que use os arquivos: devolve como veio'
+    );
+    assert.match(
+      (await vmApp('checkSet(__b)', F)).notes.join(),
+      /não achei um index\.html que use esses arquivos/
+    );
     assert.ok(lidosDe(rede).includes('index.html'), 'olhou a raiz na branch');
-  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+  } finally {
+    rede.fim();
+    vmApp(
+      'chat=[];repo="";branch="";tree=[];Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 test('cards: o botão 👁 Ver prévia aparece também quando a resposta traz só CSS ou JS', () => {
   const B = s => '```' + s + '```';
   assert.match(md(B('file:faca/style.css\na{}\n'), false), /data-a="prev"/);
-  assert.match(md(B('file:faca/style.css\na{}\n') + B('file:faca/game.js\nx\n'), false), /data-a="prev"/);
-  assert.ok(!/data-a="prev"/.test(md(B('file:faca/README.md\noi\n'), false)), 'Markdown não tem prévia');
+  assert.match(
+    md(B('file:faca/style.css\na{}\n') + B('file:faca/game.js\nx\n'), false),
+    /data-a="prev"/
+  );
+  assert.ok(
+    !/data-a="prev"/.test(md(B('file:faca/README.md\noi\n'), false)),
+    'Markdown não tem prévia'
+  );
 });
 
 /* ---------- Tamanho dos apps (tamanhos.js, botão 📐) e ✕ do aviso ---------- */
 test('tamanho dos apps: Celular é o padrão; cada opção manda sua regra à IA; Livre não manda nada', async () => {
-  const pf0 = run(F, 'JSON.stringify(pf)');
+  const pf0 = run(F, 'JSON.stringify(prefs)');
   try {
-    vmApp('delete pf.tam', F);
+    vmApp('delete prefs.tam', F);
     assert.equal(run(F, 'tamAtual()'), 'cel');
     let t = run(F, 'tamTxt()');
-    assert.match(t, /Celular/); assert.match(t, /box-sizing:border-box/); assert.match(t, /max-width:100%/); assert.match(t, /devicePixelRatio/); assert.match(t, /siga a mensagem/);
-    vmApp('pf.tam="cheia"', F); assert.match(run(F, 'tamTxt()'), /100dvh/);
-    vmApp('pf.tam="retrato"', F); assert.match(run(F, 'tamTxt()'), /9:16/);
-    vmApp('pf.tam="paisagem"', F); assert.match(run(F, 'tamTxt()'), /16:9/);
-    vmApp('pf.tam="livre"', F); assert.equal(run(F, 'tamTxt()'), '');
-    vmApp('pf.tam="inventado"', F); assert.equal(run(F, 'tamAtual()'), 'cel', 'valor desconhecido vira Celular');
+    assert.match(t, /Celular/);
+    assert.match(t, /box-sizing:border-box/);
+    assert.match(t, /max-width:100%/);
+    assert.match(t, /devicePixelRatio/);
+    assert.match(t, /siga a mensagem/);
+    vmApp('prefs.tam="cheia"', F);
+    assert.match(run(F, 'tamTxt()'), /100dvh/);
+    vmApp('prefs.tam="retrato"', F);
+    assert.match(run(F, 'tamTxt()'), /9:16/);
+    vmApp('prefs.tam="paisagem"', F);
+    assert.match(run(F, 'tamTxt()'), /16:9/);
+    vmApp('prefs.tam="livre"', F);
+    assert.equal(run(F, 'tamTxt()'), '');
+    vmApp('prefs.tam="inventado"', F);
+    assert.equal(run(F, 'tamAtual()'), 'cel', 'valor desconhecido vira Celular');
     // vai junto no pedido (aqui, no Chat livre)
-    vmApp('pf.tam="retrato";free=true', F);
+    vmApp('prefs.tam="retrato";free=true', F);
     const sys = await vmApp('buildSys(false,"faça um jogo")', F);
     assert.match(sys, /TAMANHO DOS APPS \(escolhido pelo usuário: Retrato 9:16\)/);
-    vmApp('pf.tam="livre"', F);
+    vmApp('prefs.tam="livre"', F);
     assert.ok(!/TAMANHO DOS APPS/.test(await vmApp('buildSys(false,"faça um jogo")', F)));
-  } finally { vmApp('free=false;Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+  } finally {
+    vmApp(
+      'free=false;Object.keys(prefs).forEach(k=>delete prefs[k]);Object.assign(prefs,' + pf0 + ')',
+      F
+    );
+  }
 });
 test('aviso rápido (toast) tem ✕ para fechar, com nome para leitor de tela', () => {
   const h = ler('index.html');
-  assert.match(h, /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/);
+  assert.match(
+    h,
+    /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/
+  );
   assert.match(ler('js/base.js'), /closest\('#toast-x'\)/);
 });
 test('prévia tem ⛶ tela cheia (com ✕ para sair) e deixa o app gerado usar a tela cheia dele', () => {
   const h = ler('index.html');
   assert.match(h, /<button class="lk" id="pvfs" aria-label="Tela cheia"/);
   assert.match(h, /<button id="pvsair" aria-label="Sair da tela cheia">/);
-  assert.match(h, /<iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" allow="fullscreen"/);
+  assert.match(
+    h,
+    /<iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" allow="fullscreen"/
+  );
   assert.ok(!/allow-same-origin/.test(h), 'a prévia continua isolada');
   const c = ler('css/style.css');
-  assert.match(c, /#pvw:fullscreen \.pvb/); assert.match(c, /#pvw:fullscreen #pvsair/);
+  assert.match(c, /#pvw:fullscreen \.pvb/);
+  assert.match(c, /#pvw:fullscreen #pvsair/);
 });
 
 test('proxy: livre/pago pelo preço do provedor (OpenRouter)', () => {
@@ -1030,23 +2070,60 @@ test('proxy: livre/pago pelo preço do provedor (OpenRouter)', () => {
   assert.equal(P.preco({ pricing: { prompt: '0' } }), null, 'faltando um preço: não se sabe');
   assert.equal(P.preco({}), null);
   assert.equal(P.preco(null), null);
-  assert.deepEqual(P.infoDe('meta/llama:free', { pricing: { prompt: '0', completion: '0' } }), { g: 1 });
-  assert.deepEqual(P.infoDe('openai/gpt-x', { pricing: { prompt: '0.1', completion: '0.1' } }), { g: 0 });
+  assert.deepEqual(P.infoDe('meta/llama:free', { pricing: { prompt: '0', completion: '0' } }), {
+    g: 1
+  });
+  assert.deepEqual(P.infoDe('openai/gpt-x', { pricing: { prompt: '0.1', completion: '0.1' } }), {
+    g: 0
+  });
   assert.equal(P.infoDe('llama-3.3-70b', {}), null, 'sem preço e sem mídia: nada');
-  const img = P.infoDe('google/gemini-x-image', { pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['image'] } });
-  assert.equal(img.i, 1); assert.equal(img.c, 0); assert.equal(img.g, 1);
+  const img = P.infoDe('google/gemini-x-image', {
+    pricing: { prompt: '0', completion: '0' },
+    architecture: { output_modalities: ['image'] }
+  });
+  assert.equal(img.i, 1);
+  assert.equal(img.c, 0);
+  assert.equal(img.g, 1);
 });
 
 test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, livres…) e marca livre/pago/cota', () => {
-  const pf0 = run(F, 'JSON.stringify(pf)');
+  const pf0 = run(F, 'JSON.stringify(prefs)');
   try {
-    vmApp('pf.ok={gemini:["g-ok"]};pf.cota={gemini:["g-sem"]}', F);
-    const L = JSON.stringify(['g-a', 'g-sem', 'gemini-2.5-flash-preview-tts', 'text-embedding-004', 'g-ok', 'gemini-2.0-flash-image', 'g-atual', 'imagen-4', 'gemini-live-2.5', 'g-pic']);
+    vmApp('prefs.ok={gemini:["g-ok"]};prefs.cota={gemini:["g-sem"]}', F);
+    const L = JSON.stringify([
+      'g-a',
+      'g-sem',
+      'gemini-2.5-flash-preview-tts',
+      'text-embedding-004',
+      'g-ok',
+      'gemini-2.0-flash-image',
+      'g-atual',
+      'imagen-4',
+      'gemini-live-2.5',
+      'g-pic'
+    ]);
     const inf = JSON.stringify({ 'g-pic': { i: 1, c: 0 } });
     const r = run(F, `separa("gemini",${L},${inf},"g-atual")`);
-    assert.deepEqual(r.vis, ['g-atual', 'g-ok', 'g-a', 'g-sem'], 'em uso, testado, desconhecido, sem cota por último');
-    assert.deepEqual(r.esc.sort(), ['g-pic', 'gemini-2.0-flash-image', 'gemini-2.5-flash-preview-tts', 'gemini-live-2.5', 'imagen-4', 'text-embedding-004'].sort());
-    assert.ok(run(F, `separa("gemini",["imagen-4"],{},"imagen-4")`).vis.includes('imagen-4'), 'o modelo em uso nunca some');
+    assert.deepEqual(
+      r.vis,
+      ['g-atual', 'g-ok', 'g-a', 'g-sem'],
+      'em uso, testado, desconhecido, sem cota por último'
+    );
+    assert.deepEqual(
+      r.esc.sort(),
+      [
+        'g-pic',
+        'gemini-2.0-flash-image',
+        'gemini-2.5-flash-preview-tts',
+        'gemini-live-2.5',
+        'imagen-4',
+        'text-embedding-004'
+      ].sort()
+    );
+    assert.ok(
+      run(F, `separa("gemini",["imagen-4"],{},"imagen-4")`).vis.includes('imagen-4'),
+      'o modelo em uso nunca some'
+    );
     // livre/pago
     const ori = JSON.stringify({ 'a/pago': { g: 0 }, 'a/gratis': { g: 1 } });
     assert.equal(run(F, `custo("openrouter","a/pago",${ori})`), 'pago');
@@ -1054,22 +2131,42 @@ test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, 
     assert.equal(run(F, `custo("openrouter","b/x:free",{})`), 'livre');
     assert.equal(run(F, `custo("groq","llama",{})`), 'limite');
     assert.equal(run(F, `custo("gemini","g-a",{})`), '');
-    assert.deepEqual(run(F, `separa("openrouter",["a/pago","b/c","a/gratis"],${ori},"")`).vis, ['a/gratis', 'b/c', 'a/pago']);
+    assert.deepEqual(run(F, `separa("openrouter",["a/pago","b/c","a/gratis"],${ori},"")`).vis, [
+      'a/gratis',
+      'b/c',
+      'a/pago'
+    ]);
     // etiquetas
     const tg = m => run(F, `etiquetas("gemini","${m}",{},"g-atual")`).map(x => x[0]);
     assert.deepEqual(tg('g-atual'), ['em uso']);
     assert.deepEqual(tg('g-ok'), ['✅ testado']);
     assert.deepEqual(tg('g-sem'), ['sem cota no último teste']);
-    assert.deepEqual(run(F, `etiquetas("groq","x",{},"")`).map(x => x[0]), ['livre com limite']);
+    assert.deepEqual(
+      run(F, `etiquetas("groq","x",{},"")`).map(x => x[0]),
+      ['livre com limite']
+    );
     // falhou por outro motivo: etiqueta com o motivo e vai para o fim (antes dos sem cota)
-    vmApp('pf.falha={gemini:{"g-a":"servidor"}}', F);
+    vmApp('prefs.falha={gemini:{"g-a":"servidor"}}', F);
     assert.deepEqual(tg('g-a'), ['não respondeu: servidor']);
-    assert.deepEqual(run(F, `separa("gemini",["g-sem","g-a","g-b"],{},"")`).vis, ['g-b', 'g-a', 'g-sem']);
-    vmApp('anota("gemini","g-a","")', F); assert.deepEqual(tg('g-a'), [], 'respondeu depois: o motivo some');
+    assert.deepEqual(run(F, `separa("gemini",["g-sem","g-a","g-b"],{},"")`).vis, [
+      'g-b',
+      'g-a',
+      'g-sem'
+    ]);
+    vmApp('anota("gemini","g-a","")', F);
+    assert.deepEqual(tg('g-a'), [], 'respondeu depois: o motivo some');
     // Testar todos: onde há preço, só os livres; senão, todos os visíveis
-    assert.deepEqual(run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`), ['a/gratis']);
-    assert.deepEqual(run(F, `paraTestar("gemini",["g-a","text-embedding-004","g-b"],{})`), ['g-a', 'g-b']);
-  } finally { vmApp('Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+    assert.deepEqual(
+      run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`),
+      ['a/gratis']
+    );
+    assert.deepEqual(run(F, `paraTestar("gemini",["g-a","text-embedding-004","g-b"],{})`), [
+      'g-a',
+      'g-b'
+    ]);
+  } finally {
+    vmApp('Object.keys(prefs).forEach(k=>delete prefs[k]);Object.assign(prefs,' + pf0 + ')', F);
+  }
 });
 
 test('proxy: janela de contexto de cada provedor vai em info.ctx (tokens)', () => {
@@ -1083,54 +2180,106 @@ test('proxy: janela de contexto de cada provedor vai em info.ctx (tokens)', () =
   assert.equal(P.janela({ context_length: 5 }), 0, 'valor absurdo é ignorado');
   assert.equal(P.janela(null), 0);
   assert.deepEqual(P.infoDe('llama-3.3-70b', { context_window: 131072 }), { ctx: 131072 });
-  assert.deepEqual(P.infoDe('a:free', { context_length: 8192, pricing: { prompt: '0', completion: '0' } }), { g: 1, ctx: 8192 });
+  assert.deepEqual(
+    P.infoDe('a:free', { context_length: 8192, pricing: { prompt: '0', completion: '0' } }),
+    { g: 1, ctx: 8192 }
+  );
 });
 
 test('limite de contexto por modelo: usa a janela informada, com mínimo, máximo e teto do Groq', () => {
-  const pf0 = run(F, 'JSON.stringify(pf)');
+  const pf0 = run(F, 'JSON.stringify(prefs)');
   try {
-    const lim = (prov, m, ctx) => { vmApp(`pf.prov=${JSON.stringify(prov)};pf.models[${JSON.stringify(prov)}]=${JSON.stringify(m)};pf.ctx=${JSON.stringify(ctx || {})}`, F); return run(F, 'ctxLim()'); };
+    const lim = (prov, m, ctx) => {
+      vmApp(
+        `prefs.prov=${JSON.stringify(prov)};prefs.models[${JSON.stringify(prov)}]=${JSON.stringify(m)};prefs.ctx=${JSON.stringify(ctx || {})}`,
+        F
+      );
+      return run(F, 'ctxLim()');
+    };
     assert.equal(lim('gemini', 'g', {}), 120000, 'Gemini sem janela conhecida: como antes');
     assert.equal(lim('openrouter', 'x', {}), 40000, 'outro sem janela conhecida: como antes');
-    assert.equal(lim('openrouter', 'x', { openrouter: { x: 131072 } }), Math.round(131072 * 3.5 * 0.35), '~35% da janela');
+    assert.equal(
+      lim('openrouter', 'x', { openrouter: { x: 131072 } }),
+      Math.round(131072 * 3.5 * 0.35),
+      '~35% da janela'
+    );
     assert.equal(lim('openrouter', 'x', { openrouter: { x: 8192 } }), 12000, 'mínimo');
     assert.equal(lim('gemini', 'g', { gemini: { g: 1048576 } }), 240000, 'máximo');
     assert.equal(lim('groq', 'l', { groq: { l: 131072 } }), 40000, 'Groq grátis: no máximo 40.000');
     assert.equal(lim('groq', 'l', { groq: { l: 8192 } }), 12000);
-    assert.equal(lim('openrouter', 'y', { openrouter: { x: 131072 } }), 40000, 'a janela é por modelo');
+    assert.equal(
+      lim('openrouter', 'y', { openrouter: { x: 131072 } }),
+      40000,
+      'a janela é por modelo'
+    );
     // limites derivados: os mesmos de antes com 40.000 e 120.000
-    lim('openrouter', 'x', {}); assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [4000, 15000]);
-    lim('gemini', 'g', {}); assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [20000, 60000]);
+    lim('openrouter', 'x', {});
+    assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [4000, 15000]);
+    lim('gemini', 'g', {});
+    assert.deepEqual([run(F, 'ctxLista()'), run(F, 'ctxBusca()')], [20000, 60000]);
     // a lista de modelos guarda as janelas e a etiqueta aparece no menu
     vmApp('guardaCtx("openrouter",{"a/b":{ctx:65536,g:1},"c/d":{g:0}})', F);
-    assert.deepEqual(run(F, 'pf.ctx.openrouter'), { 'a/b': 65536 });
-    assert.ok(run(F, 'pf.ctxT.openrouter') > 0);
-    assert.ok(run(F, 'etiquetas("openrouter","a/b",{"a/b":{ctx:65536}},"")').some(x => x[0] === 'janela 65,5 mil tokens'));
-  } finally { vmApp('Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+    assert.deepEqual(run(F, 'prefs.ctx.openrouter'), { 'a/b': 65536 });
+    assert.ok(run(F, 'prefs.ctxT.openrouter') > 0);
+    assert.ok(
+      run(F, 'etiquetas("openrouter","a/b",{"a/b":{ctx:65536}},"")').some(
+        x => x[0] === 'janela 65,5 mil tokens'
+      )
+    );
+  } finally {
+    vmApp('Object.keys(prefs).forEach(k=>delete prefs[k]);Object.assign(prefs,' + pf0 + ')', F);
+  }
 });
 
 test('janela de escolha mostra etiquetas e marca itens que não dá para escolher', () => {
-  const h = run(F, 'itemHtml({t:"m1",tg:[["livre","ok"],["<x>","ruim"]]},0)+itemHtml({t:"m2",s:"sub",nop:1},1)');
+  const h = run(
+    F,
+    'itemHtml({t:"m1",tg:[["livre","ok"],["<x>","ruim"]]},0)+itemHtml({t:"m2",s:"sub",nop:1},1)'
+  );
   assert.match(h, /<span class="tg ok">livre<\/span>/);
   assert.match(h, /&lt;x&gt;/, 'etiqueta passa por esc()');
   assert.match(h, /class="it off" data-n="1" aria-disabled="true"/);
 });
 
 test('💭 raciocínio: <think> do começo sai da resposta e vai para o bloco Pensando', () => {
-  assert.equal(run(F, 'tiraThink("<think>vou pensar\\nmais</think>\\n\\nResposta final")'), 'Resposta final');
-  assert.equal(run(F, 'aiTh'), 'vou pensar\nmais');
+  assert.equal(
+    run(F, 'tiraThink("<think>vou pensar\\nmais</think>\\n\\nResposta final")'),
+    'Resposta final'
+  );
+  assert.equal(run(F, 'pensamentoIa'), 'vou pensar\nmais');
   assert.equal(run(F, 'tiraThink("sem raciocínio")'), 'sem raciocínio');
-  assert.equal(run(F, 'tiraThink("texto <think>no meio</think>")'), 'texto <think>no meio</think>', 'só o do começo');
+  assert.equal(
+    run(F, 'tiraThink("texto <think>no meio</think>")'),
+    'texto <think>no meio</think>',
+    'só o do começo'
+  );
   const h = run(F, 'md("<think>a b c</think>Oi","3")');
-  assert.match(h, /<details class="pens" data-w="th-3">/); assert.match(h, /3 palavras/); assert.match(h, /Oi/);
-  assert.match(run(F, 'md("<think>ainda pensando","live")'), /💭 Pensando…/, 'sem </think>: ainda pensando');
+  assert.match(h, /<details class="pens" data-w="th-3">/);
+  assert.match(h, /3 palavras/);
+  assert.match(h, /Oi/);
+  assert.match(
+    run(F, 'md("<think>ainda pensando","live")'),
+    /💭 Pensando…/,
+    'sem </think>: ainda pensando'
+  );
   assert.match(run(F, 'pensou("<b>x</b>",false,"w")'), /&lt;b&gt;/, 'raciocínio passa por esc()');
 });
 
 test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o último bloco mostra que está sendo escrito)', () => {
-  const live = run(F, 'md("Vou criar:\\n```js\\nlet a=1\\nlet b=2\\n```\\nE agora:\\n```file:app/index.html\\n<h1>oi","live")');
-  assert.match(live, /<details class="esc" data-w="live-0">.*<b>js<\/b>.*2 linhas/s, 'bloco já fechado: recolhido');
-  assert.match(live, /<details class="esc ativo" data-w="live-1">.*✍️ Escrevendo <b>app\/index.html<\/b>….*1 linha</s, 'bloco aberto: escrevendo');
+  const live = run(
+    F,
+    'md("Vou criar:\\n```js\\nlet a=1\\nlet b=2\\n```\\nE agora:\\n```file:app/index.html\\n<h1>oi","live")'
+  );
+  assert.match(
+    live,
+    /<details class="esc" data-w="live-0">.*<b>js<\/b>.*2 linhas/s,
+    'bloco já fechado: recolhido'
+  );
+  assert.match(
+    live,
+    /<details class="esc ativo" data-w="live-1">.*✍️ Escrevendo <b>app\/index.html<\/b>….*1 linha</s,
+    'bloco aberto: escrevendo'
+  );
   assert.doesNotMatch(live, /data-a="commit"/, 'nada de botões enquanto chega');
   const fim = run(F, 'md("```js\\nlet a=1\\n```","5")');
   assert.doesNotMatch(fim, /class="esc/, 'resposta pronta: código normal, com Copiar');
@@ -1140,40 +2289,77 @@ test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o �
 /* ---------- Busca no código (bloco buscar) ---------- */
 test('parseBuscar: um texto por linha, pasta com " @ ", aspas tiradas, repetidos e curtos ignorados; entrega na resposta cancela', () => {
   const B = s => '```' + s + '```';
-  F.__t = 'Vou procurar.\n' + B('buscar\nfunction pulo\n"gravidade" @ /js/\n`x`\nfunction pulo\n- Pulo\n');
-  assert.deepEqual(run(F, 'parseBuscar(__t)'), [{ q: 'function pulo', em: '' }, { q: 'gravidade', em: 'js/' }, { q: 'Pulo', em: '' }]);
-  F.__t = 'nada aqui'; assert.equal(run(F, 'parseBuscar(__t)'), null);
-  F.__t = B('buscar\npulo\n') + B('file:a.js\nx\n'); assert.equal(run(F, 'parseBuscar(__t)'), null, 'com entrega não busca');
-  F.__t = B('ler\na.js\n') + B('buscar\npulo\n'); assert.equal(run(F, 'parseBuscar(__t)').length, 1, 'ler e buscar juntos');
+  F.__t =
+    'Vou procurar.\n' +
+    B('buscar\nfunction pulo\n"gravidade" @ /js/\n`x`\nfunction pulo\n- Pulo\n');
+  assert.deepEqual(run(F, 'parseBuscar(__t)'), [
+    { q: 'function pulo', em: '' },
+    { q: 'gravidade', em: 'js/' },
+    { q: 'Pulo', em: '' }
+  ]);
+  F.__t = 'nada aqui';
+  assert.equal(run(F, 'parseBuscar(__t)'), null);
+  F.__t = B('buscar\npulo\n') + B('file:a.js\nx\n');
+  assert.equal(run(F, 'parseBuscar(__t)'), null, 'com entrega não busca');
+  F.__t = B('ler\na.js\n') + B('buscar\npulo\n');
+  assert.equal(run(F, 'parseBuscar(__t)').length, 1, 'ler e buscar juntos');
 });
 
 test('buscaCodigo: acha as linhas com número, ignora maiúsculas, respeita a pasta, pula binários e reaproveita o que já leu', async () => {
-  const arquivos = { 'js/jogo.js': 'let y=0;\nfunction Pulo(){\n  y-=10; // pulo\n}', 'js/ui.js': 'botao.onclick=pulo;', 'css/a.css': 'body{}', 'README.md': 'Toque para dar um pulo.' };
+  const arquivos = {
+    'js/jogo.js': 'let y=0;\nfunction Pulo(){\n  y-=10; // pulo\n}',
+    'js/ui.js': 'botao.onclick=pulo;',
+    'css/a.css': 'body{}',
+    'README.md': 'Toque para dar um pulo.'
+  };
   const rede = arquivosNoGitHub(F, arquivos);
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}})', F);
-  F.__tree = [...Object.keys(arquivos).map((p, i) => ({ path: p, type: 'blob', size: arquivos[p].length, sha: 's' + i })), { path: 'img/x.png', type: 'blob', size: 10, sha: 'p' }, { path: 'node_modules/a/i.js', type: 'blob', size: 5, sha: 'n' }];
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false,ai:{}})', F);
+  F.__tree = [
+    ...Object.keys(arquivos).map((p, i) => ({
+      path: p,
+      type: 'blob',
+      size: arquivos[p].length,
+      sha: 's' + i
+    })),
+    { path: 'img/x.png', type: 'blob', size: 10, sha: 'p' },
+    { path: 'node_modules/a/i.js', type: 'blob', size: 5, sha: 'n' }
+  ];
   try {
     vmApp('repo="eu/app";branch="main";tree=__tree;busCache.clear()', F);
-    F.__q = [{ q: 'pulo', em: '' }, { q: 'gravidade', em: '' }];
+    F.__q = [
+      { q: 'pulo', em: '' },
+      { q: 'gravidade', em: '' }
+    ];
     const r = await vmApp('buscaCodigo(__q)', F);
     assert.match(r.out, /### Busca: "pulo" — 4 linha\(s\) em 3 arquivo\(s\)/);
     assert.match(r.out, /js\/jogo\.js\n  2: function Pulo\(\)\{\n  3: y-=10; \/\/ pulo/);
     assert.match(r.out, /js\/ui\.js\n  1: botao\.onclick=pulo;/);
     assert.match(r.out, /### Busca: "gravidade" — nada encontrado/);
     assert.deepEqual([...r.resumo], ['"pulo" (4)', '"gravidade" (0)']);
-    assert.ok(!lidosDe(rede).some(p => /png|node_modules/.test(p)), 'não lê binário nem node_modules');
+    assert.ok(
+      !lidosDe(rede).some(p => /png|node_modules/.test(p)),
+      'não lê binário nem node_modules'
+    );
     assert.equal(lidosDe(rede).length, 4);
     // só numa pasta
     F.__q = [{ q: 'pulo', em: 'js/' }];
     const r2 = await vmApp('buscaCodigo(__q)', F);
-    assert.match(r2.out, /\(só em js\/\) — 3 linha\(s\) em 2 arquivo\(s\)/); assert.doesNotMatch(r2.out, /README/);
+    assert.match(r2.out, /\(só em js\/\) — 3 linha\(s\) em 2 arquivo\(s\)/);
+    assert.doesNotMatch(r2.out, /README/);
     assert.equal(lidosDe(rede).length, 4, 'a segunda busca usa o que já foi lido (mesmo sha)');
-  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+  } finally {
+    rede.fim();
+    vmApp(
+      'chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 test('buscar: o card mostra o pedido e o prompt ensina o bloco', () => {
   const h = md('Procurando\n```buscar\nfunction pulo\n```', false);
-  assert.match(h, /🔍 A IA pediu para buscar \(1\)/); assert.match(h, /function pulo/);
+  assert.match(h, /🔍 A IA pediu para buscar \(1\)/);
+  assert.match(h, /function pulo/);
   run(F, 'free=false;repo="eu/app";branch="main";tree=[{path:"a.js",type:"blob"}]');
   assert.match(run(F, 'lerTxt()'), /```buscar/);
   run(F, 'repo="";branch="";tree=[]');
@@ -1182,120 +2368,261 @@ test('buscar: o card mostra o pedido e o prompt ensina o bloco', () => {
 test('lerLoop: a IA pede buscar, o app busca na branch e chama a IA de novo com as linhas encontradas', async () => {
   const pedidos = [];
   const rede = redeFalsa(F, (url, o) => {
-    if (url.startsWith('/api/chat')) { pedidos.push(JSON.parse(o.body)); return { json: { text: 'A função de pulo está em js/jogo.js, linha 2.' } }; }
-    const m = /\/contents\/([^?]+)/.exec(url); return m && decodeURI(m[1]) === 'js/jogo.js' ? { text: 'let y=0;\nfunction pulo(){}' } : { status: 404, json: { message: 'Not Found' } };
+    if (url.startsWith('/api/chat')) {
+      pedidos.push(JSON.parse(o.body));
+      return { json: { text: 'A função de pulo está em js/jogo.js, linha 2.' } };
+    }
+    const m = /\/contents\/([^?]+)/.exec(url);
+    return m && decodeURI(m[1]) === 'js/jogo.js'
+      ? { text: 'let y=0;\nfunction pulo(){}' }
+      : { status: 404, json: { message: 'Not Found' } };
   });
-  F.AbortController = AbortController; F.TextDecoder = TextDecoder;
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";pf.ler=true', F);
+  F.AbortController = AbortController;
+  F.TextDecoder = TextDecoder;
+  vmApp(
+    'Object.assign(servidor,{ok:true,github:true,locked:false,ai:{gemini:true}});prefs.prov="gemini";prefs.ler=true',
+    F
+  );
   try {
-    vmApp('free=false;stopReq=false;chat=[];repo="eu/app";branch="main";tree=[{path:"js/jogo.js",type:"blob",size:30,sha:"z1"}];busCache.clear()', F);
+    vmApp(
+      'free=false;stopReq=false;chat=[];repo="eu/app";branch="main";tree=[{path:"js/jogo.js",type:"blob",size:30,sha:"z1"}];busCache.clear()',
+      F
+    );
     await vmApp('lerLoop("Vou procurar.\\n```buscar\\nfunction pulo\\n```","SYS")', F);
     const chat = run(F, 'chat');
     assert.equal(pedidos.length, 1, 'uma chamada a mais da IA');
     const ult = pedidos[0].messages.at(-1).content;
-    assert.match(ult, /Resultado da busca \(rodada 1 de 3\)/); assert.match(ult, /js\/jogo\.js\n  2: function pulo\(\)\{\}/);
+    assert.match(ult, /Resultado da busca \(rodada 1 de 3\)/);
+    assert.match(ult, /js\/jogo\.js\n  2: function pulo\(\)\{\}/);
     assert.match(chat[0].show, /^🔍 App enviou à IA \(1\/3\): busca "function pulo" \(1\)/);
     assert.equal(chat.at(-1).content, 'A função de pulo está em js/jogo.js, linha 2.');
-  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+  } finally {
+    rede.fim();
+    vmApp(
+      'chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 test('ghAll: pede página por página (100 por vez) até vir uma incompleta, e para no máximo', async () => {
   const urls = [];
-  const rede = redeFalsa(F, url => { urls.push(url); const pg = +/[?&]page=(\d+)/.exec(url)[1]; const n = pg < 3 ? 100 : 7; return { json: Array.from({ length: n }, (_, i) => ({ name: 'b' + ((pg - 1) * 100 + i) })) }; });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false})', F);
+  const rede = redeFalsa(F, url => {
+    urls.push(url);
+    const pg = +/[?&]page=(\d+)/.exec(url)[1];
+    const n = pg < 3 ? 100 : 7;
+    return { json: Array.from({ length: n }, (_, i) => ({ name: 'b' + ((pg - 1) * 100 + i) })) };
+  });
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false})', F);
   try {
     const a = await vmApp('ghAll("/repos/eu/app/branches")', F);
-    assert.equal(a.length, 207); assert.equal(a.at(-1).name, 'b206');
-    assert.deepEqual(urls.map(u => u.replace('/api/github', '')), ['/repos/eu/app/branches?per_page=100&page=1', '/repos/eu/app/branches?per_page=100&page=2', '/repos/eu/app/branches?per_page=100&page=3']);
+    assert.equal(a.length, 207);
+    assert.equal(a.at(-1).name, 'b206');
+    assert.deepEqual(
+      urls.map(u => u.replace('/api/github', '')),
+      [
+        '/repos/eu/app/branches?per_page=100&page=1',
+        '/repos/eu/app/branches?per_page=100&page=2',
+        '/repos/eu/app/branches?per_page=100&page=3'
+      ]
+    );
     urls.length = 0;
-    assert.equal((await vmApp('ghAll("/repos/eu/app/pulls?state=open",150)', F)).length, 150, 'para no máximo pedido');
-    assert.equal(urls.length, 2); assert.match(urls[0], /pulls\?state=open&per_page=100&page=1$/);
-  } finally { rede.fim(); vmApp('Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+    assert.equal(
+      (await vmApp('ghAll("/repos/eu/app/pulls?state=open",150)', F)).length,
+      150,
+      'para no máximo pedido'
+    );
+    assert.equal(urls.length, 2);
+    assert.match(urls[0], /pulls\?state=open&per_page=100&page=1$/);
+  } finally {
+    rede.fim();
+    vmApp('Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})', F);
+  }
 });
 
 test('repositório grande: lista incompleta (truncated) avisa, e o ler lê pasta e arquivo fora da lista direto do GitHub', async () => {
   const rede = redeFalsa(F, url => {
-    if (url.includes('/git/trees/')) return { json: { truncated: true, tree: [{ path: 'a.js', type: 'blob', size: 5 }, { path: 'src', type: 'tree' }] } };
-    if (/\/contents\/src\?ref=main$/.test(url)) return { json: [{ path: 'src/x.js', type: 'file' }, { path: 'src/lib', type: 'dir' }, { path: 'src/foto.png', type: 'file' }] };
+    if (url.includes('/git/trees/'))
+      return {
+        json: {
+          truncated: true,
+          tree: [
+            { path: 'a.js', type: 'blob', size: 5 },
+            { path: 'src', type: 'tree' }
+          ]
+        }
+      };
+    if (/\/contents\/src\?ref=main$/.test(url))
+      return {
+        json: [
+          { path: 'src/x.js', type: 'file' },
+          { path: 'src/lib', type: 'dir' },
+          { path: 'src/foto.png', type: 'file' }
+        ]
+      };
     if (/\/contents\/src\/x\.js\?/.test(url)) return { text: 'const x=1' };
     return { status: 404, json: { message: 'Not Found' } };
   });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false})', F);
+  vmApp('Object.assign(servidor,{ok:true,github:true,locked:false})', F);
   try {
-    vmApp('free=false;repo="eu/app";branch="main";ctx=[];stopReq=false;__toasts.length=0;__rf=ganchos.rFiles;ganchos.rFiles=()=>{}', F);
+    vmApp(
+      'free=false;repo="eu/app";branch="main";ctx=[];stopReq=false;__toasts.length=0;__rf=ganchos.desenhaArquivos;ganchos.desenhaArquivos=()=>{}',
+      F
+    );
     await vmApp('loadTree()', F);
-    assert.equal(run(F, 'treeCut'), true); assert.deepEqual(run(F, 'tree.map(f=>f.path)'), ['a.js']);
+    assert.equal(run(F, 'treeCut'), true);
+    assert.deepEqual(run(F, 'tree.map(f=>f.path)'), ['a.js']);
     assert.ok(run(F, '__toasts').some(t => /lista de arquivos incompleta/.test(t)));
     assert.match(run(F, 'lerTxt()'), /lista INCOMPLETA/);
     const r = await vmApp('lerFetch(["src/","src/x.js","nao/existe.js"],new Set())', F);
-    assert.match(r.out, /### Lista da pasta src\/ \(2 arquivos\)\nsrc\/x\.js\nsrc\/lib\//, 'pasta pela API de conteúdo, sem binário');
+    assert.match(
+      r.out,
+      /### Lista da pasta src\/ \(2 arquivos\)\nsrc\/x\.js\nsrc\/lib\//,
+      'pasta pela API de conteúdo, sem binário'
+    );
     assert.match(r.out, /### src\/x\.js\n```\nconst x=1/);
     assert.deepEqual([...r.skip], ['nao/existe.js (não existe na branch)']);
     // lista completa: arquivo fora da lista continua recusado sem ir ao GitHub
     vmApp('treeCut=false', F);
-    assert.deepEqual([...(await vmApp('lerFetch(["src/x.js"],new Set())', F)).skip], ['src/x.js (não existe na lista)']);
-  } finally { rede.fim(); vmApp('ganchos.rFiles=__rf;repo="";branch="";tree=[];treeCut=false;Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+    assert.deepEqual(
+      [...(await vmApp('lerFetch(["src/x.js"],new Set())', F)).skip],
+      ['src/x.js (não existe na lista)']
+    );
+  } finally {
+    rede.fim();
+    vmApp(
+      'ganchos.desenhaArquivos=__rf;repo="";branch="";tree=[];treeCut=false;Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 /* ---------- 🔁 Até terminar + lista de tarefas ---------- */
 test('tarefas: lê [x] [>] [ ], mostra o card (também ao vivo) e não vira "Escrevendo"', () => {
   F.__t = '```tarefas\n[x] Ler os arquivos\n[>] Criar a tela\n- [ ] Testar\n```\nok';
-  assert.deepEqual(run(F, 'parseTarefas(__t)'), [{ s: 'ok', t: 'Ler os arquivos' }, { s: 'faz', t: 'Criar a tela' }, { s: '', t: 'Testar' }]);
+  assert.deepEqual(run(F, 'parseTarefas(__t)'), [
+    { s: 'ok', t: 'Ler os arquivos' },
+    { s: 'faz', t: 'Criar a tela' },
+    { s: '', t: 'Testar' }
+  ]);
   const h = md(F.__t, false);
-  assert.match(h, /📋 Tarefas · 1 de 3/); assert.match(h, /✅ Ler os arquivos/); assert.match(h, /⏳ Criar a tela/); assert.match(h, /⬜ Testar/);
+  assert.match(h, /📋 Tarefas · 1 de 3/);
+  assert.match(h, /✅ Ler os arquivos/);
+  assert.match(h, /⏳ Criar a tela/);
+  assert.match(h, /⬜ Testar/);
   F.__t = '```tarefas\n[x] Ler\n[>] Cri';
   const vivo = run(F, 'free=false;md(__t,"live")');
-  assert.match(vivo, /📋 Tarefas · 1 de 2/); assert.doesNotMatch(vivo, /Escrevendo/);
+  assert.match(vivo, /📋 Tarefas · 1 de 2/);
+  assert.doesNotMatch(vivo, /Escrevendo/);
   assert.equal(run(F, 'parseTarefas("sem lista")'), null);
 });
 
 test('entregas/resolver: file + patch por cima, patch na branch, arquivo sensível e patch quebrado não vão', async () => {
   const B = s => '```' + s + '```';
-  F.__t = B('file:app/a.js\nlet a=1;\n') + B('patch:app/a.js\n<<<<<<< BUSCAR\nlet a=1;\n=======\nlet a=2;\n>>>>>>> TROCAR\n') + B('patch:app/b.js\n<<<<<<< BUSCAR\nx=1\n=======\nx=2\n>>>>>>> TROCAR\n') + B('file:.github/workflows/x.yml\non: push\n') + B('patch:app/c.js\nlixo\n') + B('file:../fora.js\nx\n');
+  F.__t =
+    B('file:app/a.js\nlet a=1;\n') +
+    B('patch:app/a.js\n<<<<<<< BUSCAR\nlet a=1;\n=======\nlet a=2;\n>>>>>>> TROCAR\n') +
+    B('patch:app/b.js\n<<<<<<< BUSCAR\nx=1\n=======\nx=2\n>>>>>>> TROCAR\n') +
+    B('file:.github/workflows/x.yml\non: push\n') +
+    B('patch:app/c.js\nlixo\n') +
+    B('file:../fora.js\nx\n');
   const es = run(F, 'entregas(__t)');
-  assert.deepEqual(es.map(e => e.path), ['app/a.js', 'app/b.js', '.github/workflows/x.yml', 'app/c.js'], 'caminho com .. é ignorado');
+  assert.deepEqual(
+    es.map(e => e.path),
+    ['app/a.js', 'app/b.js', '.github/workflows/x.yml', 'app/c.js'],
+    'caminho com .. é ignorado'
+  );
   const rede = arquivosNoGitHub(F, { 'app/b.js': 'y=0\nx=1\n' });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}});repo="eu/app";branch="main"', F);
+  vmApp(
+    'Object.assign(servidor,{ok:true,github:true,locked:false,ai:{}});repo="eu/app";branch="main"',
+    F
+  );
   try {
     const r = await vmApp('resolver(entregas(__t))', F);
-    assert.deepEqual(JSON.parse(JSON.stringify(r.ok)), [{ path: 'app/a.js', code: 'let a=2;' }, { path: 'app/b.js', code: 'y=0\nx=2\n' }]);
+    assert.deepEqual(JSON.parse(JSON.stringify(r.ok)), [
+      { path: 'app/a.js', code: 'let a=2;' },
+      { path: 'app/b.js', code: 'y=0\nx=2\n' }
+    ]);
     assert.deepEqual([...r.sens], ['.github/workflows/x.yml']);
-    assert.match(r.prob.join('|'), /x\.yml: arquivo sensível/); assert.match(r.prob.join('|'), /app\/c\.js: bloco patch incompleto/);
-  } finally { rede.fim(); vmApp('repo="";branch="";Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+    assert.match(r.prob.join('|'), /x\.yml: arquivo sensível/);
+    assert.match(r.prob.join('|'), /app\/c\.js: bloco patch incompleto/);
+  } finally {
+    rede.fim();
+    vmApp(
+      'repo="";branch="";Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 /* GitHub + IA de mentira para o ciclo do modo: respostas = textos da IA, em ordem */
 function githubComIA(ctx, respostas, arquivos = {}) {
-  const pedidos = [], refs = {}, prs = []; let n = 0;
+  const pedidos = [],
+    refs = {},
+    prs = [];
+  let n = 0;
   const rede = redeFalsa(ctx, (url, o) => {
-    const met = o.method || 'GET', corpo = o.body ? JSON.parse(o.body) : null;
-    if (url.startsWith('/api/chat')) { pedidos.push(corpo); return { json: { text: respostas.shift() ?? 'fim\n✅ TAREFA CONCLUÍDA' } }; }
+    const met = o.method || 'GET',
+      corpo = o.body ? JSON.parse(o.body) : null;
+    if (url.startsWith('/api/chat')) {
+      pedidos.push(corpo);
+      return { json: { text: respostas.shift() ?? 'fim\n✅ TAREFA CONCLUÍDA' } };
+    }
     const p = url.replace(/^\/api\/github\/repos\/eu\/app/, '');
     if (/^\/git\/ref\/heads\//.test(p)) return { json: { object: { sha: 'base0' } } };
-    if (/^\/git\/commits\//.test(p) && met === 'GET') return { json: { tree: { sha: 'arv-' + p.split('/').pop() } } };
-    if (p === '/git/trees' && met === 'POST') return { json: { sha: 'arvnova' + (++n) } };
+    if (/^\/git\/commits\//.test(p) && met === 'GET')
+      return { json: { tree: { sha: 'arv-' + p.split('/').pop() } } };
+    if (p === '/git/trees' && met === 'POST') return { json: { sha: 'arvnova' + ++n } };
     if (p === '/git/commits' && met === 'POST') return { json: { sha: 'c' + n } };
-    if (p === '/git/refs' && met === 'POST') { refs[corpo.ref] = corpo.sha; return { json: {} }; }
-    if (/^\/git\/refs\/heads\//.test(p) && met === 'PATCH') { refs['refs/heads/' + decodeURI(p.slice(16))] = corpo.sha; return { json: {} }; }
+    if (p === '/git/refs' && met === 'POST') {
+      refs[corpo.ref] = corpo.sha;
+      return { json: {} };
+    }
+    if (/^\/git\/refs\/heads\//.test(p) && met === 'PATCH') {
+      refs['refs/heads/' + decodeURI(p.slice(16))] = corpo.sha;
+      return { json: {} };
+    }
     if (/^\/git\/trees\//.test(p)) return { json: { tree: [] } };
-    if (p === '/pulls' && met === 'POST') { prs.push(corpo); return { json: { number: 7, html_url: 'https://github.com/eu/app/pull/7' } }; }
-    const m = /\/contents\/([^?]+)/.exec(p); if (m && decodeURI(m[1]) in arquivos) return { text: arquivos[decodeURI(m[1])] };
+    if (p === '/pulls' && met === 'POST') {
+      prs.push(corpo);
+      return { json: { number: 7, html_url: 'https://github.com/eu/app/pull/7' } };
+    }
+    const m = /\/contents\/([^?]+)/.exec(p);
+    if (m && decodeURI(m[1]) in arquivos) return { text: arquivos[decodeURI(m[1])] };
     return { status: 404, json: { message: 'Not Found' } };
   });
   return { rede, pedidos, refs, prs };
 }
-const prepAte = () => { F.AbortController = AbortController; F.TextDecoder = TextDecoder; vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";pf.ler=true;pf.chk=false;free=false;stopReq=false;repo="eu/app";branch="main";tree=[];ctx=[]', F); };
-const fimAte = g => { g.rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];pf.chk=true;Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); };
+const prepAte = () => {
+  F.AbortController = AbortController;
+  F.TextDecoder = TextDecoder;
+  vmApp(
+    'Object.assign(servidor,{ok:true,github:true,locked:false,ai:{gemini:true}});prefs.prov="gemini";prefs.ler=true;prefs.chk=false;free=false;stopReq=false;repo="eu/app";branch="main";tree=[];ctx=[]',
+    F
+  );
+};
+const fimAte = g => {
+  g.rede.fim();
+  vmApp(
+    'chat=[];repo="";branch="";tree=[];prefs.chk=true;Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+    F
+  );
+};
 
 test('ateLoop: entrega → commit na branch própria → a IA continua → conclui → abre o PR e volta para a branch original', async () => {
   const B = s => '```' + s + '```';
   const r1 = B('tarefas\n[>] Criar o jogo\n[ ] Pontuação\n') + B('file:jogo/README.md\n# Jogo\n');
-  const r2 = B('tarefas\n[x] Criar o jogo\n[>] Pontuação\n') + B('patch:jogo/README.md\n<<<<<<< BUSCAR\n# Jogo\n=======\n# Jogo com pontos\n>>>>>>> TROCAR\n');
+  const r2 =
+    B('tarefas\n[x] Criar o jogo\n[>] Pontuação\n') +
+    B('patch:jogo/README.md\n<<<<<<< BUSCAR\n# Jogo\n=======\n# Jogo com pontos\n>>>>>>> TROCAR\n');
   const r3 = B('tarefas\n[x] Criar o jogo\n[x] Pontuação\n') + 'Feito.\n✅ TAREFA CONCLUÍDA';
   const g = githubComIA(F, [r2, r3], { 'jogo/README.md': '# Jogo\n' });
   prepAte();
   try {
-    F.__chat = [{ role: 'user', content: 'Crie um jogo de pulo' }, { role: 'assistant', content: r1 }];
+    F.__chat = [
+      { role: 'user', content: 'Crie um jogo de pulo' },
+      { role: 'assistant', content: r1 }
+    ];
     vmApp('chat=__chat', F);
     await vmApp('ateLoop("Crie um jogo de pulo",0)', F);
     const chat = run(F, 'chat');
@@ -1304,22 +2631,37 @@ test('ateLoop: entrega → commit na branch própria → a IA continua → concl
     assert.match(w, /^refs\/heads\/ai\/tarefa-crie-jogo-pulo-/);
     assert.equal(g.refs[w], 'c2', 'dois commits na branch de trabalho');
     const cont = g.pedidos[0].messages.at(-1).content;
-    assert.match(cont, /Resultado da rodada 1 \(agora: rodada 2 de 8\)/); assert.match(cont, /commit de jogo\/README\.md na branch ai\/tarefa-/);
-    assert.match(cont, /Pedido original do usuário[\s\S]*Crie um jogo de pulo/); assert.match(cont, /⏳ Criar o jogo\n⬜ Pontuação/);
+    assert.match(cont, /Resultado da rodada 1 \(agora: rodada 2 de 8\)/);
+    assert.match(cont, /commit de jogo\/README\.md na branch ai\/tarefa-/);
+    assert.match(cont, /Pedido original do usuário[\s\S]*Crie um jogo de pulo/);
+    assert.match(cont, /⏳ Criar o jogo\n⬜ Pontuação/);
     assert.match(g.pedidos[0].system, /MODO "ATÉ TERMINAR" LIGADO/);
-    assert.equal(g.prs.length, 1); assert.equal(g.prs[0].base, 'main'); assert.equal(g.prs[0].head, w.slice(11));
-    assert.match(g.prs[0].title, /^🔁 Crie um jogo de pulo/); assert.match(g.prs[0].body, /✅ Pontuação/);
+    assert.equal(g.prs.length, 1);
+    assert.equal(g.prs[0].base, 'main');
+    assert.equal(g.prs[0].head, w.slice(11));
+    assert.match(g.prs[0].title, /^🔁 Crie um jogo de pulo/);
+    assert.match(g.prs[0].body, /✅ Pontuação/);
     assert.equal(run(F, 'branch'), 'main', 'voltou para a branch original');
     const info = chat.find(m => m.role === 'info');
-    assert.match(info.content, /a IA concluiu em 3 rodada\(s\)/); assert.match(info.content, /Tarefas: 2 de 2/); assert.match(info.content, /2 commit\(s\)/);
+    assert.match(info.content, /a IA concluiu em 3 rodada\(s\)/);
+    assert.match(info.content, /Tarefas: 2 de 2/);
+    assert.match(info.content, /2 commit\(s\)/);
     assert.equal(info.pr.n, 7);
-    assert.ok(chat.filter(m => m.role === 'assistant').every(m => m.ate), 'respostas marcadas: os cards não mostram botões de commit');
-    F.__i = chat.indexOf(info); vmApp('chat=__chat2', Object.assign(F, { __chat2: chat }));
+    assert.ok(
+      chat.filter(m => m.role === 'assistant').every(m => m.ate),
+      'respostas marcadas: os cards não mostram botões de commit'
+    );
+    F.__i = chat.indexOf(info);
+    vmApp('chat=__chat2', Object.assign(F, { __chat2: chat }));
     const tela = run(F, 'msgHtml(chat[__i],__i,-1)');
-    assert.match(tela, /PR #7/); assert.match(tela, /data-a="mergepr" data-n="7"/);
+    assert.match(tela, /PR #7/);
+    assert.match(tela, /data-a="mergepr" data-n="7"/);
     const card = run(F, 'md(chat[1].content,1)');
-    assert.match(card, /O modo Até terminar envia estes arquivos sozinho/); assert.doesNotMatch(card, /data-a="commit"/);
-  } finally { fimAte(g); }
+    assert.match(card, /O modo Até terminar envia estes arquivos sozinho/);
+    assert.doesNotMatch(card, /data-a="commit"/);
+  } finally {
+    fimAte(g);
+  }
 });
 
 test('ateLoop: resposta sem arquivos na 1ª rodada fica como resposta normal; sensível não vai; limite de rodadas abre PR do que foi feito', async () => {
@@ -1327,85 +2669,157 @@ test('ateLoop: resposta sem arquivos na 1ª rodada fica como resposta normal; se
   let g = githubComIA(F, []);
   prepAte();
   try {
-    vmApp('chat=[{role:"user",content:"o que faz o app?"},{role:"assistant",content:"Ele mostra um jogo."}]', F);
+    vmApp(
+      'chat=[{role:"user",content:"o que faz o app?"},{role:"assistant",content:"Ele mostra um jogo."}]',
+      F
+    );
     await vmApp('ateLoop("o que faz o app?",0)', F);
-    assert.equal(g.pedidos.length, 0); assert.equal(g.rede.chamadas.length, 0, 'nada no GitHub');
+    assert.equal(g.pedidos.length, 0);
+    assert.equal(g.rede.chamadas.length, 0, 'nada no GitHub');
     assert.ok(!run(F, 'chat').some(m => m.role === 'info'), 'sem mensagem do modo');
-  } finally { fimAte(g); }
-  const entrega = i => B('tarefas\n[>] etapa\n') + B('file:a/' + i + '.txt\n' + i + '\n') + B('file:.github/workflows/ci.yml\non: push\n');
+  } finally {
+    fimAte(g);
+  }
+  const entrega = i =>
+    B('tarefas\n[>] etapa\n') +
+    B('file:a/' + i + '.txt\n' + i + '\n') +
+    B('file:.github/workflows/ci.yml\non: push\n');
   g = githubComIA(F, [2, 3, 4, 5, 6, 7, 8].map(entrega));
   prepAte();
   try {
-    vmApp('chat=[{role:"user",content:"faça tudo"},{role:"assistant",content:__e}]', Object.assign(F, { __e: entrega(1) }));
+    vmApp(
+      'chat=[{role:"user",content:"faça tudo"},{role:"assistant",content:__e}]',
+      Object.assign(F, { __e: entrega(1) })
+    );
     await vmApp('ateLoop("faça tudo",0)', F);
     assert.equal(g.pedidos.length, 7, 'para na 8ª rodada');
     assert.match(g.pedidos.at(-1).messages.at(-1).content, /ÚLTIMA rodada/);
-    assert.ok(g.rede.chamadas.filter(c => c.url.startsWith('/api/github')).every(c => !(c.corpo || '').includes('.github/workflows')), 'o workflow nunca foi enviado ao GitHub');
+    assert.ok(
+      g.rede.chamadas
+        .filter(c => c.url.startsWith('/api/github'))
+        .every(c => !(c.corpo || '').includes('.github/workflows')),
+      'o workflow nunca foi enviado ao GitHub'
+    );
     const info = run(F, 'chat').find(m => m.role === 'info');
-    assert.match(info.content, /limite de 8 rodadas/); assert.match(info.content, /Não enviados por serem sensíveis: \.github\/workflows\/ci\.yml/);
-    assert.equal(g.prs.length, 1); assert.equal(info.pr.n, 7);
-  } finally { fimAte(g); }
+    assert.match(info.content, /limite de 8 rodadas/);
+    assert.match(info.content, /Não enviados por serem sensíveis: \.github\/workflows\/ci\.yml/);
+    assert.equal(g.prs.length, 1);
+    assert.equal(info.pr.n, 7);
+  } finally {
+    fimAte(g);
+  }
 });
 
 /* ---------- ⚡ Comandos seus ---------- */
 test('comandos: /nome vira o texto do comando (+ o resto); nome é normalizado; desconhecido fica como está', () => {
-  vmApp('pf.cmds=[{n:"deploy",t:"Publique o app e confira o site."},{n:"revisar-jogo",t:"Revise o jogo."}]', F);
+  vmApp(
+    'prefs.cmds=[{n:"deploy",t:"Publique o app e confira o site."},{n:"revisar-jogo",t:"Revise o jogo."}]',
+    F
+  );
   assert.equal(run(F, 'expande("/deploy")'), 'Publique o app e confira o site.');
-  assert.equal(run(F, 'expande("/Deploy  na pasta x\\ne y")'), 'Publique o app e confira o site.\n\nna pasta x\ne y');
+  assert.equal(
+    run(F, 'expande("/Deploy  na pasta x\\ne y")'),
+    'Publique o app e confira o site.\n\nna pasta x\ne y'
+  );
   assert.equal(run(F, 'expande("/revisar-jogo")'), 'Revise o jogo.');
-  assert.equal(run(F, 'expande("/outro")'), null); assert.equal(run(F, 'expande("faça /deploy")'), null);
+  assert.equal(run(F, 'expande("/outro")'), null);
+  assert.equal(run(F, 'expande("faça /deploy")'), null);
   assert.equal(run(F, 'nomeOk("/Revisão Jogo!")'), 'revisao-jogo');
-  vmApp('pf.cmds=undefined', F);
+  vmApp('prefs.cmds=undefined', F);
   assert.equal(run(F, 'expande("/deploy")'), null);
 });
 
 /* ---------- 🧠 Resumo automático ---------- */
 test('resumo automático: passa de 20 mensagens → resume o que ficou de fora (com folga), manda no prompt e soma ao resumo seguinte', async () => {
   const pedidos = [];
-  F.AbortController = AbortController; F.TextDecoder = TextDecoder;
-  const rede = redeFalsa(F, (url, o) => { if (url.startsWith('/api/chat')) { const c = JSON.parse(o.body); pedidos.push(c); return { json: { text: '- resumo ' + pedidos.length } }; } return { status: 404, json: {} }; });
-  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";free=false;repo="";chatKey="chat:teste-res"', F);
-  const conversa = n => Array.from({ length: n }, (_, i) => i % 2 ? { role: 'assistant', content: 'resposta ' + i } : { role: 'user', content: 'pedido ' + i });
+  F.AbortController = AbortController;
+  F.TextDecoder = TextDecoder;
+  const rede = redeFalsa(F, (url, o) => {
+    if (url.startsWith('/api/chat')) {
+      const c = JSON.parse(o.body);
+      pedidos.push(c);
+      return { json: { text: '- resumo ' + pedidos.length } };
+    }
+    return { status: 404, json: {} };
+  });
+  vmApp(
+    'Object.assign(servidor,{ok:true,github:true,locked:false,ai:{gemini:true}});prefs.prov="gemini";free=false;repo="";chatKey="chat:teste-res"',
+    F
+  );
+  const conversa = n =>
+    Array.from({ length: n }, (_, i) =>
+      i % 2
+        ? { role: 'assistant', content: 'resposta ' + i }
+        : { role: 'user', content: 'pedido ' + i }
+    );
   try {
-    F.__c = conversa(20); vmApp('chat=__c', F);
-    assert.equal(await vmApp('resumoAuto()', F), false, 'cabe inteira: nada a fazer'); assert.equal(pedidos.length, 0);
-    F.__c = [...conversa(22), { role: 'info', content: 'x' }, { role: 'err', content: 'y' }]; vmApp('chat=__c', F);
+    F.__c = conversa(20);
+    vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), false, 'cabe inteira: nada a fazer');
+    assert.equal(pedidos.length, 0);
+    F.__c = [...conversa(22), { role: 'info', content: 'x' }, { role: 'err', content: 'y' }];
+    vmApp('chat=__c', F);
     assert.equal(await vmApp('resumoAuto()', F), true);
     const r1 = run(F, 'resLer()');
-    assert.equal(r1.n, 8, '2 de fora + folga de 6'); assert.equal(r1.t, '- resumo 1');
+    assert.equal(r1.n, 8, '2 de fora + folga de 6');
+    assert.equal(r1.t, '- resumo 1');
     const c1 = pedidos[0].messages[0].content;
-    assert.match(c1, /USUÁRIO: pedido 0[\s\S]*AGENTE: resposta 7/); assert.doesNotMatch(c1, /pedido 8/);
+    assert.match(c1, /USUÁRIO: pedido 0[\s\S]*AGENTE: resposta 7/);
+    assert.doesNotMatch(c1, /pedido 8/);
     assert.match(pedidos[0].system, /Você resume conversas/);
     assert.match(run(F, 'resumoTxt()'), /RESUMO AUTOMÁTICO[\s\S]*- resumo 1/);
     // ainda dentro da folga: não chama a IA
-    F.__c = conversa(26); vmApp('chat=__c', F);
-    assert.equal(await vmApp('resumoAuto()', F), false); assert.equal(pedidos.length, 1);
+    F.__c = conversa(26);
+    vmApp('chat=__c', F);
+    assert.equal(await vmApp('resumoAuto()', F), false);
+    assert.equal(pedidos.length, 1);
     // passou da folga: soma ao resumo anterior
-    F.__c = conversa(30); vmApp('chat=__c', F);
+    F.__c = conversa(30);
+    vmApp('chat=__c', F);
     assert.equal(await vmApp('resumoAuto()', F), true);
     const c2 = pedidos[1].messages[0].content;
-    assert.match(c2, /Resumo que já existia[\s\S]*- resumo 1/); assert.match(c2, /USUÁRIO: pedido 8/); assert.doesNotMatch(c2, /pedido 0\n/);
+    assert.match(c2, /Resumo que já existia[\s\S]*- resumo 1/);
+    assert.match(c2, /USUÁRIO: pedido 8/);
+    assert.doesNotMatch(c2, /pedido 0\n/);
     assert.equal(run(F, 'resLer()').n, 16);
     // desligado: não resume nem manda
-    vmApp('pf.res=false', F); assert.equal(run(F, 'resumoTxt()'), '');
-    vmApp('pf.res=undefined', F);
+    vmApp('prefs.res=false', F);
+    assert.equal(run(F, 'resumoTxt()'), '');
+    vmApp('prefs.res=undefined', F);
     // chat limpo: o resumo velho não vale
-    vmApp('chat=[]', F); assert.equal(run(F, 'resLer()'), null);
-  } finally { rede.fim(); vmApp('resApagar("chat:teste-res");chat=[];Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+    vmApp('chat=[]', F);
+    assert.equal(run(F, 'resLer()'), null);
+  } finally {
+    rede.fim();
+    vmApp(
+      'resApagar("chat:teste-res");chat=[];Object.assign(servidor,{github:false,protected:false,ai:{},ok:null})',
+      F
+    );
+  }
 });
 
 test('ateLoop: entregar e dizer "concluída" na mesma resposta não encerra; vem uma rodada de revisão', async () => {
   const B = s => '```' + s + '```';
-  const r1 = B('tarefas\n[x] Controles\n[x] Testar\n') + '\n[x] Controles\n[x] Testar\n' + B('file:abelha/README.md\n# Abelha\n') + '\n✅ TAREFA CONCLUÍDA';
-  const r2 = B('tarefas\n[x] Controles\n[x] Testar\n') + 'Conferi os controles: o toque e o teclado usam a mesma função.\n✅ TAREFA CONCLUÍDA';
+  const r1 =
+    B('tarefas\n[x] Controles\n[x] Testar\n') +
+    '\n[x] Controles\n[x] Testar\n' +
+    B('file:abelha/README.md\n# Abelha\n') +
+    '\n✅ TAREFA CONCLUÍDA';
+  const r2 =
+    B('tarefas\n[x] Controles\n[x] Testar\n') +
+    'Conferi os controles: o toque e o teclado usam a mesma função.\n✅ TAREFA CONCLUÍDA';
   const g = githubComIA(F, [r2]);
   prepAte();
   try {
-    vmApp('chat=[{role:"user",content:"refaça a abelha"},{role:"assistant",content:__r}]', Object.assign(F, { __r: r1 }));
+    vmApp(
+      'chat=[{role:"user",content:"refaça a abelha"},{role:"assistant",content:__r}]',
+      Object.assign(F, { __r: r1 })
+    );
     await vmApp('ateLoop("refaça a abelha",0)', F);
     assert.equal(g.pedidos.length, 1, 'uma rodada de revisão');
     const rev = g.pedidos[0].messages.at(-1).content;
-    assert.match(rev, /declarou a tarefa concluída na mesma resposta/); assert.match(rev, /REVISÃO: antes de seguir/);
+    assert.match(rev, /declarou a tarefa concluída na mesma resposta/);
+    assert.match(rev, /REVISÃO: antes de seguir/);
     assert.match(g.pedidos[0].system, /NÃO testa controles/);
     const chat = run(F, 'chat');
     assert.match(chat.find(m => m.auto).show, /a IA revisa o que entregou/);
@@ -1413,15 +2827,23 @@ test('ateLoop: entregar e dizer "concluída" na mesma resposta não encerra; vem
     // a lista repetida fora do bloco não aparece duas vezes
     const h = run(F, 'md(chat[1].content,1)');
     assert.equal((h.match(/Controles/g) || []).length, 1, 'só no card');
-  } finally { fimAte(g); }
+  } finally {
+    fimAte(g);
+  }
 });
 
 test('raciocínio sem <think> de abertura vai para o 💭; resposta vazia explica o motivo', () => {
   assert.equal(run(F, 'tiraThink("pensando aqui</think>\\n\\nResposta")'), 'Resposta');
   assert.equal(run(F, 'tiraThink("<think>a</think>B")'), 'B');
-  assert.equal(run(F, 'tiraThink("a tag <think> abre e </think> fecha")'), 'a tag <think> abre e </think> fecha', 'com <think> antes (no meio do texto), não mexe');
+  assert.equal(
+    run(F, 'tiraThink("a tag <think> abre e </think> fecha")'),
+    'a tag <think> abre e </think> fecha',
+    'com <think> antes (no meio do texto), não mexe'
+  );
   const h = md('vou pensar</think>\nOlá', false);
-  assert.match(h, /💭/); assert.doesNotMatch(h, /vou pensar<\/p>/); assert.match(h, /Olá/);
+  assert.match(h, /💭/);
+  assert.doesNotMatch(h, /vou pensar<\/p>/);
+  assert.match(h, /Olá/);
   assert.match(run(F, 'vazia("SAFETY")'), /bloqueou a resposta \(motivo: SAFETY\)/);
   assert.match(run(F, 'vazia("MAX_TOKENS")'), /gastou todo o limite raciocinando/);
   assert.match(run(F, 'vazia("")'), /^A IA terminou sem escrever nada\. Tente de novo/);
@@ -1429,94 +2851,218 @@ test('raciocínio sem <think> de abertura vai para o 💭; resposta vazia explic
 
 test('blocos: tolera bloco esquecido aberto, README com código, fechamento colado e resposta cortada', () => {
   const B = '```';
-  const k = t => run(F, 'blocos(__t).map(k=>({i:k.info,c:k.code,ok:k.ok}))'.replace('__t', JSON.stringify(t)));
-  assert.deepEqual(k(`${B}file:a.html\n<p>\n${B}file:b.js\nx\n${B}`), [{ i: 'file:a.html', c: '<p>', ok: true }, { i: 'file:b.js', c: 'x', ok: true }]);
-  assert.deepEqual(k(`${B}file:R.md\n# T\n${B}bash\nnpm i\n${B}\nfim\n${B}\ndepois`), [{ i: 'file:R.md', c: `# T\n${B}bash\nnpm i\n${B}\nfim`, ok: true }]);
-  assert.deepEqual(k(`${B}file:d.js\nlet s="${B}";\n${B}`), [{ i: 'file:d.js', c: `let s="${B}";`, ok: true }]);
+  const k = t =>
+    run(F, 'blocos(__t).map(k=>({i:k.info,c:k.code,ok:k.ok}))'.replace('__t', JSON.stringify(t)));
+  assert.deepEqual(k(`${B}file:a.html\n<p>\n${B}file:b.js\nx\n${B}`), [
+    { i: 'file:a.html', c: '<p>', ok: true },
+    { i: 'file:b.js', c: 'x', ok: true }
+  ]);
+  assert.deepEqual(k(`${B}file:R.md\n# T\n${B}bash\nnpm i\n${B}\nfim\n${B}\ndepois`), [
+    { i: 'file:R.md', c: `# T\n${B}bash\nnpm i\n${B}\nfim`, ok: true }
+  ]);
+  assert.deepEqual(k(`${B}file:d.js\nlet s="${B}";\n${B}`), [
+    { i: 'file:d.js', c: `let s="${B}";`, ok: true }
+  ]);
   assert.deepEqual(k(`${B}file:e.js\nlet x`), [{ i: 'file:e.js', c: 'let x', ok: false }]);
   // a tela: o README inteiro num card só; resposta cortada vira código marcado como incompleto, sem botão de commit
-  const h = md(`Pronto\n${B}file:app/README.md\n# App\n${B}bash\nnpm i\n${B}\n${B}\nFim do texto`, false);
-  assert.match(h, /app\/README\.md/); assert.match(h, /<p>Fim do texto<\/p>/); assert.doesNotMatch(h, /<p>npm i<\/p>/);
-  F.__t = `Aqui\n${B}file:app/game.js\nconst a=1;`; vmApp('chat=[{role:"assistant",content:__t,cut:1}]', F);
+  const h = md(
+    `Pronto\n${B}file:app/README.md\n# App\n${B}bash\nnpm i\n${B}\n${B}\nFim do texto`,
+    false
+  );
+  assert.match(h, /app\/README\.md/);
+  assert.match(h, /<p>Fim do texto<\/p>/);
+  assert.doesNotMatch(h, /<p>npm i<\/p>/);
+  F.__t = `Aqui\n${B}file:app/game.js\nconst a=1;`;
+  vmApp('chat=[{role:"assistant",content:__t,cut:1}]', F);
   const c = run(F, 'free=false;md(chat[0].content,0)');
-  assert.match(c, /✂️ incompleto/); assert.doesNotMatch(c, /data-a="commit"/); assert.doesNotMatch(c, /<p>const a=1;<\/p>/);
+  assert.match(c, /✂️ incompleto/);
+  assert.doesNotMatch(c, /data-a="commit"/);
+  assert.doesNotMatch(c, /<p>const a=1;<\/p>/);
   vmApp('chat=[]', F);
 });
 
 test('ateLoop: resposta cortada no meio de um arquivo → envia os fechados, diz qual faltou, lista o que já está na branch', async () => {
   const B = s => '```' + s + '```';
-  const r1 = B('tarefas\n[>] Jogo\n') + '\n' + B('file:j/a.txt\nA\n') + '\n```file:j/game.js\nconst g=1;';
+  const r1 =
+    B('tarefas\n[>] Jogo\n') + '\n' + B('file:j/a.txt\nA\n') + '\n```file:j/game.js\nconst g=1;';
   const r2 = B('tarefas\n[>] Jogo\n') + '\n' + B('file:j/game.js\nconst g=1;\n');
   const r3 = B('tarefas\n[x] Jogo\n') + 'Conferi.\n✅ TAREFA CONCLUÍDA';
   const g = githubComIA(F, [r2, r3]);
   prepAte();
   try {
-    vmApp('chat=[{role:"user",content:"faça o jogo"},{role:"assistant",content:__r,cut:1}]', Object.assign(F, { __r: r1 }));
+    vmApp(
+      'chat=[{role:"user",content:"faça o jogo"},{role:"assistant",content:__r,cut:1}]',
+      Object.assign(F, { __r: r1 })
+    );
     await vmApp('ateLoop("faça o jogo",0)', F);
     const p1 = g.pedidos[0].messages.at(-1).content;
-    assert.match(p1, /commit de j\/a\.txt/); assert.match(p1, /CORTADA pelo limite de tamanho no meio de j\/game\.js: esse arquivo NÃO foi enviado/);
+    assert.match(p1, /commit de j\/a\.txt/);
+    assert.match(
+      p1,
+      /CORTADA pelo limite de tamanho no meio de j\/game\.js: esse arquivo NÃO foi enviado/
+    );
     assert.match(p1, /JÁ estão na branch de trabalho \(enviados pelo app\): j\/a\.txt\./);
     assert.match(g.pedidos[0].system, /NO MÁXIMO 3 arquivos/);
-    assert.match(g.pedidos[1].messages.at(-1).content, /JÁ estão na branch[^\n]*j\/a\.txt, j\/game\.js/);
+    assert.match(
+      g.pedidos[1].messages.at(-1).content,
+      /JÁ estão na branch[^\n]*j\/a\.txt, j\/game\.js/
+    );
     assert.match(run(F, 'chat').find(m => m.role === 'info').content, /concluiu em 3 rodada/);
-  } finally { fimAte(g); }
+  } finally {
+    fimAte(g);
+  }
 });
 
 test('app só no chat (não enviado): ler devolve a versão do chat; Até terminar leva o app inteiro para a branch; JS novo sem <script> é problema', async () => {
   const B = s => '```' + s + '```';
-  const app = 'Pronto\n' + B('file:nave/index.html\n<canvas></canvas><script src="game.js"></script>\n') + '\n' + B('file:nave/game.js\njogo();\n') + '\n' + B('file:nave/style.css\nbody{}\n');
-  const r1 = B('tarefas\n[>] Som\n') + '\n' + B('file:nave/audio.js\nconst Som={};\n') + '\n' + B('patch:nave/index.html\n<<<<<<< BUSCAR\n<script src="game.js"></script>\n=======\n<script src="audio.js"></script><script src="game.js"></script>\n>>>>>>> TROCAR\n');
-  const r2 = B('tarefas\n[x] Som\n') + 'Conferi: o index.html carrega o audio.js antes do game.js.\n✅ TAREFA CONCLUÍDA';
+  const app =
+    'Pronto\n' +
+    B('file:nave/index.html\n<canvas></canvas><script src="game.js"></script>\n') +
+    '\n' +
+    B('file:nave/game.js\njogo();\n') +
+    '\n' +
+    B('file:nave/style.css\nbody{}\n');
+  const r1 =
+    B('tarefas\n[>] Som\n') +
+    '\n' +
+    B('file:nave/audio.js\nconst Som={};\n') +
+    '\n' +
+    B(
+      'patch:nave/index.html\n<<<<<<< BUSCAR\n<script src="game.js"></script>\n=======\n<script src="audio.js"></script><script src="game.js"></script>\n>>>>>>> TROCAR\n'
+    );
+  const r2 =
+    B('tarefas\n[x] Som\n') +
+    'Conferi: o index.html carrega o audio.js antes do game.js.\n✅ TAREFA CONCLUÍDA';
   const g = githubComIA(F, [r2]);
   prepAte();
   try {
-    F.__c = [{ role: 'user', content: 'Crie um app de nave' }, { role: 'assistant', content: app }, { role: 'user', content: 'Adicione som' }, { role: 'assistant', content: r1 }];
+    F.__c = [
+      { role: 'user', content: 'Crie um app de nave' },
+      { role: 'assistant', content: app },
+      { role: 'user', content: 'Adicione som' },
+      { role: 'assistant', content: r1 }
+    ];
     vmApp('chat=__c', F);
     // a IA vê a lista do que só está no chat e consegue ler
-    assert.match(run(F, 'lerTxt()'), /AINDA NÃO estão no GitHub[^]*nave\/index\.html\nnave\/game\.js\nnave\/style\.css/);
+    assert.match(
+      run(F, 'lerTxt()'),
+      /AINDA NÃO estão no GitHub[^]*nave\/index\.html\nnave\/game\.js\nnave\/style\.css/
+    );
     const lido = await vmApp('lerFetch(["nave/game.js","nave/"],new Set())', F);
-    assert.match(lido.out, /### nave\/game\.js \(versão do chat: de uma resposta anterior; ainda NÃO está no GitHub\)\n```\njogo\(\);/);
-    assert.match(lido.out, /nave\/style\.css \(só no chat\)/); assert.equal(lido.skip.length, 0);
+    assert.match(
+      lido.out,
+      /### nave\/game\.js \(versão do chat: de uma resposta anterior; ainda NÃO está no GitHub\)\n```\njogo\(\);/
+    );
+    assert.match(lido.out, /nave\/style\.css \(só no chat\)/);
+    assert.equal(lido.skip.length, 0);
     // a verificação: audio.js sem HTML que o carregue, num app web, é problema
-    vmApp('pf.chk=true', F);
+    vmApp('prefs.chk=true', F);
     F.__f = [{ path: 'nave/audio.js', code: 'x' }];
-    vmApp("chat=__c.slice(0,2)", F); const v = await vmApp("verificar(__f,__f)", F); vmApp("chat=__c", F);
-    assert.equal(v.ok, false); assert.match(v.txt, /não é carregado por nenhum HTML: inclua o <script>/);
-    vmApp('pf.chk=false', F);
+    vmApp('chat=__c.slice(0,2)', F);
+    const v = await vmApp('verificar(__f,__f)', F);
+    vmApp('chat=__c', F);
+    assert.equal(v.ok, false);
+    assert.match(v.txt, /não é carregado por nenhum HTML: inclua o <script>/);
+    vmApp('prefs.chk=false', F);
     // o ciclo: a branch recebe o app inteiro (patch aplicado na versão do chat)
     await vmApp('ateLoop("Adicione som",2)', F);
-    const enviados = g.rede.chamadas.filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST').flatMap(c => JSON.parse(c.corpo).tree);
-    assert.deepEqual(enviados.map(f => f.path).sort(), ['nave/audio.js', 'nave/game.js', 'nave/index.html', 'nave/style.css']);
-    assert.equal(enviados.find(f => f.path === 'nave/index.html').content, '<canvas></canvas><script src="audio.js"></script><script src="game.js"></script>');
-    assert.match(g.pedidos[0].messages.at(-1).content, /Também enviei os arquivos desse app que estavam só no chat[^\n]*nave\/game\.js, nave\/style\.css/);
-  } finally { fimAte(g); }
+    const enviados = g.rede.chamadas
+      .filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST')
+      .flatMap(c => JSON.parse(c.corpo).tree);
+    assert.deepEqual(enviados.map(f => f.path).sort(), [
+      'nave/audio.js',
+      'nave/game.js',
+      'nave/index.html',
+      'nave/style.css'
+    ]);
+    assert.equal(
+      enviados.find(f => f.path === 'nave/index.html').content,
+      '<canvas></canvas><script src="audio.js"></script><script src="game.js"></script>'
+    );
+    assert.match(
+      g.pedidos[0].messages.at(-1).content,
+      /Também enviei os arquivos desse app que estavam só no chat[^\n]*nave\/game\.js, nave\/style\.css/
+    );
+  } finally {
+    fimAte(g);
+  }
 });
 
 test('Até terminar: app na raiz de um repositório de vários apps é recusado (a IA refaz numa pasta); repositório de um app só pode usar a raiz', async () => {
   const B = s => '```' + s + '```';
-  const raiz = B('tarefas\n[>] Nave\n') + '\n' + B('file:index.html\n<script src="game.js"></script>\n') + '\n' + B('file:game.js\njogo();\n');
-  const pasta = B('tarefas\n[>] Nave\n') + '\n' + B('file:nave/index.html\n<script src="game.js"></script>\n') + '\n' + B('file:nave/game.js\njogo();\n');
+  const raiz =
+    B('tarefas\n[>] Nave\n') +
+    '\n' +
+    B('file:index.html\n<script src="game.js"></script>\n') +
+    '\n' +
+    B('file:game.js\njogo();\n');
+  const pasta =
+    B('tarefas\n[>] Nave\n') +
+    '\n' +
+    B('file:nave/index.html\n<script src="game.js"></script>\n') +
+    '\n' +
+    B('file:nave/game.js\njogo();\n');
   const fim = B('tarefas\n[x] Nave\n') + 'Conferi.\n✅ TAREFA CONCLUÍDA';
-  const g = githubComIA(F, [pasta, fim], { 'index.html': '<meta name="generator" content="pocketcode-home"><h1>Meus apps</h1>' });
+  const g = githubComIA(F, [pasta, fim], {
+    'index.html': '<meta name="generator" content="pocketcode-home"><h1>Meus apps</h1>'
+  });
   prepAte();
   try {
-    vmApp('tree=[{path:"index.html",type:"blob"},{path:"README.md",type:"blob"}];chat=[{role:"user",content:"crie um app de nave"},{role:"assistant",content:__r}]', Object.assign(F, { __r: raiz }));
-    F.__f = [{ path: 'index.html', code: 'x' }, { path: 'game.js', code: 'y' }, { path: 'nave/game.js', code: 'z' }];
-    assert.deepEqual(run(F, 'tree.length') && (await vmApp('raizRecusada(__f)', F)).map(x => x.path), ['index.html', 'game.js']);
+    vmApp(
+      'tree=[{path:"index.html",type:"blob"},{path:"README.md",type:"blob"}];chat=[{role:"user",content:"crie um app de nave"},{role:"assistant",content:__r}]',
+      Object.assign(F, { __r: raiz })
+    );
+    F.__f = [
+      { path: 'index.html', code: 'x' },
+      { path: 'game.js', code: 'y' },
+      { path: 'nave/game.js', code: 'z' }
+    ];
+    assert.deepEqual(
+      run(F, 'tree.length') && (await vmApp('raizRecusada(__f)', F)).map(x => x.path),
+      ['index.html', 'game.js']
+    );
     await vmApp('ateLoop("crie um app de nave",0)', F);
     const p1 = g.pedidos[0].messages.at(-1).content;
-    assert.match(p1, /NÃO enviados, porque estão na RAIZ do repositório: index\.html \(é a página inicial do repositório[^;]*; game\.js/);
+    assert.match(
+      p1,
+      /NÃO enviados, porque estão na RAIZ do repositório: index\.html \(é a página inicial do repositório[^;]*; game\.js/
+    );
     assert.match(g.pedidos[0].system, /Cada app novo vai numa pasta própria/);
-    const enviados = g.rede.chamadas.filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST').flatMap(c => JSON.parse(c.corpo).tree.map(f => f.path));
-    assert.deepEqual(enviados.sort(), ['nave/game.js', 'nave/index.html'], 'a raiz nunca foi enviada');
+    const enviados = g.rede.chamadas
+      .filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST')
+      .flatMap(c => JSON.parse(c.corpo).tree.map(f => f.path));
+    assert.deepEqual(
+      enviados.sort(),
+      ['nave/game.js', 'nave/index.html'],
+      'a raiz nunca foi enviada'
+    );
     const info = run(F, 'chat').find(m => m.role === 'info');
-    assert.match(info.content, /Recusados por estarem na raiz do repositório[^\n]*index\.html, game\.js/);
-    assert.match(run(F, 'msgHtml(chat[chat.findIndex(m=>m.role==="info")],chat.findIndex(m=>m.role==="info"),-1)'), /data-a="ateprev" data-n="7" data-br="ai\/tarefa-/);
-  } finally { fimAte(g); }
+    assert.match(
+      info.content,
+      /Recusados por estarem na raiz do repositório[^\n]*index\.html, game\.js/
+    );
+    assert.match(
+      run(
+        F,
+        'msgHtml(chat[chat.findIndex(m=>m.role==="info")],chat.findIndex(m=>m.role==="info"),-1)'
+      ),
+      /data-a="ateprev" data-n="7" data-br="ai\/tarefa-/
+    );
+  } finally {
+    fimAte(g);
+  }
   // um app só (sem página inicial nem pastas de apps): a raiz vale
   vmApp('tree=[{path:"index.html",type:"blob"}]', F);
   const g2 = arquivosNoGitHub(F, { 'index.html': '<h1>Meu site</h1>' });
-  vmApp('Object.assign(SRV,{ok:true,github:true});repo="eu/app";branch="main"', F);
-  try { assert.equal((await vmApp('raizRecusada([{path:"index.html",code:"x"},{path:"app.js",code:"y"}])', F)).length, 0); }
-  finally { g2.fim(); vmApp('tree=[];repo="";branch="";Object.assign(SRV,{github:false,ok:null})', F); }
+  vmApp('Object.assign(servidor,{ok:true,github:true});repo="eu/app";branch="main"', F);
+  try {
+    assert.equal(
+      (await vmApp('raizRecusada([{path:"index.html",code:"x"},{path:"app.js",code:"y"}])', F))
+        .length,
+      0
+    );
+  } finally {
+    g2.fim();
+    vmApp('tree=[];repo="";branch="";Object.assign(servidor,{github:false,ok:null})', F);
+  }
 });

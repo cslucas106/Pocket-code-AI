@@ -3,99 +3,219 @@
    então dá para conferir o estado de qualquer branch depois de um commit, PR, merge ou desfazer. */
 import crypto from 'node:crypto';
 
-const sha = (...p) => crypto.createHash('sha1').update(p.join('\0') + Math.random()).digest('hex');
+const sha = (...p) =>
+  crypto
+    .createHash('sha1')
+    .update(p.join('\0') + Math.random())
+    .digest('hex');
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 const deB64 = s => Buffer.from(String(s || '').replace(/\s/g, ''), 'base64').toString('utf8');
 
 export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = [] } = {}) {
   const nome = dono + '/' + repo;
-  const arvores = new Map();   // sha da árvore -> {caminho: texto}
-  const commits = new Map();   // sha do commit -> {tree, parents, message}
-  const blobs = new Map();     // sha do blob -> texto
-  const refs = new Map();      // branch -> sha do commit
+  const arvores = new Map(); // sha da árvore -> {caminho: texto}
+  const commits = new Map(); // sha do commit -> {tree, parents, message}
+  const blobs = new Map(); // sha do blob -> texto
+  const refs = new Map(); // branch -> sha do commit
   const pulls = [];
-  const pedidos = [];          // {metodo, caminho} de tudo o que chegou (para os testes conferirem)
-  const novaArvore = t => { const s = sha('t', JSON.stringify(t)); arvores.set(s, { ...t }); return s; };
-  const novoCommit = (tree, parents, message) => { const s = sha('c', tree, message); commits.set(s, { tree, parents, message }); return s; };
+  const pedidos = []; // {metodo, caminho} de tudo o que chegou (para os testes conferirem)
+  const novaArvore = t => {
+    const s = sha('t', JSON.stringify(t));
+    arvores.set(s, { ...t });
+    return s;
+  };
+  const novoCommit = (tree, parents, message) => {
+    const s = sha('c', tree, message);
+    commits.set(s, { tree, parents, message });
+    return s;
+  };
   refs.set('main', novoCommit(novaArvore(arquivos), [], 'Primeiro commit'));
 
-  const arvoreDe = br => { const c = commits.get(refs.get(br)); return c ? arvores.get(c.tree) : null; };
+  const arvoreDe = br => {
+    const c = commits.get(refs.get(br));
+    return c ? arvores.get(c.tree) : null;
+  };
   const commitaEm = (br, mudar, message) => {
-    const pai = refs.get(br), t = { ...arvores.get(commits.get(pai).tree) };
+    const pai = refs.get(br),
+      t = { ...arvores.get(commits.get(pai).tree) };
     mudar(t);
     const c = novoCommit(novaArvore(t), [pai], message);
     refs.set(br, c);
     return c;
   };
-  const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
+  const J = (o, status = 200) =>
+    new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
   const nao = () => J({ message: 'Not Found' }, 404);
-  const repoInfo = (n = nome) => ({ full_name: n, name: n.split('/')[1], private: false, default_branch: 'main' });
-  const prJson = p => ({ number: p.number, title: p.title, state: p.state, html_url: 'https://github.com/' + nome + '/pull/' + p.number, head: { ref: p.head, repo: { full_name: nome } }, base: { ref: p.base } });
+  const repoInfo = (n = nome) => ({
+    full_name: n,
+    name: n.split('/')[1],
+    private: false,
+    default_branch: 'main'
+  });
+  const prJson = p => ({
+    number: p.number,
+    title: p.title,
+    state: p.state,
+    html_url: 'https://github.com/' + nome + '/pull/' + p.number,
+    head: { ref: p.head, repo: { full_name: nome } },
+    base: { ref: p.base }
+  });
 
   async function responder(url, o = {}) {
-    const u = new URL(url), m = (o.method || 'GET').toUpperCase(), cam = decodeURI(u.pathname.replace(/^\//, ''));
-    const h = new Headers(o.headers || {}), corpo = o.body ? JSON.parse(o.body) : {};
+    const u = new URL(url),
+      m = (o.method || 'GET').toUpperCase(),
+      cam = decodeURI(u.pathname.replace(/^\//, ''));
+    const h = new Headers(o.headers || {}),
+      corpo = o.body ? JSON.parse(o.body) : {};
     pedidos.push({ metodo: m, caminho: cam });
     if (cam === 'user') return J({ login: dono });
-    if (cam === 'user/repos') { const pg = +(u.searchParams.get('page') || 1); return J(pg === 1 ? [repoInfo(), ...outros.map(n => repoInfo(n))] : []); }
+    if (cam === 'user/repos') {
+      const pg = +(u.searchParams.get('page') || 1);
+      return J(pg === 1 ? [repoInfo(), ...outros.map(n => repoInfo(n))] : []);
+    }
     const base = 'repos/' + nome;
     if (!cam.startsWith(base)) return nao();
     const r = cam.slice(base.length).replace(/^\//, '');
     if (r === '' && m === 'GET') return J(repoInfo());
-    if (r === 'branches') return J(+(u.searchParams.get('page') || 1) === 1 ? [...refs.keys()].map(name => ({ name, commit: { sha: refs.get(name) } })) : []);
+    if (r === 'branches')
+      return J(
+        +(u.searchParams.get('page') || 1) === 1
+          ? [...refs.keys()].map(name => ({ name, commit: { sha: refs.get(name) } }))
+          : []
+      );
     let x;
     if ((x = /^git\/trees\/(.+)$/.exec(r)) && m === 'GET') {
       const t = refs.has(x[1]) ? arvoreDe(x[1]) : arvores.get(x[1]);
       if (!t) return nao();
-      return J({ truncated: false, tree: Object.entries(t).map(([path, txt]) => ({ path, type: 'blob', size: Buffer.byteLength(txt), sha: sha('b', path, txt) })) });
+      return J({
+        truncated: false,
+        tree: Object.entries(t).map(([path, txt]) => ({
+          path,
+          type: 'blob',
+          size: Buffer.byteLength(txt),
+          sha: sha('b', path, txt)
+        }))
+      });
     }
     if (r === 'git/trees' && m === 'POST') {
       const t = { ...(arvores.get(corpo.base_tree) || {}) };
-      for (const e of corpo.tree || []) { if (e.sha === null) delete t[e.path]; else t[e.path] = e.content != null ? e.content : blobs.get(e.sha); }
+      for (const e of corpo.tree || []) {
+        if (e.sha === null) delete t[e.path];
+        else t[e.path] = e.content != null ? e.content : blobs.get(e.sha);
+      }
       return J({ sha: novaArvore(t) }, 201);
     }
-    if (r === 'git/blobs' && m === 'POST') { const s = sha('b', corpo.content); blobs.set(s, corpo.encoding === 'base64' ? deB64(corpo.content) : corpo.content); return J({ sha: s }, 201); }
-    if ((x = /^git\/commits\/([0-9a-f]+)$/.exec(r))) {
-      const c = commits.get(x[1]); if (!c) return nao();
-      return J({ sha: x[1], message: c.message, tree: { sha: c.tree }, parents: c.parents.map(s => ({ sha: s })) });
+    if (r === 'git/blobs' && m === 'POST') {
+      const s = sha('b', corpo.content);
+      blobs.set(s, corpo.encoding === 'base64' ? deB64(corpo.content) : corpo.content);
+      return J({ sha: s }, 201);
     }
-    if (r === 'git/commits' && m === 'POST') return J({ sha: novoCommit(corpo.tree, corpo.parents || [], corpo.message) }, 201);
-    if ((x = /^git\/ref\/heads\/(.+)$/.exec(r))) return refs.has(x[1]) ? J({ ref: 'refs/heads/' + x[1], object: { sha: refs.get(x[1]) } }) : nao();
-    if (r === 'git/refs' && m === 'POST') { refs.set(corpo.ref.replace('refs/heads/', ''), corpo.sha); return J({ ref: corpo.ref }, 201); }
+    if ((x = /^git\/commits\/([0-9a-f]+)$/.exec(r))) {
+      const c = commits.get(x[1]);
+      if (!c) return nao();
+      return J({
+        sha: x[1],
+        message: c.message,
+        tree: { sha: c.tree },
+        parents: c.parents.map(s => ({ sha: s }))
+      });
+    }
+    if (r === 'git/commits' && m === 'POST')
+      return J({ sha: novoCommit(corpo.tree, corpo.parents || [], corpo.message) }, 201);
+    if ((x = /^git\/ref\/heads\/(.+)$/.exec(r)))
+      return refs.has(x[1])
+        ? J({ ref: 'refs/heads/' + x[1], object: { sha: refs.get(x[1]) } })
+        : nao();
+    if (r === 'git/refs' && m === 'POST') {
+      refs.set(corpo.ref.replace('refs/heads/', ''), corpo.sha);
+      return J({ ref: corpo.ref }, 201);
+    }
     if ((x = /^git\/refs\/heads\/(.+)$/.exec(r))) {
-      if (m === 'PATCH') { if (corpo.force) return J({ message: 'force não' }, 422); refs.set(x[1], corpo.sha); return J({ object: { sha: corpo.sha } }); }
-      if (m === 'DELETE') { refs.delete(x[1]); return new Response(null, { status: 204 }); }
+      if (m === 'PATCH') {
+        if (corpo.force) return J({ message: 'force não' }, 422);
+        refs.set(x[1], corpo.sha);
+        return J({ object: { sha: corpo.sha } });
+      }
+      if (m === 'DELETE') {
+        refs.delete(x[1]);
+        return new Response(null, { status: 204 });
+      }
     }
     if ((x = /^contents\/(.+)$/.exec(r))) {
-      const br = u.searchParams.get('ref') || corpo.branch || 'main', p = x[1];
+      const br = u.searchParams.get('ref') || corpo.branch || 'main',
+        p = x[1];
       if (m === 'GET') {
         const t = arvoreDe(br) || {};
-        if (p in t) return /raw/.test(h.get('Accept') || '') ? new Response(t[p], { headers: { 'Content-Type': 'text/plain' } }) : J({ path: p, type: 'file', sha: sha('b', p, t[p]), content: b64(t[p]) });
+        if (p in t)
+          return /raw/.test(h.get('Accept') || '')
+            ? new Response(t[p], { headers: { 'Content-Type': 'text/plain' } })
+            : J({ path: p, type: 'file', sha: sha('b', p, t[p]), content: b64(t[p]) });
         const dentro = Object.keys(t).filter(k => k.startsWith(p + '/'));
         if (!dentro.length) return nao();
-        return J([...new Set(dentro.map(k => k.slice(p.length + 1).split('/')[0]))].map(n => ({ path: p + '/' + n, type: (p + '/' + n) in t ? 'file' : 'dir' })));
+        return J(
+          [...new Set(dentro.map(k => k.slice(p.length + 1).split('/')[0]))].map(n => ({
+            path: p + '/' + n,
+            type: p + '/' + n in t ? 'file' : 'dir'
+          }))
+        );
       }
       if (m === 'PUT') {
         if (!refs.has(br)) return nao();
-        const c = commitaEm(br, t => { t[p] = deB64(corpo.content); }, corpo.message);
+        const c = commitaEm(
+          br,
+          t => {
+            t[p] = deB64(corpo.content);
+          },
+          corpo.message
+        );
         return J({ commit: { sha: c }, content: { path: p } }, 201);
       }
     }
-    if (r === 'pulls' && m === 'GET') return J(+(u.searchParams.get('page') || 1) === 1 ? pulls.filter(p => p.state === 'open').map(prJson) : []);
-    if (r === 'pulls' && m === 'POST') { const p = { number: pulls.length + 1, title: corpo.title, head: corpo.head, base: corpo.base, state: 'open' }; pulls.push(p); return J(prJson(p), 201); }
+    if (r === 'pulls' && m === 'GET')
+      return J(
+        +(u.searchParams.get('page') || 1) === 1
+          ? pulls.filter(p => p.state === 'open').map(prJson)
+          : []
+      );
+    if (r === 'pulls' && m === 'POST') {
+      const p = {
+        number: pulls.length + 1,
+        title: corpo.title,
+        head: corpo.head,
+        base: corpo.base,
+        state: 'open'
+      };
+      pulls.push(p);
+      return J(prJson(p), 201);
+    }
     if ((x = /^pulls\/(\d+)(\/files|\/merge)?$/.exec(r))) {
-      const p = pulls.find(q => q.number === +x[1]); if (!p) return nao();
+      const p = pulls.find(q => q.number === +x[1]);
+      if (!p) return nao();
       if (!x[2] && m === 'GET') return J(prJson(p));
-      if (!x[2] && m === 'PATCH') { if (corpo.state) p.state = corpo.state; return J(prJson(p)); }
+      if (!x[2] && m === 'PATCH') {
+        if (corpo.state) p.state = corpo.state;
+        return J(prJson(p));
+      }
       if (x[2] === '/files') {
-        const a = arvoreDe(p.base) || {}, b = arvoreDe(p.head) || {};
-        const nomes = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => a[k] !== b[k]);
-        return J(+(u.searchParams.get('page') || 1) === 1 ? nomes.map(filename => ({ filename, status: !(filename in b) ? 'removed' : !(filename in a) ? 'added' : 'modified' })) : []);
+        const a = arvoreDe(p.base) || {},
+          b = arvoreDe(p.head) || {};
+        const nomes = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(
+          k => a[k] !== b[k]
+        );
+        return J(
+          +(u.searchParams.get('page') || 1) === 1
+            ? nomes.map(filename => ({
+                filename,
+                status: !(filename in b) ? 'removed' : !(filename in a) ? 'added' : 'modified'
+              }))
+            : []
+        );
       }
       if (x[2] === '/merge' && m === 'PUT') {
         const t = arvoreDe(p.head);
         const c = novoCommit(novaArvore(t), [refs.get(p.base)], p.title + ' (#' + p.number + ')');
-        refs.set(p.base, c); p.state = 'closed';
+        refs.set(p.base, c);
+        p.state = 'closed';
         return J({ merged: true, sha: c });
       }
     }

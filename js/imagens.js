@@ -1,85 +1,243 @@
 /* Geração de imagem (Cloudflare Workers AI) e salvamento. */
-/* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (GI) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
-import{$,H,SRV,esc,estado,gh,ghSha,logErr,offMsg,toast}from'./base.js';
-import{saveChat}from'./armazem-chats.js';
-import{setSt}from'./commit-pr.js';
-import{pedeTexto,pergunta}from'./dialogos.js';
-import{grow}from'./chat-envio.js';
-import{rChat}from'./chat-render.js';
-import{rFiles}from'./lista-arquivos.js';
-const GI={},GIT={};let gdbP,gT;
-const gdb=()=>gdbP||(gdbP=new Promise((ok,no)=>{try{const q=indexedDB.open('pocketcode-img',1);q.onupgradeneeded=()=>q.result.createObjectStore('img',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}));
-async function gput(id,g){
- try{
-  const db=await gdb();
-  await new Promise((ok,no)=>{const t=db.transaction('img','readwrite'),st=t.objectStore('img');st.put({id,t:Date.now(),...g});const all=[],c=st.openCursor();
-   c.onsuccess=()=>{const k=c.result;if(k){all.push({id:k.value.id,t:k.value.t});k.continue()}else all.sort((a,b)=>b.t-a.t).slice(30).forEach(x=>st.delete(x.id))};
-   t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});
- }catch(e){logErr('IndexedDB (guardar imagem)',e)}
+/* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (imagensGeradas) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
+import {
+  $,
+  cabecalhosApp,
+  servidor,
+  esc,
+  estado,
+  gh,
+  ghSha,
+  logErr,
+  offMsg,
+  toast
+} from './base.js';
+import { saveChat } from './armazem-chats.js';
+import { setSt } from './commit-pr.js';
+import { pedeTexto, pergunta } from './dialogos.js';
+import { grow } from './chat-envio.js';
+import { desenhaChat } from './chat-render.js';
+import { desenhaArquivos } from './lista-arquivos.js';
+const imagensGeradas = {},
+  imagensCarregando = {};
+let gdbP, timerRedesenho;
+const gdb = () =>
+  gdbP ||
+  (gdbP = new Promise((ok, no) => {
+    try {
+      const q = indexedDB.open('pocketcode-img', 1);
+      q.onupgradeneeded = () => q.result.createObjectStore('img', { keyPath: 'id' });
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => no(q.error);
+    } catch (e) {
+      no(e);
+    }
+  }));
+async function gput(id, g) {
+  try {
+    const db = await gdb();
+    await new Promise((ok, no) => {
+      const t = db.transaction('img', 'readwrite'),
+        st = t.objectStore('img');
+      st.put({ id, t: Date.now(), ...g });
+      const all = [],
+        c = st.openCursor();
+      c.onsuccess = () => {
+        const k = c.result;
+        if (k) {
+          all.push({ id: k.value.id, t: k.value.t });
+          k.continue();
+        } else
+          all
+            .sort((a, b) => b.t - a.t)
+            .slice(30)
+            .forEach(x => st.delete(x.id));
+      };
+      t.oncomplete = ok;
+      t.onerror = t.onabort = () => no(t.error);
+    });
+  } catch (e) {
+    logErr('IndexedDB (guardar imagem)', e);
+  }
 }
-async function gload(id){
- try{
-  const db=await gdb();
-  const r=await new Promise((ok,no)=>{const q=db.transaction('img').objectStore('img').get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-  if(r){GI[id]={p:r.p,mime:r.mime,data:r.data};return true}
- }catch{}
- GIT[id]=2;return false;
+async function gload(id) {
+  try {
+    const db = await gdb();
+    const r = await new Promise((ok, no) => {
+      const q = db.transaction('img').objectStore('img').get(id);
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => no(q.error);
+    });
+    if (r) {
+      imagensGeradas[id] = { p: r.p, mime: r.mime, data: r.data };
+      return true;
+    }
+  } catch {}
+  imagensCarregando[id] = 2;
+  return false;
 }
-async function gget(id){return GI[id]||((await gload(id))?GI[id]:null)}
-const gname=p=>p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'imagem';
-async function genImage(){
- if(estado.busy)return toast('Espere a IA terminar a resposta atual.');
- if(SRV.ok===false||SRV.locked)return toast(offMsg(),6000);
- const p=(await pedeTexto('Descreva a imagem (em inglês costuma ficar melhor):',$('#ta').value,{sim:'Gerar imagem'})||'').trim();
- if(!p)return;
- $('#ta').value='';grow();
- estado.chat.push({role:'user',content:'Gerar imagem: '+p});
- estado.busy=true;$('#snd').disabled=true;rChat();
- try{
-  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);let j;
-  try{
-   const r=await fetch('/api/image',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({prompt:p})});
-   j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
-   if(!r.ok)throw Error(j.error||r.status);
-  }catch(e){throw e.name==='AbortError'?Error('A imagem demorou mais de 60s e foi cancelada. Tente de novo.'):e}
-  finally{clearTimeout(tm)}
-  const id='g'+Date.now().toString(36);
-  GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};gput(id,GI[id]);
-  estado.chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
- }catch(e){estado.chat.push({role:'err',content:e.message})}
- estado.busy=false;$('#snd').disabled=false;saveChat();rChat();
+async function gget(id) {
+  return imagensGeradas[id] || ((await gload(id)) ? imagensGeradas[id] : null);
 }
-function gimgCard(m){
- const g=GI[m.gimg];
- if(!g){
-  if(!GIT[m.gimg]){GIT[m.gimg]=1;gload(m.gimg).then(()=>{clearTimeout(gT);gT=setTimeout(rChat,50)})}
-  return GIT[m.gimg]===2?'<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>':'<div class="hint">Carregando imagem…</div>';
- }
- return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${estado.CS[m.gimg]||''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${estado.free?'':`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
+const gname = p =>
+  p
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'imagem';
+async function genImage() {
+  if (estado.busy) return toast('Espere a IA terminar a resposta atual.');
+  if (servidor.ok === false || servidor.locked) return toast(offMsg(), 6000);
+  const p = (
+    (await pedeTexto('Descreva a imagem (em inglês costuma ficar melhor):', $('#ta').value, {
+      sim: 'Gerar imagem'
+    })) || ''
+  ).trim();
+  if (!p) return;
+  $('#ta').value = '';
+  grow();
+  estado.chat.push({ role: 'user', content: 'Gerar imagem: ' + p });
+  estado.busy = true;
+  $('#snd').disabled = true;
+  desenhaChat();
+  try {
+    const ac = new AbortController(),
+      tm = setTimeout(() => ac.abort(), 60000);
+    let j;
+    try {
+      const r = await fetch('/api/image', {
+        method: 'POST',
+        signal: ac.signal,
+        headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
+        body: JSON.stringify({ prompt: p })
+      });
+      j = await r.json().catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+      if (!r.ok) throw Error(j.error || r.status);
+    } catch (e) {
+      throw e.name === 'AbortError'
+        ? Error('A imagem demorou mais de 60s e foi cancelada. Tente de novo.')
+        : e;
+    } finally {
+      clearTimeout(tm);
+    }
+    const id = 'g' + Date.now().toString(36);
+    imagensGeradas[id] = { p, mime: j.mime || 'image/jpeg', data: j.image };
+    gput(id, imagensGeradas[id]);
+    estado.chat.push({ role: 'assistant', content: '🖼️ Imagem gerada: ' + p, gimg: id });
+  } catch (e) {
+    estado.chat.push({ role: 'err', content: e.message });
+  }
+  estado.busy = false;
+  $('#snd').disabled = false;
+  saveChat();
+  desenhaChat();
 }
-const gext=g=>g.mime==='image/png'?'.png':'.jpg';
-async function gdl(id){
- const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
- const bin=atob(g.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([u],{type:g.mime}));a.download=gname(g.p)+'-'+id.slice(-4)+gext(g);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
- toast('Imagem baixada. Procure na pasta Downloads.',5000);
+function gimgCard(m) {
+  const g = imagensGeradas[m.gimg];
+  if (!g) {
+    if (!imagensCarregando[m.gimg]) {
+      imagensCarregando[m.gimg] = 1;
+      gload(m.gimg).then(() => {
+        clearTimeout(timerRedesenho);
+        timerRedesenho = setTimeout(desenhaChat, 50);
+      });
+    }
+    return imagensCarregando[m.gimg] === 2
+      ? '<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>'
+      : '<div class="hint">Carregando imagem…</div>';
+  }
+  return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${estado.statusCards[m.gimg] || ''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${estado.free ? '' : `<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
 }
-async function gsave(id,btn){
- const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
- if(!estado.repo||!estado.branch)return toast('Escolha repositório e branch.');
- const path=(await pedeTexto('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g),{sim:'Salvar'})||'').trim().replace(/^\/+/,'');
- if(!path)return;
- if(btn)btn.disabled=true;
- try{
-  setSt(id,'Enviando…');
-  const sha=await ghSha(path,estado.branch);
-  if(sha&&!await pergunta('Já existe um arquivo em '+path+'. Substituir?',{sim:'Substituir',perigo:true})){setSt(id,'');return}
-  const put=await(await gh(`/repos/${estado.repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch:estado.branch,...(sha?{sha}:{})})})).json();
-  if(!estado.tree.some(x=>x.path===path)){estado.tree.push({path,type:'blob'});estado.tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
-  setSt(id,`<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(estado.branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>`);
- }catch(e){setSt(id,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
- finally{if(btn)btn.disabled=false}
+const gext = g => (g.mime === 'image/png' ? '.png' : '.jpg');
+async function gdl(id) {
+  const g = await gget(id);
+  if (!g) return toast('Essa imagem não está mais guardada. Gere de novo.');
+  const bin = atob(g.data),
+    u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([u], { type: g.mime }));
+  a.download = gname(g.p) + '-' + id.slice(-4) + gext(g);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Imagem baixada. Procure na pasta Downloads.', 5000);
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a="gdl"],[data-a="gsave"]');if(!b)return;if(b.dataset.a==='gdl')gdl(b.dataset.id);else gsave(b.dataset.id,b)});
+async function gsave(id, btn) {
+  const g = await gget(id);
+  if (!g) return toast('Essa imagem não está mais guardada. Gere de novo.');
+  if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
+  const path = (
+    (await pedeTexto('Salvar no repositório em (caminho):', 'imagens/' + gname(g.p) + gext(g), {
+      sim: 'Salvar'
+    })) || ''
+  )
+    .trim()
+    .replace(/^\/+/, '');
+  if (!path) return;
+  if (btn) btn.disabled = true;
+  try {
+    setSt(id, 'Enviando…');
+    const sha = await ghSha(path, estado.branch);
+    if (
+      sha &&
+      !(await pergunta('Já existe um arquivo em ' + path + '. Substituir?', {
+        sim: 'Substituir',
+        perigo: true
+      }))
+    ) {
+      setSt(id, '');
+      return;
+    }
+    const put = await (
+      await gh(`/repos/${estado.repo}/contents/${encodeURI(path)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          message: 'AI: imagem ' + path,
+          content: g.data,
+          branch: estado.branch,
+          ...(sha ? { sha } : {})
+        })
+      })
+    ).json();
+    if (!estado.tree.some(x => x.path === path)) {
+      estado.tree.push({ path, type: 'blob' });
+      estado.tree.sort((a, b) => a.path.localeCompare(b.path));
+      desenhaArquivos();
+    }
+    setSt(
+      id,
+      `<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(estado.branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>`
+    );
+  } catch (e) {
+    setSt(id, `<span style="color:var(--r)">${esc(e.message)}</span>`);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a="gdl"],[data-a="gsave"]');
+  if (!b) return;
+  if (b.dataset.a === 'gdl') gdl(b.dataset.id);
+  else gsave(b.dataset.id, b);
+});
 
-export{GI,GIT,gdbP,gT,gdb,gput,gload,gget,gname,genImage,gimgCard,gext,gdl,gsave};
+export {
+  imagensGeradas,
+  imagensCarregando,
+  gdbP,
+  timerRedesenho,
+  gdb,
+  gput,
+  gload,
+  gget,
+  gname,
+  genImage,
+  gimgCard,
+  gext,
+  gdl,
+  gsave
+};

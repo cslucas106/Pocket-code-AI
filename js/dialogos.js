@@ -7,33 +7,97 @@
    perigo:true pinta o botão principal de vermelho (apagar, desfazer...). O foco, o fundo inativo e o Esc são cuidados pelo
    acessibilidade.js, que trata toda janela com a classe .dlg (Esc = botão .dlg-c, o de cancelar). */
 /* MÓDULO (sem dependências além do base.js). */
-import{esc}from'./base.js';
-let dlgN=0;
+import { esc } from './base.js';
+let dlgN = 0;
 /* base das quatro: devolve {i: índice do botão (null = cancelou), v: texto do campo} */
-function janela(texto,o){
- o=o||{};
- return new Promise(res=>{
-  const d=document.createElement('div'),id='dlg-t'+(++dlgN),bs=o.botoes||[];
-  d.className='dlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby',id);
-  d.innerHTML='<form><div class="dlg-t" id="'+id+'" tabindex="-1">'+esc(texto).replace(/\n/g,'<br>')+'</div>'
-   +(o.campo?'<input type="text" class="dlg-i" aria-labelledby="'+id+'" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">':'')
-   +bs.map((b,n)=>'<button class="btn '+(n?'gh2':o.perigo?'dlg-p':'ai')+'" type="'+(n?'button':'submit')+'" data-i="'+n+'">'+esc(b)+'</button>').join('')
-   +'<button class="btn gh2 dlg-c" type="button">'+esc(o.nao||'Cancelar')+'</button></form>';
-  const f=d.querySelector('form'),inp=d.querySelector('.dlg-i');
-  if(inp)inp.value=o.padrao==null?'':String(o.padrao);
-  const fim=i=>{if(d.dataset.fim)return;d.dataset.fim='1';d.remove();res({i,v:inp?inp.value:''})};
-  f.onsubmit=e=>{e.preventDefault();fim(bs.length?0:null)};
-  f.onclick=e=>{const b=e.target.closest('button');if(!b||b.type==='submit')return;fim(b.classList.contains('dlg-c')?null:+b.dataset.i)};
-  d.onclick=e=>{if(e.target===d)fim(null)};
-  document.body.appendChild(d);
-  /* com campo: foca nele e seleciona o texto (dá para digitar por cima); sem campo: foca o texto, para o leitor de tela ler a pergunta
+function janela(texto, o) {
+  o = o || {};
+  return new Promise(res => {
+    const d = document.createElement('div'),
+      id = 'dlg-t' + ++dlgN,
+      bs = o.botoes || [];
+    d.className = 'dlg';
+    d.setAttribute('role', 'dialog');
+    d.setAttribute('aria-modal', 'true');
+    d.setAttribute('aria-labelledby', id);
+    d.innerHTML =
+      '<form><div class="dlg-t" id="' +
+      id +
+      '" tabindex="-1">' +
+      esc(texto).replace(/\n/g, '<br>') +
+      '</div>' +
+      (o.campo
+        ? '<input type="text" class="dlg-i" aria-labelledby="' +
+          id +
+          '" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">'
+        : '') +
+      bs
+        .map(
+          (b, n) =>
+            '<button class="btn ' +
+            (n ? 'gh2' : o.perigo ? 'dlg-p' : 'ai') +
+            '" type="' +
+            (n ? 'button' : 'submit') +
+            '" data-i="' +
+            n +
+            '">' +
+            esc(b) +
+            '</button>'
+        )
+        .join('') +
+      '<button class="btn gh2 dlg-c" type="button">' +
+      esc(o.nao || 'Cancelar') +
+      '</button></form>';
+    const f = d.querySelector('form'),
+      inp = d.querySelector('.dlg-i');
+    if (inp) inp.value = o.padrao == null ? '' : String(o.padrao);
+    const fim = i => {
+      if (d.dataset.fim) return;
+      d.dataset.fim = '1';
+      d.remove();
+      res({ i, v: inp ? inp.value : '' });
+    };
+    f.onsubmit = e => {
+      e.preventDefault();
+      fim(bs.length ? 0 : null);
+    };
+    f.onclick = e => {
+      const b = e.target.closest('button');
+      if (!b || b.type === 'submit') return;
+      fim(b.classList.contains('dlg-c') ? null : +b.dataset.i);
+    };
+    d.onclick = e => {
+      if (e.target === d) fim(null);
+    };
+    document.body.appendChild(d);
+    /* com campo: foca nele e seleciona o texto (dá para digitar por cima); sem campo: foca o texto, para o leitor de tela ler a pergunta
      e para um Enter sem querer não confirmar nada */
-  setTimeout(()=>{if(!d.isConnected)return;if(inp){inp.focus();try{inp.select()}catch{}}else d.querySelector('.dlg-t').focus()},50);
- });
+    setTimeout(() => {
+      if (!d.isConnected) return;
+      if (inp) {
+        inp.focus();
+        try {
+          inp.select();
+        } catch {}
+      } else d.querySelector('.dlg-t').focus();
+    }, 50);
+  });
 }
-async function pergunta(texto,o){o=o||{};return (await janela(texto,{botoes:[o.sim||'OK'],nao:o.nao,perigo:o.perigo})).i===0}
-async function pedeTexto(texto,padrao,o){o=o||{};const r=await janela(texto,{campo:1,padrao,botoes:[o.sim||'OK'],nao:o.nao});return r.i===0?r.v:null}
-async function escolhe(texto,opcoes,o){o=o||{};return (await janela(texto,{botoes:opcoes,nao:o.nao})).i}
-async function avisa(texto){await janela(texto,{nao:'OK'})}
+async function pergunta(texto, o) {
+  o = o || {};
+  return (await janela(texto, { botoes: [o.sim || 'OK'], nao: o.nao, perigo: o.perigo })).i === 0;
+}
+async function pedeTexto(texto, padrao, o) {
+  o = o || {};
+  const r = await janela(texto, { campo: 1, padrao, botoes: [o.sim || 'OK'], nao: o.nao });
+  return r.i === 0 ? r.v : null;
+}
+async function escolhe(texto, opcoes, o) {
+  o = o || {};
+  return (await janela(texto, { botoes: opcoes, nao: o.nao })).i;
+}
+async function avisa(texto) {
+  await janela(texto, { nao: 'OK' });
+}
 
-export{janela,pergunta,pedeTexto,escolhe,avisa};
+export { janela, pergunta, pedeTexto, escolhe, avisa };

@@ -1,43 +1,87 @@
 /* Cards de memória do projeto (PROJETO.md) e de criação de repositório pela IA. */
 /* Criar repositório pedindo à IA */
 /* Card da memória do projeto: só Pull Request (nunca commit direto). Reaproveita apply(k,'pr') e showDiff(k) */
-import{Sv,esc,estado,exitFree,gh,loadTree,toast}from'./base.js';
-import{setSt}from'./commit-pr.js';
-import{HOLD}from'./entrega-projeto.js';
-import{swChat}from'./chat-envio.js';
-import{hdr}from'./cabecalho-abas.js';
-function memCard(key,code,h){
- if(h)return `<div class="card"><div class="cp">📝 PROJETO.md</div>${HOLD}</div>`;
- if(!code.trim())return `<div class="card"><div class="cp">📝 PROJETO.md</div><div class="st">Bloco vazio: nada para atualizar.</div></div>`;
- estado.CH[key]={path:'PROJETO.md',code};
- const ls=code.split('\n'),pv=ls.slice(0,14).join('\n')+(ls.length>14?'\n…':'');
- return `<div class="card"><div class="cp">📝 Memória do projeto · PROJETO.md</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${estado.CS[key]||''}</div><button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button></div>`;
+import { salvar, esc, estado, exitFree, gh, loadTree, toast } from './base.js';
+import { setSt } from './commit-pr.js';
+import { HOLD } from './entrega-projeto.js';
+import { swChat } from './chat-envio.js';
+import { desenhaCabecalho } from './cabecalho-abas.js';
+function memCard(key, code, h) {
+  if (h) return `<div class="card"><div class="cp">📝 PROJETO.md</div>${HOLD}</div>`;
+  if (!code.trim())
+    return `<div class="card"><div class="cp">📝 PROJETO.md</div><div class="st">Bloco vazio: nada para atualizar.</div></div>`;
+  estado.cards[key] = { path: 'PROJETO.md', code };
+  const ls = code.split('\n'),
+    pv = ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '');
+  return `<div class="card"><div class="cp">📝 Memória do projeto · PROJETO.md</div><pre>${esc(pv)}</pre><div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div><button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button></div>`;
 }
-function repoCard(key,name,desc,h){
- const nm=String(name).replace(/[^\w.-]/g,'-').replace(/^[-.]+/,'').replace(/[-.]+$/,'').slice(0,100);
- if(!nm){estado.CH[key]={};return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>'}
- estado.CH[key]={rn:nm,rd:String(desc||'').trim().slice(0,300)};
- return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${estado.CH[key].rd?`<div class="st">${esc(estado.CH[key].rd)}</div>`:''}<div class="st" id="s-${key}">${estado.CS[key]||''}</div>${h?HOLD:`<button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button>`}</div>`;
+function repoCard(key, name, desc, h) {
+  const nm = String(name)
+    .replace(/[^\w.-]/g, '-')
+    .replace(/^[-.]+/, '')
+    .replace(/[-.]+$/, '')
+    .slice(0, 100);
+  if (!nm) {
+    estado.cards[key] = {};
+    return '<div class="card"><div class="cp">📁 Novo repositório</div><div class="st">A IA não informou um nome válido.</div></div>';
+  }
+  estado.cards[key] = {
+    rn: nm,
+    rd: String(desc || '')
+      .trim()
+      .slice(0, 300)
+  };
+  return `<div class="card"><div class="cp">📁 Novo repositório · ${esc(nm)}</div>${estado.cards[key].rd ? `<div class="st">${esc(estado.cards[key].rd)}</div>` : ''}<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>${h ? HOLD : `<button class="btn gh" data-a="mkrepo" data-k="${key}" data-v="pub">Criar público (permite GitHub Pages)</button><button class="btn gh2" data-a="mkrepo" data-k="${key}" data-v="priv">Criar privado</button>`}</div>`;
 }
-async function mkRepo(k,priv){
- const c=estado.CH[k];if(!c||!c.rn)return;
- if(estado.busy)return toast('Espere a IA terminar antes de criar o repositório.');
- const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);let ok=false;
- try{
-  setSt(k,'Criando…');
-  const r=await(await gh('/user/repos',{method:'POST',body:JSON.stringify({name:c.rn,private:!!priv,auto_init:true,...(c.rd?{description:c.rd}:{})})})).json();
-  ok=true;
-  setSt(k,`<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private?'privado':'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch||'main')}">Abrir este repositório</button>`);
- }catch(e){
-  const m=/not accessible|forbidden|403/i.test(e.message)?'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).':/creation failed|already|422/i.test(e.message)?'Não deu para criar: talvez já exista um repositório com esse nome.':e.message;
-  setSt(k,`<span style="color:var(--r)">${esc(m)}</span>`);
- }
- if(!ok)btns.forEach(b=>b.disabled=false);
+async function mkRepo(k, priv) {
+  const c = estado.cards[k];
+  if (!c || !c.rn) return;
+  if (estado.busy) return toast('Espere a IA terminar antes de criar o repositório.');
+  const btns = document.querySelectorAll(`[data-k="${k}"]`);
+  btns.forEach(b => (b.disabled = true));
+  let ok = false;
+  try {
+    setSt(k, 'Criando…');
+    const r = await (
+      await gh('/user/repos', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: c.rn,
+          private: !!priv,
+          auto_init: true,
+          ...(c.rd ? { description: c.rd } : {})
+        })
+      })
+    ).json();
+    ok = true;
+    setSt(
+      k,
+      `<span style="color:var(--g2)">Criado:</span> <code>${esc(r.full_name)}</code> (${r.private ? 'privado' : 'público'})<button class="btn gh" data-a="openrepo" data-r="${esc(r.full_name)}" data-b="${esc(r.default_branch || 'main')}">Abrir este repositório</button>`
+    );
+  } catch (e) {
+    const m = /not accessible|forbidden|403/i.test(e.message)
+      ? 'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).'
+      : /creation failed|already|422/i.test(e.message)
+        ? 'Não deu para criar: talvez já exista um repositório com esse nome.'
+        : e.message;
+    setSt(k, `<span style="color:var(--r)">${esc(m)}</span>`);
+  }
+  if (!ok) btns.forEach(b => (b.disabled = false));
 }
-function openRepo(r,b){
- if(!r)return;
- if(estado.busy)return toast('Espere a IA terminar antes de trocar de repositório.');
- estado.repo=r;estado.branch=b||'main';Sv('repo',estado.repo);Sv('branch',estado.branch);estado.ctx=[];Sv('ctx',estado.ctx);exitFree();swChat();hdr();loadTree();toast('Repositório aberto: '+estado.repo);
+function openRepo(r, b) {
+  if (!r) return;
+  if (estado.busy) return toast('Espere a IA terminar antes de trocar de repositório.');
+  estado.repo = r;
+  estado.branch = b || 'main';
+  salvar('repo', estado.repo);
+  salvar('branch', estado.branch);
+  estado.ctx = [];
+  salvar('ctx', estado.ctx);
+  exitFree();
+  swChat();
+  desenhaCabecalho();
+  loadTree();
+  toast('Repositório aberto: ' + estado.repo);
 }
 
-export{memCard,repoCard,mkRepo,openRepo};
+export { memCard, repoCard, mkRepo, openRepo };
