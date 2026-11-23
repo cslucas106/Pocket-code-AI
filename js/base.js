@@ -4,7 +4,7 @@
    repo/branch: repositório e branch ativos | free: Chat livre | CI: lista de chats do repositório | chatKey/chat: chat aberto e suas mensagens
    ctx: arquivos marcados no contexto | tree: arquivos da branch | CH/CB/CS: cards, blocos de código e status dos cards desenhados
    busy: a IA (ou o app) está trabalhando | stopReq: o usuário tocou em ⏹ | live: texto da resposta chegando | TEL: painel de teste das IAs
-   askedPw: já pediu a senha | imgs: imagens anexadas à próxima mensagem | lastPR: último PR aberto pelo app
+   askedPw: já pediu a senha | imgs: imagens anexadas à próxima mensagem
    pvErrs/pvFiles/pvPR: erros, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 const estado={};
 /* GANCHOS: funções da tela que a base precisa chamar. A base não pode importar da tela (a tela usa a base ao carregar: seria um ciclo),
@@ -38,6 +38,8 @@ const syncCustom=()=>{mergeCustom();for(const k in PROV)if(PROV[k].c)SRV.ai[k]=(
 const pbody=k=>{const p=PROV[k];return p&&p.c?{provider:'custom',custom:{u:p.url,k:p.e,f:p.f||'openai',a:p.a||''}}:{provider:k}};
 const pq=k=>{const p=PROV[k];return p&&p.c?'provider=custom&u='+encodeURIComponent(p.url)+'&k='+encodeURIComponent(p.e)+'&f='+encodeURIComponent(p.f||'openai')+'&a='+encodeURIComponent(p.a||''):'provider='+encodeURIComponent(k)};
 mergeCustom();
+/* preferências de funções que saíram do app (planejar, plano em tarefas, fila de modelos, teste junto, oferta de resumo): apaga do aparelho */
+if(['plan','task','fila','perfis','teste','resumo'].some(k=>k in pf)){for(const k of ['plan','task','fila','perfis','teste','resumo'])delete pf[k];Sv('pf',pf)}
 const ck=(r,id)=>'chat:'+(r||'')+(id&&id!=='c1'?'#'+id:'');
 const ik=r=>'chats:'+(r||'');
 const cidx=r=>{let x=L(ik(r),null);if(!x||!Array.isArray(x.list)||!x.list.length){x={list:[{id:'c1',name:'Chat 1'}],cur:'c1'};Sv(ik(r),x)}if(!x.list.some(c=>c.id===x.cur)){x.cur=x.list[0].id;Sv(ik(r),x)}return x};
@@ -102,16 +104,8 @@ function telSum(list){
  return Object.values(g).map(x=>({...x,rate:x.n?Math.round(100*x.ok/x.n):0,m1:telMed(x.t1),mt:telMed(x.tt)})).sort((a,b)=>b.n-a.n);
 }
 const model=()=>pf.models[pf.prov]||(PROV[pf.prov]||{}).m||'';
-/* limite de contexto de arquivos: 120.000 caracteres só quando a IA ativa é o Gemini embutido; as demais (e as personalizadas) usam 40.000 */
-/* Fila de modelos por tarefa: pf.fila liga; pf.perfis guarda {rapido,forte,reserva}, cada um {k:provedor,m:modelo}. perfil() devolve {k,m} ou null (vazio, provedor removido ou sem chave no Cloudflare). */
-const PERFIS=['rapido','forte','reserva'];
-function perfil(id){
- const d=(pf.perfis||{})[id];
- if(!d||!d.k||!PROV[d.k]||!SRV.ai[d.k])return null;
- return{k:d.k,m:d.m||pf.models[d.k]||PROV[d.k].m};
-}
-/* limite de contexto de arquivos: 120.000 caracteres só se a IA ativa E todos os perfis definidos (com a fila ligada) forem o Gemini embutido; senão 40.000 */
-const gemCtx=()=>pf.prov==='gemini'&&(!pf.fila||PERFIS.every(id=>{const p=perfil(id);return !p||p.k==='gemini'}));
+/* limite de contexto de arquivos: 120.000 caracteres quando a IA ativa é o Gemini embutido; senão 40.000 */
+const gemCtx=()=>pf.prov==='gemini';
 /* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
 function toast(m,ms=3200){const t=$('#toast');$('#toast-t').textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#toast-x')){clearTimeout(toast.t);$('#toast').style.display='none'}});
@@ -168,5 +162,5 @@ async function loadProjeto(){
  try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
 }
 
-export{estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,PERFIS,perfil,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
+export{estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
 

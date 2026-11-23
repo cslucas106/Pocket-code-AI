@@ -30,7 +30,6 @@ async function apply(k,mode,auto){
    if(!estado.tree.some(f=>f.path===c.path)){estado.tree.push({path:c.path,type:'blob'});rFiles()}
   if(mode==='pr'){
    const pr=await(await gh(`/repos/${estado.repo}/pulls`,{method:'POST',body:JSON.stringify({title:msg,head:target,base:estado.branch,body:'Gerado pelo PocketCode AI.'})})).json();
-   estado.lastPR={n:pr.number,head:target};
    setSt(k,`<span style="color:var(--g2)">PR criado:</span> <a href="${esc(pr.html_url)}" target="_blank" rel="noopener">#${pr.number} ${esc(pr.title)}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">✖ Fechar sem aceitar</button>${actBtn(target,[c.path])}`);
   }else setSt(k,`<span style="color:var(--g2)">Commit feito em</span> <code>${esc(estado.branch)}</code>${siteLink([c.path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`);
  }catch(e){setSt(k,`<span style="color:var(--r)">${esc(e.message)}</span>`)}

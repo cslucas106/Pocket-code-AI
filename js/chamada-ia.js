@@ -1,7 +1,7 @@
 /* Chamada à IA: medição (aiOne), rede (aiOne0) e troca automática de provedor (ai). */
 /* IA */
 /* invólucro que mede cada tentativa (painel de teste das IAs, telAdd no app1). meta: só o chat passa (meta.k = tipo); sem meta = teste de modelo */
-import{$,H,PROV,SRV,estado,logErr,model,offMsg,pbody,perfil,pf,telAdd,telErr,toast}from'./base.js';
+import{$,H,PROV,SRV,estado,logErr,model,offMsg,pbody,pf,telAdd,telErr,toast}from'./base.js';
 async function aiOne(prov,msgs,sys,mdl,onT,meta){
  const t0=Date.now();
  const rec=er=>{try{const id=telAdd({k:(meta&&meta.k)||'teste',p:(PROV[prov]||{}).n||String(prov),m:String(mdl||''),t1:onT&&aiT1?aiT1-t0:null,tt:Date.now()-t0,e:er?telErr(er):'',c:!er&&lastCut?1:0});if(meta)meta.tid=id}catch(e){logErr('painel de teste das IAs',e)}};
@@ -36,18 +36,11 @@ const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|u
 async function ai(msgs,sys,mdl,meta,onT){
  if(SRV.ok===false||SRV.locked)throw Error(offMsg());
  let got=false;const onT2=onT&&(a=>{got=true;onT(a)});
- const img=msgs.some(m=>m.images&&m.images.length),fp=mdl||img?null:filaPick(meta);
- const prov=fp?fp.k:pf.prov,m0=fp?fp.m:(mdl||model());
+ const img=msgs.some(m=>m.images&&m.images.length);
+ const prov=pf.prov,m0=mdl||model();
  try{return await aiOne(prov,msgs,sys,m0,onT2,meta)}
  catch(e){
   if(got||!meta||pf.auto===false||mdl||img||!transient(e))throw e;
-  /* fila ligada com perfil Reserva válido (e diferente do que acabou de falhar): tenta só ele */
-  const rs=pf.fila?perfil('reserva'):null;
-  if(rs&&(rs.k!==prov||rs.m!==m0)){
-   toast((PROV[prov]||{n:'O provedor'}).n+' falhou. Tentando a reserva ('+PROV[rs.k].n+')…',60000);
-   try{const t=await aiOne(rs.k,msgs,sys,rs.m,onT2,meta);meta.via=PROV[rs.k].n+' · '+rs.m;$('#toast').style.display='none';return t}catch(e2){if(got)throw e2}
-   throw e;
-  }
   for(const k of Object.keys(PROV)){
    if(k===prov||!SRV.ai[k])continue;
    const m2=((pf.ok||{})[k]||[])[0]||pf.models[k]||PROV[k].m;
@@ -58,13 +51,4 @@ async function ai(msgs,sys,mdl,meta,onT){
   throw e;
  }
 }
-/* Fila de modelos por tarefa: tabela tarefa (meta.k) -> perfil. Tarefa nova que chame ai() com meta.k novo: acrescente aqui. */
-const FILA_TASK={ler:'rapido',chat:'forte',cont:'forte',corr:'forte'};
-/* devolve {k,m} do perfil da tarefa, ou null (usa o modelo ativo): fila desligada, sem meta, tarefa fora da tabela ou perfil vazio/sem chave */
-function filaPick(meta){
- if(!pf.fila||!meta)return null;
- const id=FILA_TASK[meta.k];
- return id?perfil(id):null;
-}
-
-export{aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,transient,ai,FILA_TASK,filaPick};
+export{aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,transient,ai};

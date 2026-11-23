@@ -80,7 +80,6 @@ async function gsave(id,btn){
  }catch(e){setSt(id,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  finally{if(btn)btn.disabled=false}
 }
-$('#gimg').onclick=genImage;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="gdl"],[data-a="gsave"]');if(!b)return;if(b.dataset.a==='gdl')gdl(b.dataset.id);else gsave(b.dataset.id,b)});
 
 export{GI,GIT,gdbP,gT,gdb,gput,gload,gget,gname,genImage,gimgCard,gext,gdl,gsave};
