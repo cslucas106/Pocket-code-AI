@@ -12,7 +12,7 @@ const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 /* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
 const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe };\n');
+fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite };\n');
 const P = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp, { force: true });
 
@@ -265,4 +265,129 @@ test('CSP: _headers protege / e index.html; prévia usa o quadro sem CSP e com s
   assert.ok(!/srcdoc\s*=\s*previewDoc/.test(ler('js/previa.js')), 'o app gerado não pode usar srcdoc');
   assert.ok(!/<script>/i.test(ler('index.html').replace(/<!--[\s\S]*?-->/g, '')), 'index.html sem script inline (o CSP bloquearia)');
   assert.ok(!/\son[a-z]+=["']/i.test(ler('index.html')), 'index.html sem onclick= e parecidos');
+});
+
+/* ---------- Login, limite de tentativas e SESSION_SECRET (proxy completo, com KV e pedidos simulados) ---------- */
+const kvFalso = () => { const m = new Map(); return { m, get: async k => (m.has(k) ? m.get(k) : null), put: async (k, v) => { m.set(k, v); }, delete: async k => { m.delete(k); } }; };
+const kvQuebrado = () => ({ get: async () => { throw new Error('KV fora do ar'); }, put: async () => { throw new Error('KV fora do ar'); }, delete: async () => { throw new Error('KV fora do ar'); } });
+const SENHA = 'frase-longa-de-teste-123';
+const SEGREDO = 'x'.repeat(40);
+const chamar = (env, caminho, { metodo = 'GET', corpo, ip = '1.1.1.1', cab = {} } = {}) => P.onRequest({
+  request: new Request('https://app.exemplo/api/' + caminho, { method: metodo, headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, ...cab }, body: corpo === undefined ? undefined : JSON.stringify(corpo) }),
+  env, params: { path: caminho.split('/') }
+});
+const entrar = (env, senha, ip) => chamar(env, 'login', { metodo: 'POST', corpo: { password: senha }, ip, cab: { 'X-Requested-With': 'PocketCode' } });
+const cookieDoLogin = r => /(pc_session=[^;]+)/.exec(r.headers.get('set-cookie') || '')?.[1] || '';
+
+test('chaveSessao / estadoSegredo: SESSION_SECRET só vale com 32+ caracteres', () => {
+  assert.equal(P.chaveSessao({}, 'pw'), 'pw');
+  assert.equal(P.chaveSessao({ SESSION_SECRET: 'curto' }, 'pw'), 'pw');
+  assert.equal(P.chaveSessao({ SESSION_SECRET: SEGREDO }, 'pw'), SEGREDO + '\npw');
+  assert.equal(P.chaveSessao({ SESSION_SECRET: '  ' + SEGREDO + '  ' }, 'pw'), SEGREDO + '\npw');   // espaços nas pontas não contam
+  assert.equal(P.estadoSegredo({}), 'nenhum');
+  assert.equal(P.estadoSegredo({ SESSION_SECRET: 'curto' }), 'curto');
+  assert.equal(P.estadoSegredo({ SESSION_SECRET: SEGREDO }), 'ok');
+});
+
+test('login: sem APP_PASSWORD recusa; senha certa devolve cookie protegido; errada devolve 401 sem cookie', async () => {
+  assert.equal((await entrar({}, SENHA)).status, 400);
+  const env = { APP_PASSWORD: SENHA };
+  const bom = await entrar(env, SENHA);
+  assert.equal(bom.status, 200);
+  const sc = bom.headers.get('set-cookie');
+  assert.match(sc, /^pc_session=\d+\.[0-9a-f]{64};/);
+  for (const parte of ['HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/api']) assert.ok(sc.includes(parte), parte);
+  assert.equal(bom.headers.get('cache-control'), 'no-store');
+  const ruim = await entrar(env, 'senha-errada');
+  assert.equal(ruim.status, 401);
+  assert.equal(ruim.headers.get('set-cookie'), null);
+  assert.equal((await chamar(env, 'logout', { metodo: 'POST', cab: { Cookie: cookieDoLogin(bom), 'X-Requested-With': 'PocketCode' } })).headers.get('set-cookie').includes('Max-Age=0'), true);
+});
+
+test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido que muda algo exige X-Requested-With', async () => {
+  const env = { APP_PASSWORD: SENHA };
+  const ck = cookieDoLogin(await entrar(env, SENHA));
+  assert.deepEqual(await (await chamar(env, 'config')).json(), { locked: true, setup: false });
+  const cfg = await (await chamar(env, 'config', { cab: { Cookie: ck } })).json();
+  assert.equal(cfg.session, true);
+  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { Cookie: ck } })).status, 403);                                     // falta o cabeçalho do app
+  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {}, cab: { Cookie: ck, 'X-Requested-With': 'PocketCode' } })).status, 400);    // passou da trava (o corpo é que está vazio)
+  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {} })).status, 401);                                                         // sem sessão
+});
+
+test('SESSION_SECRET: cookie só vale com o mesmo segredo E a mesma senha', async () => {
+  const comSeg = { APP_PASSWORD: SENHA, SESSION_SECRET: SEGREDO };
+  const ck = cookieDoLogin(await entrar(comSeg, SENHA));
+  const vale = env => chamar(env, 'config', { cab: { Cookie: ck } }).then(r => r.json()).then(j => j.session === true);
+  assert.equal(await vale(comSeg), true);
+  assert.equal(await vale({ APP_PASSWORD: SENHA, SESSION_SECRET: 'y'.repeat(40) }), false);   // outro segredo
+  assert.equal(await vale({ APP_PASSWORD: 'outra-senha-longa-123', SESSION_SECRET: SEGREDO }), false);   // senha trocada encerra as sessões
+  assert.equal(await vale({ APP_PASSWORD: SENHA }), false);                                    // sem o segredo
+  // cookie do modo antigo (sem segredo) deixa de valer quando o segredo é ativado, e a assinatura não é mais adivinhável só com a senha
+  const antigo = cookieDoLogin(await entrar({ APP_PASSWORD: SENHA }, SENHA));
+  assert.equal((await (await chamar(comSeg, 'config', { cab: { Cookie: antigo } })).json()).session, undefined);
+  const [exp, sig] = ck.replace('pc_session=', '').split('.');
+  assert.notEqual(sig, await P.assina(SENHA, 'pc1.' + exp), 'a assinatura não pode depender só da senha');
+  // segredo curto é ignorado (comportamento antigo) e o painel é avisado
+  const curto = { APP_PASSWORD: SENHA, SESSION_SECRET: 'curto' };
+  const ckc = cookieDoLogin(await entrar(curto, SENHA));
+  assert.equal((await (await chamar({ APP_PASSWORD: SENHA }, 'config', { cab: { Cookie: ckc } })).json()).session, true);
+  assert.equal((await (await chamar(curto, 'config', { cab: { Cookie: ckc } })).json()).segredoSessao, 'curto');
+  assert.equal((await (await chamar(comSeg, 'config', { cab: { Cookie: ck } })).json()).segredoSessao, 'ok');
+});
+
+test('limite de tentativas: 5 senhas erradas bloqueiam o IP (até com a senha certa); outro IP e a contagem zerada seguem livres', async () => {
+  const kv = kvFalso(), env = { APP_PASSWORD: SENHA, LOCK: kv };
+  for (let i = 1; i <= 5; i++) assert.equal((await entrar(env, 'errada' + i, '9.9.9.9')).status, 401, 'tentativa ' + i);
+  assert.equal(kv.m.get('fail:9.9.9.9'), '5');
+  const bloqueado = await entrar(env, SENHA, '9.9.9.9');
+  assert.equal(bloqueado.status, 429);
+  assert.equal(bloqueado.headers.get('set-cookie'), null);
+  assert.equal((await entrar(env, SENHA, '8.8.8.8')).status, 200);                                     // outro IP não é afetado
+  // acertar antes da 5ª zera a contagem
+  for (let i = 0; i < 4; i++) await entrar(env, 'errada', '7.7.7.7');
+  assert.equal(kv.m.get('fail:7.7.7.7'), '4');
+  assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 200);
+  assert.equal(kv.m.has('fail:7.7.7.7'), false);
+  for (let i = 0; i < 5; i++) assert.equal((await entrar(env, 'errada', '7.7.7.7')).status, 401);   // recomeçou do zero
+  assert.equal((await entrar(env, SENHA, '7.7.7.7')).status, 429);
+});
+
+test('limite de tentativas: o cabeçalho antigo X-App-Password errado também conta; cookie válido não é contado', async () => {
+  const kv = kvFalso(), env = { APP_PASSWORD: SENHA, LOCK: kv };
+  for (let i = 0; i < 5; i++) assert.equal((await chamar(env, 'config', { ip: '6.6.6.6', cab: { 'X-App-Password': 'errada' + i } })).status, 200);   // config sem login responde {locked:true}
+  assert.equal((await chamar(env, 'config', { ip: '6.6.6.6', cab: { 'X-App-Password': SENHA } })).status, 429);
+  const ck = cookieDoLogin(await entrar(env, SENHA, '5.5.5.5'));
+  for (let i = 0; i < 8; i++) assert.equal((await chamar(env, 'config', { ip: '5.5.5.5', cab: { Cookie: ck } })).status, 200);
+  assert.equal(kv.m.has('fail:5.5.5.5'), false);
+});
+
+test('limite de tentativas: sem KV não há limite; KV fora do ar deixa passar (e não derruba o login)', async () => {
+  assert.equal(await P.limite({}, { headers: { get: () => null } }, false), null);
+  const semKv = { APP_PASSWORD: SENHA };
+  for (let i = 0; i < 10; i++) assert.equal((await entrar(semKv, 'errada', '4.4.4.4')).status, 401);
+  assert.equal((await entrar(semKv, SENHA, '4.4.4.4')).status, 200);
+  const quebrado = { APP_PASSWORD: SENHA, LOCK: kvQuebrado() };
+  for (let i = 0; i < 7; i++) assert.equal((await entrar(quebrado, 'errada', '3.3.3.3')).status, 401);
+  assert.equal((await entrar(quebrado, SENHA, '3.3.3.3')).status, 200);
+});
+
+/* ---------- Service worker: a prévia não pode multiplicar o cache ---------- */
+test('sw.js: previa-quadro.html?<número> é guardado uma vez só (sem o parâmetro); outros arquivos mantêm o endereço', async () => {
+  const gravados = [], handlers = {};
+  const ctx = {
+    self: { addEventListener: (t, f) => { handlers[t] = f; }, skipWaiting() {}, clients: { claim() {} } },
+    location: { origin: 'https://app.exemplo' }, URL, Request,
+    caches: { open: async () => ({ put: async k => { gravados.push(typeof k === 'string' ? k : k.url); } }), match: async () => undefined, keys: async () => [], delete: async () => true },
+    fetch: async () => ({ ok: true, type: 'basic', clone() { return this; } })
+  };
+  vm.runInNewContext(ler('sw.js'), ctx);
+  const buscar = async url => { let p; handlers.fetch({ request: new Request(url), respondWith: x => { p = x; } }); await p; };
+  await buscar('https://app.exemplo/previa-quadro.html?111');
+  await buscar('https://app.exemplo/previa-quadro.html?222');
+  await buscar('https://app.exemplo/js/base.js');
+  assert.deepEqual(gravados, ['https://app.exemplo/previa-quadro.html', 'https://app.exemplo/previa-quadro.html', 'https://app.exemplo/js/base.js']);
+  assert.equal(new Set(gravados).size, 2);
+  const api = []; handlers.fetch({ request: new Request('https://app.exemplo/api/config'), respondWith: x => api.push(x) });
+  assert.equal(api.length, 0, 'o service worker nunca mexe em /api/');
 });
