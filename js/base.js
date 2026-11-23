@@ -85,7 +85,8 @@ const esc = s =>
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 /** provedores de IA do menu: os embutidos e, com c:1, os personalizados (mergeCustom) @type {Record<string, Provedor>} */
 const PROV = {
   gemini: {

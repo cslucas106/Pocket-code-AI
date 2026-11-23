@@ -1,4 +1,4 @@
-/* Cabeçalho (desenhaCabecalho), abas (abreAba), atalhos e botões de plano (desenhaBotaoTamanho). */
+/* Cabeçalho (desenhaCabecalho), abas (abreAba), atalhos e botão 📐 Tamanho (desenhaBotaoTamanho). */
 import {
   $,
   CHIPS,

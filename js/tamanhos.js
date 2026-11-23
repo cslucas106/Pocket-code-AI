@@ -1,4 +1,4 @@
-/* Tamanho dos apps que a IA cria (prefs.tam; botão 📐 ao lado de "Planejar antes", escolherTamanho no cabecalho-abas.js).
+/* Tamanho dos apps que a IA cria (prefs.tam; botão 📐 na fila de atalhos acima do campo de mensagem, escolherTamanho no cabecalho-abas.js).
    A regra escolhida vai junto em todo pedido (repositório e Chat livre, buildSys no prompts.js), mas a IA só a usa quando cria ou altera
    uma página, jogo ou app visual. Se a mensagem pedir outro tamanho, vale a mensagem. 'livre' não manda regra nenhuma. */
 import { prefs } from './base.js';

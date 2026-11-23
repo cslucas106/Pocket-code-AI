@@ -571,9 +571,12 @@ test('md: no Chat livre um bloco file: vira código comum; no repositório vira 
   assert.match(c, /data-a="diff"/);
   assert.match(md('```file: <b>.txt\nx\n```', false), /&lt;b&gt;\.txt/); // o caminho também é escapado
 });
-test('esc: escapa & < > "', () => {
+test('esc: escapa & < > " e \'', () => {
   F.__e = '<a href="x">&</a>';
   assert.equal(run(F, 'esc(__e)'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
+  // aspas simples também: um atributo escrito com '...' não pode ser fechado pelo texto
+  F.__e = "x' onmouseover='alert(1)";
+  assert.equal(run(F, 'esc(__e)'), 'x&#39; onmouseover=&#39;alert(1)');
 });
 
 /* ---------- Acessibilidade: todo botão só com ícone e todo campo do index.html tem nome ---------- */
