@@ -48,7 +48,9 @@ const chave=(a,on,t,dica)=>`<div class="aj-row"><span class="aj-tt"><b>${t}</b><
 const ponto=ok=>`<span class="dot${ok===true?' ok':ok==='av'?' av':ok===false?' no':''}" aria-hidden="true"></span>`;
 const lig=on=>on?'ligada':'desligada';
 
-/* card de um provedor: ativo (borda roxa), com chave (Usar) ou sem chave (tracejado, como ligar) */
+/* card de um provedor: ativo (borda roxa), com chave (Usar) ou sem chave (tracejado, como ligar).
+   Nome e modelo ocupam a linha toda (modelo numa linha só, com … e o nome completo no title); os botões ficam numa linha própria embaixo,
+   para um modelo de nome enorme (ex.: nvidia/nemotron-3-ultra-550b-a55b) não ser espremido letra por letra. */
 function provCard(k,p){
  const tem=!!SRV.ai[k],ativo=k===pf.prov,mod=esc(pf.models[k]||p.m),x=p.c?'data-x':'data-a';
  const acoes=[];
@@ -59,7 +61,7 @@ function provCard(k,p){
  const extra=[];
  if(!tem)extra.push(p.c?'Falta o segredo <code>'+esc(p.e)+'</code> no Cloudflare.':'Chave grátis; salve como <code>'+esc(p.e)+'</code> no Cloudflare.');
  if(p.c){extra.push('Formato '+esc((FMT[p.f]||FMT.openai).n)+' · '+esc((AUTHN[p.a||(FMT[p.f]||FMT.openai).a]||AUTHN.bearer).t));if(!hostLib(p.url))extra.push('<span style="color:var(--r)">Domínio '+esc(hostDe(p.url))+' não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio.</span>')}
- return `<div class="aj-prov${ativo?' ativo':''}${tem?'':' sem'}"><div class="aj-pl">${ponto(tem||null)}<span class="aj-tt"><b>${esc(p.n)}${ativo?' <em>ativo</em>':''}</b><small><code>${mod}</code></small></span>${acoes.join('')}</div>${extra.length?'<div class="hint">'+extra.join(' ')+'</div>':''}</div>`;
+ return `<div class="aj-prov${ativo?' ativo':''}${tem?'':' sem'}"><div class="aj-pl">${ponto(tem||null)}<span class="aj-tt"><b>${esc(p.n)}${ativo?' <em>ativo</em>':''}</b><code class="aj-mod" title="${mod}">${mod}</code></span></div>${extra.length?'<div class="hint">'+extra.join(' ')+'</div>':''}<div class="aj-acts">${acoes.join('')}</div></div>`;
 }
 
 function rSet(){
@@ -70,7 +72,7 @@ function rSet(){
  const resumo=`<div class="aj-card">
 <div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>Conexão</b><small>${conTxt}</small></span>${!SRV.session&&!off?'<button class="aj-lk aj-pri" data-a="pw">Entrar</button>':''}</div>${segr?'<div class="hint" style="color:#f0b429">'+segr+'</div>':''}
 <div class="aj-row">${ponto(!!SRV.github)}<span class="aj-tt"><b>GitHub</b><small>${SRV.github?'Token <code>GITHUB_TOKEN</code> configurado':'Falta o segredo <code>GITHUB_TOKEN</code> no Cloudflare'}</small></span>${SRV.github?'<button class="aj-lk" data-a="testgh">Testar</button>':''}</div>${tokExp()}
-<div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b><small>${ia?esc(ia.n)+' · <code>'+esc(pf.models[pf.prov]||ia.m)+'</code>':'nenhuma'}${iaOk?'':' · sem chave'}</small></span></div></div>`;
+<div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b><small>${ia?esc(ia.n)+(iaOk?'':' · sem chave'):'nenhuma'}</small>${ia?'<code class="aj-mod" title="'+esc(pf.models[pf.prov]||ia.m)+'">'+esc(pf.models[pf.prov]||ia.m)+'</code>':''}</span></div></div>`;
 
  const lista=Object.entries(PROV),comChave=lista.filter(([k])=>SRV.ai[k]).length;
  const outros=Object.keys(PROV).filter(k=>SRV.ai[k]&&k!==pf.prov).map(k=>PROV[k].n).join(', ');

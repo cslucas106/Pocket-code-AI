@@ -126,6 +126,21 @@ function media(id, m) {
   const c = om.length ? om.includes('text') : g.length ? g.includes('generateContent') : !(m.type === 'image' || m.type === 'video');
   return { i: +i, v: +v, c: +c };
 }
+// Livre ou pago, pelo preço que o provedor informa (OpenRouter manda pricing.prompt e pricing.completion em texto, "0" = grátis).
+// 1 = livre, 0 = pago, null = o provedor não informa (Gemini, Groq…).
+function preco(m) {
+  const p = m && m.pricing;
+  if (!p || typeof p !== 'object') return null;
+  const v = [p.prompt, p.completion].map(x => (x === undefined || x === null || x === '' ? NaN : Number(x)));
+  if (v.some(isNaN)) return null;
+  return v.every(x => x === 0) ? 1 : 0;
+}
+// Informação extra de um modelo para o menu: imagem/vídeo/conversa (media) e livre/pago (g). null = nada a dizer.
+function infoDe(id, m) {
+  const x = media(id, m) || {}, g = preco(m);
+  if (g !== null) x.g = g;
+  return Object.keys(x).length ? x : null;
+}
 const J = (o, s = 200, h = {}) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...h } });
 
 // Resposta em tempo real: converte o streaming do provedor em eventos simples "data: {json}":
@@ -374,7 +389,7 @@ export async function onRequest({ request, env, params }) {
       }
       const arr = p.f === 'cohere' ? (j.models || []).map(m => ({ ...m, id: m.name })) : (j.data || []);
       const info = {};
-      arr.forEach(m => { const x = media(m.id, m); if (x) info[m.id] = x; });
+      arr.forEach(m => { const x = infoDe(m.id, m); if (x) info[m.id] = x; });
       return J({ models: arr.map(m => m.id).sort(), info });
     } catch (e) {
       return J({ error: e.name === 'TimeoutError' ? 'O modelo demorou mais de 55s e foi cancelado. Tente outro modelo.' : String(e.message || e) }, 502);

@@ -33,6 +33,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Repositórios, branches, PRs e arquivos** (renomear, editar na mão, apagar) direto pelo app.
 - **Site (GitHub Pages)**: página inicial com os apps e **app instalável** na tela inicial (PWA, com modo offline).
 - **Várias IAs**: Gemini, Groq, OpenRouter e outras que você cadastra em **➕ Adicionar outra IA**, nos formatos **OpenAI** (DeepSeek, xAI, Mistral, Together, Ollama, Azure…), **Anthropic (Claude)**, **Google Gemini** e **Cohere**, com escolha de como a chave é enviada e troca automática se uma falhar.
+- **Menu de modelos**: toque no topo (provedor/modelo) → **Trocar o modelo**, ou em **Modelos** no card da IA (aba Ajustes). Os que servem para conversar aparecem primeiro, com etiquetas: **em uso**, **✅ testado**, **livre**, **pago** (OpenRouter), **livre com limite** (Groq) e **sem cota no último teste**. Voz, imagem, vídeo e embeddings ficam em **Mostrar todos**. **✅ Testar todos** testa a lista (no OpenRouter, só os livres) e marca quem respondeu e quem está sem cota; cada teste gasta uma resposta da cota. Tocar num modelo escolhe e testa; também dá para digitar o nome e Enter.
 - **📊 Painel de teste das IAs** (aba **Ajustes** → *Avançado*): cada resposta do chat é registrada só no seu aparelho (modelo, tempo até o primeiro texto, tempo total, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação) e a aba mostra um resumo por modelo, com **Exportar** e **Limpar**. Serve para comparar as IAs gratuitas.
 - **Backup dos chats** com lembrete.
 

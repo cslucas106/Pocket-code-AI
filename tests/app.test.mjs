@@ -12,7 +12,7 @@ const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 /* ---------- Proxy: copia o arquivo para um .mjs temporário que exporta as funções internas ---------- */
 const tmp = path.join(RAIZ, 'tests', '.proxy-tmp.mjs');
-fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada };\n');
+fs.writeFileSync(tmp, ler('functions/api/[[path]].js') + '\nexport { pickProv, buildReq, evText, fullText, hostOk, ghPermitido, ghCaminho, assina, novaSessao, sessaoOk, cookieDe, chaveSessao, estadoSegredo, limite, temForce, refApagada, preco, infoDe };\n');
 const P = await import(pathToFileURL(tmp).href);
 fs.rmSync(tmp, { force: true });
 
@@ -1017,4 +1017,54 @@ test('prévia tem ⛶ tela cheia (com ✕ para sair) e deixa o app gerado usar a
   assert.ok(!/allow-same-origin/.test(h), 'a prévia continua isolada');
   const c = ler('css/style.css');
   assert.match(c, /#pvw:fullscreen \.pvb/); assert.match(c, /#pvw:fullscreen #pvsair/);
+});
+
+test('proxy: livre/pago pelo preço do provedor (OpenRouter)', () => {
+  assert.equal(P.preco({ pricing: { prompt: '0', completion: '0' } }), 1);
+  assert.equal(P.preco({ pricing: { prompt: '0.000001', completion: '0.000002' } }), 0);
+  assert.equal(P.preco({ pricing: { prompt: '0' } }), null, 'faltando um preço: não se sabe');
+  assert.equal(P.preco({}), null);
+  assert.equal(P.preco(null), null);
+  assert.deepEqual(P.infoDe('meta/llama:free', { pricing: { prompt: '0', completion: '0' } }), { g: 1 });
+  assert.deepEqual(P.infoDe('openai/gpt-x', { pricing: { prompt: '0.1', completion: '0.1' } }), { g: 0 });
+  assert.equal(P.infoDe('llama-3.3-70b', {}), null, 'sem preço e sem mídia: nada');
+  const img = P.infoDe('google/gemini-x-image', { pricing: { prompt: '0', completion: '0' }, architecture: { output_modalities: ['image'] } });
+  assert.equal(img.i, 1); assert.equal(img.c, 0); assert.equal(img.g, 1);
+});
+
+test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, livres…) e marca livre/pago/cota', () => {
+  const pf0 = run(F, 'JSON.stringify(pf)');
+  try {
+    vmApp('pf.ok={gemini:["g-ok"]};pf.cota={gemini:["g-sem"]}', F);
+    const L = JSON.stringify(['g-a', 'g-sem', 'gemini-2.5-flash-preview-tts', 'text-embedding-004', 'g-ok', 'gemini-2.0-flash-image', 'g-atual', 'imagen-4', 'gemini-live-2.5', 'g-pic']);
+    const inf = JSON.stringify({ 'g-pic': { i: 1, c: 0 } });
+    const r = run(F, `separa("gemini",${L},${inf},"g-atual")`);
+    assert.deepEqual(r.vis, ['g-atual', 'g-ok', 'g-a', 'g-sem'], 'em uso, testado, desconhecido, sem cota por último');
+    assert.deepEqual(r.esc.sort(), ['g-pic', 'gemini-2.0-flash-image', 'gemini-2.5-flash-preview-tts', 'gemini-live-2.5', 'imagen-4', 'text-embedding-004'].sort());
+    assert.ok(run(F, `separa("gemini",["imagen-4"],{},"imagen-4")`).vis.includes('imagen-4'), 'o modelo em uso nunca some');
+    // livre/pago
+    const ori = JSON.stringify({ 'a/pago': { g: 0 }, 'a/gratis': { g: 1 } });
+    assert.equal(run(F, `custo("openrouter","a/pago",${ori})`), 'pago');
+    assert.equal(run(F, `custo("openrouter","a/gratis",${ori})`), 'livre');
+    assert.equal(run(F, `custo("openrouter","b/x:free",{})`), 'livre');
+    assert.equal(run(F, `custo("groq","llama",{})`), 'limite');
+    assert.equal(run(F, `custo("gemini","g-a",{})`), '');
+    assert.deepEqual(run(F, `separa("openrouter",["a/pago","b/c","a/gratis"],${ori},"")`).vis, ['a/gratis', 'b/c', 'a/pago']);
+    // etiquetas
+    const tg = m => run(F, `etiquetas("gemini","${m}",{},"g-atual")`).map(x => x[0]);
+    assert.deepEqual(tg('g-atual'), ['em uso']);
+    assert.deepEqual(tg('g-ok'), ['✅ testado']);
+    assert.deepEqual(tg('g-sem'), ['sem cota no último teste']);
+    assert.deepEqual(run(F, `etiquetas("groq","x",{},"")`).map(x => x[0]), ['livre com limite']);
+    // Testar todos: onde há preço, só os livres; senão, todos os visíveis
+    assert.deepEqual(run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`), ['a/gratis']);
+    assert.deepEqual(run(F, `paraTestar("gemini",["g-a","text-embedding-004","g-b"],{})`), ['g-a', 'g-b']);
+  } finally { vmApp('Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+});
+
+test('janela de escolha mostra etiquetas e marca itens que não dá para escolher', () => {
+  const h = run(F, 'itemHtml({t:"m1",tg:[["livre","ok"],["<x>","ruim"]]},0)+itemHtml({t:"m2",s:"sub",nop:1},1)');
+  assert.match(h, /<span class="tg ok">livre<\/span>/);
+  assert.match(h, /&lt;x&gt;/, 'etiqueta passa por esc()');
+  assert.match(h, /class="it off" data-n="1" aria-disabled="true"/);
 });
