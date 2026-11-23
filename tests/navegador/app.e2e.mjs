@@ -291,3 +291,74 @@ test('aparelhos conectados: pelo celular, encerra o computador, que volta a pedi
   await pg.reload();
   await texto('#ready', 'Agente pronto');
 });
+
+test('modo Vídeo: busca os dados, a conferência barra número inventado e libera depois da correção', async () => {
+  const URL_POP =
+    'https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/-1/variaveis/9324?localidades=N1[all]';
+  const buscadas = [];
+  alvo.dados = async u => {
+    buscadas.push(u);
+    return Response.json([
+      {
+        id: '9324',
+        variavel: 'População residente estimada',
+        resultados: [{ series: [{ serie: { 2025: '213421037' } }] }]
+      }
+    ]);
+  };
+  const dado = {
+    id: 'pop',
+    rotulo: 'População estimada do Brasil',
+    valor: 213421037,
+    unidade: 'habitantes',
+    fonte: 'IBGE · Estimativas de população',
+    url: URL_POP,
+    data: '2025'
+  };
+  const roteiro = narr =>
+    '```json\n' +
+    JSON.stringify({
+      titulo: 'Quantos somos',
+      dados: [dado],
+      cenas: [
+        { tipo: 'titulo', titulo: 'Quantos somos', narracao: 'Quantos brasileiros existem?' },
+        { tipo: 'numero', dado: 'pop', narracao: narr },
+        { tipo: 'texto', texto: 'Somos muitos.', narracao: 'Somos muitos.' }
+      ],
+      faltando: []
+    }) +
+    '\n```';
+  alvo.ia.fila.push(
+    '```json\n' + JSON.stringify({ buscas: [{ url: URL_POP, para: 'população' }] }) + '\n```',
+    roteiro('Somos 250 milhões de pessoas.'),
+    roteiro('Somos 213 milhões de pessoas.')
+  );
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#vped').fill('Quantos brasileiros existem hoje');
+  await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'Dados (1)');
+  assert.deepEqual(buscadas, [URL_POP], 'o proxy buscou só o endereço do plano');
+  await texto('#vv .vs.ok', 'conferido na fonte');
+  await texto('#vv .vs.mal', '250 milhões · fora da tabela');
+  assert.ok(
+    await pg.locator('[data-v=aprovar]').isDisabled(),
+    'aprovar travado com número inventado'
+  );
+  await pg.locator('[data-v=corrigir]').click();
+  await texto('#vv .vs.ok', '213 milhões · na tabela');
+  assert.ok(
+    await pg.locator('[data-v=aprovar]').isEnabled(),
+    'aprovar liberado depois da correção'
+  );
+  /* o pedido de correção levou os problemas encontrados para a IA */
+  assert.match(JSON.stringify(alvo.ia.pedidos.at(-1)), /250 milhões/);
+  /* o menu de baixo é o do Vídeo, e voltar ao Código traz o menu do agente */
+  assert.ok(await pg.locator('nav button[data-tab=vfontes]').isVisible());
+  assert.ok(!(await pg.locator('nav button[data-tab=files]').isVisible()));
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Código' }).click();
+  assert.ok(await pg.locator('nav button[data-tab=files]').isVisible());
+  delete alvo.dados;
+});

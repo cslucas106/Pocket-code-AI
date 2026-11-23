@@ -4,6 +4,20 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.3.0 — 23/11/2026
+
+### Novidades
+- **Modos**: o botão quadrado no começo do cabeçalho troca entre **🧑‍💻 Código**, **💬 Chat livre**, **🎬 Vídeo** e **🎨 Mídia**. Cada modo tem o próprio menu de baixo.
+- **🎬 Modo Vídeo**: você descreve o vídeo; a IA busca os números nas **fontes públicas liberadas** (IBGE, Banco Central, BrasilAPI, Câmara, Senado, Banco Mundial, Open-Meteo, Wikipédia) e escreve o roteiro. O app mostra a tabela de dados com fonte e data, e marca cada número da narração como "na tabela" ou "fora da tabela".
+  - **Nada é inventado**: cada valor precisa aparecer na resposta da fonte que o app buscou; número fora da tabela trava o botão de aprovar; o que não foi achado aparece num aviso "Não achei" (seguir sem isso ou procurar em outra fonte).
+  - Aprovado, o pedido vai para o repositório público **meus-videos**, e o GitHub Actions faz a narração (vozes do Edge, sincronizada com as cenas), desenha as cenas com o **Remotion** e publica um Release com **vídeo com narração, vídeo sem áudio, narracao.mp3 e legendas.srt**.
+  - Abas **Vídeos** (os prontos), **Fontes** (o que a IA pode usar) e **Ajustes** (repositório, voz e velocidade).
+- **🎨 Modo Mídia**: **Imagem** (Cloudflare FLUX ou Gemini) e **Voz** (texto vira narração em mp3 + legendas, pelo GitHub Actions). A **Galeria** mostra as imagens guardadas no aparelho e as narrações.
+
+### Segurança
+- Rota nova `/api/dados` no proxy: só GET, só https, só os domínios da lista `FONTES_HOSTS`, redirecionamento só para a mesma lista, até 2 MB lidos e 400 KB devolvidos. Não leva nenhuma chave.
+- O repositório dos vídeos não guarda segredo nenhum: a voz do Edge não pede chave e o Release usa o token automático do Actions.
+
 ## 1.2.0 — 23/11/2026
 
 ### Novidades

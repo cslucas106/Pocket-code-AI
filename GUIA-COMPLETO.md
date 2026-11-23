@@ -92,7 +92,14 @@ Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**.
 3. Crie um repositório **público** separado (ex.: `meus-apps`) para os projetos gerados. Não use este repositório como destino: cada commit aqui refaz o deploy do próprio PocketCode.
 4. Peça um app no chat e envie pelo card.
 
-### 4. Verificação por GitHub Actions (opcional)
+### 4. Modo Vídeo (opcional)
+1. Crie no GitHub um repositório **público** chamado `meus-videos` e copie para ele os arquivos do modelo (o projeto `meus-videos`: Remotion, narração com Edge TTS e os workflows `video.yml` e `voz.yml`).
+2. O token do GitHub precisa enxergar esse repositório, com **Contents** e **Actions** (leitura e escrita).
+3. No app, troque para o modo **🎬 Vídeo** pelo botão quadrado do cabeçalho. Se o repositório tiver outro nome, ajuste em **Ajustes** do Vídeo.
+
+Nada de chave vai para esse repositório: a IA e as fontes de dados são chamadas pelo proxy do Cloudflare, e o Actions só recebe o pedido já aprovado.
+
+### 5. Verificação por GitHub Actions (opcional)
 1. Confira o token (passo 2): **Actions** e **Workflows** com leitura e escrita. Sem isso o app mostra "o token não tem permissão para Actions".
 2. Na aba **Ajustes** → *Avançado*, com *Verificação por GitHub Actions* ligada, toque em **📄 Criar workflow modelo**. No chat aparece o card do arquivo `.github/workflows/pocketcode.yml`; toque em **🔀 Branch + PR** e depois **Aceitar (merge)**. (Alternativa: crie esse arquivo pelo site do GitHub, com o texto do card.) O workflow precisa estar na **branch principal** para o GitHub aceitar o disparo.
 3. Abra um Pull Request do app (ou crie um) e toque em **▶ Rodar verificação (Actions)**, no card do PR ou em *branch → Pull requests abertos → PR → ▶ Rodar verificação*. Use branches criadas **depois** do passo 2 (branches antigas não têm o workflow).

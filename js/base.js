@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.2.0',
+const VERSAO = '1.3.0',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -23,7 +23,11 @@ const ganchos = {
   async loginFlow() {
     return false;
   },
-  ctxSync() {}
+  ctxSync() {},
+  /** modos.js: o cabeçalho no Vídeo e na Mídia */
+  cabecalhoModo() {},
+  /** modos.js: desenha as abas do Vídeo e da Mídia quando abrem */
+  abaAberta(/** @type {string} */ n) {}
 };
 /** primeiro elemento da página que bate com o seletor CSS (sem achar: null) */
 const $ = (/** @type {string} */ s) => /** @type {any} */ (document.querySelector(s));

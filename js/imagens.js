@@ -80,6 +80,21 @@ async function carregaImagem(id) {
   imagensCarregando[id] = 2;
   return false;
 }
+/** As imagens guardadas no aparelho (até 30), da mais nova para a mais velha: [{id, t, p, mime, data}] */
+async function listaImagens() {
+  try {
+    const db = await bancoImagens();
+    const l = await new Promise((ok, no) => {
+      const q = db.transaction('img').objectStore('img').getAll();
+      q.onsuccess = () => ok(q.result || []);
+      q.onerror = () => no(q.error);
+    });
+    return /** @type {any[]} */ (l).sort((a, b) => b.t - a.t);
+  } catch (e) {
+    logErr('IndexedDB (listar imagens)', e);
+    return [];
+  }
+}
 async function pegaImagem(id) {
   return imagensGeradas[id] || ((await carregaImagem(id)) ? imagensGeradas[id] : null);
 }
@@ -341,6 +356,7 @@ export {
   bancoImagens,
   guardaImagem,
   carregaImagem,
+  listaImagens,
   pegaImagem,
   nomeArquivoImagem,
   geraImagem,

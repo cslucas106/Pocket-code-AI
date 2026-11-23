@@ -1,0 +1,677 @@
+/* Modo Vídeo: telas (pedido → dados e roteiro → gerando → pronto), aba Vídeos, aba Fontes e Ajustes do vídeo.
+   A IA fica em video-ia.js; o GitHub (meus-videos, Actions, Release) em video-github.js.
+   O estado do vídeo em andamento fica no localStorage 'vid', para continuar depois de fechar o app. */
+import {
+  $,
+  carregar,
+  esc,
+  html,
+  juntaHtml,
+  logErr,
+  prefs,
+  salvar,
+  servidor,
+  toast
+} from './base.js';
+import { pedeTexto, pergunta } from './dialogos.js';
+import { sheet } from './sheet.js';
+import { FONTES } from './video-fontes.js';
+import { bateComTabela, numerosDoTexto, VOZES } from './video-regras.js';
+import { checaPedido, corrigeRoteiro, montaRoteiro } from './video-ia.js';
+import {
+  acompanha,
+  arquivo,
+  cancela,
+  confereRepo,
+  dispara,
+  enviaPedido,
+  listaReleases,
+  nomePedido,
+  releaseDe,
+  repoVideos,
+  trocaRepoVideos
+} from './video-github.js';
+
+const NOMES_VOZ = {
+  'pt-BR-FranciscaNeural': 'Francisca',
+  'pt-BR-AntonioNeural': 'Antonio',
+  'pt-BR-ThalitaMultilingualNeural': 'Thalita',
+  'pt-PT-RaquelNeural': 'Raquel (Portugal)',
+  'pt-PT-DuarteNeural': 'Duarte (Portugal)'
+};
+const VOZES_TELA = VOZES.slice(0, 3);
+const TIPO_NOME = {
+  titulo: 'Título',
+  numero: 'Número',
+  barras: 'Barras',
+  linha: 'Linha',
+  texto: 'Texto'
+};
+const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
+
+/** @type {any} */
+let V = carregar('vid', null) || { fase: 'pedido' };
+if (!V.o) V.o = { pedido: '', formato: 'vertical', duracao: 60 };
+let ocupado = false,
+  parar = false,
+  log = /** @type {string[]} */ ([]),
+  repoAviso = '',
+  repoConferido = false;
+const opcoes = () => ({
+  ...V.o,
+  voz: V.o.voz || prefs.vVoz || VOZES[0],
+  velocidade: prefs.vVel || '+0%'
+});
+function guarda() {
+  /* as respostas das fontes podem ser grandes: guarda só até RESPOSTAS_GUARDA no aparelho */
+  let n = 0;
+  const resp = (V.respostas || []).map((/** @type {any} */ r) => {
+    const c = String(r.corpo || '');
+    const cabe = Math.max(0, Math.min(c.length, RESPOSTAS_GUARDA - n));
+    n += cabe;
+    return { ...r, corpo: c.slice(0, cabe) };
+  });
+  if (!salvar('vid', { ...V, respostas: resp }, 1)) salvar('vid', { ...V, respostas: [] }, 1);
+}
+const fmt = (/** @type {number} */ v, /** @type {number} */ c) =>
+  new Intl.NumberFormat('pt-BR', {
+    maximumFractionDigits: c ?? (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2)
+  }).format(v);
+const valorTxt = (/** @type {any} */ d) =>
+  typeof d.valor !== 'number'
+    ? '?'
+    : d.unidade === '%'
+      ? fmt(d.valor, d.casas) + '%'
+      : d.unidade === 'R$'
+        ? 'R$ ' + fmt(d.valor, d.casas ?? 2)
+        : fmt(d.valor, d.casas) + (d.unidade ? ' ' + d.unidade : '');
+
+/* ---------- Telas ---------- */
+const chip = (
+  /** @type {string} */ grupo,
+  /** @type {any} */ valor,
+  /** @type {string} */ txt,
+  /** @type {boolean} */ on
+) =>
+  html`<button class="vc${on ? ' on' : ''}" data-v="op" data-g="${grupo}" data-x="${String(valor)}" aria-pressed="${on}">${txt}</button>`;
+
+function telaPedido() {
+  const o = opcoes();
+  return juntaHtml(
+    repoAviso
+      ? html`<div class="warn">${repoAviso} <button class="lk" data-v="vset">Ajustes do vídeo</button></div>`
+      : '',
+    html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
+<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="Ex.: a população das capitais do Nordeste no Censo 2022">${o.pedido}</textarea>
+<label>Formato</label><div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>
+<label>Duração</label><div class="vcs">${[30, 60, 90].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>
+<label>Voz</label><div class="vcs">${VOZES_TELA.map(v => chip('voz', v, NOMES_VOZ[v], o.voz === v))}</div>
+<div class="hint">A IA busca os números só nas fontes liberadas (${FONTES.map(
+      f => f.nome.split(' ·')[0].split(' (')[0]
+    )
+      .filter((x, i, a) => a.indexOf(x) === i)
+      .join(', ')}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>
+</div>
+<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>🔎 Buscar dados e escrever roteiro</button>`,
+    V.pedido
+      ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
+      : ''
+  );
+}
+
+function telaBuscando() {
+  return html`<div class="sec"><h3>⏳ Montando o vídeo</h3><p class="hint">${V.o.pedido}</p>
+<ol class="vpassos">${log.map((m, i) => html`<li class="${i === log.length - 1 ? 'faz' : 'ok'}">${m}</li>`)}</ol></div>
+<button class="btn gh2" data-v="cancelaMontar">Cancelar</button>`;
+}
+
+function linhaDado(/** @type {any} */ d) {
+  const st = d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
+  const selo =
+    st === 'conta'
+      ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
+      : st === 'ok'
+        ? html`<span class="vs ok">✓ conferido na fonte</span>`
+        : html`<span class="vs mal">⚠ não achei na fonte</span>`;
+  return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div>
+<div class="vdf">${d.url ? html`<a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>` : d.fonte || ''} · ${d.data || 'sem data'} ${selo}</div></div>`;
+}
+
+function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
+  const nums = numerosDoTexto(txt);
+  if (!nums.length) return '';
+  return html`<div class="vns">${nums.map(n =>
+    bateComTabela(n, dados)
+      ? html`<span class="vs ok">${n.texto} · na tabela</span>`
+      : html`<span class="vs mal">${n.texto} · fora da tabela</span>`
+  )}</div>`;
+}
+
+function telaRevisao() {
+  const p = V.pedido || { dados: [], cenas: [] };
+  const dados = (p.dados || []).filter((/** @type {any} */ d) => d && typeof d.valor === 'number');
+  const pendente = (V.faltando || []).length && !V.faltaOk;
+  const pode = !(V.erros || []).length && !pendente;
+  return juntaHtml(
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3><div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz}</div></div>`,
+    pendente
+      ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
+          (/** @type {any} */ f) =>
+            html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''}</li>`
+        )}</ul>Nada foi inventado. Você pode seguir sem isso ou pedir outra busca.
+<div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button><button class="lk" data-v="outraFonte">Procurar em outra fonte</button></div></div>`
+      : '',
+    html`<div class="sec"><h3>📊 Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}</div>`,
+    html`<div class="sec"><h3>🎞️ Roteiro (${(p.cenas || []).length} cenas)</h3>${(
+      p.cenas || []
+    ).map(
+      (
+        /** @type {any} */ c,
+        /** @type {number} */ i
+      ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
+<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}</div>`
+    )}</div>`,
+    (V.erros || []).length
+      ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
+<button class="btn ai" data-v="corrigir">🔧 Corrigir com a IA</button>`
+      : '',
+    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>✅ Aprovar e gerar o vídeo</button>
+<button class="btn gh2" data-v="mudar">✏️ Pedir uma mudança à IA</button>
+<button class="btn gh2" data-v="recomecar">Recomeçar</button>`,
+    pode
+      ? ''
+      : html`<p class="hint vcentro">${pendente ? 'Resolva o aviso "Não achei" para liberar.' : 'Corrija os problemas para liberar.'}</p>`
+  );
+}
+
+function telaGerando() {
+  const passos = V.passos || [];
+  const seg = V.t0 ? Math.round((Date.now() - V.t0) / 1000) : 0;
+  return juntaHtml(
+    html`<div class="sec"><h3>⚙️ Gerando no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns 3 a 6 minutos</div>
+<ol class="vpassos">${
+      passos.length
+        ? passos
+            .filter(
+              (/** @type {any} */ s) => !/^(Set up|Post |Complete|Run actions\/)/.test(s.nome)
+            )
+            .map(
+              (/** @type {any} */ s) =>
+                html`<li class="${s.status === 'completed' ? (s.conclusao === 'success' || s.conclusao === 'skipped' ? 'ok' : 'mal') : s.status === 'in_progress' ? 'faz' : ''}">${s.nome}</li>`
+            )
+        : html`<li class="faz">${V.msg || 'Esperando o GitHub começar…'}</li>`
+    }</ol>
+${V.run ? html`<a class="lk" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>`,
+    ocupado
+      ? html`<button class="btn gh2" data-v="cancelaRun">Cancelar a geração</button>`
+      : html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
+  );
+}
+
+function telaPronto() {
+  const r = V.rel;
+  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  const v = arquivo(r, 'video.mp4'),
+    a = arquivo(r, 'narracao.mp3');
+  const arqs = [
+    ['video.mp4', '🎬 Vídeo com narração'],
+    ['video-sem-audio.mp4', '🔇 Vídeo sem áudio'],
+    ['narracao.mp3', '🎙️ Só a narração'],
+    ['legendas.srt', '💬 Legendas (.srt)']
+  ]
+    .map(([n, t]) => [arquivo(r, n), t])
+    .filter(([x]) => x);
+  return juntaHtml(
+    html`<div class="sec"><h3>✅ ${r.name || 'Pronto'}</h3>`,
+    v
+      ? html`<video class="vplay" controls playsinline preload="metadata" src="${v.browser_download_url}"></video>`
+      : a
+        ? html`<audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio>`
+        : '',
+    html`<div class="varqs">${arqs.map(
+      ([x, t]) =>
+        html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
+    )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir o Release no GitHub</a></div>`,
+    V.pedido && v
+      ? html`<button class="btn gh2" data-v="trocaVoz">🔁 Gerar de novo com outra voz</button>`
+      : '',
+    html`<button class="btn ai" data-v="novo">🎬 Novo vídeo</button>`
+  );
+}
+
+function telaErro() {
+  return juntaHtml(
+    html`<div class="warn vmal"><b>Não deu certo.</b><br>${V.msg || 'Erro desconhecido.'}</div>`,
+    V.run
+      ? html`<a class="btn gh2" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver o que aconteceu no GitHub</a>`
+      : '',
+    V.pedido ? html`<button class="btn ai" data-v="voltaRevisao">↩ Voltar ao roteiro</button>` : '',
+    html`<button class="btn gh2" data-v="recomecar">Recomeçar</button>`
+  );
+}
+
+const TELAS = {
+  pedido: telaPedido,
+  buscando: telaBuscando,
+  revisao: telaRevisao,
+  gerando: telaGerando,
+  pronto: telaPronto,
+  erro: telaErro
+};
+function desenhaVideo() {
+  const el = $('#vv');
+  if (!el) return;
+  if (V.fase === 'buscando' && !ocupado) V.fase = V.pedido ? 'revisao' : 'pedido';
+  el.innerHTML = (TELAS[V.fase] || telaPedido)();
+  if (!repoConferido && V.fase === 'pedido' && servidor.github) {
+    repoConferido = true;
+    confereRepo()
+      .then(c => {
+        repoAviso = c.ok ? '' : c.msg;
+        if (V.fase === 'pedido') desenhaVideo();
+      })
+      .catch(e => logErr('conferir repositório de vídeos', e));
+  }
+}
+
+/* ---------- Ações ---------- */
+const lePedidoTela = () => {
+  const t = $('#vped');
+  if (t) V.o.pedido = t.value.trim();
+};
+const avisoMontar = (/** @type {string} */ m) => {
+  if (log[log.length - 1] !== m) log.push(m);
+  if (V.fase === 'buscando') desenhaVideo();
+};
+
+async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
+  lePedidoTela();
+  if (!V.o.pedido) return toast('Descreva o vídeo primeiro.');
+  if (ocupado) return;
+  ocupado = true;
+  parar = false;
+  log = [];
+  const antigo = { ...V };
+  V.fase = 'buscando';
+  guarda();
+  desenhaVideo();
+  try {
+    const o = { ...opcoes(), nota };
+    const r = await montaRoteiro(o, avisoMontar, anteriores);
+    if (parar) {
+      V = antigo;
+      return;
+    }
+    if (r.impossivel) {
+      V = {
+        ...V,
+        fase: 'erro',
+        msg: 'A IA não achou fonte liberada para isso: ' + r.impossivel,
+        pedido: antigo.pedido
+      };
+      return;
+    }
+    V.pedido = r.pedido;
+    V.respostas = r.respostas;
+    V.faltando = r.faltando;
+    V.faltaOk = false;
+    confere();
+    V.fase = 'revisao';
+  } catch (e) {
+    logErr('montar vídeo', e);
+    if (!parar) V = { ...V, fase: 'erro', msg: String((e && e.message) || e) };
+  } finally {
+    ocupado = false;
+    guarda();
+    desenhaVideo();
+  }
+}
+
+function confere() {
+  const c = checaPedido(V.pedido, V.respostas || []);
+  V.erros = c.erros;
+  V.ok = c.ok;
+}
+
+async function corrigir(/** @type {string} */ instrucao) {
+  if (ocupado) return;
+  ocupado = true;
+  log = [];
+  V.fase = 'buscando';
+  desenhaVideo();
+  try {
+    const r = await corrigeRoteiro(
+      opcoes(),
+      V.pedido,
+      V.respostas || [],
+      instrucao ? [] : V.erros || [],
+      instrucao,
+      avisoMontar
+    );
+    V.pedido = r.pedido;
+    if (r.faltando.length) {
+      V.faltando = r.faltando;
+      V.faltaOk = false;
+    }
+    confere();
+  } catch (e) {
+    toast(String((e && e.message) || e), 8000);
+  } finally {
+    ocupado = false;
+    V.fase = 'revisao';
+    guarda();
+    desenhaVideo();
+  }
+}
+
+async function gerar(/** @type {any} */ pedido, prefixo = 'video') {
+  if (ocupado) return;
+  ocupado = true;
+  parar = false;
+  V.fase = 'gerando';
+  V.passos = [];
+  V.run = null;
+  V.rel = null;
+  V.msg = 'Conferindo o repositório…';
+  V.t0 = Date.now();
+  desenhaVideo();
+  try {
+    const c = await confereRepo();
+    if (!c.ok) throw Error(c.msg);
+    V.ramo = c.ramo;
+    V.nome = nomePedido(pedido.titulo);
+    V.msg = 'Gravando o pedido no repositório…';
+    desenhaVideo();
+    await enviaPedido(V.nome, pedido, V.ramo);
+    V.msg = 'Pedindo ao GitHub para começar…';
+    desenhaVideo();
+    const run = await dispara(V.nome, V.ramo);
+    V.run = { id: run.id, numero: run.run_number, url: run.html_url };
+    V.prefixo = prefixo;
+    guarda();
+    await seguir();
+  } catch (e) {
+    logErr('gerar vídeo', e);
+    V.fase = 'erro';
+    V.msg = String((e && e.message) || e);
+  } finally {
+    ocupado = false;
+    guarda();
+    desenhaVideo();
+  }
+}
+
+/* acompanha a execução já disparada (também serve para continuar depois de fechar o app) */
+async function seguir() {
+  const fim = await acompanha(
+    V.run.id,
+    v => {
+      V.passos = v.passos;
+      if (V.fase === 'gerando') desenhaVideo();
+    },
+    () => parar
+  );
+  if (!fim) return;
+  if (fim.run.conclusion !== 'success') {
+    V.fase = 'erro';
+    V.msg =
+      fim.run.conclusion === 'cancelled'
+        ? 'A geração foi cancelada.'
+        : 'O GitHub Actions falhou (' +
+          fim.run.conclusion +
+          '). Se foi na conferência dos números, o roteiro tem número fora da tabela.';
+    return;
+  }
+  V.msg = 'Buscando os arquivos…';
+  for (let i = 0; i < 5 && !V.rel; i++) {
+    V.rel = await releaseDe(V.prefixo || 'video', V.nome, V.run.numero);
+    if (!V.rel) await new Promise(ok => setTimeout(ok, 3000));
+  }
+  if (!V.rel)
+    throw Error(
+      'A execução terminou, mas não achei o Release. Veja a aba Releases do repositório.'
+    );
+  V.fase = 'pronto';
+  toast('Vídeo pronto! 🎬', 6000);
+}
+
+async function continuar() {
+  if (ocupado || !V.run) return;
+  ocupado = true;
+  parar = false;
+  desenhaVideo();
+  try {
+    await seguir();
+  } catch (e) {
+    V.fase = 'erro';
+    V.msg = String((e && e.message) || e);
+  } finally {
+    ocupado = false;
+    guarda();
+    desenhaVideo();
+  }
+}
+
+async function cliqueVideo(/** @type {Event} */ e) {
+  const b = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-v]')
+  );
+  if (!b) return;
+  const a = b.dataset.v;
+  if (a === 'op') {
+    lePedidoTela();
+    const g = String(b.dataset.g);
+    V.o[g] = g === 'duracao' ? Number(b.dataset.x) : b.dataset.x;
+    guarda();
+    return desenhaVideo();
+  }
+  if (a === 'montar') return montar();
+  if (a === 'cancelaMontar') {
+    parar = true;
+    ocupado = false;
+    V.fase = V.pedido ? 'revisao' : 'pedido';
+    return desenhaVideo();
+  }
+  if (a === 'voltaRevisao') {
+    V.fase = 'revisao';
+    return desenhaVideo();
+  }
+  if (a === 'faltaOk') {
+    V.faltaOk = true;
+    guarda();
+    return desenhaVideo();
+  }
+  if (a === 'outraFonte') {
+    const ja = (V.respostas || []).filter((/** @type {any} */ r) => !r.erro);
+    return montar(
+      ja,
+      'Na busca anterior não achei: ' +
+        (V.faltando || []).map((/** @type {any} */ f) => f.o_que || f).join('; ') +
+        '. Tente outras fontes ou outras tabelas do catálogo.'
+    );
+  }
+  if (a === 'corrigir') return corrigir('');
+  if (a === 'mudar') {
+    const t = (
+      (await pedeTexto('O que você quer mudar no roteiro?', '', { sim: 'Pedir à IA' })) || ''
+    ).trim();
+    if (t) corrigir(t);
+    return;
+  }
+  if (a === 'aprovar') {
+    confere();
+    if ((V.erros || []).length) return desenhaVideo();
+    const p = { ...V.pedido, voz: opcoes().voz, velocidade: opcoes().velocidade };
+    return gerar(p);
+  }
+  if (a === 'acompanhar') return continuar();
+  if (a === 'cancelaRun') {
+    if (!V.run) return;
+    if (
+      !(await pergunta('Cancelar a geração deste vídeo?', {
+        sim: 'Cancelar',
+        nao: 'Voltar',
+        perigo: 1
+      }))
+    )
+      return;
+    try {
+      await cancela(V.run.id);
+      toast('Pedido de cancelamento enviado.');
+    } catch (err) {
+      toast(String((err && err.message) || err), 8000);
+    }
+    return;
+  }
+  if (a === 'trocaVoz') {
+    const atual = (V.pedido && V.pedido.voz) || opcoes().voz;
+    const outras = VOZES.filter(v => v !== atual);
+    sheet(
+      'Gerar de novo com qual voz?',
+      outras.map(v => ({ t: NOMES_VOZ[v] || v, s: v, v })),
+      (/** @type {any} */ it) => gerar({ ...V.pedido, voz: it.v })
+    );
+    return;
+  }
+  if (a === 'novo' || a === 'recomecar') {
+    if (
+      a === 'recomecar' &&
+      V.pedido &&
+      !(await pergunta('Apagar este roteiro e começar outro?', { sim: 'Recomeçar', nao: 'Voltar' }))
+    )
+      return;
+    V = { fase: 'pedido', o: { ...V.o, pedido: '' } };
+    guarda();
+    return desenhaVideo();
+  }
+  if (a === 'vset') return abreVideoAba('vset');
+}
+
+/* ---------- Aba Vídeos (Releases) ---------- */
+async function desenhaListaVideos() {
+  const el = $('#vl');
+  el.innerHTML = html`<p class="em">Carregando…</p>`;
+  try {
+    const rs = (await listaReleases()).filter((/** @type {any} */ r) =>
+      /^(video|voz)-/.test(r.tag_name)
+    );
+    el.innerHTML = rs.length
+      ? juntaHtml(
+          rs.map(
+            (/** @type {any} */ r, /** @type {number} */ i) =>
+              html`<button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button>`
+          )
+        )
+      : html`<p class="em">Nenhum vídeo ainda. Crie o primeiro na aba Criar.</p>`;
+    el.onclick = (/** @type {Event} */ e) => {
+      const b = /** @type {HTMLElement|null} */ (
+        /** @type {HTMLElement} */ (e.target).closest('[data-vl]')
+      );
+      if (!b) return;
+      V = { ...V, fase: 'pronto', rel: rs[Number(b.dataset.vl)], pedido: null };
+      guarda();
+      abreVideoAba('video');
+    };
+  } catch (e) {
+    el.innerHTML = html`<div class="warn">${String((e && e.message) || e)}</div>`;
+  }
+}
+
+/* ---------- Aba Fontes ---------- */
+function desenhaFontes() {
+  $('#vf').innerHTML = juntaHtml(
+    html`<p class="hint">A IA só pode buscar números nestas fontes. O app confere se cada valor aparece mesmo na resposta da fonte, e o vídeo mostra todas as fontes no final.</p>`,
+    FONTES.map(
+      f => html`<div class="sec"><h3>${f.nome}</h3><div>${f.oque}</div><div class="hint">${f.host} · ${f.licenca}</div>
+<details><summary>Exemplos</summary>${f.exemplos.map(([o, u]) => html`<div class="hint"><b>${o}</b><br><code>${u}</code></div>`)}${f.dicas ? html`<div class="hint">${f.dicas}</div>` : ''}</details></div>`
+    )
+  );
+}
+
+/* ---------- Ajustes do vídeo e da mídia ---------- */
+async function desenhaAjustesVideo() {
+  const r = (await repoVideos().catch(() => '')) || '';
+  const vel = prefs.vVel || '+0%';
+  $('#vs').innerHTML = html`<div class="sec"><h3>📁 Repositório dos vídeos</h3>
+<input type="text" id="vrepo" aria-label="Repositório dos vídeos (dono/nome)" value="${prefs.vRepo || r}" placeholder="dono/meus-videos" autocapitalize="off" autocomplete="off" spellcheck="false">
+<div class="vcs"><button class="lk" data-vs="salvaRepo">Salvar</button><button class="lk" data-vs="confere">Conferir</button></div>
+<div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
+<div class="sec"><h3>🎙️ Voz padrão</h3><div class="vcs">${VOZES.map(
+    v =>
+      html`<button class="vc${(prefs.vVoz || VOZES[0]) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZES[0]) === v}">${NOMES_VOZ[v]}</button>`
+  )}</div>
+<label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
+    x =>
+      html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
+  )}</div></div>
+<button class="btn gh2" data-vs="gerais">⚙️ Ajustes gerais do app (IAs, senha, GitHub)</button>`;
+}
+async function cliqueAjustesVideo(/** @type {Event} */ e) {
+  const b = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-vs]')
+  );
+  if (!b) return;
+  const a = b.dataset.vs;
+  if (a === 'salvaRepo' || a === 'confere') {
+    const v = String($('#vrepo').value || '').trim();
+    if (v && !/^[\w.-]+\/[\w.-]+$/.test(v)) return toast('Use o formato dono/nome.');
+    if (a === 'salvaRepo') {
+      trocaRepoVideos(v);
+      repoConferido = false;
+      toast('Repositório salvo.');
+    }
+    $('#vrepoSt').textContent = 'Conferindo…';
+    const c = await confereRepo().catch(err => ({ ok: false, msg: String(err.message || err) }));
+    $('#vrepoSt').textContent = (c.ok ? '✅ ' : '⚠️ ') + c.msg;
+    repoAviso = c.ok ? '' : c.msg;
+    return;
+  }
+  if (a === 'voz' || a === 'vel') {
+    prefs[a === 'voz' ? 'vVoz' : 'vVel'] = b.dataset.x;
+    if (a === 'voz') V.o.voz = b.dataset.x;
+    salvar('pf', prefs);
+    guarda();
+    return desenhaAjustesVideo();
+  }
+  if (a === 'gerais') {
+    const { abreAba } = await import('./cabecalho-abas.js');
+    abreAba('set');
+  }
+}
+
+/** Abre uma aba do modo Vídeo/Mídia e desenha o conteúdo dela */
+async function abreVideoAba(/** @type {string} */ n) {
+  const { abreAba } = await import('./cabecalho-abas.js');
+  abreAba(n);
+}
+function desenhaAbaVideo(/** @type {string} */ n) {
+  if (n === 'video') desenhaVideo();
+  else if (n === 'vlist') desenhaListaVideos();
+  else if (n === 'vfontes') desenhaFontes();
+  else if (n === 'vset') desenhaAjustesVideo();
+}
+
+$('#vv').addEventListener('click', cliqueVideo);
+$('#vs').addEventListener('click', cliqueAjustesVideo);
+$('#vlr').onclick = desenhaListaVideos;
+$('#vv').addEventListener('input', (/** @type {Event} */ e) => {
+  if (/** @type {HTMLElement} */ (e.target).id === 'vped') {
+    lePedidoTela();
+    guarda();
+  }
+});
+/* se o app foi fechado no meio da geração, a tela oferece "Continuar acompanhando" */
+if (V.fase === 'gerando' && !V.run) V.fase = V.pedido ? 'revisao' : 'pedido';
+
+/** para os testes */
+const _video = { get: () => V, set: (/** @type {any} */ x) => (V = x), esc };
+
+export {
+  desenhaVideo,
+  desenhaAbaVideo,
+  desenhaListaVideos,
+  desenhaFontes,
+  desenhaAjustesVideo,
+  NOMES_VOZ,
+  _video
+};

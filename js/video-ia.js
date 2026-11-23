@@ -1,0 +1,306 @@
+/* Modo Vídeo, parte da IA: planeja as buscas, busca os dados nas fontes liberadas (/api/dados), escreve o roteiro e confere.
+   A regra de ouro: todo número do vídeo vem de uma resposta de fonte que o app buscou de verdade.
+   - checaPedido confere duas coisas: as regras do pedido (video-regras.js, as mesmas do GitHub Actions)
+     e se cada valor da tabela aparece mesmo na resposta da fonte indicada (valorNaFonte). */
+import { cabecalhosApp, offMsg, servidor } from './base.js';
+import { pedeIa, tiraThink } from './chamada-ia.js';
+import { fontesTxt } from './video-fontes.js';
+import { MAX_CENAS, validaPedido } from './video-regras.js';
+
+const BUSCAS_MAX = 6, // por rodada
+  RODADAS_MAX = 3, // rodadas de busca no total (plano + até 2 pedidos de "mais_buscas")
+  FONTE_GUARDA = 120000, // caracteres guardados de cada resposta (para conferir os valores)
+  FONTE_IA = 12000, // caracteres de cada resposta que vão para a IA
+  LISTA_IA = 40; // listas maiores que isso são resumidas para a IA (começo + fim)
+
+const DURACOES = { 30: 5, 60: 8, 90: 11 };
+const cenasPara = dur => Math.min(MAX_CENAS, DURACOES[dur] || 8);
+
+/* ---------- Busca nas fontes ---------- */
+async function buscaFonte(url) {
+  if (servidor.ok === false || servidor.locked) throw Error(offMsg());
+  const r = await fetch('/api/dados?url=' + encodeURIComponent(url), { headers: cabecalhosApp() });
+  const j = await r
+    .json()
+    .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+  if (!r.ok) return { pedida: url, url, erro: j.error || 'erro ' + r.status };
+  if (!j.ok)
+    return {
+      pedida: url,
+      url: j.url || url,
+      erro: 'a fonte respondeu ' + j.status,
+      corpo: String(j.corpo || '').slice(0, 400)
+    };
+  return {
+    pedida: url,
+    url: j.url || url,
+    corpo: String(j.corpo || '').slice(0, FONTE_GUARDA),
+    cortado: !!j.cortado || String(j.corpo || '').length > FONTE_GUARDA,
+    em: j.em || new Date().toISOString()
+  };
+}
+
+/* Resume JSON grande para a IA sem mudar nenhum valor: listas longas ficam com o começo e o fim. */
+function compacta(texto) {
+  let o;
+  try {
+    o = JSON.parse(texto);
+  } catch {
+    return texto.length > FONTE_IA ? texto.slice(0, FONTE_IA) + '\n…(cortado)' : texto;
+  }
+  const anda = (v, fundo) => {
+    if (Array.isArray(v)) {
+      const l =
+        v.length > LISTA_IA
+          ? [...v.slice(0, 5), `…(${v.length - 35} itens omitidos)…`, ...v.slice(-30)]
+          : v;
+      return l.map(x => anda(x, fundo + 1));
+    }
+    if (v && typeof v === 'object') {
+      const r = {};
+      for (const [k, x] of Object.entries(v)) r[k] = anda(x, fundo + 1);
+      return r;
+    }
+    if (typeof v === 'string' && v.length > 300) return v.slice(0, 300) + '…';
+    return v;
+  };
+  const s = JSON.stringify(anda(o, 0));
+  return s.length > FONTE_IA
+    ? s.slice(0, FONTE_IA) + '\n…(cortado: peça um recorte menor se precisar do resto)'
+    : s;
+}
+
+/* Todos os números escritos na resposta, lidos dos jeitos possíveis (10.50, 10,50, 1.234.567, 1,234,567). */
+function numerosDaFonte(corpo) {
+  const achados = new Set();
+  for (const t of String(corpo || '').match(/\d+(?:[.,]\d+)*/g) || []) {
+    const jeitos = [
+      t, // 10.50
+      t.replace(/\./g, '').replace(',', '.'), // 1.234,5
+      t.replace(/,/g, '') // 1,234.5
+    ];
+    for (const j of jeitos) {
+      const n = Number(j);
+      if (Number.isFinite(n)) {
+        achados.add(n);
+        achados.add(-n);
+      }
+    }
+  }
+  return achados;
+}
+function valorNaFonte(valor, corpo, cache) {
+  const nums = (cache && cache.get(corpo)) || numerosDaFonte(corpo);
+  if (cache) cache.set(corpo, nums);
+  if (nums.has(valor)) return true;
+  for (const n of nums) if (Math.abs(n - valor) <= Math.abs(valor) * 1e-9) return true;
+  return false;
+}
+
+/* ---------- Conversa com a IA ---------- */
+function extraiJson(txt) {
+  const t = tiraThink(String(txt || ''));
+  const m = /```(?:json)?\s*\n([\s\S]*?)```/i.exec(t);
+  const bruto = m ? m[1] : t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1);
+  try {
+    return JSON.parse(bruto);
+  } catch {
+    throw Error('A IA não devolveu um JSON válido. Toque em "Tentar de novo" ou troque o modelo.');
+  }
+}
+
+const SYS_PLANO = () =>
+  [
+    'Você planeja vídeos curtos com dados públicos. Só pode usar estas fontes (só https, só leitura):',
+    '',
+    fontesTxt(),
+    '',
+    `Responda SÓ com um bloco \`\`\`json no formato {"buscas":[{"url":"...","para":"o que espera achar"}]}, no máximo ${BUSCAS_MAX} buscas.`,
+    'Use filtros (últimos N, período, localidades) para respostas pequenas.',
+    'Se não tiver certeza do código de uma tabela do IBGE, busque primeiro os /metadados dela.',
+    'Se nenhuma fonte liberada serve para o pedido, devolva {"buscas":[],"impossivel":"motivo em uma frase"}.'
+  ].join('\n');
+
+const SYS_ROTEIRO = (o, rodadasRestantes) =>
+  [
+    'Você escreve roteiros de vídeos curtos com dados públicos, em português do Brasil, para narração.',
+    '',
+    'REGRAS QUE NÃO PODEM SER QUEBRADAS (o app confere cada uma; se quebrar, o vídeo não sai):',
+    '1. Todo número da tabela vem das RESPOSTAS DAS FONTES da conversa. No campo "valor", copie o número exatamente como está na resposta, sem arredondar. Nunca use número de memória.',
+    '2. Cada dado: id (letras e números, ex. pop2022), rotulo, rotuloCurto (até 18 letras, opcional), valor (número), unidade (ex. habitantes, %, R$, pessoas), casas (opcional: casas decimais para mostrar), fonte (instituição + pesquisa, ex. "IBGE · Censo 2022"), url (EXATAMENTE o endereço da resposta usada), data (período a que o dado se refere: 2022, 2024-10…).',
+    '3. Contas (variação %, diferença, soma) viram dados com "calculo" usando os ids, ex. "(b - a) / a * 100", fonte "Cálculo com dados do …" e sem url.',
+    '4. Na narração e nos textos só aparecem números da tabela. Pode arredondar ao falar (203 milhões, 6,5%). Anos e contagens pequenas podem. Use vírgula decimal.',
+    '5. O que o usuário pediu e NÃO está nas respostas: não invente. Liste em "faltando": [{"o_que":"…","motivo":"…"}] e faça o vídeo com o que tem.',
+    rodadasRestantes > 0
+      ? `6. Se precisar buscar mais antes de escrever, responda só {"mais_buscas":[{"url":"…","para":"…"}]} (até ${BUSCAS_MAX}, só nas fontes liberadas). Você ainda pode fazer isso ${rodadasRestantes} vez(es).`
+      : '6. Não há mais buscas: escreva com o que tem.',
+    '',
+    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"faltando":[…]}.',
+    'Cenas: {"tipo":"titulo","titulo","subtitulo"}; {"tipo":"numero","dado":"id","titulo"(opcional)}; {"tipo":"barras","titulo","dados":["id",…] de 2 a 8}; {"tipo":"linha","titulo","dados":["id",…] em ordem do tempo, e cada um desses dados com "x" = rótulo do eixo, ex. "2019"}; {"tipo":"texto","texto"}.',
+    `Toda cena tem "narracao": 1 a 3 frases curtas, até 400 letras. A primeira cena é do tipo titulo; a última, texto com a conclusão. Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos).`,
+    '',
+    'Fontes liberadas, caso precise de mais buscas:',
+    fontesTxt()
+  ].join('\n');
+
+const respostasTxt = respostas =>
+  respostas
+    .map(
+      (r, i) =>
+        `[${i + 1}] ${r.url}\n` +
+        (r.erro
+          ? `ERRO: ${r.erro}`
+          : `buscado em ${r.em}${r.cortado ? ' (resposta cortada no fim)' : ''}\n${compacta(r.corpo)}`)
+    )
+    .join('\n\n');
+
+const pedidoTxt = o =>
+  `Pedido do usuário: ${o.pedido}\nFormato: ${o.formato}. Duração: ~${o.duracao}s.` +
+  (o.nota ? `\nObservação: ${o.nota}` : '');
+
+/**
+ * Faz o caminho inteiro: plano → buscas → roteiro (com até 2 rodadas extras de busca).
+ * o = { pedido, formato, duracao, voz, velocidade, nota? }; aviso(txt) mostra o andamento.
+ * Devolve { pedido, respostas, faltando, impossivel? }.
+ */
+async function montaRoteiro(o, aviso, anteriores = []) {
+  const respostas = [...anteriores];
+  aviso('Escolhendo as fontes…');
+  const plano = extraiJson(
+    await pedeIa(
+      [
+        {
+          role: 'user',
+          content:
+            pedidoTxt(o) +
+            (anteriores.length
+              ? '\n\nJá buscado antes (não repita):\n' +
+                anteriores.map(r => '- ' + r.url).join('\n')
+              : '')
+        }
+      ],
+      SYS_PLANO(),
+      undefined,
+      { k: 'video' }
+    )
+  );
+  if (plano.impossivel && !(plano.buscas || []).length)
+    return { impossivel: String(plano.impossivel), respostas, faltando: [] };
+  await buscaTodas(plano.buscas, respostas, aviso);
+  for (let rodada = 1; ; rodada++) {
+    aviso('Escrevendo o roteiro com os dados encontrados…');
+    const j = extraiJson(
+      await pedeIa(
+        [
+          {
+            role: 'user',
+            content: pedidoTxt(o) + '\n\nRESPOSTAS DAS FONTES:\n\n' + respostasTxt(respostas)
+          }
+        ],
+        SYS_ROTEIRO(o, RODADAS_MAX - rodada),
+        undefined,
+        { k: 'video' }
+      )
+    );
+    if (j.mais_buscas && rodada < RODADAS_MAX) {
+      await buscaTodas(j.mais_buscas, respostas, aviso);
+      continue;
+    }
+    return {
+      pedido: completa(j, o),
+      respostas,
+      faltando: Array.isArray(j.faltando) ? j.faltando : []
+    };
+  }
+}
+
+async function buscaTodas(lista, respostas, aviso) {
+  const novas = (Array.isArray(lista) ? lista : [])
+    .map(b => String((b && b.url) || b || ''))
+    .filter(u => /^https:\/\//.test(u) && !respostas.some(r => r.pedida === u))
+    .slice(0, BUSCAS_MAX);
+  for (const [i, u] of novas.entries()) {
+    aviso(`Buscando dados (${i + 1} de ${novas.length}): ${new URL(u).hostname}`);
+    try {
+      respostas.push(await buscaFonte(u));
+    } catch (e) {
+      respostas.push({ pedida: u, url: u, erro: String((e && e.message) || e) });
+    }
+  }
+}
+
+/* O que o usuário escolheu na tela vale mais que o que a IA pôs */
+const completa = (j, o) => ({
+  versao: 1,
+  titulo: String(j.titulo || o.pedido).slice(0, 120),
+  formato: o.formato,
+  voz: o.voz,
+  velocidade: o.velocidade || '+0%',
+  dados: Array.isArray(j.dados) ? j.dados : [],
+  cenas: Array.isArray(j.cenas) ? j.cenas : []
+});
+
+/** Pede à IA para corrigir o roteiro (problemas da conferência e/ou instrução do usuário). */
+async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) {
+  aviso('Pedindo a correção à IA…');
+  const j = extraiJson(
+    await pedeIa(
+      [
+        {
+          role: 'user',
+          content: pedidoTxt(o) + '\n\nRESPOSTAS DAS FONTES:\n\n' + respostasTxt(respostas)
+        },
+        { role: 'assistant', content: '```json\n' + JSON.stringify(atual) + '\n```' },
+        {
+          role: 'user',
+          content:
+            (problemas.length
+              ? 'A conferência do app achou estes problemas:\n- ' + problemas.join('\n- ') + '\n\n'
+              : '') +
+            (instrucao ? 'O usuário pediu: ' + instrucao + '\n\n' : '') +
+            'Devolva o JSON completo corrigido, seguindo as mesmas regras. Se um número não existe nas respostas, tire-o (não invente).'
+        }
+      ],
+      SYS_ROTEIRO(o, 0),
+      undefined,
+      { k: 'video' }
+    )
+  );
+  return { pedido: completa(j, o), faltando: Array.isArray(j.faltando) ? j.faltando : [] };
+}
+
+/**
+ * Confere o pedido: regras + cada valor está na resposta da fonte indicada.
+ * Devolve { erros, ok: {idDoDado: true|false} }.
+ */
+function checaPedido(p, respostas) {
+  const { erros } = validaPedido(p);
+  const ok = /** @type {Record<string, boolean>} */ ({});
+  const cache = new Map();
+  for (const d of (p && p.dados) || []) {
+    if (!d || !d.id || d.calculo != null) continue;
+    const r = respostas.find(x => !x.erro && (x.url === d.url || x.pedida === d.url));
+    if (!r) {
+      ok[d.id] = false;
+      erros.push(`dado ${d.id}: o link não é de nenhuma busca que o app fez`);
+    } else if (typeof d.valor === 'number' && !valorNaFonte(d.valor, r.corpo, cache)) {
+      ok[d.id] = false;
+      erros.push(`dado ${d.id}: o valor ${d.valor} não aparece na resposta da fonte`);
+    } else ok[d.id] = true;
+  }
+  return { erros, ok };
+}
+
+export {
+  BUSCAS_MAX,
+  RODADAS_MAX,
+  cenasPara,
+  buscaFonte,
+  compacta,
+  numerosDaFonte,
+  valorNaFonte,
+  extraiJson,
+  montaRoteiro,
+  corrigeRoteiro,
+  checaPedido
+};

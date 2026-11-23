@@ -24,7 +24,9 @@ const GH_ROTAS = Object.fromEntries(
       GHR + '/actions/runs/\\d+/jobs',
       GHR + '/actions/jobs/\\d+/logs',
       GHR + '/actions/workflows/[\\w.-]+',
-      GHR + '/actions/workflows/[\\w.-]+/runs'
+      GHR + '/actions/workflows/[\\w.-]+/runs',
+      GHR + '/releases',
+      GHR + '/releases/tags/[\\w.-]+'
     ],
     POST: [
       'user/repos',
@@ -34,7 +36,8 @@ const GH_ROTAS = Object.fromEntries(
       GHR + '/git/blobs',
       GHR + '/pulls',
       GHR + '/pages',
-      GHR + '/actions/workflows/[\\w.-]+/dispatches'
+      GHR + '/actions/workflows/[\\w.-]+/dispatches',
+      GHR + '/actions/runs/\\d+/cancel'
     ],
     PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
     PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],

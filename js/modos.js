@@ -1,0 +1,121 @@
+/* Modos do app: 🧑‍💻 Código (repositório), 💬 Chat livre, 🎬 Vídeo e 🎨 Mídia.
+   O botão quadrado no começo do cabeçalho troca o modo. Cada modo tem o próprio menu de baixo (nav button[data-m])
+   e o body ganha data-modo, que o CSS usa para mostrar só os botões do modo. */
+import { $, carregar, estado, ganchos, html, prefs, salvar, servidor, toast } from './base.js';
+import { setFree } from './repos-menu.js';
+import { abreAba } from './cabecalho-abas.js';
+import { sheet } from './sheet.js';
+import { desenhaAbaVideo } from './video.js';
+import { desenhaGaleria, desenhaMidia } from './midia.js';
+import { repoVideos } from './video-github.js';
+
+const MODOS = {
+  codigo: { ic: '🧑‍💻', n: 'Código', s: 'agente de código no repositório escolhido', aba: 'chat' },
+  livre: { ic: '💬', n: 'Chat livre', s: 'conversa com a IA, sem GitHub', aba: 'chat' },
+  video: {
+    ic: '🎬',
+    n: 'Vídeo',
+    s: 'vídeos com dados públicos, gerados no GitHub Actions',
+    aba: 'video'
+  },
+  midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' }
+};
+/** @type {'codigo'|'livre'|'video'|'midia'} */
+let modo = carregar('modo', 'codigo');
+if (!(modo in MODOS)) modo = 'codigo';
+/* o Chat livre antigo (estado.free) continua valendo: quem estava nele abre no modo livre */
+if ((modo === 'codigo' || modo === 'livre') && estado.free !== (modo === 'livre'))
+  modo = estado.free ? 'livre' : 'codigo';
+
+const modoAtual = () => modo;
+const ehCriacao = () => modo === 'video' || modo === 'midia';
+
+function aplica() {
+  document.body.dataset.modo = modo;
+  const m = MODOS[modo];
+  const b = $('#modoBtn');
+  b.textContent = m.ic;
+  b.setAttribute('aria-label', 'Trocar o modo. Agora: ' + m.n);
+  cabecalhoModo();
+}
+
+/* No Vídeo e na Mídia, o botão grande do cabeçalho mostra o modo e o repositório dos vídeos.
+   Quando a configuração do servidor chega (ou muda), redesenha a aba aberta: os botões dependem dela. */
+let config = '';
+function cabecalhoModo() {
+  if (!ehCriacao()) return;
+  const c = [
+    servidor.ok,
+    servidor.locked,
+    servidor.github,
+    servidor.ai[prefs.prov],
+    servidor.image
+  ].join();
+  if (c !== config) {
+    config = c;
+    const aberta = document.querySelector('.view.on');
+    if (aberta) ganchos.abaAberta(aberta.id.slice(2));
+  }
+  $('#repoT').textContent = MODOS[modo].n;
+  $('#brT').textContent = '…';
+  $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: ' + MODOS[modo].n);
+  repoVideos()
+    .then(r => {
+      if (ehCriacao()) $('#brT').textContent = r || 'sem repositório';
+    })
+    .catch(() => {});
+}
+
+function trocaModo(/** @type {string} */ novo) {
+  if (!(novo in MODOS)) return;
+  if (estado.busy) return toast('Espere a IA terminar antes de trocar de modo.');
+  const antes = modo;
+  modo = /** @type {any} */ (novo);
+  salvar('modo', modo);
+  if (novo === 'codigo' && estado.free) setFree(false);
+  else if (novo === 'livre' && !estado.free) setFree(true);
+  else if (antes !== novo && (novo === 'codigo' || novo === 'livre')) ganchos.desenhaCabecalho();
+  aplica();
+  if (novo === 'codigo' || novo === 'livre') ganchos.desenhaCabecalho();
+  abreAba(MODOS[modo].aba);
+}
+
+function abreModos() {
+  sheet(
+    'Modo',
+    Object.entries(MODOS).map(([k, m]) => ({
+      t: m.ic + ' ' + m.n + (k === modo ? ' · ativo' : ''),
+      s: m.s,
+      k
+    })),
+    (/** @type {any} */ it) => trocaModo(it.k)
+  );
+}
+
+/* Desenha o conteúdo das abas novas quando são abertas */
+ganchos.abaAberta = (/** @type {string} */ n) => {
+  if (n === 'midia') desenhaMidia();
+  else if (n === 'mgal') desenhaGaleria();
+  else desenhaAbaVideo(n);
+};
+ganchos.cabecalhoModo = cabecalhoModo;
+
+$('#modoBtn').onclick = abreModos;
+/* No Vídeo e na Mídia, tocar no cabeçalho abre os modos (e não a lista de repositórios/branches) */
+$('#repoBtn').addEventListener(
+  'click',
+  (/** @type {Event} */ e) => {
+    if (!ehCriacao()) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    abreModos();
+  },
+  true
+);
+aplica();
+if (ehCriacao()) abreAba(MODOS[modo].aba);
+
+/** atalho para os testes */
+const _modos = { html };
+
+export { MODOS, modoAtual, trocaModo, abreModos, _modos };

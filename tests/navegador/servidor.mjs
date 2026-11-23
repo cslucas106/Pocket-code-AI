@@ -1,7 +1,7 @@
 /* Servidor dos testes no navegador: entrega os arquivos do app (com os cabeçalhos do _headers, inclusive o CSP) e responde /api/*
    com o PROXY DE VERDADE (functions/api/[[path]].js), como o Cloudflare faria. Só o que está atrás do proxy é falso:
    o GitHub (github-falso.mjs) e o Gemini (iaFalsa abaixo), que o proxy alcança pelo fetch global deste processo.
-   alvo = {github, ia}: cada teste troca alvo.github e alvo.ia por novos, e o servidor usa sempre os atuais. */
+   alvo = {github, ia, dados?}: cada teste troca alvo.github e alvo.ia por novos, e o servidor usa sempre os atuais. */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,6 +122,9 @@ export async function iniciaServidor(alvo) {
     const u = String(url instanceof Request ? url.url : url);
     if (u.startsWith('https://api.github.com/')) return alvo.github.responder(u, o);
     if (u.startsWith('https://generativelanguage.googleapis.com/')) return alvo.ia.responder(u, o);
+    /* fontes de dados públicos do modo Vídeo: alvo.dados(url) responde no lugar do IBGE, Banco Central... */
+    if (alvo.dados && /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br)\//.test(u))
+      return alvo.dados(u, o);
     throw new Error('Teste no navegador: o proxy tentou acessar ' + u);
   };
   const cabecalhos = lerHeaders();

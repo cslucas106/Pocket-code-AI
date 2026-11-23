@@ -17,6 +17,7 @@ const P = {
   ...(await doProxy('functions/_proxy/ia.js')),
   ...(await doProxy('functions/_proxy/github.js')),
   ...(await doProxy('functions/_proxy/sessao.js')),
+  ...(await doProxy('functions/_proxy/dados.js')),
   ...(await doProxy('functions/api/[[path]].js'))
 };
 
@@ -765,6 +766,103 @@ test('menu de modelos: antigos, versões com data (se há a sem data) e sem plan
     'ruim'
   ]);
   vmApp('delete prefs.zero', F);
+});
+test('🎬 vídeo: o proxy de dados só busca https nas fontes liberadas', () => {
+  assert.ok(P.urlLiberada('https://servicodados.ibge.gov.br/api/v3/agregados/6579/metadados'));
+  assert.ok(
+    P.urlLiberada('https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/3?formato=json')
+  );
+  for (const u of [
+    'http://servicodados.ibge.gov.br/x',
+    'https://evil.com/?https://api.bcb.gov.br',
+    'https://api.bcb.gov.br.evil.com/',
+    'https://user:x@api.bcb.gov.br/',
+    'https://api.bcb.gov.br:8443/',
+    'https://169.254.169.254/latest',
+    'file:///etc/passwd',
+    ''
+  ])
+    assert.equal(P.urlLiberada(u), null, u);
+});
+test('🎬 vídeo: o proxy de dados recusa redirecionamento para fora da lista', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response('', { status: 302, headers: { Location: 'https://evil.com/' } });
+  try {
+    const r = await P.rotaDados(
+      new Request('http://x/api/dados'),
+      {},
+      new URL(
+        'http://x/api/dados?url=' + encodeURIComponent('https://brasilapi.com.br/api/taxas/v1')
+      )
+    );
+    assert.equal(r.status, 502);
+    const r2 = await P.rotaDados(
+      new Request('http://x/api/dados'),
+      {},
+      new URL('http://x/api/dados?url=https://evil.com/')
+    );
+    assert.equal(r2.status, 403);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+test('🎬 vídeo: o valor da tabela precisa aparecer na resposta da fonte', () => {
+  const corpo = JSON.stringify([
+    { serie: { 2022: '203080756', 2010: '190755799' } },
+    { valor: '10,50' },
+    { v: 1234.5 }
+  ]);
+  vmApp('globalThis._c = ' + JSON.stringify(corpo), F);
+  assert.ok(run(F, 'valorNaFonte(203080756, _c)'));
+  assert.ok(run(F, 'valorNaFonte(10.5, _c)'));
+  assert.ok(run(F, 'valorNaFonte(1234.5, _c)'));
+  assert.ok(!run(F, 'valorNaFonte(203000000, _c)'), 'arredondado não vale na tabela');
+  assert.ok(!run(F, 'valorNaFonte(215000000, _c)'));
+  /* listas longas vão resumidas à IA (começo + fim), sem mudar valores */
+  const c = run(F, 'compacta(JSON.stringify(Array.from({length:100},(_, i)=>({ano:1900+i}))))');
+  assert.match(c, /65 itens omitidos/);
+  assert.match(c, /"ano":1999/);
+});
+test('🎬 vídeo: conferência barra link que o app não buscou, valor fora da fonte e número inventado', () => {
+  vmApp(
+    `globalThis._r = [{pedida:'https://api.bcb.gov.br/a', url:'https://api.bcb.gov.br/a', corpo:'[{"data":"01/10/2026","valor":"15.00"}]'}];
+     globalThis._p = { titulo:'Selic', formato:'vertical', dados:[
+       {id:'selic', rotulo:'Meta da Selic', valor:15, unidade:'%', fonte:'Banco Central', url:'https://api.bcb.gov.br/a', data:'2026-10'},
+       {id:'x', rotulo:'Outro', valor:3, unidade:'%', fonte:'BC', url:'https://api.bcb.gov.br/b', data:'2026'},
+       {id:'y', rotulo:'Errado', valor:16, unidade:'%', fonte:'BC', url:'https://api.bcb.gov.br/a', data:'2026'}],
+       cenas:[{tipo:'titulo', titulo:'Selic', narracao:'A Selic está em 15%.'},{tipo:'texto', texto:'Juros', narracao:'Já foi 40% no passado.'}]};`,
+    F
+  );
+  const c = run(F, 'checaPedido(_p, _r)');
+  assert.equal(c.ok.selic, true);
+  assert.equal(c.ok.x, false);
+  assert.equal(c.ok.y, false);
+  const e = c.erros.join('\n');
+  assert.match(e, /dado x: o link não é de nenhuma busca/);
+  assert.match(e, /dado y: o valor 16 não aparece/);
+  assert.match(e, /"40%" não está na tabela/);
+  assert.doesNotMatch(e, /"15%"/);
+});
+test('🎬 vídeo: contas da tabela sem eval (o CSP do app proíbe eval)', () => {
+  assert.equal(run(F, 'calcula("(b - a) / a * 100", {a: 100, b: 110})'), 10);
+  assert.equal(run(F, 'calcula("-(a + 2) * 3", {a: 1})'), -9);
+  assert.throws(() => run(F, 'calcula("a; alert(1)", {a: 1})'), /não permitidos/);
+  assert.throws(() => run(F, 'calcula("constructor", {a: 1})'), /não está na tabela/);
+  assert.doesNotMatch(ler('js/video-regras.js'), /\bFunction\(|\beval\(/);
+});
+test('🎬 vídeo: nome do pedido é seguro para o workflow (minúsculas, números e hífen)', () => {
+  const n = run(F, 'nomePedido("Ação & Reação: São Paulo — 2026!")');
+  assert.match(n, /^[a-z0-9][a-z0-9-]{0,59}$/);
+  assert.match(n, /^acao-reacao-sao-paulo-2026-\d{8}-\d{4}$/);
+  assert.match(run(F, 'nomePedido("")'), /^video-\d{8}-\d{4}$/);
+});
+test('🎬 vídeo: o GitHub só libera para o app as chamadas novas (Releases e cancelar execução)', () => {
+  assert.ok(P.ghPermitido('GET', 'repos/eu/meus-videos/releases'));
+  assert.ok(P.ghPermitido('GET', 'repos/eu/meus-videos/releases/tags/video-a-1'));
+  assert.ok(P.ghPermitido('POST', 'repos/eu/meus-videos/actions/runs/12/cancel'));
+  assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/1'));
+  assert.ok(!P.ghPermitido('POST', 'repos/eu/meus-videos/releases'));
 });
 test('📚 skills: lê nome e descrição do cabeçalho (ou do arquivo) e entra na instrução da IA', () => {
   assert.deepEqual(

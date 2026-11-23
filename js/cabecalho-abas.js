@@ -73,6 +73,7 @@ function desenhaCabecalho() {
     ? 'Converse com a IA…'
     : 'Peça uma alteração, novo arquivo ou revisão';
   ctxInfo();
+  ganchos.cabecalhoModo();
 }
 $('#brT').onclick = e => {
   e.stopPropagation();
@@ -94,6 +95,7 @@ function abreAba(n) {
   if (n === 'chat') scrollEnd();
   if (n === 'chats') desenhaListaChats();
   if (n === 'set') desenhaAjustes(); /* atualiza o painel de teste das IAs */
+  ganchos.abaAberta(n); /* abas do Vídeo e da Mídia (modos.js) */
 }
 /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
   b => (b.onclick = () => abreAba(b.dataset.tab))

@@ -74,3 +74,23 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 - A cada pedido (fora do Chat livre), `buildSys` (prompts.js) acrescenta `skillsTxt`: como criar uma skill (a IA entrega o arquivo num card file:, como qualquer outro) e a lista das que existem, com nome, descrição e caminho. A IA lê a skill com o bloco ```` ```ler ```` (leitura automática) antes de fazer algo ligado a ela, então o manual só gasta contexto quando é usado. Os cabeçalhos ficam em cache por caminho + sha (só relê quando o arquivo muda); no máximo `SKILLS_MAX` (30) skills.
 - **Ajustes → Como o agente trabalha → 📚 Skills** (`abreSkills`): lista as skills (tocar abre no editor) e **➕ Criar skill com a IA** (escreve o pedido na caixa de mensagem).
 
+
+## Modos
+
+O botão quadrado no começo do cabeçalho troca o modo: **🧑‍💻 Código** (o agente no repositório), **💬 Chat livre** (o mesmo de antes, sem GitHub), **🎬 Vídeo** e **🎨 Mídia**. O `body` ganha `data-modo` e o CSS mostra só os botões do menu de baixo daquele modo (`nav button[data-m]`). No Vídeo e na Mídia, tocar no botão grande do cabeçalho também abre os modos (e mostra o repositório dos vídeos).
+
+## 🎬 Vídeo
+
+1. **Criar**: descreva o vídeo e escolha formato (vertical 9:16 ou horizontal 16:9), duração (~30, 60 ou 90 s) e voz.
+2. **Buscar dados e escrever roteiro**: a IA (o modelo escolhido no topo) faz um plano de buscas só nas fontes liberadas; o app busca pelo `/api/dados`; a IA escreve o roteiro e pode pedir mais buscas até 2 vezes.
+3. **Dados e roteiro**: tabela com valor, fonte (link), data e selo: ✓ *conferido na fonte* (o valor aparece na resposta), *conta com a tabela* (dado calculado) ou ⚠ *não achei na fonte*. Cada cena mostra a narração e os números dela marcados *na tabela* ou *fora da tabela*. Problemas travam o **Aprovar** e liberam **🔧 Corrigir com a IA**. O aviso **Não achei** (o que a IA não encontrou) tem *Seguir sem isso* e *Procurar em outra fonte*. **✏️ Pedir uma mudança à IA** aceita qualquer instrução.
+4. **Aprovar**: grava `pedidos/<nome>.json` no repositório dos vídeos e dispara o workflow **Gerar vídeo**. A tela acompanha os passos (conferência dos números, narração, cenas, junção). Fechou o app no meio? Ao voltar, toque em **Continuar acompanhando**.
+5. **Pronto**: player e os 4 arquivos do Release (vídeo com narração, sem áudio, narração, legendas). **Gerar de novo com outra voz** reaproveita o roteiro.
+
+O repositório dos vídeos é `<sua conta>/meus-videos` (troque em **Ajustes** do Vídeo). Ele precisa ser **público** (Actions grátis e sem limite) e ter os arquivos do modelo (`scripts/`, `src/`, `.github/workflows/video.yml` e `voz.yml`).
+
+## 🎨 Mídia
+
+- **Imagem**: o mesmo gerador do chat (Cloudflare FLUX ou Gemini; **Trocar**). A imagem fica guardada no aparelho (as 30 mais novas).
+- **Voz**: até 3000 letras viram `narracao.mp3` + `legendas.srt` pelo workflow **Gerar narração** do repositório dos vídeos.
+- **Galeria**: imagens do aparelho (toque para baixar) e narrações do GitHub.

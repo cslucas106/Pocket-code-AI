@@ -3,6 +3,7 @@
 //   sessao.js  login, cookie de sessão, limite de tentativas e aparelhos conectados
 //   github.js  /api/github/*: lista fechada de chamadas, bloqueios e redirecionamentos
 //   ia.js      /api/models, /api/chat e /api/image: provedores, formatos, streaming
+//   dados.js   /api/dados: dados públicos (IBGE, Banco Central...) para o modo Vídeo, só fontes liberadas
 //   resposta.js  a resposta JSON (J)
 import { J } from '../_proxy/resposta.js';
 import {
@@ -17,6 +18,7 @@ import {
 } from '../_proxy/sessao.js';
 import { rotaGitHub } from '../_proxy/github.js';
 import { AI, CK, hostsLiberados, rotaChat, rotaImagem, rotaModelos } from '../_proxy/ia.js';
+import { rotaDados } from '../_proxy/dados.js';
 
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
@@ -80,5 +82,6 @@ export async function onRequest({ request, env, params }) {
   if (path === 'models') return rotaModelos(env, url);
   if (path === 'chat' && request.method === 'POST') return rotaChat(request, env);
   if (path === 'image' && request.method === 'POST') return rotaImagem(request, env);
+  if (path === 'dados') return rotaDados(request, env, url);
   return J({ error: 'Rota não encontrada' }, 404);
 }
