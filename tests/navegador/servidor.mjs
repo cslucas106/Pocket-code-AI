@@ -100,11 +100,22 @@ export async function iniciaServidor(alvo) {
   const tmp = path.join(os.tmpdir(), 'pc-proxy-e2e-' + process.pid + '.mjs');
   fs.writeFileSync(tmp, fs.readFileSync(path.join(RAIZ, 'functions/api/[[path]].js'), 'utf8'));
   const { onRequest } = await import(pathToFileURL(tmp).href + '?' + Date.now());
+  /* KV de mentira (o LOCK do Cloudflare): limite de tentativas e aparelhos conectados */
+  const kv = new Map();
+  const LOCK = {
+    get: async k => (kv.has(k) ? kv.get(k) : null),
+    put: async (k, v) => void kv.set(k, String(v)),
+    delete: async k => void kv.delete(k),
+    list: async ({ prefix = '' } = {}) => ({
+      keys: [...kv.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name }))
+    })
+  };
   const env = {
     APP_PASSWORD: SENHA,
     SESSION_SECRET: 'x'.repeat(40),
     GITHUB_TOKEN: 'ghp_teste',
-    GEMINI_API_KEY: 'chave-teste'
+    GEMINI_API_KEY: 'chave-teste',
+    LOCK
   };
 
   const fetchOrig = globalThis.fetch;

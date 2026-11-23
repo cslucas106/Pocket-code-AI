@@ -121,6 +121,8 @@ declare global {
     image?: boolean;
     custom?: string[];
     hosts?: string[];
+    /** o Cloudflare tem o KV LOCK: dá para listar e encerrar aparelhos */
+    sessoes?: boolean;
     [k: string]: any;
   }
 

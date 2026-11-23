@@ -21,7 +21,7 @@ import { preparePatch } from './patch-diagnostico.js';
 import { preview } from './previa-eventos.js';
 import { closePR, mergePR, previewPR } from './pull-requests.js';
 import { pwaAsk } from './pwa-apps.js';
-import { loginFlow, logout } from './senha.js';
+import { encerraOutras, encerraSessao, loginFlow, logout, recarregaSessoes } from './senha.js';
 document.addEventListener('click', async e => {
   const b = /** @type {HTMLButtonElement} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-a]')
@@ -164,6 +164,9 @@ document.addEventListener('click', async e => {
     estado.askedPw = 1;
     if (await loginFlow()) loadCfg();
   } else if (a === 'logout') logout();
+  else if (a === 'sessend') encerraSessao(b.dataset.id);
+  else if (a === 'sessout') encerraOutras();
+  else if (a === 'sessrel') recarregaSessoes();
   else if (a === 'testgh') {
     try {
       const u = await (await gh('/user')).json();

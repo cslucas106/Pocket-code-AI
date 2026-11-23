@@ -264,3 +264,35 @@ test('erro da IA: a mensagem do provedor aparece no chat e o app volta a aceitar
   await envia('De novo');
   await texto('#msgs', 'Agora foi.');
 });
+
+test('aparelhos conectados: pelo celular, encerra o computador, que volta a pedir a senha', async () => {
+  // o "computador": outro navegador (contexto) que entra com a senha
+  const pc = await nav.newContext({
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+  });
+  const pgPc = await pc.newPage();
+  await pgPc.goto(srv.url);
+  await pgPc.locator('#pwd-i').fill(SENHA);
+  await pgPc.locator('#pwd-f button[type=submit]').click();
+  await pgPc.locator('#ready', { hasText: 'Agente pronto' }).waitFor();
+  // o celular
+  await entra();
+  await pg.locator('nav [data-tab=set]').click();
+  await pg.locator('details[data-g="avancado"] > summary').click();
+  await pg.locator('details[data-g="sessoes"] > summary').click();
+  const linhaPc = pg
+    .locator('details[data-g="sessoes"] .aj-row', { hasText: 'Windows · Chrome' })
+    .first();
+  await linhaPc.waitFor();
+  await texto('details[data-g="sessoes"]', 'este aparelho');
+  await linhaPc.getByRole('button', { name: 'Encerrar' }).click();
+  await janela(/Encerrar a sessão de Windows · Chrome/);
+  await toast('Sessão encerrada.');
+  await pgPc.reload();
+  await pgPc.locator('#pwd-i').waitFor();
+  await pc.close();
+  // o celular continua conectado
+  await pg.reload();
+  await texto('#ready', 'Agente pronto');
+});

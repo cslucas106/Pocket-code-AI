@@ -626,7 +626,10 @@ const kvFalso = () => {
     },
     delete: async k => {
       m.delete(k);
-    }
+    },
+    list: async ({ prefix = '' } = {}) => ({
+      keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name }))
+    })
   };
 };
 const kvQuebrado = () => ({
@@ -842,6 +845,102 @@ test('limite de tentativas: sem KV não há limite; KV fora do ar deixa passar (
   for (let i = 0; i < 7; i++)
     assert.equal((await entrar(quebrado, 'errada', '3.3.3.3')).status, 401);
   assert.equal((await entrar(quebrado, SENHA, '3.3.3.3')).status, 200);
+});
+
+/* ---------- Aparelhos conectados (sessões no KV) ---------- */
+const UA_CEL =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+const UA_PC =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0';
+const entrarCom = (env, ua) =>
+  chamar(env, 'login', {
+    metodo: 'POST',
+    corpo: { password: SENHA },
+    cab: { 'X-Requested-With': 'PocketCode', 'User-Agent': ua, 'CF-IPCountry': 'BR' }
+  });
+const comCk = (env, ck, caminho, o = {}) =>
+  chamar(env, caminho, {
+    ...o,
+    cab: { Cookie: ck, 'X-Requested-With': 'PocketCode', ...(o.cab || {}) }
+  });
+
+test('aparelhos: cada login vira uma sessão com id no KV; a lista mostra aparelho, país e qual é este', async () => {
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, SESSION_SECRET: SEGREDO, LOCK: kv };
+  const cel = cookieDoLogin(await entrarCom(env, UA_CEL)),
+    pc = cookieDoLogin(await entrarCom(env, UA_PC));
+  assert.match(cel, /^pc_session=\d+\.[0-9a-f]{16}\.[0-9a-f]{64}$/);
+  assert.equal([...kv.m.keys()].filter(k => k.startsWith('sess:')).length, 2);
+  const j = await (await comCk(env, cel, 'sessoes')).json();
+  assert.equal(j.kv, true);
+  assert.deepEqual(
+    j.sessoes.map(x => [x.aparelho, x.pais, x.atual]),
+    [
+      ['Android · Chrome', 'BR', true],
+      ['Windows · Edge', 'BR', false]
+    ]
+  );
+  assert.equal((await (await comCk(env, cel, 'config')).json()).sessoes, true);
+});
+
+test('aparelhos: encerrar um derruba só ele; "encerrar os outros" deixa só este (e derruba cookie antigo sem id)', async () => {
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, SESSION_SECRET: SEGREDO, LOCK: kv };
+  const cel = cookieDoLogin(await entrarCom(env, UA_CEL)),
+    pc = cookieDoLogin(await entrarCom(env, UA_PC));
+  const idPc = (await (await comCk(env, cel, 'sessoes')).json()).sessoes.find(x => !x.atual).id;
+  assert.equal(
+    (await comCk(env, cel, 'sessoes/encerrar', { metodo: 'POST', corpo: { id: idPc } })).status,
+    200
+  );
+  assert.equal((await comCk(env, pc, 'config')).headers.get('content-type').includes('json'), true);
+  assert.equal(
+    (await (await comCk(env, pc, 'config')).json()).locked,
+    true,
+    'o PC encerrado volta a pedir senha'
+  );
+  assert.equal((await comCk(env, pc, 'sessoes')).status, 401);
+  assert.equal((await comCk(env, cel, 'sessoes')).status, 200, 'o celular continua');
+  assert.equal(
+    (await comCk(env, cel, 'sessoes/encerrar', { metodo: 'POST', corpo: { id: 'x' } })).status,
+    400
+  );
+  // cookie antigo (sem id, de antes desta versão) e outro aparelho novo
+  const antigo = 'pc_session=' + (await P.novaSessao(P.chaveSessao(env, SENHA)));
+  const tablet = cookieDoLogin(await entrarCom(env, UA_PC));
+  assert.equal((await comCk(env, antigo, 'sessoes')).status, 200, 'cookie antigo vale até o corte');
+  const r = await (await comCk(env, cel, 'sessoes/outras', { metodo: 'POST' })).json();
+  assert.equal(r.encerradas, 1);
+  for (const ck of [antigo, tablet]) assert.equal((await comCk(env, ck, 'sessoes')).status, 401);
+  assert.equal((await comCk(env, cel, 'sessoes')).status, 200);
+  // sem o cabeçalho do app, encerrar é recusado (site de fora não consegue)
+  assert.equal(
+    (await chamar(env, 'sessoes/outras', { metodo: 'POST', cab: { Cookie: cel } })).status,
+    403
+  );
+});
+
+test('aparelhos: cookie antigo ganha id no /api/config; sair apaga a sessão; KV fora do ar não tranca o app; sem KV a lista avisa', async () => {
+  const kv = kvFalso(),
+    env = { APP_PASSWORD: SENHA, LOCK: kv };
+  const antigo = 'pc_session=' + (await P.novaSessao(P.chaveSessao(env, SENHA)));
+  const r = await comCk(env, antigo, 'config', { cab: { 'User-Agent': UA_CEL } });
+  const novo = cookieDoLogin(r);
+  assert.match(novo, /\.[0-9a-f]{16}\./, 'trocado por um com id');
+  assert.equal((await (await comCk(env, novo, 'sessoes')).json()).sessoes.length, 1);
+  await comCk(env, novo, 'logout', { metodo: 'POST' });
+  assert.equal([...kv.m.keys()].filter(k => k.startsWith('sess:')).length, 0);
+  assert.equal((await comCk(env, novo, 'sessoes')).status, 401);
+  // KV quebrado: entra e continua usando (vale a assinatura)
+  const quebrado = { APP_PASSWORD: SENHA, LOCK: kvQuebrado() };
+  const ck = cookieDoLogin(await entrar(quebrado, SENHA));
+  assert.ok(ck);
+  assert.equal((await comCk(quebrado, ck, 'config')).status, 200);
+  // sem KV
+  const semKv = { APP_PASSWORD: SENHA };
+  const ck2 = cookieDoLogin(await entrar(semKv, SENHA));
+  assert.deepEqual(await (await comCk(semKv, ck2, 'sessoes')).json(), { kv: false, sessoes: [] });
+  assert.equal((await comCk(semKv, ck2, 'sessoes/outras', { metodo: 'POST' })).status, 400);
 });
 
 /* ---------- Proxy do GitHub: force e branch principal (fetch do GitHub simulado) ---------- */

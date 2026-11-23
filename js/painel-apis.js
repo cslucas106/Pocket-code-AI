@@ -1,5 +1,6 @@
 /* Aba Ajustes: resumo (conexão, GitHub, IA ativa), grupos que abrem (IAs e modelos, Como o agente trabalha, Dados e backup, Avançado),
    painel de teste das IAs e botão Atualizar app. */
+import { sessoesHtml } from './senha.js';
 import {
   $,
   ERRS,
@@ -347,7 +348,12 @@ function desenhaAjustes() {
           `.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`
       ) +
       (servidor.session
-        ? '<button class="btn aj-sair" data-a="logout">Sair deste aparelho</button>'
+        ? sub(
+            'sessoes',
+            '🔐 Aparelhos conectados',
+            servidor.sessoes ? 'ver e encerrar' : 'precisa do KV LOCK',
+            sessoesHtml(!!servidor.sessoes)
+          ) + '<button class="btn aj-sair" data-a="logout">Sair deste aparelho</button>'
         : '')
   );
 

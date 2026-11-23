@@ -1,7 +1,7 @@
 /* Senha do app: login por cookie. A senha só viaja uma vez (POST /api/login); o servidor devolve uma sessão protegida (HttpOnly, que o JavaScript não lê)
    e a senha não fica guardada no aparelho. Quem tinha a senha antiga salva (localStorage 'pw') é migrado sozinho: ela é usada uma vez e apagada. */
 /* janela de senha (campo de senha com "mostrar"); devolve o texto ou null se cancelar */
-import { cabecalhosApp, carregar, estado, ganchos, loadCfg, logErr, toast } from './base.js';
+import { cabecalhosApp, carregar, esc, estado, ganchos, loadCfg, logErr, toast } from './base.js';
 import { pergunta } from './dialogos.js';
 function askPw() {
   return new Promise(res => {
@@ -94,6 +94,122 @@ async function logout() {
   loadCfg();
 }
 
-export { askPw, doLogin, loginFlow, logout };
+/* ---------- Aparelhos conectados (aba Ajustes → Avançado) ----------
+   O servidor guarda cada login no KV (sess:<id>) e devolve a lista em GET /api/sessoes. Daqui dá para encerrar um aparelho
+   (ex.: celular perdido) ou todos os outros, sem trocar a senha. Sem o KV LOCK no Cloudflare, a lista não existe. */
+/** @type {null | {kv: boolean, sessoes: {id: string, criada: number, uso: number, aparelho: string, pais: string, atual: boolean}[], antiga?: boolean, erro?: string}} */
+let sessoes = null,
+  sessoesCarregando = false;
+async function carregaSessoes() {
+  if (sessoesCarregando) return;
+  sessoesCarregando = true;
+  try {
+    const r = await fetch('/api/sessoes', { headers: cabecalhosApp() });
+    const j = await r.json();
+    sessoes = r.ok ? j : { kv: true, sessoes: [], erro: j.error || 'Erro ' + r.status };
+  } catch (e) {
+    sessoes = { kv: true, sessoes: [], erro: 'Sem conexão com o servidor.' };
+  }
+  sessoesCarregando = false;
+  ganchos.desenhaAjustes();
+}
+/** "há 5 min", "há 3 h", "há 2 dias" */
+function haQuanto(t) {
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 90) return 'agora';
+  if (s < 5400) return 'há ' + Math.round(s / 60) + ' min';
+  if (s < 129600) return 'há ' + Math.round(s / 3600) + ' h';
+  return 'há ' + Math.round(s / 86400) + ' dias';
+}
+/** miolo da seção "Aparelhos conectados" (servidor.sessoes = o Cloudflare tem o KV LOCK) */
+function sessoesHtml(temKv) {
+  if (!temKv)
+    return (
+      '<div class="hint">Para ver e encerrar aparelhos à distância, ligue o KV <code>LOCK</code> no Cloudflare ' +
+      '(o mesmo do limite de tentativas; veja o passo 4 da Configuração no guia). Sem ele, a única forma de derrubar ' +
+      'um aparelho é trocar a <code>APP_PASSWORD</code> ou o <code>SESSION_SECRET</code>.</div>'
+    );
+  if (!sessoes) {
+    carregaSessoes();
+    return '<div class="hint">Carregando…</div>';
+  }
+  if (sessoes.erro)
+    return '<div class="hint" style="color:var(--r)">' + esc(sessoes.erro) + '</div>';
+  const linhas = sessoes.sessoes
+    .map(
+      x =>
+        `<div class="aj-row"><span class="aj-tt"><b>${esc(x.aparelho)}${x.atual ? ' <em>este aparelho</em>' : ''}</b>` +
+        `<small>último uso ${haQuanto(x.uso)} · entrou ${haQuanto(x.criada)}${x.pais ? ' · ' + esc(x.pais) : ''}</small></span>` +
+        (x.atual
+          ? ''
+          : `<button class="aj-lk aj-ruim" data-a="sessend" data-id="${esc(x.id)}">Encerrar</button>`) +
+        `</div>`
+    )
+    .join('');
+  const outros = sessoes.sessoes.filter(x => !x.atual).length;
+  return (
+    (linhas || '<div class="hint">Nenhuma sessão registrada ainda.</div>') +
+    (sessoes.antiga
+      ? '<div class="hint">Este aparelho entrou antes da lista existir; ele aparece aqui na próxima vez que o app abrir.</div>'
+      : '') +
+    `<div class="aj-bts"><button class="btn gh2" data-a="sessout"${outros ? '' : ' disabled'}>Encerrar todos os outros</button>` +
+    `<button class="btn gh2" data-a="sessrel">↻ Atualizar lista</button></div>` +
+    '<div class="hint">O aparelho encerrado volta a pedir a senha (o Cloudflare leva até 1 minuto para valer em todo lugar).</div>'
+  );
+}
+async function encerraSessao(id) {
+  const x = sessoes && sessoes.sessoes.find(s => s.id === id);
+  if (
+    !(await pergunta(
+      'Encerrar a sessão de ' +
+        (x ? x.aparelho : 'outro aparelho') +
+        '? Ele vai precisar digitar a senha de novo.',
+      { sim: 'Encerrar', perigo: true }
+    ))
+  )
+    return;
+  const r = await fetch('/api/sessoes/encerrar', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...cabecalhosApp() },
+    body: JSON.stringify({ id })
+  });
+  const j = await r.json().catch(() => ({}));
+  toast(r.ok ? 'Sessão encerrada.' : j.error || 'Erro ' + r.status, 5000);
+  sessoes = null;
+  if (j.minha) loadCfg();
+  else ganchos.desenhaAjustes();
+}
+async function encerraOutras() {
+  if (
+    !(await pergunta(
+      'Encerrar todos os outros aparelhos? Só este continua conectado; os outros vão precisar da senha.',
+      { sim: 'Encerrar os outros', perigo: true }
+    ))
+  )
+    return;
+  const r = await fetch('/api/sessoes/outras', { method: 'POST', headers: cabecalhosApp() });
+  const j = await r.json().catch(() => ({}));
+  toast(
+    r.ok ? 'Pronto: ' + j.encerradas + ' aparelho(s) encerrado(s).' : j.error || 'Erro ' + r.status,
+    6000
+  );
+  sessoes = null;
+  ganchos.desenhaAjustes();
+}
+const recarregaSessoes = () => {
+  sessoes = null;
+  ganchos.desenhaAjustes();
+};
+
+export {
+  askPw,
+  doLogin,
+  loginFlow,
+  logout,
+  sessoesHtml,
+  encerraSessao,
+  encerraOutras,
+  recarregaSessoes
+};
 /* a base chama loginFlow por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */
 ganchos.loginFlow = loginFlow;
