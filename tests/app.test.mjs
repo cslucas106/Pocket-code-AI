@@ -588,7 +588,7 @@ test('esc: escapa & < > " e \'', () => {
    viram arquivo (página inicial, PWA), a moldura da prévia e do diff, e textos para a IA que citam <script>, <head> ou <think>.
    Se este teste falhar num arquivo seu, monte o HTML com html`...` (veja o comentário no base.js) em vez de somar textos ou usar esc(). */
 const HTML_A_MAO = {
-  'ate-terminar.js': 1, // texto para a IA (cita <script>)
+  'ate-entregas.js': 1, // texto para a IA (cita <script>)
   'chamada-ia.js': 2, // procura <think> na resposta
   'chat-render.js': 1, // texto para a IA (cita <head>)
   'diff.js': 4, // moldura fixa da página do diff

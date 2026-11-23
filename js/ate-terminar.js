@@ -14,7 +14,6 @@ import {
   juntaHtml,
   loadTree,
   prefs,
-  readFile,
   salvar,
   servidor,
   toast
@@ -25,295 +24,30 @@ import { onLive } from './chat-envio.js';
 import { desenhaChat } from './chat-render.js';
 import { actBtn } from './github-actions.js';
 import { mensagemIa, lerLoop, stopped } from './leitura-auto.js';
-import { applyPairs, parsePatch } from './patch.js';
-import { TESTRE, WEB, arquivoParaPrevia, checkSet, hiddenRun, soNoChat } from './previa.js';
+import { arquivoParaPrevia, soNoChat } from './previa.js';
 import { buildSys } from './prompts.js';
-const ATEMAX = 8,
-  CORTEMAX = 3,
-  PEDMAX = 1500;
+import {
+  ATEMAX,
+  CORTEMAX,
+  PEDMAX,
+  ATETXT,
+  FIMRE,
+  parseTarefas,
+  tarefasCard,
+  tarefasTxt
+} from './ate-tarefas.js';
+import {
+  commitar,
+  entregas,
+  raizRecusada,
+  RAIZAPP,
+  resolver,
+  slug,
+  verificar
+} from './ate-entregas.js';
+
 const ateOn = () =>
   !estado.free && !!estado.repo && !!estado.branch && !!servidor.github && prefs.ate === true;
-const FIMRE = /^[ \t*_]*✅?[ \t]*TAREFA CONCLU[IÍ]DA[ \t.!*_]*$/im;
-const ATETXT =
-  [
-    ' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. ',
-    'Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: ',
-    '[x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; ',
-    'mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). ',
-    'Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). ',
-    'O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. ',
-    'Você tem até '
-  ].join('') +
-  ATEMAX +
-  [
-    ' rodadas: ',
-    'em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; ',
-    'o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: ',
-    'decida o mais razoável e siga. Cada app novo vai numa pasta própria (ex.: nave-espacial/): ',
-    'nunca crie arquivos de app na raiz nem substitua o index.html da raiz quando ele é a página inicial do repositório; ',
-    'o app recusa. ',
-    'Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); ',
-    'se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ',
-    'ela NÃO testa controles, toque, lógica, física nem aparência. ',
-    'Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: ',
-    'depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. ',
-    'Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: ',
-    'lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ',
-    '✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.'
-  ].join('');
-
-/* ---------- Lista de tarefas ---------- */
-/* [{s:'ok'|'faz'|'', t}] do bloco ```tarefas (aceita a lista ainda sendo escrita); null se não há */
-function parseTarefas(t) {
-  const m = /```tarefas[ \t]*\n([\s\S]*?)(```|$)/i.exec(String(t || ''));
-  if (!m) return null;
-  const a = m[1]
-    .split('\n')
-    .map(l => {
-      const x = /^\s*(?:[-*]\s*|\d+[.)]\s*)?\[([^\]]?)\]\s*(.+)$/.exec(l);
-      if (x)
-        return { s: /[xX✓✔]/.test(x[1]) ? 'ok' : /[>~]/.test(x[1]) ? 'faz' : '', t: x[2].trim() };
-      const y = l.trim().replace(/^(?:[-*]\s*|\d+[.)]\s*)/, '');
-      return y ? { s: '', t: y } : null;
-    })
-    .filter(Boolean);
-  return a.length ? a : null;
-}
-const ICO = { ok: '✅', faz: '⏳', '': '⬜' };
-function tarefasCard(code) {
-  const a = parseTarefas('```tarefas\n' + code + '\n```') || [],
-    ok = a.filter(x => x.s === 'ok').length;
-  return html`<div class="card tarefas"><div class="cp">📋 Tarefas · ${ok} de ${a.length}</div><div class="tl">${a
-    .slice(0, 20)
-    .map(x => html`<div class="${x.s || 'nao'}">${ICO[x.s]} ${x.t}</div>`)}</div></div>`;
-}
-const tarefasTxt = a => (a ? a.map(x => ICO[x.s] + ' ' + x.t).join('\n') : '');
-
-/* ---------- Entregas da resposta ---------- */
-const norm = p => {
-  const c = String(p || '')
-    .trim()
-    .replace(/\\/g, '/')
-    .replace(/^\/+/, '');
-  return c && !c.split('/').some(x => x === '..' || x === '.' || !x) ? c : '';
-};
-/* blocos file:/patch: fechados de uma resposta, por arquivo (patch depois de file no mesmo arquivo vale por cima dele) */
-function entregas(t) {
-  const map = new Map();
-  let f;
-  for (const k of blocos(t)) {
-    if (!k.ok) continue;
-    const info = k.info,
-      code = k.code.replace(/\n$/, '');
-    if ((f = /^file:\s*(.+)$/i.exec(info))) {
-      const p = norm(f[1]);
-      if (p) map.set(p, { path: p, code, pairs: [] });
-    } else if ((f = /^patch:\s*(.+)$/i.exec(info))) {
-      const p = norm(f[1]);
-      if (!p) continue;
-      const pr = parsePatch(code),
-        e = map.get(p) || { path: p, pairs: [] };
-      if (!pr || !pr.length) e.bad = 1;
-      else e.pairs.push(...pr);
-      map.set(p, e);
-    }
-  }
-  return [...map.values()];
-}
-/* conteúdo final de cada arquivo (patch aplicado sobre a branch de trabalho); o que não dá para enviar vira problema para a IA */
-async function resolver(es, ate) {
-  const ok = [],
-    prob = [],
-    sens = [];
-  for (const e of es) {
-    const w = sensivel(e.path);
-    if (w) {
-      sens.push(e.path);
-      prob.push(
-        e.path +
-          ': arquivo sensível (' +
-          w +
-          '); o modo Até terminar não envia esse tipo de arquivo'
-      );
-      continue;
-    }
-    if (e.bad) {
-      prob.push(
-        e.path +
-          ': bloco patch incompleto ou fora do formato. Entregue o arquivo completo com file:'
-      );
-      continue;
-    }
-    let c = e.code;
-    if (e.pairs.length) {
-      if (c == null && !estado.tree.some(x => x.path === e.path)) {
-        const v = await arquivoParaPrevia(e.path, ate);
-        if (v) c = v.code;
-      } /* só no chat: patch por cima da versão do chat */
-      if (c == null) {
-        try {
-          c = await readFile(e.path);
-        } catch (x) {
-          prob.push(
-            e.path +
-              ': ' +
-              (/not found/i.test(x.message)
-                ? 'o arquivo não existe na branch; entregue-o completo com file:'
-                : x.message)
-          );
-          continue;
-        }
-      }
-      const r = applyPairs(c, e.pairs);
-      if (r.err) {
-        prob.push(e.path + ': ' + r.err + ' Entregue o arquivo completo com file:');
-        continue;
-      }
-      c = r.code;
-    }
-    ok.push({ path: e.path, code: c });
-  }
-  return { ok, prob, sens };
-}
-
-/* ---------- Raiz do repositório ---------- */
-/* Repositório de vários apps (cada um numa pasta, com a página inicial do PocketCode na raiz): arquivo de app na raiz é erro da IA.
-   Recusa: index.html/README.md da raiz quando a raiz é a página inicial (meta generator pocketcode-home), e arquivo NOVO de app
-   (html/css/js/md) na raiz quando o repositório tem a página inicial ou apps em pastas. Devolve [{path, w}]. */
-const RAIZAPP = /^[^\/]+\.(html?|css|m?js|md)$/i;
-async function raizRecusada(files) {
-  const raiz = files.filter(f => RAIZAPP.test(f.path));
-  if (!raiz.length) return [];
-  const tem = p => estado.tree.some(x => x.path === p),
-    pastas = estado.tree.some(x => /^[^\/]+\/index\.html?$/i.test(x.path));
-  let home = false;
-  if (tem('index.html')) {
-    try {
-      home = /pocketcode-home/.test(await readFile('index.html'));
-    } catch {}
-  }
-  if (!home && !pastas) return []; /* repositório de um app só (ou vazio): a raiz é o lugar certo */
-  return raiz
-    .filter(f => (home && /^(index\.html?|README\.md)$/i.test(f.path)) || !tem(f.path))
-    .map(f => ({
-      path: f.path,
-      w:
-        home && /^index\.html?$/i.test(f.path)
-          ? 'é a página inicial do repositório (lista dos apps)'
-          : 'arquivo de app na raiz de um repositório de vários apps'
-    }));
-}
-
-/* ---------- GitHub ---------- */
-const slug = s =>
-  String(s || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(' ')
-    .filter(w => w.length > 2)
-    .slice(0, 3)
-    .join('-')
-    .slice(0, 24) || 'tarefa';
-/* um commit com todos os arquivos na branch de trabalho (cria a branch no 1º); devolve false se nada mudou */
-async function commitar(files, st, rd) {
-  const R = '/repos/' + estado.repo;
-  if (!st.head)
-    st.head = (await (await gh(`${R}/git/ref/heads/${encodeURI(st.base)}`)).json()).object.sha;
-  const pai = await (await gh(`${R}/git/commits/${st.head}`)).json();
-  const tr = await (
-    await gh(`${R}/git/trees`, {
-      method: 'POST',
-      body: JSON.stringify({
-        base_tree: pai.tree.sha,
-        tree: files.map(f => ({ path: f.path, mode: '100644', type: 'blob', content: f.code }))
-      })
-    })
-  ).json();
-  if (tr.sha === pai.tree.sha) return false;
-  const nm = files.map(f => f.path.split('/').pop()).join(', ');
-  const cm = await (
-    await gh(`${R}/git/commits`, {
-      method: 'POST',
-      body: JSON.stringify({
-        message:
-          'AI (até terminar) rodada ' + rd + ': ' + (nm.length > 60 ? nm.slice(0, 60) + '…' : nm),
-        tree: tr.sha,
-        parents: [st.head]
-      })
-    })
-  ).json();
-  if (!st.work) {
-    const w = 'ai/tarefa-' + slug(st.pedido) + '-' + Date.now().toString(36);
-    await gh(`${R}/git/refs`, {
-      method: 'POST',
-      body: JSON.stringify({ ref: 'refs/heads/' + w, sha: cm.sha })
-    });
-    st.work = w;
-    estado.branch = w;
-    ganchos.desenhaCabecalho(); /* não grava: se o app fechar no meio, volta para a branch original */
-  } else
-    await gh(`${R}/git/refs/heads/${encodeURI(st.work)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ sha: cm.sha })
-    });
-  st.head = cm.sha;
-  st.commits++;
-  files.forEach(f => st.arqs.add(f.path));
-  await loadTree();
-  return true;
-}
-/* autoverificação do que acabou de ir para a branch (a mesma prévia escondida do checkLoop) */
-async function verificar(files, todos) {
-  if (prefs.chk === false) return { ok: true, txt: 'desligada nos Ajustes' };
-  const bl = files.filter(f => WEB.test(f.path) && !TESTRE.test(f.path));
-  if (!bl.length)
-    return { ok: true, txt: 'nada para verificar nesta rodada (sem HTML, CSS ou JS)' };
-  let set;
-  try {
-    set = await checkSet(bl);
-  } catch (e) {
-    return { ok: true, txt: 'não rodou: ' + e.message };
-  }
-  if (!set.files) {
-    /* arquivo novo de um app web que nenhum HTML carrega: quase sempre a IA esqueceu o <script>/<link> */
-    const sem = set.notes.some(n => /não achei um index\.html que use/.test(n)),
-      web = bl.some(f => {
-        const d = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/') + 1) : '';
-        return [
-          ...estado.tree.map(x => x.path),
-          ...(todos || []).map(x => x.path),
-          ...soNoChat()
-        ].includes(d + 'index.html');
-      });
-    if (sem && web)
-      return {
-        ok: false,
-        txt:
-          '⚠️ ' +
-          bl.map(f => f.path).join(', ') +
-          ' não é carregado por nenhum HTML: inclua o <script> (ou <link>) no index.html do app, senão isso não funciona'
-      };
-    return { ok: true, txt: 'não rodou: ' + set.notes.join('; ') };
-  }
-  if (estado.stopReq) throw stopped();
-  const errs = await hiddenRun(set.files, set.main);
-  if (!errs.length)
-    return { ok: true, txt: '✅ a prévia de ' + set.main + ' abriu sem erros de JavaScript' };
-  return {
-    ok: false,
-    txt:
-      '⚠️ erro ao abrir ' +
-      set.main +
-      ':\n' +
-      errs
-        .slice(0, 8)
-        .map(x => '  ' + x.m + (x.l ? ' (linha ' + x.l + ')' : ''))
-        .join('\n')
-  };
-}
 
 /* ---------- O ciclo ---------- */
 const marcar = i0 => {
