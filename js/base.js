@@ -145,8 +145,8 @@ function ctxLim(){
 /* limites derivados: lista de caminhos da leitura automática e resultado do bloco buscar (mesmos valores de antes com 40.000 e 120.000) */
 const ctxLista=()=>{const c=ctxLim();return Math.round(c>=120000?c/6:c/10)};
 const ctxBusca=()=>{const c=ctxLim();return Math.round(c>=120000?c/2:c*0.375)};
-/* "1,2 mil" etc., para os avisos */
-const milTxt=n=>n>=1000?(Math.round(n/100)/10).toLocaleString('pt-BR')+' mil':String(n);
+/* "1,2 mil", "1 milhão" etc., para os avisos */
+const milTxt=n=>n>=1e6?(Math.round(n/1e5)/10).toLocaleString('pt-BR')+(n<2e6?' milhão':' milhões'):n>=1000?(Math.round(n/100)/10).toLocaleString('pt-BR')+' mil':String(n);
 /* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
 function toast(m,ms=3200){const t=$('#toast');$('#toast-t').textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 document.addEventListener('click',e=>{if(e.target&&e.target.closest&&e.target.closest('#toast-x')){clearTimeout(toast.t);$('#toast').style.display='none'}});

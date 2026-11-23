@@ -3,7 +3,7 @@ name: Testes e deploy
 # Roda a cada commit (em qualquer branch) e também sob demanda (aba Actions > Run workflow).
 # Os testes não precisam instalar nada: só usam o Node que já vem no GitHub.
 #
-# Deploy: na branch main, o PocketCode só é publicado no Cloudflare Pages DEPOIS que os testes passam.
+# Deploy: na branch main, o PocketCode só é publicado no Cloudflare Pages DEPOIS que os testes passam (os de lógica e os no navegador).
 # Com teste vermelho, o site continua na versão anterior. Para funcionar:
 #   1. Segredos do repositório (Settings > Secrets and variables > Actions):
 #      CLOUDFLARE_API_TOKEN (permissão "Cloudflare Pages: Edit") e CLOUDFLARE_ACCOUNT_ID.
@@ -33,8 +33,28 @@ jobs:
       - name: Rodar os testes
         run: node --experimental-vm-modules --test
 
+  # O app inteiro num Chrome de verdade, com tela de celular: login, menus, chat com resposta aos poucos, card, commit, desfazer,
+  # PR e merge, prévia, arquivo sensível e erro da IA. O /api é o proxy de verdade; só o GitHub e o Gemini são de mentira.
+  # O Playwright é instalado fora do projeto (o repositório continua sem package.json e sem node_modules).
+  navegador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PLAYWRIGHT_VERSAO: 1.63.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar o Playwright e o Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSAO"
+          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Rodar os testes no navegador
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node --test tests/navegador/app.e2e.mjs
+
   deploy:
-    needs: testes
+    needs: [testes, navegador]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
