@@ -4,6 +4,18 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.5.0 — 23/11/2026
+
+### Novidades
+- **🎬 Vídeos com ritmo de vídeo, não de slide.** A IA agora trabalha como "diretora": uma ideia por cena (2 a 4 segundos), tipos de cena variados e transição em cada uma.
+  - **Legenda animada:** a palavra falada acende na hora certa (tempo de cada palavra vindo da voz do Edge).
+  - **Números junto com a voz:** a contagem, as barras e as linhas começam quando a narração fala o número.
+  - **Cenas novas:** comparação (A x B), ranking (do último ao primeiro), mapa do Brasil com estados acesos e 100 bonequinhos para porcentagem.
+  - **Transições:** corte, zoom, deslizar e subir; e um fundo que se mexe devagar.
+  - **Imagens de fundo** geradas pelo FLUX (até 6 por vídeo), com movimento de câmera lento.
+  - **Trilha** animada ou calma, criada nota por nota (sem direito autoral), que abaixa sozinha quando a voz fala. Sai também separada (`trilha.mp3`).
+- Na tela de criar: escolha de **trilha**, **legenda** e **imagens de fundo**. "Gerar de novo com outra voz" reaproveita o roteiro e as imagens.
+
 ## 1.4.1 — 23/11/2026
 
 ### Correções

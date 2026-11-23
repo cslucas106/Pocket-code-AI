@@ -103,6 +103,39 @@ async function enviaPedido(nome, pedido, ramo) {
   });
 }
 
+/**
+ * Grava vários arquivos num commit só (o pedido + as imagens de fundo), pela API de dados do Git.
+ * arquivos: [{ path, base64 }]. Usa só chamadas da lista GH_ROTAS (ref, commit, blobs, trees, commits, PATCH ref).
+ */
+async function enviaArquivos(ramo, arquivos, msg) {
+  const r = await repoVideos();
+  const j = async (/** @type {string} */ c, /** @type {any} */ o = {}) =>
+    (await gh(`/repos/${r}${c}`, o)).json();
+  const ref = await j(`/git/ref/heads/${encodeURIComponent(ramo)}`);
+  const pai = ref.object.sha;
+  const base = (await j(`/git/commits/${pai}`)).tree.sha;
+  const tree = [];
+  for (const a of arquivos) {
+    const blob = await j('/git/blobs', {
+      method: 'POST',
+      body: JSON.stringify({ content: a.base64, encoding: 'base64' })
+    });
+    tree.push({ path: a.path, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+  const arvore = await j('/git/trees', {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: base, tree })
+  });
+  const commit = await j('/git/commits', {
+    method: 'POST',
+    body: JSON.stringify({ message: msg, tree: arvore.sha, parents: [pai] })
+  });
+  await gh(`/repos/${r}/git/refs/heads/${encodeURIComponent(ramo)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sha: commit.sha })
+  });
+}
+
 const pausa = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
 
 /** Dispara o workflow e espera a execução aparecer. Devolve a execução (id, run_number, html_url…). */
@@ -206,6 +239,7 @@ export {
   confereRepo,
   nomePedido,
   enviaPedido,
+  enviaArquivos,
   dispara,
   olhaExecucao,
   acompanha,

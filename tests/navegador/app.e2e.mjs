@@ -377,3 +377,58 @@ test('modo Vídeo: busca os dados, a conferência barra número inventado e libe
   assert.ok(await pg.locator('nav button[data-tab=files]').isVisible());
   delete alvo.dados;
 });
+
+test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra os arquivos do Release', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  const URL_BC = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json';
+  alvo.dados = async () => Response.json([{ data: '01/11/2026', valor: '15.00' }]);
+  const selic = {
+    id: 'selic',
+    rotulo: 'Meta da Selic',
+    valor: 15,
+    unidade: '%',
+    fonte: 'Banco Central',
+    url: URL_BC,
+    data: '2026-11'
+  };
+  alvo.ia.fila.push(
+    '```json\n' + JSON.stringify({ buscas: [{ url: URL_BC }] }) + '\n```',
+    '```json\n' +
+      JSON.stringify({
+        titulo: 'Selic hoje',
+        dados: [selic],
+        cenas: [
+          {
+            tipo: 'titulo',
+            titulo: 'Selic hoje',
+            narracao: 'Quanto está a Selic?',
+            transicao: 'corte'
+          },
+          { tipo: 'numero', dado: 'selic', narracao: 'A meta está em 15%.', transicao: 'zoom' },
+          { tipo: 'texto', texto: 'Juros altos.', narracao: 'Juros altos.' }
+        ],
+        faltando: []
+      }) +
+      '\n```'
+  );
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#vped').fill('A Selic hoje');
+  await pg.locator('[data-v=op][data-g=musica][data-x=calma]').click();
+  await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'trilha Calma');
+  await pg.locator('[data-v=aprovar]').click();
+  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  /* um commit só com o pedido, que levou a trilha e a legenda escolhidas */
+  const arvore = alvo.github.arvoreDe('main');
+  const nome = Object.keys(arvore).find(k => /^pedidos\/selic-hoje-\d{8}-\d{4}\.json$/.test(k));
+  assert.ok(nome, 'pedido gravado: ' + Object.keys(arvore).join(', '));
+  const pedido = JSON.parse(arvore[nome]);
+  assert.equal(pedido.musica, 'calma');
+  assert.equal(pedido.legenda, true);
+  assert.equal(alvo.github.execucoes[0].inputs.pedido, nome.slice(8, -5));
+  assert.ok(await pg.locator('#vv video.vplay').count());
+  assert.equal(await pg.locator('#vv .vbx').count(), 4);
+  delete alvo.dados;
+});

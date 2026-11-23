@@ -81,11 +81,13 @@ O botão quadrado no começo do cabeçalho troca o modo: **🧑‍💻 Código**
 
 ## 🎬 Vídeo
 
-1. **Criar**: descreva o vídeo e escolha formato (vertical 9:16 ou horizontal 16:9), duração (~30, 60 ou 90 s) e voz.
+1. **Criar**: descreva o vídeo e escolha formato (vertical 9:16 ou horizontal 16:9), duração (~30, 60 ou 90 s), voz, trilha (animada, calma ou sem), legenda animada e imagens de fundo (FLUX, só se o Cloudflare ou o Gemini fazem imagem).
 2. **Buscar dados e escrever roteiro**: a IA (o modelo escolhido no topo) faz um plano de buscas só nas fontes liberadas; o app busca pelo `/api/dados`; a IA escreve o roteiro e pode pedir mais buscas até 2 vezes.
 3. **Dados e roteiro**: tabela com valor, fonte (link), data e selo: ✓ *conferido na fonte* (o valor aparece na resposta), *conta com a tabela* (dado calculado) ou ⚠ *não achei na fonte*. Cada cena mostra a narração e os números dela marcados *na tabela* ou *fora da tabela*. Problemas travam o **Aprovar** e liberam **🔧 Corrigir com a IA**. O aviso **Não achei** (o que a IA não encontrou) tem *Seguir sem isso* e *Procurar em outra fonte*. **✏️ Pedir uma mudança à IA** aceita qualquer instrução. **✍️ Eu tenho esse dado** (no aviso) e **➕ Adicionar um dado meu** (na tabela) abrem um formulário: o dado entra com `manual: true`, selo *informado por você*, sem conferência na fonte (fonte e data obrigatórias, link opcional); `aplicaManuais` (video-ia.js) impede a IA de mudar esse dado ou de criar outro "manual".
-4. **Aprovar**: grava `pedidos/<nome>.json` no repositório dos vídeos e dispara o workflow **Gerar vídeo**. A tela acompanha os passos (conferência dos números, narração, cenas, junção). Fechou o app no meio? Ao voltar, toque em **Continuar acompanhando**.
+4. **Aprovar**: gera as imagens de fundo das cenas com `fundo` (até 6; a que falhar fica com o fundo animado), grava `pedidos/<nome>.json` e `pedidos/<nome>/fundo-N.jpg` num commit só (API de dados do Git: `enviaArquivos`) no repositório dos vídeos e dispara o workflow **Gerar vídeo**. A tela acompanha os passos (conferência dos números, narração, cenas, junção). Fechou o app no meio? Ao voltar, toque em **Continuar acompanhando**.
 5. **Pronto**: player e os 4 arquivos do Release (vídeo com narração, sem áudio, narração, legendas). **Gerar de novo com outra voz** reaproveita o roteiro.
+
+A IA escreve como "diretora" (prompt em `video-ia.js`, mesma ideia da skill `.pocketcode/skills/diretor-de-video.md` do meus-videos): uma frase por cena, tipos variados (`titulo`, `numero`, `comparacao`, `ranking`, `barras`, `linha`, `mapa`, `icones`, `texto`) e `transicao` em cada cena. O número de cenas sai da duração (`cenasPara`: 10, 16 ou 22).
 
 O repositório dos vídeos é `<sua conta>/meus-videos` (troque em **Ajustes** do Vídeo). Ele precisa ser **público** (Actions grátis e sem limite) e ter os arquivos do modelo (`scripts/`, `src/`, `.github/workflows/video.yml` e `voz.yml`).
 

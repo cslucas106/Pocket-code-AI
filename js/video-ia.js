@@ -13,8 +13,10 @@ const BUSCAS_MAX = 6, // por rodada
   FONTE_IA = 12000, // caracteres de cada resposta que vão para a IA
   LISTA_IA = 40; // listas maiores que isso são resumidas para a IA (começo + fim)
 
-const DURACOES = { 30: 5, 60: 8, 90: 11 };
-const cenasPara = dur => Math.min(MAX_CENAS, DURACOES[dur] || 8);
+/* cenas curtas (2 a 4 s de fala cada) dão ritmo de vídeo, e não de slide */
+const DURACOES = { 30: 10, 60: 16, 90: 22 };
+const cenasPara = dur => Math.min(MAX_CENAS, DURACOES[dur] || 16);
+const FUNDOS_MAX = 6;
 
 /* ---------- Busca nas fontes ---------- */
 async function buscaFonte(url) {
@@ -137,8 +139,26 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
       : '6. Não há mais buscas: escreva com o que tem.',
     '',
     'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"faltando":[…]}.',
-    'Cenas: {"tipo":"titulo","titulo","subtitulo"}; {"tipo":"numero","dado":"id","titulo"(opcional)}; {"tipo":"barras","titulo","dados":["id",…] de 2 a 8}; {"tipo":"linha","titulo","dados":["id",…] em ordem do tempo, e cada um desses dados com "x" = rótulo do eixo, ex. "2019"}; {"tipo":"texto","texto"}.',
-    `Toda cena tem "narracao": 1 a 3 frases curtas, até 400 letras. A primeira cena é do tipo titulo; a última, texto com a conclusão. Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos).`,
+    'Tipos de cena:',
+    '- {"tipo":"titulo","titulo","subtitulo"}: abertura, de preferência uma pergunta-gancho.',
+    '- {"tipo":"numero","dado":"id","titulo"(opcional)}: um número forte.',
+    '- {"tipo":"comparacao","titulo","dados":[2 ids]}: antes x depois, A x B.',
+    '- {"tipo":"ranking","titulo","dados":[3 a 10 ids]}: quem é maior.',
+    '- {"tipo":"barras","titulo","dados":[2 a 8 ids]}: poucos valores lado a lado.',
+    '- {"tipo":"linha","titulo","dados":[2 a 12 ids em ordem do tempo]}: evolução; cada dado com "x" = rótulo do eixo, ex. "2019".',
+    '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil; cada dado com "uf" = sigla, ex. "CE".',
+    '- {"tipo":"icones","dado":"id","titulo"}: uma porcentagem de 0 a 100 (dado com unidade "%"), mostrada em 100 bonequinhos.',
+    '- {"tipo":"texto","texto"}: frase de impacto ou conclusão.',
+    '',
+    'DIREÇÃO (pense como quem edita vídeo curto, não slide):',
+    '- Uma ideia por cena: "narracao" com UMA frase curta (2 a 4 segundos falando, até 200 letras). Frase longa vira 2 ou 3 cenas.',
+    '- Nunca duas cenas seguidas do mesmo tipo. Comece com gancho e termine com conclusão curta.',
+    '- Escreva o número na narração da MESMA cena que mostra esse número: a animação começa quando a voz fala o número.',
+    '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
+    o.fundos
+      ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo e texto): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, cinematic, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem.`
+      : '- Não use "fundo" (sem imagens de fundo neste vídeo).',
+    `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
     '',
     'Fontes liberadas, caso precise de mais buscas:',
     fontesTxt()
@@ -237,8 +257,19 @@ const completa = (j, o) => ({
   formato: o.formato,
   voz: o.voz,
   velocidade: o.velocidade || '+0%',
+  musica: o.musica || 'animada',
+  legenda: o.legenda !== false,
   dados: Array.isArray(j.dados) ? j.dados : [],
-  cenas: Array.isArray(j.cenas) ? j.cenas : []
+  cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
+    (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
+      if (!c || typeof c !== 'object') return c;
+      const { imagem, ...resto } = c; // o nome do arquivo de imagem é o app que põe, na hora de gerar
+      // só as primeiras FUNDOS_MAX descrições de fundo valem, e só com a opção ligada
+      if (!o.fundos || l.slice(0, i).filter(x => x && x.fundo).length >= FUNDOS_MAX)
+        delete resto.fundo;
+      return resto;
+    }
+  )
 });
 
 /** Pede à IA para corrigir o roteiro (problemas da conferência e/ou instrução do usuário). */
@@ -313,6 +344,7 @@ function checaPedido(p, respostas) {
 }
 
 export {
+  FUNDOS_MAX,
   BUSCAS_MAX,
   RODADAS_MAX,
   cenasPara,

@@ -19,6 +19,8 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
   const refs = new Map(); // branch -> sha do commit
   const pulls = [];
   const pedidos = []; // {metodo, caminho} de tudo o que chegou (para os testes conferirem)
+  const execucoes = [], // GitHub Actions (modo Vídeo)
+    releases = [];
   const novaArvore = t => {
     const s = sha('t', JSON.stringify(t));
     arvores.set(s, { ...t });
@@ -220,8 +222,61 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       }
     }
     if (r === 'pages') return nao();
+    /* GitHub Actions + Releases (modo Vídeo): o workflow existe, cada dispatch vira uma execução que termina na hora
+       e publica um Release video-<pedido>-<número> com os arquivos */
+    if ((x = /^actions\/workflows\/([\w.-]+)$/.exec(r)) && m === 'GET')
+      return J({ id: 1, path: x[1] });
+    if ((x = /^actions\/workflows\/([\w.-]+)\/runs$/.exec(r)))
+      return J({ workflow_runs: execucoes.filter(e => e.wf === x[1]).toReversed() });
+    if ((x = /^actions\/workflows\/([\w.-]+)\/dispatches$/.exec(r)) && m === 'POST') {
+      const n = execucoes.length + 1;
+      const e = {
+        id: 1000 + n,
+        run_number: n,
+        wf: x[1],
+        status: 'completed',
+        conclusion: 'success',
+        html_url: 'https://github.com/' + nome + '/actions/runs/' + (1000 + n),
+        inputs: corpo.inputs
+      };
+      execucoes.push(e);
+      const tag = (x[1] === 'voz.yml' ? 'voz-' : 'video-') + corpo.inputs.pedido + '-' + n;
+      const arq = n2 => ({
+        name: n2,
+        size: 2048,
+        browser_download_url: 'https://github.com/' + nome + '/releases/download/' + tag + '/' + n2
+      });
+      releases.push({
+        tag_name: tag,
+        name: 'Vídeo de teste',
+        created_at: new Date().toISOString(),
+        html_url: 'https://github.com/' + nome + '/releases/tag/' + tag,
+        assets: ['video.mp4', 'video-sem-audio.mp4', 'narracao.mp3', 'legendas.srt'].map(arq)
+      });
+      return new Response(null, { status: 204 });
+    }
+    if ((x = /^actions\/runs\/(\d+)$/.exec(r))) return J(execucoes.find(e => e.id === +x[1]) || {});
+    if ((x = /^actions\/runs\/(\d+)\/jobs$/.exec(r)))
+      return J({
+        jobs: [
+          {
+            steps: [
+              {
+                name: '1/4 Confere os números do roteiro',
+                status: 'completed',
+                conclusion: 'success'
+              }
+            ]
+          }
+        ]
+      });
+    if (r === 'releases') return J(releases.toReversed());
+    if ((x = /^releases\/tags\/(.+)$/.exec(r))) {
+      const q = releases.find(q2 => q2.tag_name === x[1]);
+      return q ? J(q) : nao();
+    }
     return J({ message: 'Rota não simulada: ' + m + ' ' + r }, 501);
   }
 
-  return { nome, responder, pedidos, refs, pulls, arvoreDe, commits };
+  return { nome, responder, pedidos, refs, pulls, arvoreDe, commits, execucoes, releases };
 }

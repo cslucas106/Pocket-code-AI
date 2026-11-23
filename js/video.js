@@ -11,20 +11,28 @@ import {
   prefs,
   salvar,
   servidor,
-  toast
+  toast,
+  b64
 } from './base.js';
+import { geradorImagem, pedeImagem } from './imagens.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { FONTES } from './video-fontes.js';
 import { bateComTabela, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
-import { aplicaManuais, checaPedido, corrigeRoteiro, montaRoteiro } from './video-ia.js';
+import {
+  FUNDOS_MAX,
+  aplicaManuais,
+  checaPedido,
+  corrigeRoteiro,
+  montaRoteiro
+} from './video-ia.js';
 import {
   acompanha,
   arquivo,
   cancela,
   confereRepo,
   dispara,
-  enviaPedido,
+  enviaArquivos,
   listaReleases,
   nomePedido,
   releaseDe,
@@ -45,8 +53,13 @@ const TIPO_NOME = {
   numero: 'Número',
   barras: 'Barras',
   linha: 'Linha',
-  texto: 'Texto'
+  texto: 'Texto',
+  ranking: 'Ranking',
+  comparacao: 'Comparação',
+  mapa: 'Mapa',
+  icones: 'Bonequinhos (%)'
 };
+const MUSICA_NOME = { animada: 'Animada', calma: 'Calma', nenhuma: 'Sem música' };
 const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
 
 /** @type {any} */
@@ -57,10 +70,14 @@ let ocupado = false,
   log = /** @type {string[]} */ ([]),
   repoAviso = '',
   repoConferido = false;
+const temImagem = () => !!(servidor.image || servidor.imageGemini);
 const opcoes = () => ({
   ...V.o,
   voz: V.o.voz || prefs.vVoz || VOZES[0],
-  velocidade: prefs.vVel || '+0%'
+  velocidade: prefs.vVel || '+0%',
+  musica: V.o.musica || 'animada',
+  legenda: V.o.legenda !== false,
+  fundos: V.o.fundos !== false && temImagem()
 });
 function guarda() {
   /* as respostas das fontes podem ser grandes: guarda só até RESPOSTAS_GUARDA no aparelho */
@@ -98,14 +115,15 @@ const chip = (
 function telaPedido() {
   const o = opcoes();
   return juntaHtml(
-    repoAviso
-      ? html`<div class="warn">${repoAviso} <button class="lk" data-v="vset">Ajustes do vídeo</button></div>`
-      : '',
+    html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
 <textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="Ex.: a população das capitais do Nordeste no Censo 2022">${o.pedido}</textarea>
 <label>Formato</label><div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>
 <label>Duração</label><div class="vcs">${[30, 60, 90].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>
 <label>Voz</label><div class="vcs">${VOZES_TELA.map(v => chip('voz', v, NOMES_VOZ[v], o.voz === v))}</div>
+<label>Trilha</label><div class="vcs">${['animada', 'calma', 'nenhuma'].map(m => chip('musica', m, MUSICA_NOME[m], o.musica === m))}</div>
+<label>Legenda animada</label><div class="vcs">${chip('legenda', 1, 'Com legenda', o.legenda)}${chip('legenda', 0, 'Sem legenda', !o.legenda)}</div>
+${temImagem() ? html`<label>Imagens de fundo (geradas pelo FLUX)</label><div class="vcs">${chip('fundos', 1, 'Com imagens', o.fundos)}${chip('fundos', 0, 'Sem imagens', !o.fundos)}</div>` : ''}
 <div class="hint">A IA busca os números só nas fontes liberadas (${FONTES.map(
       f => f.nome.split(' ·')[0].split(' (')[0]
     )
@@ -177,7 +195,13 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3><div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz}</div></div>`,
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3><div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]} · ${opcoes().legenda ? 'com' : 'sem'} legenda${
+      opcoes().fundos
+        ? ' · ' +
+          (p.cenas || []).filter((/** @type {any} */ c) => c.fundo).length +
+          ' imagens de fundo'
+        : ''
+    }</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -195,7 +219,9 @@ function telaRevisao() {
         /** @type {any} */ c,
         /** @type {number} */ i
       ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}</div>`
+<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
+        c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
+      }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
     (V.erros || []).length
       ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
@@ -284,6 +310,10 @@ const TELAS = {
   pronto: telaPronto,
   erro: telaErro
 };
+const avisoRepo = () =>
+  repoAviso
+    ? html`<div class="warn">${repoAviso} <button class="lk" data-v="vset">Ajustes do vídeo</button></div>`
+    : '';
 function desenhaVideo() {
   const el = $('#vv');
   if (!el) return;
@@ -294,7 +324,9 @@ function desenhaVideo() {
     confereRepo()
       .then(c => {
         repoAviso = c.ok ? '' : c.msg;
-        if (V.fase === 'pedido') desenhaVideo();
+        /* só o aviso muda: redesenhar a tela inteira apagaria o que a pessoa está digitando ou tocando */
+        const a = $('#vaviso');
+        if (a) a.innerHTML = avisoRepo();
       })
       .catch(e => logErr('conferir repositório de vídeos', e));
   }
@@ -391,7 +423,57 @@ async function corrigir(/** @type {string} */ instrucao) {
   }
 }
 
-async function gerar(/** @type {any} */ pedido, prefixo = 'video') {
+/* Gera as imagens de fundo das cenas que têm "fundo" (descrição em inglês). Imagem que falhar fica de fora (a cena usa o fundo animado). */
+async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
+  if (!opcoes().fundos)
+    return {
+      ...pedido,
+      cenas: pedido.cenas.map((/** @type {any} */ c) => ({ ...c, fundo: undefined }))
+    };
+  const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.fundo).slice(0, FUNDOS_MAX);
+  let k = 0,
+    falhas = 0;
+  const cenas = [];
+  for (const c of pedido.cenas) {
+    if (!c.fundo || !alvo.includes(c)) {
+      cenas.push(c);
+      continue;
+    }
+    k++;
+    V.msg = `Gerando imagem de fundo ${k} de ${alvo.length}…`;
+    desenhaVideo();
+    const p =
+      c.fundo +
+      (pedido.formato === 'horizontal'
+        ? ', wide landscape composition'
+        : ', vertical portrait composition');
+    try {
+      let j;
+      try {
+        j = await pedeImagem(p, geradorImagem());
+      } catch (e) {
+        if (geradorImagem() !== 'gemini' || e.status !== 429 || !servidor.image) throw e;
+        j = await pedeImagem(p, 'cloudflare');
+      }
+      const nome = `fundo-${k}.${/png/.test(j.mime || '') ? 'png' : 'jpg'}`;
+      arquivos.push({ path: `pedidos/${V.nome}/${nome}`, base64: j.image });
+      cenas.push({ ...c, imagem: nome });
+    } catch (e) {
+      logErr('imagem de fundo do vídeo', e);
+      falhas++;
+      cenas.push(c);
+    }
+  }
+  if (falhas)
+    toast(
+      `${falhas} imagem(ns) de fundo não saíram (cota do dia?). Essas cenas ficam com o fundo animado.`,
+      9000
+    );
+  return { ...pedido, cenas };
+}
+
+/* repete = true: mesmo roteiro e mesmas imagens, só troca a voz (reaproveita o nome e a pasta das imagens) */
+async function gerar(/** @type {any} */ pedido, repete = false, prefixo = 'video') {
   if (ocupado) return;
   ocupado = true;
   parar = false;
@@ -406,10 +488,21 @@ async function gerar(/** @type {any} */ pedido, prefixo = 'video') {
     const c = await confereRepo();
     if (!c.ok) throw Error(c.msg);
     V.ramo = c.ramo;
-    V.nome = nomePedido(pedido.titulo);
+    const arquivos = /** @type {{path:string, base64:string}[]} */ ([]);
+    let p;
+    if (repete && V.enviado && V.nome) p = { ...V.enviado, voz: pedido.voz };
+    else {
+      V.nome = nomePedido(pedido.titulo);
+      p = await comFundos(pedido, arquivos);
+    }
+    arquivos.push({
+      path: `pedidos/${V.nome}.json`,
+      base64: b64(JSON.stringify(p, null, 2) + '\n')
+    });
     V.msg = 'Gravando o pedido no repositório…';
     desenhaVideo();
-    await enviaPedido(V.nome, pedido, V.ramo);
+    await enviaArquivos(V.ramo, arquivos, '🎬 Vídeo: ' + String(p.titulo || V.nome).slice(0, 60));
+    V.enviado = p;
     V.msg = 'Pedindo ao GitHub para começar…';
     desenhaVideo();
     const run = await dispara(V.nome, V.ramo);
@@ -531,7 +624,12 @@ async function cliqueVideo(/** @type {Event} */ e) {
   if (a === 'op') {
     lePedidoTela();
     const g = String(b.dataset.g);
-    V.o[g] = g === 'duracao' ? Number(b.dataset.x) : b.dataset.x;
+    V.o[g] =
+      g === 'duracao'
+        ? Number(b.dataset.x)
+        : g === 'legenda' || g === 'fundos'
+          ? b.dataset.x === '1'
+          : b.dataset.x;
     guarda();
     return desenhaVideo();
   }
@@ -596,7 +694,14 @@ async function cliqueVideo(/** @type {Event} */ e) {
   if (a === 'aprovar') {
     confere();
     if ((V.erros || []).length) return desenhaVideo();
-    const p = { ...V.pedido, voz: opcoes().voz, velocidade: opcoes().velocidade };
+    const o = opcoes();
+    const p = {
+      ...V.pedido,
+      voz: o.voz,
+      velocidade: o.velocidade,
+      musica: o.musica,
+      legenda: o.legenda
+    };
     return gerar(p);
   }
   if (a === 'acompanhar') return continuar();
@@ -624,7 +729,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
     sheet(
       'Gerar de novo com qual voz?',
       outras.map(v => ({ t: NOMES_VOZ[v] || v, s: v, v })),
-      (/** @type {any} */ it) => gerar({ ...V.pedido, voz: it.v })
+      (/** @type {any} */ it) => gerar({ ...V.pedido, voz: it.v }, true)
     );
     return;
   }
