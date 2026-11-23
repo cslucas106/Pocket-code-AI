@@ -1416,3 +1416,32 @@ test('app só no chat (não enviado): ler devolve a versão do chat; Até termin
     assert.match(g.pedidos[0].messages.at(-1).content, /Também enviei os arquivos desse app que estavam só no chat[^\n]*nave\/game\.js, nave\/style\.css/);
   } finally { fimAte(g); }
 });
+
+test('Até terminar: app na raiz de um repositório de vários apps é recusado (a IA refaz numa pasta); repositório de um app só pode usar a raiz', async () => {
+  const B = s => '```' + s + '```';
+  const raiz = B('tarefas\n[>] Nave\n') + '\n' + B('file:index.html\n<script src="game.js"></script>\n') + '\n' + B('file:game.js\njogo();\n');
+  const pasta = B('tarefas\n[>] Nave\n') + '\n' + B('file:nave/index.html\n<script src="game.js"></script>\n') + '\n' + B('file:nave/game.js\njogo();\n');
+  const fim = B('tarefas\n[x] Nave\n') + 'Conferi.\n✅ TAREFA CONCLUÍDA';
+  const g = githubComIA(F, [pasta, fim], { 'index.html': '<meta name="generator" content="pocketcode-home"><h1>Meus apps</h1>' });
+  prepAte();
+  try {
+    vmApp('tree=[{path:"index.html",type:"blob"},{path:"README.md",type:"blob"}];chat=[{role:"user",content:"crie um app de nave"},{role:"assistant",content:__r}]', Object.assign(F, { __r: raiz }));
+    F.__f = [{ path: 'index.html', code: 'x' }, { path: 'game.js', code: 'y' }, { path: 'nave/game.js', code: 'z' }];
+    assert.deepEqual(run(F, 'tree.length') && (await vmApp('raizRecusada(__f)', F)).map(x => x.path), ['index.html', 'game.js']);
+    await vmApp('ateLoop("crie um app de nave",0)', F);
+    const p1 = g.pedidos[0].messages.at(-1).content;
+    assert.match(p1, /NÃO enviados, porque estão na RAIZ do repositório: index\.html \(é a página inicial do repositório[^;]*; game\.js/);
+    assert.match(g.pedidos[0].system, /Cada app novo vai numa pasta própria/);
+    const enviados = g.rede.chamadas.filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST').flatMap(c => JSON.parse(c.corpo).tree.map(f => f.path));
+    assert.deepEqual(enviados.sort(), ['nave/game.js', 'nave/index.html'], 'a raiz nunca foi enviada');
+    const info = run(F, 'chat').find(m => m.role === 'info');
+    assert.match(info.content, /Recusados por estarem na raiz do repositório[^\n]*index\.html, game\.js/);
+    assert.match(run(F, 'msgHtml(chat[chat.findIndex(m=>m.role==="info")],chat.findIndex(m=>m.role==="info"),-1)'), /data-a="ateprev" data-n="7" data-br="ai\/tarefa-/);
+  } finally { fimAte(g); }
+  // um app só (sem página inicial nem pastas de apps): a raiz vale
+  vmApp('tree=[{path:"index.html",type:"blob"}]', F);
+  const g2 = arquivosNoGitHub(F, { 'index.html': '<h1>Meu site</h1>' });
+  vmApp('Object.assign(SRV,{ok:true,github:true});repo="eu/app";branch="main"', F);
+  try { assert.equal((await vmApp('raizRecusada([{path:"index.html",code:"x"},{path:"app.js",code:"y"}])', F)).length, 0); }
+  finally { g2.fim(); vmApp('tree=[];repo="";branch="";Object.assign(SRV,{github:false,ok:null})', F); }
+});

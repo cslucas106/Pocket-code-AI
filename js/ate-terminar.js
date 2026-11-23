@@ -17,7 +17,7 @@ import{buildSys}from'./prompts.js';
 const ATEMAX=8,CORTEMAX=3,PEDMAX=1500;
 const ateOn=()=>!estado.free&&!!estado.repo&&!!estado.branch&&!!SRV.github&&pf.ate===true;
 const FIMRE=/^[ \t*_]*✅?[ \t]*TAREFA CONCLU[IÍ]DA[ \t.!*_]*$/im;
-const ATETXT=' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem até '+ATEMAX+' rodadas: em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ela NÃO testa controles, toque, lógica, física nem aparência. Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.';
+const ATETXT=' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem até '+ATEMAX+' rodadas: em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Cada app novo vai numa pasta própria (ex.: nave-espacial/): nunca crie arquivos de app na raiz nem substitua o index.html da raiz quando ele é a página inicial do repositório; o app recusa. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ela NÃO testa controles, toque, lógica, física nem aparência. Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.';
 
 /* ---------- Lista de tarefas ---------- */
 /* [{s:'ok'|'faz'|'', t}] do bloco ```tarefas (aceita a lista ainda sendo escrita); null se não há */
@@ -69,6 +69,19 @@ async function resolver(es,ate){
  return{ok,prob,sens};
 }
 
+/* ---------- Raiz do repositório ---------- */
+/* Repositório de vários apps (cada um numa pasta, com a página inicial do PocketCode na raiz): arquivo de app na raiz é erro da IA.
+   Recusa: index.html/README.md da raiz quando a raiz é a página inicial (meta generator pocketcode-home), e arquivo NOVO de app
+   (html/css/js/md) na raiz quando o repositório tem a página inicial ou apps em pastas. Devolve [{path, w}]. */
+const RAIZAPP=/^[^\/]+\.(html?|css|m?js|md)$/i;
+async function raizRecusada(files){
+ const raiz=files.filter(f=>RAIZAPP.test(f.path));if(!raiz.length)return [];
+ const tem=p=>estado.tree.some(x=>x.path===p),pastas=estado.tree.some(x=>/^[^\/]+\/index\.html?$/i.test(x.path));
+ let home=false;if(tem('index.html')){try{home=/pocketcode-home/.test(await readFile('index.html'))}catch{}}
+ if(!home&&!pastas)return []; /* repositório de um app só (ou vazio): a raiz é o lugar certo */
+ return raiz.filter(f=>home&&/^(index\.html?|README\.md)$/i.test(f.path)||!tem(f.path)).map(f=>({path:f.path,w:home&&/^index\.html?$/i.test(f.path)?'é a página inicial do repositório (lista dos apps)':'arquivo de app na raiz de um repositório de vários apps'}));
+}
+
 /* ---------- GitHub ---------- */
 const slug=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w.length>2).slice(0,3).join('-').slice(0,24)||'tarefa';
 /* um commit com todos os arquivos na branch de trabalho (cria a branch no 1º); devolve false se nada mudou */
@@ -112,7 +125,7 @@ const marcar=i0=>{for(let i=i0;i<estado.chat.length;i++)if(estado.chat[i].role==
 const ultimaIA=()=>[...estado.chat].reverse().find(m=>m.role==='assistant');
 /* roda depois da 1ª resposta (e do lerLoop dela). i0 = índice da mensagem do usuário que começou */
 async function ateLoop(pedido,i0){
- const st={pedido,base:estado.branch,work:'',head:'',commits:0,arqs:new Set(),sens:new Set(),verif:'',tar:null,rd:1};
+ const st={pedido,base:estado.branch,work:'',head:'',commits:0,arqs:new Set(),sens:new Set(),raiz:new Set(),verif:'',tar:null,rd:1};
  const info={role:'info',content:'🔁 Até terminar: rodada 1 de '+ATEMAX+'…',ate:1};estado.chat.push(info);
  let fim='',erro='',vazias=0,cortes=0;
  const aoFim=()=>{const k=estado.chat.indexOf(info);if(k>=0&&k!==estado.chat.length-1){estado.chat.splice(k,1);estado.chat.push(info)}}; /* a linha do modo fica sempre no fim do chat */
@@ -127,6 +140,8 @@ async function ateLoop(pedido,i0){
    if(es.length){
     vazias=0;linha('enviando '+es.length+' arquivo(s)…');
     const r=await resolver(es,estado.chat.indexOf(la));r.sens.forEach(p=>st.sens.add(p));
+    const rz=await raizRecusada(r.ok);
+    if(rz.length){problema=true;rz.forEach(x=>st.raiz.add(x.path));r.ok=r.ok.filter(f=>!rz.some(x=>x.path===f.path));rel.push('NÃO enviados, porque estão na RAIZ do repositório: '+rz.map(x=>x.path+' ('+x.w+')').join('; ')+'. Este repositório guarda cada app numa pasta própria: entregue o app inteiro numa pasta com o nome dele (ex.: nave-espacial/index.html, nave-espacial/game.js…) e não mexa no index.html nem no README.md da raiz.')}
     if(r.prob.length){problema=true;rel.push('Não enviados: '+r.prob.join('; '))}
     if(r.ok.length){
      if(estado.stopReq)throw stopped();
@@ -185,6 +200,7 @@ async function finalizar(st,info,fim,erro){
   +(st.tar?'\nTarefas: '+ok+' de '+st.tar.length+' feitas.':'')
   +(st.commits?'\n'+st.commits+' commit(s) na branch '+st.work+' ('+st.arqs.size+' arquivo(s)).':'\nNada foi enviado ao GitHub.')
   +(st.verif?'\nÚltima autoverificação: '+st.verif:'')
+  +(st.raiz.size?'\nRecusados por estarem na raiz do repositório (o lugar de cada app é uma pasta): '+[...st.raiz].join(', ')+'.':'')
   +(st.sens.size?'\nNão enviados por serem sensíveis: '+[...st.sens].join(', ')+'. Se precisar deles, peça com o 🔁 desligado e revise no card.':'')
   +(pr?'\nO Pull Request abaixo é o resultado: veja as mudanças e aceite só se estiver certo.':st.commits?'\nNão consegui abrir o Pull Request ('+prErr+'). A branch '+st.work+' continua no GitHub: abra o PR pelo seletor do topo.':'');
  if(pr&&+pr.number>0)info.pr={n:+pr.number,url:String(pr.html_url||''),br:st.work,ps:[...st.arqs].slice(0,50)};
@@ -193,7 +209,7 @@ async function finalizar(st,info,fim,erro){
 const cleanPr=p=>p&&typeof p==='object'&&+p.n>0?{n:+p.n,url:typeof p.url==='string'&&/^https:\/\/github\.com\//.test(p.url)?p.url.slice(0,300):'',br:typeof p.br==='string'?p.br.slice(0,200):'',ps:Array.isArray(p.ps)?p.ps.filter(x=>typeof x==='string').slice(0,50).map(x=>x.slice(0,300)):[]}:null;
 function ateBtns(m,i){
  const p=cleanPr(m.pr);if(!p)return '';const k='ate'+i,d=estado.busy?' disabled':'';
- return `<div class="st" id="s-${k}">${estado.CS[k]||`<div>${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>`:'PR #'+p.n} · <code>${esc(p.br)}</code></div><button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>${actBtn(p.br,p.ps)}`}</div>`;
+ return `<div class="st" id="s-${k}">${estado.CS[k]||`<div>${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.n}</a>`:'PR #'+p.n} · <code>${esc(p.br)}</code></div><button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${esc(p.br)}"${d}>👁 Ver prévia</button><button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>${actBtn(p.br,p.ps)}`}</div>`;
 }
 /* chip 🔁 acima da caixa de texto */
 function rAte(){
@@ -205,4 +221,4 @@ function ateToggle(){
  toast(pf.ate?'🔁 Ligado: a IA trabalha até terminar (até '+ATEMAX+' rodadas) e entrega um PR.':'🔁 Até terminar desligado.',pf.ate?5000:2500);
 }
 
-export{ATEMAX,ATETXT,FIMRE,ateOn,parseTarefas,tarefasCard,tarefasTxt,entregas,resolver,slug,commitar,verificar,ateLoop,finalizar,cleanPr,ateBtns,rAte,ateToggle};
+export{RAIZAPP,raizRecusada,ATEMAX,ATETXT,FIMRE,ateOn,parseTarefas,tarefasCard,tarefasTxt,entregas,resolver,slug,commitar,verificar,ateLoop,finalizar,cleanPr,ateBtns,rAte,ateToggle};

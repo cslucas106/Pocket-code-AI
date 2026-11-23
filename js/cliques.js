@@ -19,7 +19,7 @@ import{genHome}from'./pagina-inicial.js';
 import{rSet}from'./painel-apis.js';
 import{preparePatch}from'./patch-diagnostico.js';
 import{preview}from'./previa-eventos.js';
-import{closePR,mergePR}from'./pull-requests.js';
+import{closePR,mergePR,previewPR}from'./pull-requests.js';
 import{pwaAsk}from'./pwa-apps.js';
 import{loginFlow,logout}from'./senha.js';
 document.addEventListener('click',async e=>{
@@ -56,6 +56,7 @@ document.addEventListener('click',async e=>{
  else if(a==='tam')escolherTamanho()
  else if(a==='ate')ateToggle()
  else if(a==='cmds')cmdMenu()
+ else if(a==='ateprev')previewPR({number:+b.dataset.n,head:{ref:b.dataset.br}})
  else if(a==='cmdusar')cmdUsar(b.dataset.i)
  else if(a==='resauto'){pf.res=pf.res===false;Sv('pf',pf);rSet()}
  else if(a==='openchat')useChat(b.dataset.id)
