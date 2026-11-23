@@ -1,6 +1,6 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, testFiles, checkSet. */
 /* Prévia e Pull Requests */
-const PVSHIM='<script>try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
+const PVSHIM='<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
 function previewDoc(files,main){
  const dir=main.includes('/')?main.slice(0,main.lastIndexOf('/')+1):'';
  const get=u=>{if(/^(https?:)?\/\/|^\//.test(u))return null;const f=files.find(x=>x.path===dir+u.replace(/^\.\//,''));return f?f.code.replace(/<\/script/gi,'<\\/script'):null};
@@ -9,12 +9,19 @@ function previewDoc(files,main){
  h=h.replace(/<script([^>]*?)\ssrc=["']([^"']+\.js)["']([^>]*)><\/script>/gi,(m,a,u,b)=>{const c=get(u);return c==null?m:'<script'+a+b+'>'+c+'<\/script>'});
  return /<head[^>]*>/i.test(h)?h.replace(/<head[^>]*>/i,m=>m+PVSHIM):PVSHIM+h;
 }
+/* Carrega o app gerado num iframe: abre o documento previa-quadro.html (sem CSP) e manda o HTML por postMessage.
+   (srcdoc herdaria o CSP da página principal e quebraria bibliotecas por CDN.) after() roda depois do envio. */
+function pvLoad(fr,doc,after){
+ fr.removeAttribute('srcdoc');
+ fr.onload=()=>{fr.onload=null;try{fr.contentWindow.postMessage({pcdoc:doc},'*')}catch(e){logErr('prévia (postMessage)',e)}if(after)after()};
+ fr.src='previa-quadro.html?'+Date.now();
+}
 let pvErrs=[],pvFiles=[],pvPR=null;
 function showPreview(files,pr){
  const f=files.find(x=>/(^|\/)index\.html?$/i.test(x.path))||files.find(x=>/\.html?$/i.test(x.path));
  if(!f)return toast('Nenhum HTML para pré-visualizar.');
  pvErrs=[];pvFiles=files;pvPR=pr||null;$('#pve').classList.remove('on');
- $('#pvt').textContent='Prévia · '+f.path;$('#pvf').srcdoc=previewDoc(files,f.path);$('#pvw').classList.add('on');
+ $('#pvt').textContent='Prévia · '+f.path;pvLoad($('#pvf'),previewDoc(files,f.path));$('#pvw').classList.add('on');
 }
 /* Etapa 3: autoverificação. Roda o app numa prévia ESCONDIDA (a mesma área isolada da prévia, sem acesso ao PocketCode) e devolve os erros de JavaScript.
    Só pega erros que acontecem ao abrir e nos ~3 s seguintes (nada de toques/cliques). */
@@ -23,13 +30,13 @@ function hiddenRun(files,main,ms=3500){
  return new Promise(res=>{
   const fr=document.createElement('iframe'),errs=[];let done=false,t1=0,t2=0;
   const fin=()=>{if(done)return;done=true;clearTimeout(t1);clearTimeout(t2);removeEventListener('message',on);hiddenRun.stop=null;fr.remove();res(errs)};
-  const on=e=>{const d=e.data;if(e.source!==fr.contentWindow||!d||!d.pc)return;const m=String(d.m).slice(0,300);if(NOISEERR.test(m)||errs.length>=3||errs.some(x=>x.m===m))return;errs.push({m,l:d.l|0})};
+  const on=e=>{const d=e.data;if(e.source===fr.contentWindow&&d&&d.pcload){clearTimeout(t2);t2=setTimeout(fin,ms);return}if(e.source!==fr.contentWindow||!d||!d.pc)return;const m=String(d.m).slice(0,300);if(NOISEERR.test(m)||errs.length>=3||errs.some(x=>x.m===m))return;errs.push({m,l:d.l|0})};
   addEventListener('message',on);hiddenRun.stop=fin;
   fr.setAttribute('sandbox','allow-scripts');fr.setAttribute('aria-hidden','true');fr.tabIndex=-1;
   fr.style.cssText='position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
-  fr.onload=()=>{clearTimeout(t2);t2=setTimeout(fin,ms)};
   t1=setTimeout(fin,ms+9000);
-  try{fr.srcdoc=previewDoc(files,main)}catch(e){errs.push({m:'Erro ao montar a prévia: '+e.message,l:0});return fin()}
+  let doc;try{doc=previewDoc(files,main)}catch(e){errs.push({m:'Erro ao montar a prévia: '+e.message,l:0});return fin()}
+  pvLoad(fr,doc,()=>{clearTimeout(t2);t2=setTimeout(fin,ms)});/* o aviso de "load" do app (PVSHIM) reinicia esta contagem quando ele termina de carregar */
   document.body.appendChild(fr);
  });
 }

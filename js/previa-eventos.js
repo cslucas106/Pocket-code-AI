@@ -2,7 +2,7 @@
 function preview(k){const c=CH[k];if(!c)return;showPreview(c.files||[{path:c.path,code:c.code}])}
 /* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="cprev"]');if(!b)return;const code=CB[+b.dataset.n];if(code)showPreview([{path:'index.html',code}])});
-$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').srcdoc='';pvErrs=[];$('#pve').classList.remove('on')};
+$('#pvx').onclick=()=>{$('#pvw').classList.remove('on');$('#pvf').onload=null;$('#pvf').removeAttribute('srcdoc');$('#pvf').src='about:blank';pvErrs=[];$('#pve').classList.remove('on')};
 window.addEventListener('message',e=>{
  const d=e.data;if(!d||!d.pc||e.source!==$('#pvf').contentWindow||pvErrs.length>=3)return;
  const m=String(d.m).slice(0,300);if(pvErrs.some(x=>x.m===m))return;
