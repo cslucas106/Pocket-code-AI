@@ -72,6 +72,8 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .sec h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
 .sec label{display:block;font-size:12px;color:var(--m);margin:8px 0 4px}
 .hint{font-size:12px;color:var(--m);margin-top:6px;overflow-wrap:anywhere}
+.warn{margin:8px 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font-size:13px;overflow-wrap:anywhere}
+.warn .wm{font-size:12px;opacity:.9}
 nav{display:flex;background:var(--c);border-top:1px solid var(--b);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;color:var(--m);font-size:12px}
 nav button.on{color:var(--g2)}
