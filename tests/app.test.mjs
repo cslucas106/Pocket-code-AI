@@ -1097,3 +1097,65 @@ test('✍️ enquanto a resposta chega, o código vira uma linha que abre (e o �
   assert.doesNotMatch(fim, /class="esc/, 'resposta pronta: código normal, com Copiar');
   assert.match(fim, /data-a="copy"/);
 });
+
+/* ---------- Busca no código (bloco buscar) ---------- */
+test('parseBuscar: um texto por linha, pasta com " @ ", aspas tiradas, repetidos e curtos ignorados; entrega na resposta cancela', () => {
+  const B = s => '```' + s + '```';
+  F.__t = 'Vou procurar.\n' + B('buscar\nfunction pulo\n"gravidade" @ /js/\n`x`\nfunction pulo\n- Pulo\n');
+  assert.deepEqual(run(F, 'parseBuscar(__t)'), [{ q: 'function pulo', em: '' }, { q: 'gravidade', em: 'js/' }, { q: 'Pulo', em: '' }]);
+  F.__t = 'nada aqui'; assert.equal(run(F, 'parseBuscar(__t)'), null);
+  F.__t = B('buscar\npulo\n') + B('file:a.js\nx\n'); assert.equal(run(F, 'parseBuscar(__t)'), null, 'com entrega não busca');
+  F.__t = B('ler\na.js\n') + B('buscar\npulo\n'); assert.equal(run(F, 'parseBuscar(__t)').length, 1, 'ler e buscar juntos');
+});
+
+test('buscaCodigo: acha as linhas com número, ignora maiúsculas, respeita a pasta, pula binários e reaproveita o que já leu', async () => {
+  const arquivos = { 'js/jogo.js': 'let y=0;\nfunction Pulo(){\n  y-=10; // pulo\n}', 'js/ui.js': 'botao.onclick=pulo;', 'css/a.css': 'body{}', 'README.md': 'Toque para dar um pulo.' };
+  const rede = arquivosNoGitHub(F, arquivos);
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{}})', F);
+  F.__tree = [...Object.keys(arquivos).map((p, i) => ({ path: p, type: 'blob', size: arquivos[p].length, sha: 's' + i })), { path: 'img/x.png', type: 'blob', size: 10, sha: 'p' }, { path: 'node_modules/a/i.js', type: 'blob', size: 5, sha: 'n' }];
+  try {
+    vmApp('repo="eu/app";branch="main";tree=__tree;busCache.clear()', F);
+    F.__q = [{ q: 'pulo', em: '' }, { q: 'gravidade', em: '' }];
+    const r = await vmApp('buscaCodigo(__q)', F);
+    assert.match(r.out, /### Busca: "pulo" — 4 linha\(s\) em 3 arquivo\(s\)/);
+    assert.match(r.out, /js\/jogo\.js\n  2: function Pulo\(\)\{\n  3: y-=10; \/\/ pulo/);
+    assert.match(r.out, /js\/ui\.js\n  1: botao\.onclick=pulo;/);
+    assert.match(r.out, /### Busca: "gravidade" — nada encontrado/);
+    assert.deepEqual([...r.resumo], ['"pulo" (4)', '"gravidade" (0)']);
+    assert.ok(!lidosDe(rede).some(p => /png|node_modules/.test(p)), 'não lê binário nem node_modules');
+    assert.equal(lidosDe(rede).length, 4);
+    // só numa pasta
+    F.__q = [{ q: 'pulo', em: 'js/' }];
+    const r2 = await vmApp('buscaCodigo(__q)', F);
+    assert.match(r2.out, /\(só em js\/\) — 3 linha\(s\) em 2 arquivo\(s\)/); assert.doesNotMatch(r2.out, /README/);
+    assert.equal(lidosDe(rede).length, 4, 'a segunda busca usa o que já foi lido (mesmo sha)');
+  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});
+
+test('buscar: o card mostra o pedido e o prompt ensina o bloco', () => {
+  const h = md('Procurando\n```buscar\nfunction pulo\n```', false);
+  assert.match(h, /🔍 A IA pediu para buscar \(1\)/); assert.match(h, /function pulo/);
+  run(F, 'free=false;repo="eu/app";branch="main";tree=[{path:"a.js",type:"blob"}]');
+  assert.match(run(F, 'lerTxt()'), /```buscar/);
+  run(F, 'repo="";branch="";tree=[]');
+});
+
+test('lerLoop: a IA pede buscar, o app busca na branch e chama a IA de novo com as linhas encontradas', async () => {
+  const pedidos = [];
+  const rede = redeFalsa(F, (url, o) => {
+    if (url.startsWith('/api/chat')) { pedidos.push(JSON.parse(o.body)); return { json: { text: 'A função de pulo está em js/jogo.js, linha 2.' } }; }
+    const m = /\/contents\/([^?]+)/.exec(url); return m && decodeURI(m[1]) === 'js/jogo.js' ? { text: 'let y=0;\nfunction pulo(){}' } : { status: 404, json: { message: 'Not Found' } };
+  });
+  F.AbortController = AbortController; F.TextDecoder = TextDecoder;
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false,ai:{gemini:true}});pf.prov="gemini";pf.ler=true', F);
+  try {
+    vmApp('free=false;stopReq=false;chat=[];repo="eu/app";branch="main";tree=[{path:"js/jogo.js",type:"blob",size:30,sha:"z1"}];busCache.clear()', F);
+    await vmApp('lerLoop("Vou procurar.\\n```buscar\\nfunction pulo\\n```","SYS")', F);
+    const chat = run(F, 'chat');
+    assert.equal(pedidos.length, 1, 'uma chamada a mais da IA');
+    const ult = pedidos[0].messages.at(-1).content;
+    assert.match(ult, /Resultado da busca \(rodada 1 de 3\)/); assert.match(ult, /js\/jogo\.js\n  2: function pulo\(\)\{\}/);
+    assert.match(chat[0].show, /^🔍 App enviou à IA \(1\/3\): busca "function pulo" \(1\)/);
+    assert.equal(chat.at(-1).content, 'A função de pulo está em js/jogo.js, linha 2.');
+  } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});

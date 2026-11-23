@@ -6,7 +6,7 @@ import{memCard,repoCard}from'./cards-repo-projeto.js';
 import{curA}from'./chat-render.js';
 import{contLive}from'./continuar-desfazer.js';
 import{HOLD,projCard}from'./entrega-projeto.js';
-import{lerCard}from'./leitura-auto.js';
+import{buscarCard,lerCard}from'./leitura-auto.js';
 import{parsePatch,patchCard}from'./patch.js';
 const inl=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
 const txt=s=>s.split('\n').map(l=>{let m;if(m=l.match(/^#{1,6}\s+(.*)/))return'<h4>'+inl(m[1])+'</h4>';if(m=l.match(/^\s*[-*]\s+(.*)/))return'<div>• '+inl(m[1])+'</div>';return l.trim()?'<p>'+inl(l)+'</p>':''}).join('');
@@ -39,10 +39,11 @@ function md(t,mi){
   if(vivo){
    const ult=aberto&&re.lastIndex>=t.length,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
    /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
-   if(!/^(ler|projeto)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
+   if(!/^(ler|buscar|projeto)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
   }
   if(!estado.free&&/^repo:/i.test(info)){out+=repoCard(mi+'_'+(n++),info.slice(5).trim(),code,hold);continue}
   if(!estado.free&&/^ler$/i.test(info)){out+=lerCard(code);continue}
+  if(!estado.free&&/^buscar$/i.test(info)){out+=buscarCard(code);continue}
   if(!estado.free&&/^projeto$/i.test(info)){out+=memCard(mi+'_'+(n++),code,hold);continue}
   if(!estado.free&&/^patch:/i.test(info)){out+=patchCard(mi+'_'+(n++),info.slice(6).trim().replace(/^\/+/,''),parsePatch(code),code,hold);continue}
   if(!estado.free&&/^file:/i.test(info)){
