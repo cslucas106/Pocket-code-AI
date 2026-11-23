@@ -5,6 +5,7 @@ import{ai,aiTh,lastCut}from'./chamada-ia.js';
 import{openFence}from'./continuar-desfazer.js';
 import{rChat}from'./chat-render.js';
 import{onLive}from'./chat-envio.js';
+import{arquivoParaPrevia,soNoChat}from'./previa.js';
 const LERMAX=3,LERN=4,LERBIG=500000;
 /* busca no código (bloco buscar): até BUSN textos por pedido, BUSHIT linhas por texto; lê no máximo BUSFILES arquivos de até BUSFMAX caracteres, somando BUSTOTAL */
 const BUSN=3,BUSHIT=40,BUSFILES=400,BUSFMAX=200000,BUSTOTAL=3000000;
@@ -18,9 +19,10 @@ function fileList(){
  return{s,n,t:ok.length};
 }
 function lerTxt(){
- if(!lerOn()||!estado.tree.length)return '';
+ if(!lerOn()||!estado.tree.length&&!soNoChat().length)return '';
  const l=fileList();
- return LERTXT+'\n\nArquivos do repositório ('+l.n+(l.n<l.t?' de '+l.t+'; lista cortada, peça uma pasta terminando em / para listá-la':'')+'):\n'+l.s.trimEnd();
+ const sc=soNoChat().slice(0,60);
+ return LERTXT+'\n\nArquivos do repositório ('+l.n+(l.n<l.t?' de '+l.t+'; lista cortada, peça uma pasta terminando em / para listá-la':'')+'):\n'+l.s.trimEnd()+(sc.length?'\n\nArquivos que você entregou neste chat e que AINDA NÃO estão no GitHub (o usuário não enviou; também podem ser lidos com ler, e o app manda a versão do chat):\n'+sc.join('\n'):'');
 }
 /* caminhos pedidos no bloco ler (null se não há pedido, ou se a resposta já traz uma entrega: file/patch/repo/projeto) */
 function parseLer(t){
@@ -89,11 +91,16 @@ async function lerFetch(want,sent){
  for(const p of want.slice(0,LERN)){
   if(estado.stopReq)break;
   if(p.endsWith('/')){
-   const l=estado.tree.filter(f=>f.path.startsWith(p)&&!NOISE.test(f.path)&&!BINEXT.test(f.path)).map(f=>f.path);
+   const l=[...estado.tree.filter(f=>f.path.startsWith(p)&&!NOISE.test(f.path)&&!BINEXT.test(f.path)).map(f=>f.path),...soNoChat().filter(x=>x.startsWith(p)).map(x=>x+' (só no chat)')];
    out+='\n\n### Lista da pasta '+p+' ('+l.length+' arquivos)\n'+(l.slice(0,200).join('\n')||'(vazia ou inexistente)')+(l.length>200?'\n(…mostrando 200)':'');names.push(p);continue;
   }
   const f=estado.tree.find(x=>x.path===p);
-  if(!f){skip.push(p+' (não existe na lista)');continue}
+  if(!f){
+   /* não está na branch, mas a IA entregou no chat (o usuário não enviou): manda a versão do chat */
+   const v=soNoChat().includes(p)&&!sent.has(p)?await arquivoParaPrevia(p):null;
+   if(v&&left>0){const c=v.code,cut=c.length>left;out+='\n\n### '+p+' (versão do chat: '+v.de+'; ainda NÃO está no GitHub)\n```\n'+c.slice(0,left)+(cut?'\n(…arquivo cortado)':'')+'\n```';left-=Math.min(c.length,left);sent.add(p);names.push(p+' (do chat)');continue}
+   skip.push(p+' (não existe na lista)');continue
+  }
   if(BINEXT.test(p)){skip.push(p+' (não é arquivo de texto)');continue}
   if(f.size>LERBIG){skip.push(p+' (grande demais: '+Math.round(f.size/1024)+' KB)');continue}
   if(estado.ctx.includes(p)){skip.push(p+' (já está em "Arquivos em contexto")');continue}

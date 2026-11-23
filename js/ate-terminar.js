@@ -12,7 +12,7 @@ import{rChat}from'./chat-render.js';
 import{actBtn}from'./github-actions.js';
 import{aMsg,lerLoop,stopped}from'./leitura-auto.js';
 import{applyPairs,parsePatch}from'./patch.js';
-import{TESTRE,WEB,checkSet,hiddenRun}from'./previa.js';
+import{TESTRE,WEB,arquivoParaPrevia,checkSet,hiddenRun,soNoChat}from'./previa.js';
 import{buildSys}from'./prompts.js';
 const ATEMAX=8,CORTEMAX=3,PEDMAX=1500;
 const ateOn=()=>!estado.free&&!!estado.repo&&!!estado.branch&&!!SRV.github&&pf.ate===true;
@@ -53,13 +53,14 @@ function entregas(t){
  return [...map.values()];
 }
 /* conteúdo final de cada arquivo (patch aplicado sobre a branch de trabalho); o que não dá para enviar vira problema para a IA */
-async function resolver(es){
+async function resolver(es,ate){
  const ok=[],prob=[],sens=[];
  for(const e of es){
   const w=sensivel(e.path);if(w){sens.push(e.path);prob.push(e.path+': arquivo sensível ('+w+'); o modo Até terminar não envia esse tipo de arquivo');continue}
   if(e.bad){prob.push(e.path+': bloco patch incompleto ou fora do formato. Entregue o arquivo completo com file:');continue}
   let c=e.code;
   if(e.pairs.length){
+   if(c==null&&!estado.tree.some(x=>x.path===e.path)){const v=await arquivoParaPrevia(e.path,ate);if(v)c=v.code} /* só no chat: patch por cima da versão do chat */
    if(c==null){try{c=await readFile(e.path)}catch(x){prob.push(e.path+': '+(/not found/i.test(x.message)?'o arquivo não existe na branch; entregue-o completo com file:':x.message));continue}}
    const r=applyPairs(c,e.pairs);if(r.err){prob.push(e.path+': '+r.err+' Entregue o arquivo completo com file:');continue}c=r.code;
   }
@@ -89,12 +90,17 @@ async function commitar(files,st,rd){
  return true;
 }
 /* autoverificação do que acabou de ir para a branch (a mesma prévia escondida do checkLoop) */
-async function verificar(files){
+async function verificar(files,todos){
  if(pf.chk===false)return{ok:true,txt:'desligada nos Ajustes'};
  const bl=files.filter(f=>WEB.test(f.path)&&!TESTRE.test(f.path));
  if(!bl.length)return{ok:true,txt:'nada para verificar nesta rodada (sem HTML, CSS ou JS)'};
  let set;try{set=await checkSet(bl)}catch(e){return{ok:true,txt:'não rodou: '+e.message}}
- if(!set.files)return{ok:true,txt:'não rodou: '+set.notes.join('; ')};
+ if(!set.files){
+  /* arquivo novo de um app web que nenhum HTML carrega: quase sempre a IA esqueceu o <script>/<link> */
+  const sem=set.notes.some(n=>/não achei um index\.html que use/.test(n)),web=bl.some(f=>{const d=f.path.includes('/')?f.path.slice(0,f.path.lastIndexOf('/')+1):'';return [...estado.tree.map(x=>x.path),...(todos||[]).map(x=>x.path),...soNoChat()].includes(d+'index.html')});
+  if(sem&&web)return{ok:false,txt:'⚠️ '+bl.map(f=>f.path).join(', ')+' não é carregado por nenhum HTML: inclua o <script> (ou <link>) no index.html do app, senão isso não funciona'};
+  return{ok:true,txt:'não rodou: '+set.notes.join('; ')};
+ }
  if(estado.stopReq)throw stopped();
  const errs=await hiddenRun(set.files,set.main);
  if(!errs.length)return{ok:true,txt:'✅ a prévia de '+set.main+' abriu sem erros de JavaScript'};
@@ -120,13 +126,17 @@ async function ateLoop(pedido,i0){
    if(estado.stopReq)throw stopped();
    if(es.length){
     vazias=0;linha('enviando '+es.length+' arquivo(s)…');
-    const r=await resolver(es);r.sens.forEach(p=>st.sens.add(p));
+    const r=await resolver(es,estado.chat.indexOf(la));r.sens.forEach(p=>st.sens.add(p));
     if(r.prob.length){problema=true;rel.push('Não enviados: '+r.prob.join('; '))}
     if(r.ok.length){
      if(estado.stopReq)throw stopped();
-     const mudou=await commitar(r.ok,st,st.rd);
+     /* o resto do app que só existe no chat (o usuário não enviou): vai junto, senão a branch fica com um pedaço solto */
+     const pastas=new Set(r.ok.filter(f=>f.path.includes('/')).map(f=>f.path.split('/')[0]+'/')),extra=[];
+     for(const p of soNoChat()){if(r.ok.some(f=>f.path===p)||sensivel(p)||![...pastas].some(d=>p.startsWith(d)))continue;const v=await arquivoParaPrevia(p);if(v)extra.push({path:p,code:v.code})}
+     if(extra.length)rel.push('Também enviei os arquivos desse app que estavam só no chat (não estavam no GitHub): '+extra.map(f=>f.path).join(', ')+'.');
+     const mudou=await commitar([...r.ok,...extra],st,st.rd);
      rel.push(mudou?'O app fez o commit de '+r.ok.map(f=>f.path).join(', ')+' na branch '+st.work+'.':'Os arquivos entregues são iguais aos que já estão na branch (nada mudou).');
-     if(mudou){linha('verificando…');const v=await verificar(r.ok);st.verif=v.txt;if(!v.ok)problema=true;rel.push('Autoverificação: '+v.txt)}
+     if(mudou){linha('verificando…');const v=await verificar(r.ok,[...r.ok,...extra]);st.verif=v.txt;if(!v.ok)problema=true;rel.push('Autoverificação: '+v.txt)}
     }
    }else if(!concl&&!la.cut){vazias++;rel.push('Você não entregou arquivos nesta rodada.')}
    if(la.cut){

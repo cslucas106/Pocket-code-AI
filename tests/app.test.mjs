@@ -1386,3 +1386,33 @@ test('ateLoop: resposta cortada no meio de um arquivo → envia os fechados, diz
     assert.match(run(F, 'chat').find(m => m.role === 'info').content, /concluiu em 3 rodada/);
   } finally { fimAte(g); }
 });
+
+test('app só no chat (não enviado): ler devolve a versão do chat; Até terminar leva o app inteiro para a branch; JS novo sem <script> é problema', async () => {
+  const B = s => '```' + s + '```';
+  const app = 'Pronto\n' + B('file:nave/index.html\n<canvas></canvas><script src="game.js"></script>\n') + '\n' + B('file:nave/game.js\njogo();\n') + '\n' + B('file:nave/style.css\nbody{}\n');
+  const r1 = B('tarefas\n[>] Som\n') + '\n' + B('file:nave/audio.js\nconst Som={};\n') + '\n' + B('patch:nave/index.html\n<<<<<<< BUSCAR\n<script src="game.js"></script>\n=======\n<script src="audio.js"></script><script src="game.js"></script>\n>>>>>>> TROCAR\n');
+  const r2 = B('tarefas\n[x] Som\n') + 'Conferi: o index.html carrega o audio.js antes do game.js.\n✅ TAREFA CONCLUÍDA';
+  const g = githubComIA(F, [r2]);
+  prepAte();
+  try {
+    F.__c = [{ role: 'user', content: 'Crie um app de nave' }, { role: 'assistant', content: app }, { role: 'user', content: 'Adicione som' }, { role: 'assistant', content: r1 }];
+    vmApp('chat=__c', F);
+    // a IA vê a lista do que só está no chat e consegue ler
+    assert.match(run(F, 'lerTxt()'), /AINDA NÃO estão no GitHub[^]*nave\/index\.html\nnave\/game\.js\nnave\/style\.css/);
+    const lido = await vmApp('lerFetch(["nave/game.js","nave/"],new Set())', F);
+    assert.match(lido.out, /### nave\/game\.js \(versão do chat: de uma resposta anterior; ainda NÃO está no GitHub\)\n```\njogo\(\);/);
+    assert.match(lido.out, /nave\/style\.css \(só no chat\)/); assert.equal(lido.skip.length, 0);
+    // a verificação: audio.js sem HTML que o carregue, num app web, é problema
+    vmApp('pf.chk=true', F);
+    F.__f = [{ path: 'nave/audio.js', code: 'x' }];
+    vmApp("chat=__c.slice(0,2)", F); const v = await vmApp("verificar(__f,__f)", F); vmApp("chat=__c", F);
+    assert.equal(v.ok, false); assert.match(v.txt, /não é carregado por nenhum HTML: inclua o <script>/);
+    vmApp('pf.chk=false', F);
+    // o ciclo: a branch recebe o app inteiro (patch aplicado na versão do chat)
+    await vmApp('ateLoop("Adicione som",2)', F);
+    const enviados = g.rede.chamadas.filter(c => c.url.endsWith('/git/trees') && c.metodo === 'POST').flatMap(c => JSON.parse(c.corpo).tree);
+    assert.deepEqual(enviados.map(f => f.path).sort(), ['nave/audio.js', 'nave/game.js', 'nave/index.html', 'nave/style.css']);
+    assert.equal(enviados.find(f => f.path === 'nave/index.html').content, '<canvas></canvas><script src="audio.js"></script><script src="game.js"></script>');
+    assert.match(g.pedidos[0].messages.at(-1).content, /Também enviei os arquivos desse app que estavam só no chat[^\n]*nave\/game\.js, nave\/style\.css/);
+  } finally { fimAte(g); }
+});

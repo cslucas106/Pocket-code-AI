@@ -65,10 +65,17 @@ async function previaCompleta(files){
  }
  return{files:out,notas};
 }
+/* arquivos que a IA entregou inteiros (file:) no chat aberto e que ainda NÃO estão na branch ativa (o usuário não enviou) */
+function soNoChat(){
+ const ps=new Set();
+ for(const m of estado.chat){if(m.role!=='assistant')continue;for(const k of blocos(m.content)){if(!k.ok)continue;const b=/^file:\s*(.+)$/i.exec(k.info);if(b)ps.add(b[1].trim().replace(/^\/+/,''))}}
+ return [...ps].filter(p=>p&&!estado.tree.some(x=>x.path===p));
+}
 /* versão de um arquivo para a prévia: {code, de} (de = de onde veio) ou null se não há em lugar nenhum */
-async function arquivoParaPrevia(p){
+async function arquivoParaPrevia(p,ate){
  const bls=[];
- for(const msg of estado.chat){
+ for(const [mi,msg] of estado.chat.entries()){
+  if(ate!=null&&mi>=ate)break; /* ate: só as mensagens antes desta (a resposta que está sendo aplicada não conta duas vezes) */
   if(msg.role!=='assistant')continue;
   for(const k of blocos(msg.content)){if(!k.ok)continue;const b=/^(file|patch):\s*(.+)$/i.exec(k.info);if(b&&b[2].trim().replace(/^\/+/,'')===p)bls.push({t:b[1].toLowerCase(),code:k.code.replace(/\n$/,'')})}
  }
@@ -134,4 +141,4 @@ async function checkSet(blocks){
  return{files,main,notes,changed:[...ch].map(([path,code])=>({path,code}))};
 }
 
-export{PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,checkSet};
+export{soNoChat,PVSHIM,previewDoc,pvLoad,showPreview,pastaDe,refsDe,htmlQueUsa,previaCompleta,arquivoParaPrevia,WEB,NOISEERR,CKMAX,CKCHARS,hiddenRun,TESTRE,webBlocks,checkSet};
