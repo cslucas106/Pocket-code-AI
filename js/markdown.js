@@ -1,6 +1,6 @@
 /* Markdown: transforma o texto da IA em HTML, com os cards de arquivo, patch, repo e tarefas. */
 /* Markdown */
-import{$,esc,estado}from'./base.js';
+import{$,blocos,esc,estado}from'./base.js';
 import{avisoSens}from'./avisos-sensiveis.js';
 import{memCard,repoCard}from'./cards-repo-projeto.js';
 import{curA}from'./chat-render.js';
@@ -30,17 +30,19 @@ function escrevendo(nome,code,ativo,w){
 function md(t,mi){
  t=String(t||'');let pre='';const vivo=mi==='live';
  /* <think> no começo (mensagem antiga ou resposta chegando): vira o bloco 💭 */
- const tk=/^\s*<think>([\s\S]*?)(<\/think>\s*|$)/i.exec(t);if(tk){pre=pensou(tk[1],vivo&&!tk[2],vivo?'live-th':'th-'+mi);t=t.slice(tk[0].length)}
+ const tk=/^\s*<think>([\s\S]*?)(<\/think>\s*|$)/i.exec(t)||(i=>i>0&&!t.slice(0,i).includes('<think>')?[t.slice(0,i+8),t.slice(0,i),'</think>']:null)(t.indexOf('</think>'));if(tk){pre=pensou(tk[1],vivo&&!tk[2],vivo?'live-th':'th-'+mi);t=t.slice(tk[0].length)}
  /* chegando: fecha o bloco de código aberto e lembra que ele ainda está sendo escrito */
- const aberto=vivo&&((t.match(/^```/gm)||[]).length%2)===1;if(aberto)t+='\n```';
+ const ks=blocos(t),aberto=vivo&&ks.length>0&&!ks[ks.length-1].ok;
  /* a IA às vezes repete a lista de tarefas fora do bloco: essas linhas soltas ([x] …) somem quando há o card 📋 */
  const semLista=/```tarefas/i.test(t)?(s=>s.replace(/^[ \t]*(?:[-*][ \t]*)?\[[ xX>~✓✔]?\][ \t]+.*(?:\n|$)/gm,'')):(s=>s);
- let out=pre,last=0,n=0,files=[],am=typeof mi==='number'&&estado.chat[mi]&&estado.chat[mi].ate,hold=mi==='live'||(contLive&&mi===curA)||(am?ATEHOLD:false),grp=!estado.free&&(t.match(/```file:/gi)||[]).length>1,re=/```([^\n]*)\n([\s\S]*?)```/g,m;
- while(m=re.exec(t)){
-  out+=txt(semLista(t.slice(last,m.index)));last=re.lastIndex;
-  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+ let out=pre,last=0,n=0,files=[],am=typeof mi==='number'&&estado.chat[mi]&&estado.chat[mi].ate,hold=mi==='live'||(contLive&&mi===curA)||(am?ATEHOLD:false),grp=!estado.free&&ks.filter(k=>/^file:/i.test(k.info)).length>1;
+ for(let bi=0;bi<ks.length;bi++){
+  const k=ks[bi];out+=txt(semLista(t.slice(last,k.a)));last=k.b;
+  const info=k.info,code=k.code.replace(/\n$/,'');
+  /* resposta salva que acabou dentro deste bloco (cortada): mostra o código, sem botões de commit */
+  if(!vivo&&!k.ok&&!/^(tarefas|ler|buscar)$/i.test(info)){estado.CB.push(code);out+=`<div class="cb"><div><span>${esc(info||'código')} · ✂️ incompleto (a resposta foi cortada)</span><button class="cpy" data-a="copy" data-n="${estado.CB.length-1}">Copiar</button></div><pre>${esc(code)}</pre></div>`;continue}
   if(vivo){
-   const ult=aberto&&re.lastIndex>=t.length,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
+   const ult=aberto&&bi===ks.length-1,tipo=((info.match(/^(file|patch|repo):/i)||[])[1]||'').toLowerCase(),nome=info.replace(/^(file|patch|repo):/i,'').trim()||'código';
    /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
    if(!/^(ler|buscar|projeto|tarefas)$/i.test(info)&&(ult||!tipo||tipo==='file'&&grp)){out+=escrevendo(nome,code,ult,'live-'+n);n++;continue}
   }

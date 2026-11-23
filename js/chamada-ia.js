@@ -11,7 +11,7 @@ async function aiOne(prov,msgs,sys,mdl,onT,meta){
 /* Raciocínio ("💭 Pensando"): vem em j.rt (provedor que manda separado) ou no começo do texto entre <think>…</think> (DeepSeek R1, Qwen…).
    tiraThink passa o <think> do começo para aiTh e devolve só a resposta (é ela que vai para o histórico, os cards e a leitura de arquivos). */
 function tiraThink(s){
- const m=/^\s*<think>([\s\S]*?)(?:<\/think>\s*|$)/i.exec(String(s||''));if(!m)return s;
+ const m=/^\s*<think>([\s\S]*?)(?:<\/think>\s*|$)/i.exec(String(s||''))||semAbertura(s);if(!m)return s;
  aiTh+=(aiTh?'\n':'')+m[1].trim();return String(s).slice(m[0].length);
 }
 async function aiOne0(prov,msgs,sys,mdl,onT){
@@ -22,13 +22,13 @@ async function aiOne0(prov,msgs,sys,mdl,onT){
  try{
   const r=await fetch('/api/chat',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json',...H()},body:JSON.stringify({...pbody(prov),model:mdl,system:sys,messages:msgs,...(onT?{stream:true}:{})})});
   if(onT&&r.ok&&r.body){
-   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false;
-   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.rt){aiTh+=j.rt;aiR=Date.now();onT(acc)}if(j.t){if(!aiT1)aiT1=Date.now();acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut}};
+   const rd=r.body.getReader(),dc=new TextDecoder();let buf='',fin=false,fr='';
+   const ev=l=>{if(!l.startsWith('data:'))return;let j;try{j=JSON.parse(l.slice(5))}catch{return}if(j.error)throw Error(j.error);if(j.r)aiR=Date.now();if(j.rt){aiTh+=j.rt;aiR=Date.now();onT(acc)}if(j.t){if(!aiT1)aiT1=Date.now();acc+=j.t;onT(acc)}if(j.done){fin=true;lastCut=!!j.cut;fr=j.fr||''}};
    for(;;){const{done,value}=await rd.read();if(done)break;const n0=acc.length;buf+=dc.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){ev(buf.slice(0,i).replace(/\r$/,''));buf=buf.slice(i+1)}if(acc.length>n0)arm()}
    ev(buf);
    acc=tiraThink(acc);
    /* resposta vazia: vira erro (e tenta uma IA reserva) em vez de aparecer "(sem resposta)" no chat */
-   if(!acc){const er=Error('A IA terminou sem escrever nada (provavelmente gastou o limite só raciocinando). Tente outro modelo.');er.status=502;throw er}
+   if(!acc){const er=Error(vazia(fr));er.status=502;throw er}
    if(!fin)lastCut=true;return acc;
   }
   const j=await r.json().catch(()=>({error:'Resposta inválida do proxy ('+r.status+')'}));
@@ -37,6 +37,15 @@ async function aiOne0(prov,msgs,sys,mdl,onT){
  finally{clearTimeout(tm)}
 }
 let aiTh='',lastCut=false,aiT0=0,aiT1=0,aiR=0,aiAbort=null;estado.stopReq=false; /* aiAbort: pedido em andamento; stopReq: o usuário tocou em ⏹ (app5) */ /* aiT0: início da tentativa atual; aiR: último sinal de "raciocinando" do proxy (o app5 mostra os segundos) */
+/* alguns modelos (NVIDIA, Qwen…) mandam o raciocínio sem o <think> de abertura, só com o </think> no fim: o que vem antes dele é raciocínio */
+function semAbertura(s){s=String(s||'');const i=s.indexOf('</think>');if(i<0||s.slice(0,i).includes('<think>'))return null;return [s.slice(0,i+8)+(/^\s*/.exec(s.slice(i+8))[0]),s.slice(0,i)]}
+/* resposta vazia: o motivo que o provedor deu (fr) vira uma explicação */
+function vazia(fr){
+ const f=String(fr||'').toUpperCase();
+ if(/SAFETY|PROHIBITED|BLOCKLIST|SPII|RECITATION|IMAGE_SAFETY|OTHER_BLOCK|^BLOCK/.test(f))return 'O provedor bloqueou a resposta (motivo: '+fr+'). Reformule o pedido ou tente outro modelo.';
+ if(/MAX_TOKENS|LENGTH/.test(f))return 'A IA gastou todo o limite raciocinando e não escreveu a resposta (motivo: '+fr+'). Em conversa longa isso piora: limpe o chat ou abra um novo, ou tente outro modelo.';
+ return 'A IA terminou sem escrever nada'+(f&&f!=='STOP'?' (motivo: '+fr+')':'')+'. Tente de novo; se repetir, a conversa pode estar longa demais: abra um chat novo ou tente outro modelo.';
+}
 const transient=e=>e.status>=500||e.status===429||/quota|rate|overload|exhaust|unavailable|demorou|high demand|limit/i.test(e.message||'');
 /* meta: só o chat passa; com ele, erros temporários tentam UM outro provedor, e só se nenhum texto chegou ainda.
    Se já chegou texto, o erro sobe e o app guarda o que veio (botão ▶ Continuar resposta), em vez de recomeçar em outra IA. */
@@ -58,4 +67,4 @@ async function ai(msgs,sys,mdl,meta,onT){
   throw e;
  }
 }
-export{aiTh,tiraThink,aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,transient,ai};
+export{aiTh,tiraThink,semAbertura,vazia,aiOne,aiOne0,lastCut,aiT0,aiT1,aiR,aiAbort,transient,ai};

@@ -84,9 +84,11 @@ test('buildReq: OpenAI e Cohere', () => {
 });
 
 test('evText: cada formato lê texto, raciocínio e corte', () => {
-  assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] }, finishReason: 'MAX_TOKENS' }] }), { t: 'ab', cut: true });
-  assert.deepEqual(P.evText('gemini', {}), { t: '', cut: false });
-  assert.deepEqual(P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }), { t: 'oi', rt: '', r: false, cut: true });
+  assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] }, finishReason: 'MAX_TOKENS' }] }), { t: 'ab', rt: '', cut: true, fr: 'MAX_TOKENS' });
+  assert.deepEqual(P.evText('gemini', {}), { t: '', rt: '', cut: false, fr: '' });
+  assert.deepEqual(P.evText('gemini', { candidates: [{ content: { parts: [{ text: 'pensei', thought: true }, { text: 'resposta' }] } }] }), { t: 'resposta', rt: 'pensei', cut: false, fr: '' }, 'resumo do raciocínio do Gemini vai para o 💭, não para a resposta');
+  assert.equal(P.evText('gemini', { promptFeedback: { blockReason: 'SAFETY' } }).fr, 'SAFETY');
+  assert.deepEqual(P.evText('openai', { choices: [{ delta: { content: 'oi' }, finish_reason: 'length' }] }), { t: 'oi', rt: '', r: false, cut: true, fr: 'length' });
   assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).r, true);
   assert.equal(P.evText('openai', { choices: [{ delta: { reasoning_content: 'pensando' } }] }).rt, 'pensando', 'repassa o texto do raciocínio');
   assert.equal(P.evText('openai', { choices: [{ delta: { reasoning: 'via openrouter' } }] }).rt, 'via openrouter');
@@ -1227,7 +1229,7 @@ test('ateLoop: entrega → commit na branch própria → a IA continua → concl
     assert.match(w, /^refs\/heads\/ai\/tarefa-crie-jogo-pulo-/);
     assert.equal(g.refs[w], 'c2', 'dois commits na branch de trabalho');
     const cont = g.pedidos[0].messages.at(-1).content;
-    assert.match(cont, /Resultado da rodada 1 \(agora: rodada 2 de 6\)/); assert.match(cont, /commit de jogo\/README\.md na branch ai\/tarefa-/);
+    assert.match(cont, /Resultado da rodada 1 \(agora: rodada 2 de 8\)/); assert.match(cont, /commit de jogo\/README\.md na branch ai\/tarefa-/);
     assert.match(cont, /Pedido original do usuário[\s\S]*Crie um jogo de pulo/); assert.match(cont, /⏳ Criar o jogo\n⬜ Pontuação/);
     assert.match(g.pedidos[0].system, /MODO "ATÉ TERMINAR" LIGADO/);
     assert.equal(g.prs.length, 1); assert.equal(g.prs[0].base, 'main'); assert.equal(g.prs[0].head, w.slice(11));
@@ -1256,16 +1258,16 @@ test('ateLoop: resposta sem arquivos na 1ª rodada fica como resposta normal; se
     assert.ok(!run(F, 'chat').some(m => m.role === 'info'), 'sem mensagem do modo');
   } finally { fimAte(g); }
   const entrega = i => B('tarefas\n[>] etapa\n') + B('file:a/' + i + '.txt\n' + i + '\n') + B('file:.github/workflows/ci.yml\non: push\n');
-  g = githubComIA(F, [2, 3, 4, 5, 6].map(entrega));
+  g = githubComIA(F, [2, 3, 4, 5, 6, 7, 8].map(entrega));
   prepAte();
   try {
     vmApp('chat=[{role:"user",content:"faça tudo"},{role:"assistant",content:__e}]', Object.assign(F, { __e: entrega(1) }));
     await vmApp('ateLoop("faça tudo",0)', F);
-    assert.equal(g.pedidos.length, 5, 'para na 6ª rodada');
+    assert.equal(g.pedidos.length, 7, 'para na 8ª rodada');
     assert.match(g.pedidos.at(-1).messages.at(-1).content, /ÚLTIMA rodada/);
     assert.ok(g.rede.chamadas.filter(c => c.url.startsWith('/api/github')).every(c => !(c.corpo || '').includes('.github/workflows')), 'o workflow nunca foi enviado ao GitHub');
     const info = run(F, 'chat').find(m => m.role === 'info');
-    assert.match(info.content, /limite de 6 rodadas/); assert.match(info.content, /Não enviados por serem sensíveis: \.github\/workflows\/ci\.yml/);
+    assert.match(info.content, /limite de 8 rodadas/); assert.match(info.content, /Não enviados por serem sensíveis: \.github\/workflows\/ci\.yml/);
     assert.equal(g.prs.length, 1); assert.equal(info.pr.n, 7);
   } finally { fimAte(g); }
 });
@@ -1336,5 +1338,51 @@ test('ateLoop: entregar e dizer "concluída" na mesma resposta não encerra; vem
     // a lista repetida fora do bloco não aparece duas vezes
     const h = run(F, 'md(chat[1].content,1)');
     assert.equal((h.match(/Controles/g) || []).length, 1, 'só no card');
+  } finally { fimAte(g); }
+});
+
+test('raciocínio sem <think> de abertura vai para o 💭; resposta vazia explica o motivo', () => {
+  assert.equal(run(F, 'tiraThink("pensando aqui</think>\\n\\nResposta")'), 'Resposta');
+  assert.equal(run(F, 'tiraThink("<think>a</think>B")'), 'B');
+  assert.equal(run(F, 'tiraThink("a tag <think> abre e </think> fecha")'), 'a tag <think> abre e </think> fecha', 'com <think> antes (no meio do texto), não mexe');
+  const h = md('vou pensar</think>\nOlá', false);
+  assert.match(h, /💭/); assert.doesNotMatch(h, /vou pensar<\/p>/); assert.match(h, /Olá/);
+  assert.match(run(F, 'vazia("SAFETY")'), /bloqueou a resposta \(motivo: SAFETY\)/);
+  assert.match(run(F, 'vazia("MAX_TOKENS")'), /gastou todo o limite raciocinando/);
+  assert.match(run(F, 'vazia("")'), /^A IA terminou sem escrever nada\. Tente de novo/);
+});
+
+test('blocos: tolera bloco esquecido aberto, README com código, fechamento colado e resposta cortada', () => {
+  const B = '```';
+  const k = t => run(F, 'blocos(__t).map(k=>({i:k.info,c:k.code,ok:k.ok}))'.replace('__t', JSON.stringify(t)));
+  assert.deepEqual(k(`${B}file:a.html\n<p>\n${B}file:b.js\nx\n${B}`), [{ i: 'file:a.html', c: '<p>', ok: true }, { i: 'file:b.js', c: 'x', ok: true }]);
+  assert.deepEqual(k(`${B}file:R.md\n# T\n${B}bash\nnpm i\n${B}\nfim\n${B}\ndepois`), [{ i: 'file:R.md', c: `# T\n${B}bash\nnpm i\n${B}\nfim`, ok: true }]);
+  assert.deepEqual(k(`${B}file:d.js\nlet s="${B}";\n${B}`), [{ i: 'file:d.js', c: `let s="${B}";`, ok: true }]);
+  assert.deepEqual(k(`${B}file:e.js\nlet x`), [{ i: 'file:e.js', c: 'let x', ok: false }]);
+  // a tela: o README inteiro num card só; resposta cortada vira código marcado como incompleto, sem botão de commit
+  const h = md(`Pronto\n${B}file:app/README.md\n# App\n${B}bash\nnpm i\n${B}\n${B}\nFim do texto`, false);
+  assert.match(h, /app\/README\.md/); assert.match(h, /<p>Fim do texto<\/p>/); assert.doesNotMatch(h, /<p>npm i<\/p>/);
+  F.__t = `Aqui\n${B}file:app/game.js\nconst a=1;`; vmApp('chat=[{role:"assistant",content:__t,cut:1}]', F);
+  const c = run(F, 'free=false;md(chat[0].content,0)');
+  assert.match(c, /✂️ incompleto/); assert.doesNotMatch(c, /data-a="commit"/); assert.doesNotMatch(c, /<p>const a=1;<\/p>/);
+  vmApp('chat=[]', F);
+});
+
+test('ateLoop: resposta cortada no meio de um arquivo → envia os fechados, diz qual faltou, lista o que já está na branch', async () => {
+  const B = s => '```' + s + '```';
+  const r1 = B('tarefas\n[>] Jogo\n') + '\n' + B('file:j/a.txt\nA\n') + '\n```file:j/game.js\nconst g=1;';
+  const r2 = B('tarefas\n[>] Jogo\n') + '\n' + B('file:j/game.js\nconst g=1;\n');
+  const r3 = B('tarefas\n[x] Jogo\n') + 'Conferi.\n✅ TAREFA CONCLUÍDA';
+  const g = githubComIA(F, [r2, r3]);
+  prepAte();
+  try {
+    vmApp('chat=[{role:"user",content:"faça o jogo"},{role:"assistant",content:__r,cut:1}]', Object.assign(F, { __r: r1 }));
+    await vmApp('ateLoop("faça o jogo",0)', F);
+    const p1 = g.pedidos[0].messages.at(-1).content;
+    assert.match(p1, /commit de j\/a\.txt/); assert.match(p1, /CORTADA pelo limite de tamanho no meio de j\/game\.js: esse arquivo NÃO foi enviado/);
+    assert.match(p1, /JÁ estão na branch de trabalho \(enviados pelo app\): j\/a\.txt\./);
+    assert.match(g.pedidos[0].system, /NO MÁXIMO 3 arquivos/);
+    assert.match(g.pedidos[1].messages.at(-1).content, /JÁ estão na branch[^\n]*j\/a\.txt, j\/game\.js/);
+    assert.match(run(F, 'chat').find(m => m.role === 'info').content, /concluiu em 3 rodada/);
   } finally { fimAte(g); }
 });

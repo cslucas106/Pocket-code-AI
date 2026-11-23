@@ -1,13 +1,13 @@
 /* Continuar resposta cortada (cont) e desfazer commit (undoCommit, undoLast). */
 /* Continuar resposta cortada e desfazer commit */
-import{$,estado,gh,histOf,loadTree,toast}from'./base.js';
+import{$,blocos,estado,gh,histOf,loadTree,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{ai,lastCut}from'./chamada-ia.js';
 import{pergunta}from'./dialogos.js';
 import{buildSys}from'./prompts.js';
 import{msgHtml,rChat}from'./chat-render.js';
 import{scrollEnd}from'./markdown.js';
-const openFence=t=>((t.match(/^```/gm)||[]).length%2)===1;
+const openFence=t=>{const k=blocos(t);return k.length>0&&!k[k.length-1].ok};
 let contLive=false;
 /* tira a linha ```html que a IA às vezes repete ao continuar um bloco ainda aberto (acc = texto novo recebido até agora) */
 const contFix=(base,acc)=>{if(!openFence(base))return acc;if(/^\s*`{1,3}[a-z0-9_+-]*$/i.test(acc))return '';return acc.replace(/^\s*```[a-z0-9_+-]+[^\n]*\n/i,'')};

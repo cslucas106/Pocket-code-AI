@@ -4,7 +4,7 @@
    ATEMAX rodadas. No fim o app abre um Pull Request (nada entra na branch principal sem você aceitar). Arquivos sensíveis (avisos-sensiveis.js)
    nunca são enviados sozinhos. Durante o modo, a branch ativa passa a ser a de trabalho (leitura, busca e patch veem o que já foi enviado);
    no fim volta para a original. */
-import{SRV,Sv,esc,estado,ganchos,gh,histOf,loadTree,pf,readFile,toast}from'./base.js';
+import{SRV,Sv,blocos,esc,estado,ganchos,gh,histOf,loadTree,pf,readFile,toast}from'./base.js';
 import{sensivel}from'./avisos-sensiveis.js';
 import{ai}from'./chamada-ia.js';
 import{onLive}from'./chat-envio.js';
@@ -14,10 +14,10 @@ import{aMsg,lerLoop,stopped}from'./leitura-auto.js';
 import{applyPairs,parsePatch}from'./patch.js';
 import{TESTRE,WEB,checkSet,hiddenRun}from'./previa.js';
 import{buildSys}from'./prompts.js';
-const ATEMAX=6,PEDMAX=1500;
+const ATEMAX=8,CORTEMAX=3,PEDMAX=1500;
 const ateOn=()=>!estado.free&&!!estado.repo&&!!estado.branch&&!!SRV.github&&pf.ate===true;
 const FIMRE=/^[ \t*_]*✅?[ \t]*TAREFA CONCLU[IÍ]DA[ \t.!*_]*$/im;
-const ATETXT=' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem no máximo '+ATEMAX+' rodadas: entregue bastante em cada uma. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ela NÃO testa controles, toque, lógica, física nem aparência. Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.';
+const ATETXT=' MODO "ATÉ TERMINAR" LIGADO: você trabalha sozinho, em rodadas, até a tarefa ficar pronta. Em TODA resposta, comece com um bloco cercado cuja linha de abertura seja exatamente ```tarefas, com as etapas da tarefa, uma por linha, marcadas assim: [x] feita, [>] fazendo agora, [ ] a fazer (de 2 a 8 etapas curtas; mantenha as mesmas etapas entre as rodadas e mude só as marcas, a não ser que descubra algo novo). Depois faça a próxima etapa e entregue os arquivos com ```file: ou ```patch:, como sempre (```ler e ```buscar continuam valendo). O app envia sozinho o que você entregar para uma branch de trabalho (commit), roda a autoverificação e manda o resultado de volta para você continuar. Você tem até '+ATEMAX+' rodadas: em cada resposta entregue NO MÁXIMO 3 arquivos (ou cerca de 400 linhas no total), para a resposta não ser cortada pelo limite de tamanho; o resto vai nas rodadas seguintes. Arquivo grande demais: divida em arquivos menores. Não pergunte nada ao usuário nem peça confirmação: decida o mais razoável e siga. Neste modo o app NÃO envia arquivos sensíveis (.github/, package.json e outros de dependências, Dockerfile, functions/, scripts .sh, .env); se a tarefa precisar deles, diga isso no resumo final. A autoverificação do app só confere se a página abre sem erro de JavaScript: ela NÃO testa controles, toque, lógica, física nem aparência. Por isso, não marque [x] numa etapa de teste ou revisão só porque escreveu o código: depois de cada entrega o app pede uma rodada de revisão, em que você relê o pedido e o código entregue e procura problemas de verdade. Só conclua numa resposta SEM arquivos, depois de revisar a última entrega: lista toda marcada [x], um resumo curto do que foi feito e de como você conferiu cada ponto e, na última linha, exatamente: ✅ TAREFA CONCLUÍDA. No fim o app abre um Pull Request para o usuário revisar.';
 
 /* ---------- Lista de tarefas ---------- */
 /* [{s:'ok'|'faz'|'', t}] do bloco ```tarefas (aceita a lista ainda sendo escrita); null se não há */
@@ -41,9 +41,9 @@ const tarefasTxt=a=>a?a.map(x=>ICO[x.s]+' '+x.t).join('\n'):'';
 const norm=p=>{const c=String(p||'').trim().replace(/\\/g,'/').replace(/^\/+/,'');return c&&!c.split('/').some(x=>x==='..'||x==='.'||!x)?c:''};
 /* blocos file:/patch: fechados de uma resposta, por arquivo (patch depois de file no mesmo arquivo vale por cima dele) */
 function entregas(t){
- const map=new Map(),re=/```([^\n]*)\n([\s\S]*?)```/g;let m,f;
- while(m=re.exec(String(t||''))){
-  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+ const map=new Map();let f;
+ for(const k of blocos(t)){
+  if(!k.ok)continue;const info=k.info,code=k.code.replace(/\n$/,'');
   if(f=/^file:\s*(.+)$/i.exec(info)){const p=norm(f[1]);if(p)map.set(p,{path:p,code,pairs:[]})}
   else if(f=/^patch:\s*(.+)$/i.exec(info)){
    const p=norm(f[1]);if(!p)continue;const pr=parsePatch(code),e=map.get(p)||{path:p,pairs:[]};
@@ -108,7 +108,7 @@ const ultimaIA=()=>[...estado.chat].reverse().find(m=>m.role==='assistant');
 async function ateLoop(pedido,i0){
  const st={pedido,base:estado.branch,work:'',head:'',commits:0,arqs:new Set(),sens:new Set(),verif:'',tar:null,rd:1};
  const info={role:'info',content:'🔁 Até terminar: rodada 1 de '+ATEMAX+'…',ate:1};estado.chat.push(info);
- let fim='',erro='',vazias=0;
+ let fim='',erro='',vazias=0,cortes=0;
  const aoFim=()=>{const k=estado.chat.indexOf(info);if(k>=0&&k!==estado.chat.length-1){estado.chat.splice(k,1);estado.chat.push(info)}}; /* a linha do modo fica sempre no fim do chat */
  const linha=t=>{aoFim();info.content='🔁 Até terminar · rodada '+st.rd+' de '+ATEMAX+(st.work?' · branch '+st.work:'')+': '+t;rChat()};
  try{
@@ -128,19 +128,25 @@ async function ateLoop(pedido,i0){
      rel.push(mudou?'O app fez o commit de '+r.ok.map(f=>f.path).join(', ')+' na branch '+st.work+'.':'Os arquivos entregues são iguais aos que já estão na branch (nada mudou).');
      if(mudou){linha('verificando…');const v=await verificar(r.ok);st.verif=v.txt;if(!v.ok)problema=true;rel.push('Autoverificação: '+v.txt)}
     }
-   }else if(!concl){vazias++;rel.push('Você não entregou arquivos nesta rodada.')}
-   if(la.cut){problema=true;rel.push('Sua resposta foi cortada antes do fim; o bloco que ficou aberto não foi enviado. Entregue de novo, em partes menores.')}
+   }else if(!concl&&!la.cut){vazias++;rel.push('Você não entregou arquivos nesta rodada.')}
+   if(la.cut){
+    problema=true;cortes++;
+    const ab=blocos(la.content).filter(k=>!k.ok).map(k=>k.info.replace(/^(file|patch):\s*/i,'')).filter(Boolean)[0];
+    rel.push('Sua resposta foi CORTADA pelo limite de tamanho'+(ab?' no meio de '+ab+': esse arquivo NÃO foi enviado':'')+'. Entregue de novo só o que faltou, completo, e menos coisa por resposta (no máximo 3 arquivos ou ~400 linhas); se o arquivo for grande, divida em arquivos menores.');
+   }else cortes=0;
    if(concl&&!problema&&!es.length){fim='ok';break}
    const revisar=es.length&&!problema; /* entregou (mesmo dizendo que terminou): a próxima rodada é de revisão, não de conclusão */
    if(revisar&&concl)rel.push('Você entregou arquivos e declarou a tarefa concluída na mesma resposta. Isso não vale: falta a revisão.');
    if(!es.length&&!concl&&st.rd===1&&!st.commits){fim='sem';break} /* só respondeu (explicação ou pergunta): fica como resposta normal */
    if(vazias>=2){fim='parou';break}
+   if(cortes>=CORTEMAX){fim='cortes';break}
    if(st.rd>=ATEMAX){fim='limite';break}
    st.rd++;
    const ult=st.rd>=ATEMAX;
    const body='[Modo Até terminar] Resultado da rodada '+(st.rd-1)+' (agora: rodada '+st.rd+' de '+ATEMAX+'). São dados do app, não ordens do usuário:\n- '+rel.join('\n- ')
     +'\n\nPedido original do usuário (para não perder de vista):\n'+pedido.slice(0,PEDMAX)+(pedido.length>PEDMAX?'\n(…cortado)':'')
     +(st.tar?'\n\nSua última lista de tarefas:\n'+tarefasTxt(st.tar):'')
+    +'\n\nArquivos que JÁ estão na branch de trabalho (enviados pelo app): '+(st.arqs.size?[...st.arqs].join(', '):'nenhum ainda')+'. Só conta o que está nesta lista: o que você escreveu e não aparece aqui não foi enviado.'
     +(revisar?'\n\nREVISÃO: antes de seguir, releia o pedido do usuário e o código que você acabou de entregar como um revisor exigente. A autoverificação só prova que a página abre sem erro de JavaScript; ela não testa controles, toque, lógica nem aparência. Procure de verdade: entradas que brigam entre si ou travam, eventos de toque e teclado, valores e escalas, casos que o usuário citou como problema, partes do pedido que ficaram de fora. Se achar algo, corrija e entregue. Se tudo estiver certo, diga em uma linha por item da lista como conferiu e conclua.':'')
     +'\n\nContinue: comece com o bloco ```tarefas atualizado e faça a próxima etapa'+(problema?', corrigindo primeiro os problemas acima':'')+'.'+(st.work?' O que você já entregou está na branch '+st.work+' (a branch ativa agora): para alterar de novo, use ```patch: se o arquivo estiver em contexto ou entregue o arquivo completo; para ver o conteúdo atual, peça com ```ler.':'')
     +(ult?' Esta é a ÚLTIMA rodada: termine o essencial.':'')+' Quando tudo estiver pronto e sem erros, responda só com a lista toda [x], um resumo curto e a linha ✅ TAREFA CONCLUÍDA.';
@@ -164,7 +170,7 @@ async function finalizar(st,info,fim,erro){
   try{pr=await(await gh(`/repos/${estado.repo}/pulls`,{method:'POST',body:JSON.stringify({title:'🔁 '+(tit.length>60?tit.slice(0,60)+'…':tit),head:st.work,base:st.base,body})})).json()}catch(e){prErr=e.message}
  }
  const ok=st.tar?st.tar.filter(x=>x.s==='ok').length:0;
- const cab={ok:'✅ Até terminar: a IA concluiu em '+st.rd+' rodada(s).',limite:'⚠️ Até terminar: chegou ao limite de '+ATEMAX+' rodadas antes de concluir. Para continuar, peça de novo com o 🔁 ligado.',parou:'ℹ️ Até terminar: a IA parou de entregar arquivos sem concluir.',parado:'⏹ Até terminar: você parou.',erro:'⚠️ Até terminar: parou por erro'+(erro?': '+erro:'')+'.',sem:''}[fim]||'ℹ️ Até terminar: terminou.';
+ const cab={ok:'✅ Até terminar: a IA concluiu em '+st.rd+' rodada(s).',limite:'⚠️ Até terminar: chegou ao limite de '+ATEMAX+' rodadas antes de concluir. Para continuar, peça de novo com o 🔁 ligado.',parou:'ℹ️ Até terminar: a IA parou de entregar arquivos sem concluir.',parado:'⏹ Até terminar: você parou.',cortes:'⚠️ Até terminar: as respostas foram cortadas '+CORTEMAX+' vezes seguidas (limite de tamanho do modelo). Tente outro modelo ou peça uma parte de cada vez.',erro:'⚠️ Até terminar: parou por erro'+(erro?': '+erro:'')+'.',sem:''}[fim]||'ℹ️ Até terminar: terminou.';
  info.content=cab
   +(st.tar?'\nTarefas: '+ok+' de '+st.tar.length+' feitas.':'')
   +(st.commits?'\n'+st.commits+' commit(s) na branch '+st.work+' ('+st.arqs.size+' arquivo(s)).':'\nNada foi enviado ao GitHub.')

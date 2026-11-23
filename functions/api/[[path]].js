@@ -89,7 +89,7 @@ function buildReq(p, model, system, messages, stream, mt) {
 }
 // Lê um evento do streaming: devolve {t: texto, rt: texto do raciocínio (quando o provedor manda), r: "raciocinando", cut: resposta cortada}
 function evText(f, j) {
-  if (f === 'gemini') { const c = j.candidates?.[0]; return { t: (c?.content?.parts || []).map(x => x.text || '').join(''), cut: c?.finishReason === 'MAX_TOKENS' }; }
+  if (f === 'gemini') { const c = j.candidates?.[0]; return { t: (c?.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join(''), rt: (c?.content?.parts || []).filter(x => x.thought).map(x => x.text || '').join(''), cut: c?.finishReason === 'MAX_TOKENS', fr: c?.finishReason || j.promptFeedback?.blockReason || '' }; }
   if (f === 'anthropic') {
     const d = j.delta || {}, cd = j.type === 'content_block_delta';
     return { t: cd && d.type === 'text_delta' ? d.text || '' : '', rt: cd && d.type === 'thinking_delta' ? d.thinking || '' : '', r: cd && d.type === 'thinking_delta', cut: j.type === 'message_delta' && d.stop_reason === 'max_tokens' };
@@ -97,7 +97,7 @@ function evText(f, j) {
   if (f === 'cohere') return { t: j.type === 'content-delta' ? j.delta?.message?.content?.text || '' : '', cut: j.type === 'message-end' && j.delta?.finish_reason === 'MAX_TOKENS' };
   const c = j.choices?.[0] || {}, d = c.delta || {};
   const rt = d.reasoning_content ?? d.reasoning;
-  return { t: d.content || '', rt: typeof rt === 'string' ? rt : '', r: !!rt, cut: c.finish_reason === 'length' };
+  return { t: d.content || '', rt: typeof rt === 'string' ? rt : '', r: !!rt, cut: c.finish_reason === 'length', fr: c.finish_reason || '' };
 }
 // Lê a resposta inteira (sem streaming): devolve {t: texto, cut}
 function fullText(f, j) {
@@ -177,7 +177,7 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
   const w = writable.getWriter();
   const out = async o => { try { await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n')); } catch {} };
   (async () => {
-    let buf = '', cut = false, lastR = 0;
+    let buf = '', cut = false, lastR = 0, fr = '';
     try {
       const rd = r.body.getReader();
       for (;;) {
@@ -200,9 +200,10 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
           if (e.rt) await out({ rt: e.rt }); // texto do raciocínio: o app mostra no bloco "💭 Pensando", fora da resposta
           else if (!e.t && e.r && Date.now() - lastR > 3000) { lastR = Date.now(); await out({ r: 1 }); } // sinal "a IA está raciocinando" (só para o app mostrar; não tem texto)
           if (e.cut) cut = true;
+          if (e.fr) fr = String(e.fr).slice(0, 40); // motivo do fim (STOP, MAX_TOKENS, SAFETY…): o app mostra quando a resposta vem vazia
         }
       }
-      await out({ done: true, cut });
+      await out({ done: true, cut, ...(fr ? { fr } : {}) });
     } catch (e) {
       await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
     } finally {

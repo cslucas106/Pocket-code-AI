@@ -53,8 +53,34 @@ const cr=()=>estado.free?FREE:estado.repo;/* dono dos chats: '_livre' ou o repos
 estado.chatKey=ck(cr(),estado.CI.cur);
 const chatName=()=>(estado.CI.list.find(c=>c.id===estado.CI.cur)||{}).name||'';
 estado.tree=[];estado.CH={};estado.CB=[];estado.CS={};estado.busy=false;
+/* Blocos de código cercados (```) de uma resposta, lidos linha a linha (mais tolerante que um regex com os erros das IAs).
+   Abre numa linha que começa com ```. Fecha numa linha que é só ```. Dentro de um bloco:
+   - uma linha ```file:…/```patch:…/```ler… (abertura de entrega) fecha o bloco anterior que a IA esqueceu de fechar e abre o novo;
+   - num arquivo .md, uma linha ```bash (palavra) abre um bloco INTERNO (exemplo de código do README), fechado por uma linha ```;
+   - fora disso, ``` seguido de texto na mesma linha fecha o bloco (o resto da linha volta a ser texto).
+   Devolve [{info, code, a, b, ok}]: a = início da linha de abertura, b = fim do bloco no texto, ok = fechado (false = a resposta acabou dentro dele). */
+const ENTREGA=/^(file|patch|repo):|^(ler|buscar|projeto|tarefas)\s*$/i;
+function blocos(t){
+ t=String(t||'');const out=[];let pos=0,cur=null,prof=0;
+ const fim=(b,ok)=>{cur.b=b;cur.ok=ok;cur.code=cur.ls.join('\n');delete cur.ls;out.push(cur);cur=null};
+ for(const l of t.split('\n')){
+  const ini=pos,nl=pos+l.length;pos=nl+1;
+  const f=/^([ \t]{0,3})```(.*)$/.exec(l);
+  if(!cur){if(f){cur={info:f[2].trim(),a:ini,ls:[]};prof=0}continue}
+  if(!f){cur.ls.push(l);continue}
+  const inf=f[2].trim();
+  if(!inf){if(prof){prof--;cur.ls.push(l)}else fim(Math.min(nl+1,t.length),true);continue}
+  if(!prof&&ENTREGA.test(inf)){fim(ini,true);cur={info:inf,a:ini,ls:[]};continue}
+  if(/\.(md|markdown)$|^(md|markdown)$/i.test(cur.info)&&/^[\w+#.-]+$/.test(inf)){prof++;cur.ls.push(l);continue}
+  if(prof){cur.ls.push(l);continue}
+  const c=ini+f[1].length+3;fim(c,true);
+  if(inf.startsWith('```')){cur={info:inf.slice(3).trim(),a:c,ls:[]};prof=0} /* ``````file:x: fechou e já abriu outro na mesma linha */
+ }
+ if(cur)fim(t.length,false);
+ return out;
+}
 /* versão curta de uma resposta antiga: blocos de código com mais de 8 linhas viram uma linha de aviso (economiza limite da IA e espaço salvo) */
-const lite=t=>String(t).replace(/```([^\n]*)\n([\s\S]*?)```/g,(m,info,code)=>{const n=code.replace(/\n$/,'').split('\n').length;if(n<=8)return m;const f=info.trim().match(/^(file|patch|repo):\s*(.+)$/i);return '[trecho de código antigo omitido pelo app: '+(f?f[1].toLowerCase()+' '+f[2].trim()+', ':'')+n+' linhas]'});
+const lite=t=>{t=String(t);let o='',p=0;for(const k of blocos(t)){const n=k.code.split('\n').length;if(n<=8)continue;const f=k.info.match(/^(file|patch|repo):\s*(.+)$/i);o+=t.slice(p,k.a)+'[trecho de código antigo omitido pelo app: '+(f?f[1].toLowerCase()+' '+f[2].trim()+', ':'')+n+' linhas]'+(t[k.b-1]==='\n'?'\n':'');p=k.b}return o+t.slice(p)};
 /* histórico enviado à IA: últimas 20 mensagens; só a última resposta da IA vai inteira (as antigas ficam resumidas) */
 const histOf=()=>{const a=estado.chat.filter(m=>m.role!=='err'&&m.role!=='info').slice(-20),li=a.map(m=>m.role).lastIndexOf('assistant');return a.map((m,i)=>({role:m.role,content:m.role==='assistant'&&i!==li?lite(m.content):m.content}))};
 /* Etapa 1: painel de teste das IAs (telemetria local). Guarda no aparelho (chave 'tel', fora do backup) os últimos TELMAX registros de resposta:
@@ -162,5 +188,5 @@ async function loadProjeto(){
  try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
 }
 
-export{estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
+export{ENTREGA,blocos,estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,gemCtx,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
 

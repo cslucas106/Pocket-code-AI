@@ -1,6 +1,6 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, checkSet. */
 /* Prévia e Pull Requests */
-import{$,estado,logErr,readFile,toast}from'./base.js';
+import{$,blocos,estado,logErr,readFile,toast}from'./base.js';
 import{applyPairs,parsePatch}from'./patch.js';
 const PVSHIM='<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}<\/script>';
 function previewDoc(files,main){
@@ -67,17 +67,17 @@ async function previaCompleta(files){
 }
 /* versão de um arquivo para a prévia: {code, de} (de = de onde veio) ou null se não há em lugar nenhum */
 async function arquivoParaPrevia(p){
- const blocos=[],re=/```([^\n]*)\n([\s\S]*?)```/g;
+ const bls=[];
  for(const msg of estado.chat){
-  if(msg.role!=='assistant')continue;let m;re.lastIndex=0;
-  while(m=re.exec(msg.content)){const b=/^(file|patch):\s*(.+)$/i.exec(m[1].trim());if(b&&b[2].trim().replace(/^\/+/,'')===p)blocos.push({t:b[1].toLowerCase(),code:m[2].replace(/\n$/,'')})}
+  if(msg.role!=='assistant')continue;
+  for(const k of blocos(msg.content)){if(!k.ok)continue;const b=/^(file|patch):\s*(.+)$/i.exec(k.info);if(b&&b[2].trim().replace(/^\/+/,'')===p)bls.push({t:b[1].toLowerCase(),code:k.code.replace(/\n$/,'')})}
  }
- const i=blocos.map(b=>b.t).lastIndexOf('file');let code=null,de='';
- if(i>=0){code=blocos[i].code;de='de uma resposta anterior'}
+ const i=bls.map(b=>b.t).lastIndexOf('file');let code=null,de='';
+ if(i>=0){code=bls[i].code;de='de uma resposta anterior'}
  else if(estado.repo&&estado.branch&&estado.tree.some(x=>x.path===p)){try{code=await readFile(p);de='da branch '+estado.branch}catch(e){logErr('prévia: ler '+p,e)}}
  if(code==null)return null;
  let n=0;
- for(const b of blocos.slice(i+1)){if(b.t!=='patch')continue;const pr=parsePatch(b.code);if(!pr||!pr.length)continue;const r=applyPairs(code,pr);if(!r.err){code=r.code;n++}}
+ for(const b of bls.slice(i+1)){if(b.t!=='patch')continue;const pr=parsePatch(b.code);if(!pr||!pr.length)continue;const r=applyPairs(code,pr);if(!r.err){code=r.code;n++}}
  return{code,de:de+(n?' + '+n+' alteração(ões) do chat':'')};
 }
 /* Etapa 3: autoverificação. Roda o app numa prévia ESCONDIDA (a mesma área isolada da prévia, sem acesso ao PocketCode) e devolve os erros de JavaScript.
@@ -101,9 +101,9 @@ function hiddenRun(files,main,ms=3500){
 const TESTRE=/\.test\.m?js$/i;
 /* blocos file:/patch: de HTML, CSS e JS de uma resposta da IA (arquivos *.test.js ficam de fora: não fazem parte do app) */
 function webBlocks(t){
- const map=new Map(),re=/```([^\n]*)\n([\s\S]*?)```/g;let m,f;
- while(m=re.exec(t)){
-  const info=m[1].trim(),code=m[2].replace(/\n$/,'');
+ const map=new Map();let f;
+ for(const k of blocos(t)){
+  if(!k.ok)continue;const info=k.info,code=k.code.replace(/\n$/,'');
   if(f=/^file:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,'');if(WEB.test(p)&&!TESTRE.test(p))map.set(p,{path:p,code})}
   else if(f=/^patch:\s*(.+)$/i.exec(info)){const p=f[1].trim().replace(/^\/+/,''),pr=WEB.test(p)&&!TESTRE.test(p)?parsePatch(code):null;if(pr&&pr.length)map.set(p,{path:p,pairs:pr})}
  }
