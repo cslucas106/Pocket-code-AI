@@ -4,7 +4,7 @@ import{escolhe,pedeTexto,pergunta}from'./dialogos.js';
 import{enablePages}from'./pagina-inicial.js';
 import{openPRs}from'./pull-requests.js';
 import{openRepos}from'./repos-menu.js';
-import{closeSh,sheet}from'./sheet.js';
+import{closeSh,sheet,sheetVarios}from'./sheet.js';
 import{undoLast}from'./continuar-desfazer.js';
 import{swChat}from'./chat-envio.js';
 import{hdr}from'./cabecalho-abas.js';
@@ -20,19 +20,27 @@ async function openBranches(){
  if(estado.free||!estado.repo)return openRepos();
  sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
  try{const a=await(await gh(`/repos/${estado.repo}/branches?per_page=100`)).json();
-  sheet('Branches de '+estado.repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'↩ Desfazer último commit',s:'da branch ativa, sem apagar o histórico',un:1},{t:'🗑 Apagar uma branch…',s:'remove branches que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===estado.branch?'ativa':''}))],b=>{if(b.un)return undoLast();if(b.pr)return openPRs();if(b.del)return delBranches();estado.branch=b.t;Sv('branch',estado.branch);estado.ctx=[];Sv('ctx',estado.ctx);hdr();loadTree()},true)
+  sheet('Branches de '+estado.repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'↩ Desfazer último commit',s:'da branch ativa, sem apagar o histórico',un:1},{t:'🗑 Apagar branches…',s:'escolha uma ou várias que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===estado.branch?'ativa':''}))],b=>{if(b.un)return undoLast();if(b.pr)return openPRs();if(b.del)return delBranches();estado.branch=b.t;Sv('branch',estado.branch);estado.ctx=[];Sv('ctx',estado.ctx);hdr();loadTree()},true)
  }catch(e){closeSh();toast(e.message)}
 }
+/* apaga branches: escolha múltipla. Mostra quais têm PR aberto (o GitHub fecha o PR junto) e quais são do modo 🔁 / da IA (ai/…).
+   A branch principal e a ativa não aparecem. Apaga uma por uma e conta o que deu certo. */
 async function delBranches(){
- sheet('Apagar branch',[{t:'Carregando…',nop:1}],()=>{});
+ sheet('Apagar branches',[{t:'Carregando…',nop:1}],()=>{});
  try{
   const d=(await(await gh(`/repos/${estado.repo}`)).json()).default_branch;
   const a=(await(await gh(`/repos/${estado.repo}/branches?per_page=100`)).json()).filter(b=>b.name!==d&&b.name!==estado.branch);
   if(!a.length){closeSh();return toast('Nenhuma branch para apagar.')}
-  sheet('Apagar qual branch?',a.map(b=>({t:b.name,s:'toque para apagar'})),async b=>{
-   if(!await pergunta('Apagar a branch '+b.t+'? Se ela tiver um PR aberto, o PR será fechado. A '+d+' não é afetada.',{sim:'Apagar branch',perigo:true}))return;
-   try{await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(b.t)}`,{method:'DELETE'});toast('Branch apagada: '+b.t)}catch(e){toast(e.message)}
-  },true)
+  let prs=[];try{prs=await(await gh(`/repos/${estado.repo}/pulls?state=open&per_page=100`)).json()}catch{}
+  const prDe=n=>(Array.isArray(prs)?prs:[]).find(p=>p.head&&p.head.ref===n);
+  const its=a.map(b=>{const p=prDe(b.name);return{t:b.name,s:p?'PR #'+p.number+' aberto: será fechado sem aceitar':'sem PR aberto',tg:[...(p?[['PR aberto','uso']]:[]),...(/^ai\//.test(b.name)?[['IA','']]:[])],pr:p}});
+  sheetVarios('Apagar quais branches?',its,n=>n?'🗑 Apagar '+n+' branch'+(n>1?'es':''):'Marque as branches',async sel=>{
+   const comPr=sel.filter(x=>x.pr).length;
+   if(!await pergunta('Apagar '+sel.length+' branch'+(sel.length>1?'es':'')+'?\n'+sel.slice(0,8).map(x=>'• '+x.t).join('\n')+(sel.length>8?'\n• …e mais '+(sel.length-8):'')+(comPr?'\n\n'+comPr+' delas têm PR aberto: o PR será fechado sem aceitar.':'')+'\nA '+d+' não é afetada.',{sim:'Apagar',perigo:true}))return;
+   let ok=0;const erro=[];
+   for(const x of sel){toast('Apagando '+(ok+erro.length+1)+' de '+sel.length+'…',30000);try{await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(x.t)}`,{method:'DELETE'});ok++}catch(e){erro.push(x.t+' ('+e.message+')')}}
+   toast(ok+' branch'+(ok===1?'':'es')+' apagada'+(ok===1?'':'s')+(erro.length?'. Não consegui apagar: '+erro.join('; '):'.'),erro.length?9000:4000);
+  });
  }catch(e){closeSh();toast(e.message)}
 }
 
