@@ -1,13 +1,12 @@
 /* Aba APIs: tela de configuração, painel de teste das IAs e botão Atualizar app. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CHATLS, ERRS, SRV, TEL, busy, chatPronto, pf (estado do app). */
-import{$,H,PERFIS,PROV,Sv,TELMAX,esc,offMsg,perfil,pq,publicar,telSum,toast,tokExp}from'./base.js';
-import{CHATC,chatProtHtml}from'./armazem-chats.js';
+import{$,ERRS,H,PERFIS,PROV,SRV,Sv,TELMAX,esc,estado,ganchos,offMsg,perfil,pf,pq,telSum,toast,tokExp}from'./base.js';
+import{CHATC,CHATLS,chatPronto,chatProtHtml}from'./armazem-chats.js';
 import{hdr}from'./cabecalho-abas.js';
 import{pergunta}from'./dialogos.js';
 import{AUTHN,FMT,hostDe,hostLib}from'./ias-personalizadas.js';
 import{mediaTag}from'./modelos-ia.js';
 import{sheet}from'./sheet.js';
-async function appReload(){if(busy&&!await pergunta('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?',{sim:'Atualizar mesmo assim',perigo:true}))return;location.reload()}
+async function appReload(){if(estado.busy&&!await pergunta('A IA ainda está respondendo. Atualizar agora corta a resposta. Continuar?',{sim:'Atualizar mesmo assim',perigo:true}))return;location.reload()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-a="reload"]'))appReload()});
 /* APIs */
 /* Painel de teste das IAs (Etapa 1): resumo por modelo a partir de TEL (app1). Tudo passa por esc(). */
@@ -22,7 +21,7 @@ function errsHtml(){
  return `<div class="sec"><h3>Últimos erros</h3><div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). Espaço usado no localStorage (preferências${CHATLS?' e chats':''}): <b style="color:${pc>=80?'var(--r)':'inherit'}">${kb} KB de ~5.000 KB (${pc}%)</b>${pc>=80?'. Perto do limite: exporte o backup e apague chats antigos.':'.'} ${!chatPronto?'Chats: carregando…':CHATLS?'<b style="color:#f0b429">Os chats estão no localStorage porque o IndexedDB não abriu neste navegador (modo privado?): o limite de ~5 MB continua valendo.</b>':'Chats: '+CHATC.size+', guardados no IndexedDB do navegador (sem esse limite).'}${chatPronto?chatProtHtml():''}</div>${li||'<div class="hint">Nenhum erro registrado.</div>'}${ERRS.length?'<button class="btn gh2" data-a="errclr" style="width:100%;margin:10px 0 0">Limpar lista</button>':''}</div>`;
 }
 function telHtml(){
- const real=TEL.filter(x=>x.k!=='teste').length,tst=TEL.length-real,sm=telSum(TEL);
+ const real=estado.TEL.filter(x=>x.k!=='teste').length,tst=estado.TEL.length-real,sm=telSum(estado.TEL);
  const cards=sm.map(x=>{
   const er=Object.entries(x.err).map(([t,n])=>esc(TELERR[t]||t)+' '+n).join(', ');
   const ex=[];
@@ -31,7 +30,7 @@ function telHtml(){
   if(x.vN)ex.push('verificação passou '+x.vOk+'/'+x.vN+' ('+(x.cor/x.vN).toFixed(1).replace('.',',')+' correção/entrega)');
   return `<div class="hint" style="margin-top:10px"><b>${esc(x.p)}</b> · <code>${esc(x.m)}</code><br>${x.n} resposta(s) · sucesso <b>${x.rate}%</b> · 1º texto ${telSeg(x.m1)} · total ${telSeg(x.mt)} <small>(medianas)</small>${er?'<br>erros: '+er:''}${ex.length?'<br>'+ex.join(' · '):''}</div>`;
  }).join('');
- return `<div class="sec"><h3>📊 Teste das IAs</h3><div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst?' ('+tst+' teste(s) guardado(s))':''}.</div>${cards||'<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${TEL.length?'':' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${TEL.length?'':' disabled'}>🗑 Limpar registros</button></div>`;
+ return `<div class="sec"><h3>📊 Teste das IAs</h3><div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; nunca o texto do chat nem as chaves). Ficam os últimos ${TELMAX} registros e nada vai para o backup nem para fora. Sucesso = respondeu sem erro e sem cortar. Respostas paradas por você e testes de modelo não entram nas contas${tst?' ('+tst+' teste(s) guardado(s))':''}.</div>${cards||'<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>'}<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>⬇️ Exportar registros (.json)</button><button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${estado.TEL.length?'':' disabled'}>🗑 Limpar registros</button></div>`;
 }
 /* Fila de modelos por tarefa: nomes e textos dos perfis, seção da aba APIs e escolha de provedor/modelo de um perfil */
 const PERFN={rapido:{n:'⚡ Leitura rápida',s:'leitura automática de arquivos'},forte:{n:'🧠 Gerar código',s:'respostas do chat, continuar resposta e correções da autoverificação'},reserva:{n:'🛟 Reserva',s:'tentada se o perfil da tarefa falhar por cota ou sobrecarga'}};
@@ -77,4 +76,5 @@ function rSet(){
 }
 
 export{appReload,telSeg,TELERR,errsHtml,telHtml,PERFN,perfTxt,filaHtml,perfPick,rSet};
-publicar({appReload,telSeg,TELERR,errsHtml,telHtml,PERFN,perfTxt,filaHtml,perfPick,rSet});
+/* a base chama rSet por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */
+ganchos.rSet=rSet;

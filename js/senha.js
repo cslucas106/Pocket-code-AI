@@ -1,8 +1,7 @@
 /* Senha do app: login por cookie. A senha só viaja uma vez (POST /api/login); o servidor devolve uma sessão protegida (HttpOnly, que o JavaScript não lê)
    e a senha não fica guardada no aparelho. Quem tinha a senha antiga salva (localStorage 'pw') é migrado sozinho: ela é usada uma vez e apagada. */
 /* janela de senha (campo de senha com "mostrar"); devolve o texto ou null se cancelar */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): askedPw (estado do app). */
-import{H,L,loadCfg,logErr,publicar,toast}from'./base.js';
+import{H,L,estado,ganchos,loadCfg,logErr,toast}from'./base.js';
 import{pergunta}from'./dialogos.js';
 function askPw(){
  return new Promise(res=>{
@@ -43,8 +42,9 @@ async function loginFlow(){
 async function logout(){
  if(!await pergunta('Sair deste aparelho? Para voltar a usar o app você vai precisar digitar a senha de novo.',{sim:'Sair',perigo:true}))return;
  try{await fetch('/api/logout',{method:'POST',headers:H()})}catch(e){logErr('sair (logout)',e)}
- askedPw=1;loadCfg();
+ estado.askedPw=1;loadCfg();
 }
 
 export{askPw,doLogin,loginFlow,logout};
-publicar({askPw,doLogin,loginFlow,logout});
+/* a base chama loginFlow por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */
+ganchos.loginFlow=loginFlow;

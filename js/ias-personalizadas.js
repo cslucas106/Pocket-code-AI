@@ -1,8 +1,7 @@
 /* IAs personalizadas: formatos, autenticação, adicionar e remover; cliques da aba APIs. */
 /* IAs personalizadas: adicionar, remover, ver modelos e usar */
 /* Formatos (FMT) = como a IA espera a conversa; autenticações (AUTHN) = como a chave viaja no pedido. Têm de bater com FMTS/AUTHS do proxy. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, pf (estado do app). */
-import{$,PROV,Sv,publicar,syncCustom,toast}from'./base.js';
+import{$,PROV,SRV,Sv,pf,syncCustom,toast}from'./base.js';
 import{avisa,pedeTexto,pergunta}from'./dialogos.js';
 import{pickModel}from'./modelos-ia.js';
 import{sheet}from'./sheet.js';
@@ -76,4 +75,3 @@ $('#st').addEventListener('click',e=>{
 $('#st').onchange=e=>{const k=e.target.dataset.k;if(!k)return;pf.models[k]=e.target.value.trim();Sv('pf',pf);hdr();toast('Modelo salvo')};
 
 export{FMT,AUTHN,hostDe,hostLib,fixAddr,addAI,addAI2,addAI3,delAI};
-publicar({FMT,AUTHN,hostDe,hostLib,fixAddr,addAI,addAI2,addAI3,delAI});

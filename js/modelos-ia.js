@@ -1,6 +1,5 @@
 /* Escolha e teste de provedor/modelo de IA, imagem/vídeo (mediaScan), pickModel. */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): SRV, pf (estado do app). */
-import{$,H,PROV,Sv,model,pq,publicar,toast}from'./base.js';
+import{$,H,PROV,SRV,Sv,model,pf,pq,toast}from'./base.js';
 import{openBranches}from'./branches.js';
 import{ai}from'./chamada-ia.js';
 import{openRepos}from'./repos-menu.js';
@@ -52,4 +51,3 @@ async function pickModel(){
 }
 
 export{testModel,testAll,mediaTag,mediaScan,pickModel};
-publicar({testModel,testAll,mediaTag,mediaScan,pickModel});

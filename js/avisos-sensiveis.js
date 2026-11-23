@@ -1,6 +1,6 @@
 /* Aviso de arquivos sensíveis: sensivel, sensiveis, avisoSens, avisoTxt. */
 /* MÓDULO (sem dependências além do base.js). */
-import{publicar,esc}from'./base.js';
+import{esc}from'./base.js';
 /* Alguns arquivos fazem o código rodar sozinho (workflows do GitHub, scripts, dependências) ou mexem em segredos e publicação. Uma mudança neles
    pode parecer pequena no diff e ainda assim executar coisa na máquina do GitHub ou no seu site. O app avisa em destaque nos cards, em "Ver
    mudanças", antes de commit direto e na confirmação do merge. É só aviso: nada é bloqueado. [padrão do caminho, motivo] */
@@ -38,4 +38,3 @@ function avisoTxt(paths){
 }
 
 export{SENS,SENSMAX,sensivel,sensiveis,avisoSens,avisoTxt};
-publicar({SENS,SENSMAX,sensivel,sensiveis,avisoSens,avisoTxt});

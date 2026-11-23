@@ -1,7 +1,6 @@
 /* Geração de imagem (Cloudflare Workers AI) e salvamento. */
 /* Gerar imagem (Cloudflare Workers AI): a imagem fica na memória (GI) e uma cópia no IndexedDB do navegador (as 30 mais novas), para não sumir ao recarregar */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): CS, SRV, branch, busy, chat, free, repo, tree (estado do app). */
-import{$,H,esc,gh,ghSha,logErr,offMsg,publicar,toast}from'./base.js';
+import{$,H,SRV,esc,estado,gh,ghSha,logErr,offMsg,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{setSt}from'./commit-pr.js';
 import{pedeTexto,pergunta}from'./dialogos.js';
@@ -29,13 +28,13 @@ async function gload(id){
 async function gget(id){return GI[id]||((await gload(id))?GI[id]:null)}
 const gname=p=>p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)||'imagem';
 async function genImage(){
- if(busy)return toast('Espere a IA terminar a resposta atual.');
+ if(estado.busy)return toast('Espere a IA terminar a resposta atual.');
  if(SRV.ok===false||SRV.locked)return toast(offMsg(),6000);
  const p=(await pedeTexto('Descreva a imagem (em inglês costuma ficar melhor):',$('#ta').value,{sim:'Gerar imagem'})||'').trim();
  if(!p)return;
  $('#ta').value='';grow();
- chat.push({role:'user',content:'Gerar imagem: '+p});
- busy=true;$('#snd').disabled=true;rChat();
+ estado.chat.push({role:'user',content:'Gerar imagem: '+p});
+ estado.busy=true;$('#snd').disabled=true;rChat();
  try{
   const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);let j;
   try{
@@ -46,9 +45,9 @@ async function genImage(){
   finally{clearTimeout(tm)}
   const id='g'+Date.now().toString(36);
   GI[id]={p,mime:j.mime||'image/jpeg',data:j.image};gput(id,GI[id]);
-  chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
- }catch(e){chat.push({role:'err',content:e.message})}
- busy=false;$('#snd').disabled=false;saveChat();rChat();
+  estado.chat.push({role:'assistant',content:'🖼️ Imagem gerada: '+p,gimg:id});
+ }catch(e){estado.chat.push({role:'err',content:e.message})}
+ estado.busy=false;$('#snd').disabled=false;saveChat();rChat();
 }
 function gimgCard(m){
  const g=GI[m.gimg];
@@ -56,7 +55,7 @@ function gimgCard(m){
   if(!GIT[m.gimg]){GIT[m.gimg]=1;gload(m.gimg).then(()=>{clearTimeout(gT);gT=setTimeout(rChat,50)})}
   return GIT[m.gimg]===2?'<div class="hint">Essa imagem não está mais guardada neste aparelho (só as 30 mais recentes ficam). Gere de novo se precisar.</div>':'<div class="hint">Carregando imagem…</div>';
  }
- return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${CS[m.gimg]||''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${free?'':`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
+ return `<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${esc(g.p)}" style="width:100%;display:block;border-radius:8px"><div class="st" id="s-${m.gimg}">${estado.CS[m.gimg]||''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">⬇️ Baixar</button>${estado.free?'':`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`;
 }
 const gext=g=>g.mime==='image/png'?'.png':'.jpg';
 async function gdl(id){
@@ -67,17 +66,17 @@ async function gdl(id){
 }
 async function gsave(id,btn){
  const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
- if(!repo||!branch)return toast('Escolha repositório e branch.');
+ if(!estado.repo||!estado.branch)return toast('Escolha repositório e branch.');
  const path=(await pedeTexto('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g),{sim:'Salvar'})||'').trim().replace(/^\/+/,'');
  if(!path)return;
  if(btn)btn.disabled=true;
  try{
   setSt(id,'Enviando…');
-  const sha=await ghSha(path,branch);
+  const sha=await ghSha(path,estado.branch);
   if(sha&&!await pergunta('Já existe um arquivo em '+path+'. Substituir?',{sim:'Substituir',perigo:true})){setSt(id,'');return}
-  const put=await(await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch,...(sha?{sha}:{})})})).json();
-  if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
-  setSt(id,`<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>`);
+  const put=await(await gh(`/repos/${estado.repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch:estado.branch,...(sha?{sha}:{})})})).json();
+  if(!estado.tree.some(x=>x.path===path)){estado.tree.push({path,type:'blob'});estado.tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
+  setSt(id,`<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(estado.branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(estado.branch)}">↩ Desfazer este commit</button>`);
  }catch(e){setSt(id,`<span style="color:var(--r)">${esc(e.message)}</span>`)}
  finally{if(btn)btn.disabled=false}
 }
@@ -85,4 +84,3 @@ $('#gimg').onclick=genImage;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a="gdl"],[data-a="gsave"]');if(!b)return;if(b.dataset.a==='gdl')gdl(b.dataset.id);else gsave(b.dataset.id,b)});
 
 export{GI,GIT,gdbP,gT,gdb,gput,gload,gget,gname,genImage,gimgCard,gext,gdl,gsave};
-publicar({GI,GIT,gdb,gput,gload,gget,gname,genImage,gimgCard,gext,gdl,gsave,get gdbP(){return gdbP},set gdbP(v){gdbP=v}, get gT(){return gT},set gT(v){gT=v}});

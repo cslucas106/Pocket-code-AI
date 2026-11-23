@@ -1,8 +1,7 @@
 /* Acessibilidade (etapa F): aviso para leitor de tela (sr), janelas que prendem o foco e fecham com Esc.
    Não muda o que o app faz: só observa as janelas (#sh, #pvw, #edw, a de senha #pwd e as de pergunta .dlg, dialogos.js) e cuida do foco. */
 /* fala uma frase para leitores de tela (TalkBack) sem mostrar nada na tela */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): nada. */
-import{$,publicar}from'./base.js';
+import{$}from'./base.js';
 import{closeSh}from'./sheet.js';
 function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent='';setTimeout(()=>{e.textContent=m},60)}
 
@@ -61,4 +60,3 @@ function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent=
 })();
 
 export{sr};
-publicar({sr});

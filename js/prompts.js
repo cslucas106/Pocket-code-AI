@@ -1,6 +1,5 @@
 /* Textos de instrução enviados à IA (prompts) e montagem do pedido (buildSys). */
-/* MÓDULO. Usa pelo objeto global (scripts comuns ou estado do app, só em tempo de uso): branch, ctx, free, pf, repo (estado do app). */
-import{PROV,gemCtx,loadProjeto,publicar,readFile}from'./base.js';
+import{PROV,estado,gemCtx,loadProjeto,pf,readFile}from'./base.js';
 import{lerTxt}from'./leitura-auto.js';
 import{PLAN,TASKTXT}from'./plano-tarefas.js';
 import{FREESYS}from'./chat-render.js';
@@ -10,7 +9,7 @@ const REPOTXT=' Para criar um REPOSITÓRIO novo no GitHub, use um bloco ```repo:
 const PLANTXT='\n\nMODO PLANEJAR ANTES (ativo agora): NÃO escreva código e NÃO use blocos ```file:, ```patch:, ```repo: nem ```projeto nesta resposta. Em no máximo 6 linhas curtas, diga o que você vai fazer: quais arquivos vai criar ou alterar e o resultado esperado. Se faltar algo essencial, faça no máximo uma pergunta. Termine pedindo o OK do usuário. O código completo só será pedido na próxima mensagem.';
 /* Testes junto com a alteração (pf.teste, desligado por padrão). Só o texto do pedido: o teste roda no GitHub Actions (app3), quando o usuário toca em ▶ Rodar verificação.
    Não vale durante o plano em tarefas (PLAN.st==='run'), que espera exatamente um card por passo. */
-const testOn=()=>!free&&!!repo&&pf.teste===true&&!(PLAN&&PLAN.st==='run');
+const testOn=()=>!estado.free&&!!estado.repo&&pf.teste===true&&!(PLAN&&PLAN.st==='run');
 const TESTTXT=' Testes: quando a alteração mexer na LÓGICA de JavaScript (funções puras: cálculos, regras, conversões, validações), entregue junto UM arquivo de teste pequeno ao lado do arquivo alterado, com o mesmo nome e o sufixo .test.js (ex.: jogo/regras.js → jogo/regras.test.js), em um bloco ```file:jogo/regras.test.js com o arquivo COMPLETO (se o teste já existe, entregue-o completo e atualizado). Regras do teste: CommonJS puro (require), usando só node:test e node:assert/strict, sem dependências e sem rede; no máximo uns 40 linhas e de 3 a 6 casos simples, incluindo um caso de borda. NÃO teste DOM, cliques, animação, canvas nem tempo. Os arquivos do app são scripts de navegador, sem export: carregue o arquivo com node:vm, neste padrão: const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path"); const ctx=vm.createContext({console,Math}); vm.runInContext(fs.readFileSync(path.join(__dirname,"regras.js"),"utf8")+"\\n;globalThis.__t={soma,PI2};",ctx); const {soma}=ctx.__t; (liste em __t as funções e constantes que vai testar). Se o arquivo usa document ou window ao carregar, ou se a mudança é só visual (HTML/CSS), NÃO entregue teste e diga em uma frase por quê. O teste roda no GitHub Actions quando o usuário tocar em Rodar verificação: não diga que o teste passou.';
 const PJMAX=8000; /* limite de caracteres do PROJETO.md enviados à IA */
 const PROJTXT=' Memória do projeto: o arquivo PROJETO.md na raiz guarda o resumo do projeto (objetivo, estrutura, decisões, pendências), em Markdown curto (até ~60 linhas). Para criá-lo ou atualizá-lo, entregue o arquivo COMPLETO em um bloco cercado cuja linha de abertura seja exatamente ```projeto (só essa palavra, sem caminho); o usuário revisa e aprova por Pull Request. Proponha isso só quando o usuário pedir ou quando uma decisão importante mudar, no máximo uma vez por resposta. Nunca use ```file:PROJETO.md.';
@@ -21,12 +20,12 @@ function projTxt(pj){
 }
 let cutFiles=[]; /* arquivos marcados que passam do limite de caracteres e serão cortados (preenchido por buildSys) */
 async function buildSys(plan,u,task){
-  cutFiles=[];if(free)return FREESYS;
+  cutFiles=[];if(estado.free)return FREESYS;
   let files='';const lim=gemCtx()?120000:40000;
   /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
-  const parts=await Promise.all(ctx.map(async p=>{try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});return `\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){return `\n\n### ${p}\n(não foi possível ler: ${e.message})`}}));
-  const pj=await loadProjeto();files=parts.join('');cutFiles.sort((x,y)=>ctx.indexOf(x.p)-ctx.indexOf(y.p));
-  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(repo||'(nenhum)')+', branch: '+(branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), tudo na mesma resposta, um bloco file: por arquivo, sem build: um index.html curto que só chama os outros, um style.css, e o código JavaScript dividido em arquivos pequenos por assunto (ex.: game.js, controls.js, ui.js, cada um com no máximo uns 300 linhas), carregados com <script src="arquivo.js"></script> na ordem certa (scripts comuns, sem import/export), mais um README.md curto. Nunca ponha tudo num arquivo só. Trechos como [trecho de código antigo omitido pelo app: …] no histórico foram encurtados pelo app: não os copie nem os imite. '+PATCHTXT+(/reposit[óo]ri|\brepo\b/i.test(u||'')?REPOTXT:'')+(plan?PLANTXT:'')+(task?TASKTXT:'')+(testOn()?TESTTXT:'')+projTxt(pj)+lerTxt()+(files?'\n\nArquivos em contexto:'+files:'');
+  const parts=await Promise.all(estado.ctx.map(async p=>{try{const c=await readFile(p);if(c.length>lim)cutFiles.push({p,n:c.length,lim});return `\n\n### ${p}\n\`\`\`\n${c.slice(0,lim)}${c.length>lim?'\n(…arquivo cortado)':''}\n\`\`\``}catch(e){return `\n\n### ${p}\n(não foi possível ler: ${e.message})`}}));
+  const pj=await loadProjeto();files=parts.join('');cutFiles.sort((x,y)=>estado.ctx.indexOf(x.p)-estado.ctx.indexOf(y.p));
+  const sys='Você é um agente de programação que ajuda a editar um repositório do GitHub. Responda em português do Brasil, de forma objetiva. Repositório: '+(estado.repo||'(nenhum)')+', branch: '+(estado.branch||'-')+'. Quando precisar alterar ou criar arquivos, explique brevemente e entregue o conteúdo COMPLETO de cada arquivo em um bloco cercado cuja linha de abertura seja exatamente ```file:caminho/do/arquivo (um bloco por arquivo). Use blocos de código comuns apenas para trechos explicativos. Para criar um app ou site novo, coloque todos os arquivos numa pasta com o nome do app (minúsculas e hifens), tudo na mesma resposta, um bloco file: por arquivo, sem build: um index.html curto que só chama os outros, um style.css, e o código JavaScript dividido em arquivos pequenos por assunto (ex.: game.js, controls.js, ui.js, cada um com no máximo uns 300 linhas), carregados com <script src="arquivo.js"></script> na ordem certa (scripts comuns, sem import/export), mais um README.md curto. Nunca ponha tudo num arquivo só. Trechos como [trecho de código antigo omitido pelo app: …] no histórico foram encurtados pelo app: não os copie nem os imite. '+PATCHTXT+(/reposit[óo]ri|\brepo\b/i.test(u||'')?REPOTXT:'')+(plan?PLANTXT:'')+(task?TASKTXT:'')+(testOn()?TESTTXT:'')+projTxt(pj)+lerTxt()+(files?'\n\nArquivos em contexto:'+files:'');
   return sys;
 }
 /* aviso vermelho no chat quando um arquivo marcado é grande demais e a IA só vai ver o começo dele */
@@ -36,4 +35,3 @@ function cutWarn(){
 }
 
 export{PATCHTXT,REPOTXT,PLANTXT,testOn,TESTTXT,PJMAX,PROJTXT,projTxt,cutFiles,buildSys,cutWarn};
-publicar({PATCHTXT,REPOTXT,PLANTXT,testOn,TESTTXT,PJMAX,PROJTXT,projTxt,buildSys,cutWarn,get cutFiles(){return cutFiles},set cutFiles(v){cutFiles=v}});
