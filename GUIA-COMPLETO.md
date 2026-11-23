@@ -31,6 +31,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Chat livre** sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML.
 - **📐 Tamanho dos apps** (botão ao lado de *Planejar antes*, também no Chat livre): escolha uma vez como a IA deve dimensionar páginas e jogos — **Celular** (padrão: cabe na largura da tela, sem rolar para o lado), **Tela cheia**, **Retrato 9:16**, **Paisagem 16:9** ou **Livre** (a IA decide). Fica salvo no aparelho e vale para os próximos pedidos; se a mensagem pedir outro tamanho, vale a mensagem.
 - **Avisos rápidos** no rodapé somem sozinhos e têm **✕** para fechar na hora.
+- **⛶ Tela cheia na prévia**: o botão ao lado de *Fechar prévia* esconde a barra da prévia e as barras do celular, deixando só o app; para sair, toque no **✕** do canto ou use o gesto de voltar. Não aparece onde o navegador não permite (ex.: iPhone).
 - **Gerar imagem** (Cloudflare Workers AI), com download ou salvamento no repositório.
 - **Repositórios, branches, PRs e arquivos** (renomear, editar na mão, apagar) direto pelo app.
 - **Site (GitHub Pages)**: página inicial com os apps e **app instalável** na tela inicial (PWA, com modo offline).

@@ -1009,3 +1009,12 @@ test('aviso rápido (toast) tem ✕ para fechar, com nome para leitor de tela', 
   assert.match(h, /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/);
   assert.match(ler('js/base.js'), /closest\('#toast-x'\)/);
 });
+test('prévia tem ⛶ tela cheia (com ✕ para sair) e deixa o app gerado usar a tela cheia dele', () => {
+  const h = ler('index.html');
+  assert.match(h, /<button class="lk" id="pvfs" aria-label="Tela cheia"/);
+  assert.match(h, /<button id="pvsair" aria-label="Sair da tela cheia">/);
+  assert.match(h, /<iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" allow="fullscreen"/);
+  assert.ok(!/allow-same-origin/.test(h), 'a prévia continua isolada');
+  const c = ler('css/style.css');
+  assert.match(c, /#pvw:fullscreen \.pvb/); assert.match(c, /#pvw:fullscreen #pvsair/);
+});
