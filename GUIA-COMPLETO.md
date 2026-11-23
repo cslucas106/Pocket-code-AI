@@ -29,6 +29,8 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Fila de modelos por tarefa** (aba **APIs**, desligada por padrão): três perfis, cada um com provedor e modelo: **⚡ Leitura rápida** (leitura automática de arquivos), **🧠 Gerar código** (respostas do chat, continuar e correções da autoverificação) e **🛟 Reserva** (tentado se o perfil da tarefa falhar por cota ou sobrecarga). Perfil não definido usa o modelo ativo.
 - **Alterações em trechos (patch)**: a IA manda só o que muda, em vez do arquivo inteiro. Se o trecho não bate, o app mostra o motivo (qual alteração, quantas vezes aparece ou qual linha difere) e, ao tocar em **🔁 Pedir os trechos de novo**, manda à IA o texto real de mais linhas ao redor, em até 3 tentativas (±12 linhas, ±40 linhas e, por último, o arquivo inteiro).
 - **Chat livre** sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML.
+- **📐 Tamanho dos apps** (botão ao lado de *Planejar antes*, também no Chat livre): escolha uma vez como a IA deve dimensionar páginas e jogos — **Celular** (padrão: cabe na largura da tela, sem rolar para o lado), **Tela cheia**, **Retrato 9:16**, **Paisagem 16:9** ou **Livre** (a IA decide). Fica salvo no aparelho e vale para os próximos pedidos; se a mensagem pedir outro tamanho, vale a mensagem.
+- **Avisos rápidos** no rodapé somem sozinhos e têm **✕** para fechar na hora.
 - **Gerar imagem** (Cloudflare Workers AI), com download ou salvamento no repositório.
 - **Repositórios, branches, PRs e arquivos** (renomear, editar na mão, apagar) direto pelo app.
 - **Site (GitHub Pages)**: página inicial com os apps e **app instalável** na tela inicial (PWA, com modo offline).

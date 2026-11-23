@@ -50,7 +50,7 @@
 <div id="pvw" role="dialog" aria-modal="true" aria-label="Prévia do app"><div class="pvb"><span id="pvt"></span><button class="lk" id="pvx">Fechar prévia</button></div><div id="pve"><div id="pvet"></div><button class="btn ai" id="pvfix">Pedir à IA para corrigir</button></div><iframe id="pvf" sandbox="allow-scripts allow-forms allow-modals allow-popups" title="Prévia"></iframe></div>
 <div id="edw" role="dialog" aria-modal="true" aria-label="Editor de arquivo"><div class="pvb"><span id="edt"></span><button class="lk" id="edx">Fechar</button></div><div class="chips"><button id="eddf" data-k="ed">🔍 Ver mudanças</button><button id="edsv" data-k="ed">💾 Commit na branch</button><button id="edpr" data-k="ed">Branch + PR</button></div><div class="st" id="s-ed"></div><textarea id="edta" aria-label="Texto do arquivo" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea></div>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" role="status" aria-live="polite"><span id="toast-t"></span><button id="toast-x" aria-label="Fechar aviso">✕</button></div>
 <!-- Todos os arquivos são módulos (import/export): cada um importa o que usa. iniciar.js (que liga o app) é o último.
      Arquivo novo: tag script com type="module", antes do iniciar.js (veja ARQUITETURA.md, "Módulos"). -->
 <script type="module" src="js/base.js"></script>
@@ -58,6 +58,7 @@
 <script type="module" src="js/dialogos.js"></script>
 <script type="module" src="js/avisos-sensiveis.js"></script>
 <script type="module" src="js/sheet.js"></script>
+<script type="module" src="js/tamanhos.js"></script>
 <script type="module" src="js/senha.js"></script>
 <script type="module" src="js/repos-menu.js"></script>
 <script type="module" src="js/entrega-projeto.js"></script>

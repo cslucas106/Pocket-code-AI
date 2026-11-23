@@ -4,7 +4,7 @@ import{rPrev}from'./anexos.js';
 import{chatProteger}from'./armazem-chats.js';
 import{fileMenu}from'./arquivos.js';
 import{exportBackup,importBackup,telClear,telExport}from'./backup.js';
-import{hdr,rPlan}from'./cabecalho-abas.js';
+import{escolherTamanho,hdr,rPlan}from'./cabecalho-abas.js';
 import{mkRepo,openRepo}from'./cards-repo-projeto.js';
 import{send}from'./chat-envio.js';
 import{chatMenu,newChat,useChat}from'./chats-lista.js';
@@ -59,6 +59,7 @@ document.addEventListener('click',async e=>{
  else if(a==='openrepo')openRepo(b.dataset.r,b.dataset.b)
  else if(a==='bkimp')importBackup()
  else if(a==='pwa')pwaAsk(b.dataset.d,b)
+ else if(a==='tam')escolherTamanho()
  else if(a==='plan'){pf.plan=!pf.plan;Sv('pf',pf);rPlan();toast(pf.plan?'Planejar antes: ligado. A IA descreve o plano e espera seu OK.':'Planejar antes: desligado.',5000)}
  else if(a==='planok'){if(!estado.busy)send('OK, pode gerar o código agora, seguindo o plano.')}
  else if(a==='planedit'){$('#ta').focus();toast('Escreva o que quer mudar no plano e envie.',5000)}

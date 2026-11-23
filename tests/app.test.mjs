@@ -137,12 +137,13 @@ test('cookieDe: acha o cookie certo', () => {
 
 /* ---------- Front: carrega os scripts na ordem do index.html, num Node sem navegador ---------- */
 const dummy = () => new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => '' : k === 'length' ? 0 : dummy(), apply: () => dummy(), construct: () => dummy(), set: () => true });
-/* document de mentira: tudo é "qualquer coisa" (dummy), menos o #toast, que guarda os avisos mostrados (ctx.__toasts), e o #msgs, que
+/* document de mentira: tudo é "qualquer coisa" (dummy), menos o texto do aviso (#toast-t), que guarda os avisos mostrados (ctx.__toasts), e o #msgs, que
    guarda cada vez que o chat é desenhado (ctx.__telas) */
 function docFalso(toasts, telas) {
   const el = { style: {}, set textContent(v) { toasts.push(String(v)); }, get textContent() { return toasts.at(-1) || ''; } };
   const msgs = new Proxy({}, { set: (t, k, v) => { if (k === 'innerHTML') telas.push(String(v)); t[k] = v; return true; }, get: (t, k) => k in t ? t[k] : /^(scroll|client)/.test(String(k)) ? 0 : dummy() });
-  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast' ? el : q === '#msgs' ? msgs : dummy()) : dummy(), set: () => true });
+  const caixa = { style: {} };   // #toast (a caixa); o texto fica no #toast-t
+  return new Proxy(dummy(), { get: (t, k) => k === 'querySelector' ? (q => q === '#toast-t' ? el : q === '#toast' ? caixa : q === '#msgs' ? msgs : dummy()) : dummy(), set: () => true });
 }
 function novoFront() {
   const store = new Map(), toasts = [], telas = [];
@@ -980,4 +981,31 @@ test('cards: o botão 👁 Ver prévia aparece também quando a resposta traz s�
   assert.match(md(B('file:faca/style.css\na{}\n'), false), /data-a="prev"/);
   assert.match(md(B('file:faca/style.css\na{}\n') + B('file:faca/game.js\nx\n'), false), /data-a="prev"/);
   assert.ok(!/data-a="prev"/.test(md(B('file:faca/README.md\noi\n'), false)), 'Markdown não tem prévia');
+});
+
+/* ---------- Tamanho dos apps (tamanhos.js, botão 📐) e ✕ do aviso ---------- */
+test('tamanho dos apps: Celular é o padrão; cada opção manda sua regra à IA; Livre não manda nada', async () => {
+  const pf0 = run(F, 'JSON.stringify(pf)');
+  try {
+    vmApp('delete pf.tam', F);
+    assert.equal(run(F, 'tamAtual()'), 'cel');
+    let t = run(F, 'tamTxt()');
+    assert.match(t, /Celular/); assert.match(t, /box-sizing:border-box/); assert.match(t, /max-width:100%/); assert.match(t, /devicePixelRatio/); assert.match(t, /siga a mensagem/);
+    vmApp('pf.tam="cheia"', F); assert.match(run(F, 'tamTxt()'), /100dvh/);
+    vmApp('pf.tam="retrato"', F); assert.match(run(F, 'tamTxt()'), /9:16/);
+    vmApp('pf.tam="paisagem"', F); assert.match(run(F, 'tamTxt()'), /16:9/);
+    vmApp('pf.tam="livre"', F); assert.equal(run(F, 'tamTxt()'), '');
+    vmApp('pf.tam="inventado"', F); assert.equal(run(F, 'tamAtual()'), 'cel', 'valor desconhecido vira Celular');
+    // vai junto no pedido (aqui, no Chat livre)
+    vmApp('pf.tam="retrato";free=true', F);
+    const sys = await vmApp('buildSys(false,"faça um jogo")', F);
+    assert.match(sys, /TAMANHO DOS APPS \(escolhido pelo usuário: Retrato 9:16\)/);
+    vmApp('pf.tam="livre"', F);
+    assert.ok(!/TAMANHO DOS APPS/.test(await vmApp('buildSys(false,"faça um jogo")', F)));
+  } finally { vmApp('free=false;Object.keys(pf).forEach(k=>delete pf[k]);Object.assign(pf,' + pf0 + ')', F); }
+});
+test('aviso rápido (toast) tem ✕ para fechar, com nome para leitor de tela', () => {
+  const h = ler('index.html');
+  assert.match(h, /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/);
+  assert.match(ler('js/base.js'), /closest\('#toast-x'\)/);
 });
