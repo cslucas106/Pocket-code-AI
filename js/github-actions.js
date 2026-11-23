@@ -2,7 +2,7 @@
 /* Etapa 4: GitHub Actions. O app dispara o workflow WFPATH (ele só roda quando você manda), acompanha a execução (no máximo ACTT; o ⏹ interrompe),
    mostra o resultado no chat e, se falhou, pode mandar o erro à IA (no máximo ACTMAX pedidos por branch enquanto o app está aberto).
    A correção chega como card normal: nada vai ao GitHub sem você aprovar. O resultado fica no chat como mensagem 'info' com act (botões em actBtns). */
-import{$,SRV,Sv,esc,estado,gh,loadTree,logErr,pf,toast}from'./base.js';
+import{$,SRV,Sv,esc,estado,gh,ghAll,loadTree,logErr,pf,toast}from'./base.js';
 import{saveChat}from'./armazem-chats.js';
 import{stopped}from'./leitura-auto.js';
 import{hdr,tab}from'./cabecalho-abas.js';
@@ -161,7 +161,7 @@ async function actFix(run,br,dir){
 /* ▶ no menu de um PR: descobre a pasta pelos arquivos do PR e roda */
 async function actStartPR(p){
  tab('chat');
- let dir='.';try{dir=actDir((await(await gh(`/repos/${estado.repo}/pulls/${p.number}/files?per_page=100`)).json()).map(f=>f.filename))}catch(e){logErr('pasta do PR (Actions)',e)}
+ let dir='.';try{dir=actDir((await ghAll(`/repos/${estado.repo}/pulls/${p.number}/files`,3000)).map(f=>f.filename))}catch(e){logErr('pasta do PR (Actions)',e)}
  actRun(p.head.ref,dir);
 }
 /* mostra o workflow modelo como um card de arquivo (commit/PR pelos botões de sempre) */

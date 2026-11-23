@@ -52,7 +52,7 @@ estado.repo=L('repo','');estado.branch=L('branch','');estado.ctx=L('ctx',[]);est
 const cr=()=>estado.free?FREE:estado.repo;/* dono dos chats: '_livre' ou o repositório */
 estado.chatKey=ck(cr(),estado.CI.cur);
 const chatName=()=>(estado.CI.list.find(c=>c.id===estado.CI.cur)||{}).name||'';
-estado.tree=[];estado.CH={};estado.CB=[];estado.CS={};estado.busy=false;
+estado.tree=[];estado.treeCut=false;estado.CH={};estado.CB=[];estado.CS={};estado.busy=false;
 /* Blocos de código cercados (```) de uma resposta, lidos linha a linha (mais tolerante que um regex com os erros das IAs).
    Abre numa linha que começa com ```. Fecha numa linha que é só ```. Dentro de um bloco:
    - uma linha ```file:…/```patch:…/```ler… (abertura de entrega) fecha o bloco anterior que a IA esqueceu de fechar e abre o novo;
@@ -190,9 +190,23 @@ async function loadCfg(){
  ganchos.hdr();ganchos.rSet();if(SRV.ok)ganchos.ctxSync();if(SRV.ok&&SRV.github&&estado.repo&&!estado.free)loadTree();
 }
 async function loadTree(){
- estado.tree=[];ganchos.rFiles();if(!estado.repo||!estado.branch)return;
- try{const j=await(await gh(`/repos/${estado.repo}/git/trees/${encodeURI(estado.branch)}?recursive=1`)).json();estado.tree=j.tree.filter(x=>x.type==='blob')}catch(e){toast(e.message)}
+ estado.tree=[];estado.treeCut=false;ganchos.rFiles();if(!estado.repo||!estado.branch)return;
+ /* repositório muito grande (mais de 100 mil itens ou 7 MB de lista): o GitHub devolve a lista incompleta (truncated). O app usa o que veio,
+    avisa, e a leitura automática completa sob demanda (pasta pela API de conteúdo; arquivo fora da lista é lido direto) */
+ try{const j=await(await gh(`/repos/${estado.repo}/git/trees/${encodeURI(estado.branch)}?recursive=1`)).json();estado.tree=j.tree.filter(x=>x.type==='blob');estado.treeCut=!!j.truncated;
+  if(estado.treeCut)toast('Repositório muito grande: o GitHub mandou a lista de arquivos incompleta ('+estado.tree.length+' arquivos). A IA ainda pode ler pastas e arquivos fora dela.',9000)}catch(e){toast(e.message)}
  ganchos.rFiles();
+}
+/* Lista paginada do GitHub (repositórios, branches, PRs, arquivos de PR): pede página por página, 100 por vez, até vir uma página
+   incompleta ou juntar max itens. O proxy não repassa o cabeçalho Link, então a última página é a que vem com menos de 100. */
+const PAGMAX=100;
+async function ghAll(path,max=1000){
+ const sep=path.includes('?')?'&':'?',out=[];
+ for(let pg=1;out.length<max;pg++){
+  const a=await(await gh(path+sep+'per_page='+PAGMAX+'&page='+pg)).json();
+  if(!Array.isArray(a))break;out.push(...a);if(a.length<PAGMAX)break;
+ }
+ return out.slice(0,max);
 }
 const readFile=async p=>(await gh(`/repos/${estado.repo}/contents/${encodeURI(p)}?ref=${encodeURIComponent(estado.branch)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text();
 const b64=s=>btoa(unescape(encodeURIComponent(s)));
@@ -203,5 +217,5 @@ async function loadProjeto(){
  try{const c=await readFile('PROJETO.md');return c.trim()?c:null}catch{return null}
 }
 
-export{ENTREGA,blocos,estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,ctxTok,ctxLim,ctxLista,ctxBusca,milTxt,CTXPAD,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
+export{ENTREGA,blocos,estado,ganchos,$,L,Sv,ERRMAX,logErr,esc,PROV,CHIPS,mergeCustom,syncCustom,pbody,pq,ck,ik,cidx,FREE,exitFree,cr,chatName,lite,histOf,TELMAX,telSave,telAdd,telMark,telErr,telMed,telSum,model,ctxTok,ctxLim,ctxLista,ctxBusca,milTxt,CTXPAD,toast,H,tokTime,tokExp,gh,ghSha,offMsg,loadCfg,loadTree,ghAll,PAGMAX,readFile,b64,loadProjeto,svWarn,ERRS,pf,SRV,TEXP};
 

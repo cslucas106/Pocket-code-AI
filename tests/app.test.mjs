@@ -1199,6 +1199,44 @@ test('lerLoop: a IA pede buscar, o app busca na branch e chama a IA de novo com 
   } finally { rede.fim(); vmApp('chat=[];repo="";branch="";tree=[];busCache.clear();Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
 });
 
+test('ghAll: pede página por página (100 por vez) até vir uma incompleta, e para no máximo', async () => {
+  const urls = [];
+  const rede = redeFalsa(F, url => { urls.push(url); const pg = +/[?&]page=(\d+)/.exec(url)[1]; const n = pg < 3 ? 100 : 7; return { json: Array.from({ length: n }, (_, i) => ({ name: 'b' + ((pg - 1) * 100 + i) })) }; });
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false})', F);
+  try {
+    const a = await vmApp('ghAll("/repos/eu/app/branches")', F);
+    assert.equal(a.length, 207); assert.equal(a.at(-1).name, 'b206');
+    assert.deepEqual(urls.map(u => u.replace('/api/github', '')), ['/repos/eu/app/branches?per_page=100&page=1', '/repos/eu/app/branches?per_page=100&page=2', '/repos/eu/app/branches?per_page=100&page=3']);
+    urls.length = 0;
+    assert.equal((await vmApp('ghAll("/repos/eu/app/pulls?state=open",150)', F)).length, 150, 'para no máximo pedido');
+    assert.equal(urls.length, 2); assert.match(urls[0], /pulls\?state=open&per_page=100&page=1$/);
+  } finally { rede.fim(); vmApp('Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});
+
+test('repositório grande: lista incompleta (truncated) avisa, e o ler lê pasta e arquivo fora da lista direto do GitHub', async () => {
+  const rede = redeFalsa(F, url => {
+    if (url.includes('/git/trees/')) return { json: { truncated: true, tree: [{ path: 'a.js', type: 'blob', size: 5 }, { path: 'src', type: 'tree' }] } };
+    if (/\/contents\/src\?ref=main$/.test(url)) return { json: [{ path: 'src/x.js', type: 'file' }, { path: 'src/lib', type: 'dir' }, { path: 'src/foto.png', type: 'file' }] };
+    if (/\/contents\/src\/x\.js\?/.test(url)) return { text: 'const x=1' };
+    return { status: 404, json: { message: 'Not Found' } };
+  });
+  vmApp('Object.assign(SRV,{ok:true,github:true,locked:false})', F);
+  try {
+    vmApp('free=false;repo="eu/app";branch="main";ctx=[];stopReq=false;__toasts.length=0;__rf=ganchos.rFiles;ganchos.rFiles=()=>{}', F);
+    await vmApp('loadTree()', F);
+    assert.equal(run(F, 'treeCut'), true); assert.deepEqual(run(F, 'tree.map(f=>f.path)'), ['a.js']);
+    assert.ok(run(F, '__toasts').some(t => /lista de arquivos incompleta/.test(t)));
+    assert.match(run(F, 'lerTxt()'), /lista INCOMPLETA/);
+    const r = await vmApp('lerFetch(["src/","src/x.js","nao/existe.js"],new Set())', F);
+    assert.match(r.out, /### Lista da pasta src\/ \(2 arquivos\)\nsrc\/x\.js\nsrc\/lib\//, 'pasta pela API de conteúdo, sem binário');
+    assert.match(r.out, /### src\/x\.js\n```\nconst x=1/);
+    assert.deepEqual([...r.skip], ['nao/existe.js (não existe na branch)']);
+    // lista completa: arquivo fora da lista continua recusado sem ir ao GitHub
+    vmApp('treeCut=false', F);
+    assert.deepEqual([...(await vmApp('lerFetch(["src/x.js"],new Set())', F)).skip], ['src/x.js (não existe na lista)']);
+  } finally { rede.fim(); vmApp('ganchos.rFiles=__rf;repo="";branch="";tree=[];treeCut=false;Object.assign(SRV,{github:false,protected:false,ai:{},ok:null})', F); }
+});
+
 /* ---------- 🔁 Até terminar + lista de tarefas ---------- */
 test('tarefas: lê [x] [>] [ ], mostra o card (também ao vivo) e não vira "Escrevendo"', () => {
   F.__t = '```tarefas\n[x] Ler os arquivos\n[>] Criar a tela\n- [ ] Testar\n```\nok';

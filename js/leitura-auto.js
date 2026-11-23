@@ -1,6 +1,6 @@
 /* Leitura automática de arquivos: a IA pede o que precisa (bloco ler) e busca onde algo aparece (bloco buscar). */
 /* Etapa 2: a IA escolhe os arquivos que quer ler (bloco ```ler). Limites: LERMAX rodadas, LERN arquivos por rodada, orçamento de caracteres por rodada; botão ⏹ (stopAi) */
-import{ctxBusca,ctxLim,ctxLista,esc,estado,histOf,pf,readFile}from'./base.js';
+import{ctxBusca,ctxLim,ctxLista,esc,estado,gh,histOf,pf,readFile}from'./base.js';
 import{ai,aiTh,lastCut}from'./chamada-ia.js';
 import{openFence}from'./continuar-desfazer.js';
 import{rChat}from'./chat-render.js';
@@ -22,7 +22,7 @@ function lerTxt(){
  if(!lerOn()||!estado.tree.length&&!soNoChat().length)return '';
  const l=fileList();
  const sc=soNoChat().slice(0,60);
- return LERTXT+'\n\nArquivos do repositório ('+l.n+(l.n<l.t?' de '+l.t+'; lista cortada, peça uma pasta terminando em / para listá-la':'')+'):\n'+l.s.trimEnd()+(sc.length?'\n\nArquivos que você entregou neste chat e que AINDA NÃO estão no GitHub (o usuário não enviou; também podem ser lidos com ler, e o app manda a versão do chat):\n'+sc.join('\n'):'');
+ return LERTXT+'\n\nArquivos do repositório ('+l.n+(l.n<l.t?' de '+l.t+'; lista cortada, peça uma pasta terminando em / para listá-la':'')+(estado.treeCut?'; ATENÇÃO: o repositório é muito grande e o GitHub mandou a lista INCOMPLETA, então podem existir arquivos e pastas fora dela: peça a pasta terminando em / para listá-la, ou o caminho do arquivo':'')+'):\n'+l.s.trimEnd()+(sc.length?'\n\nArquivos que você entregou neste chat e que AINDA NÃO estão no GitHub (o usuário não enviou; também podem ser lidos com ler, e o app manda a versão do chat):\n'+sc.join('\n'):'');
 }
 /* caminhos pedidos no bloco ler (null se não há pedido, ou se a resposta já traz uma entrega: file/patch/repo/projeto) */
 function parseLer(t){
@@ -74,7 +74,7 @@ async function buscaCodigo(qs){
   if(out.length+bl.length>lim)bl=bl.slice(0,Math.max(0,lim-out.length))+'\n(…resultado cortado; busque um texto mais específico)';
   out+=bl;
  }
- const lidos=sel.length-erros.length,cobre=sel.length<fs.length?'\n\nA busca cobriu '+sel.length+' de '+fs.length+' arquivos (limite de tamanho); para o resto, busque com " @ pasta/".':'';
+ const lidos=sel.length-erros.length,cobre=(sel.length<fs.length?'\n\nA busca cobriu '+sel.length+' de '+fs.length+' arquivos (limite de tamanho); para o resto, busque com " @ pasta/".':'')+(estado.treeCut?'\n\nA lista de arquivos do repositório veio incompleta (repositório muito grande): a busca não viu os arquivos fora dela.':'');
  return{out:out+cobre+(erros.length?'\n\nNão consegui ler: '+erros.slice(0,10).join(', ')+(erros.length>10?'…':''):'')+(qs.length>BUSN?'\n\nSó os '+BUSN+' primeiros textos foram buscados.':''),resumo,lidos};
 }
 function buscarCard(code){
@@ -91,10 +91,13 @@ async function lerFetch(want,sent){
  for(const p of want.slice(0,LERN)){
   if(estado.stopReq)break;
   if(p.endsWith('/')){
-   const l=[...estado.tree.filter(f=>f.path.startsWith(p)&&!NOISE.test(f.path)&&!BINEXT.test(f.path)).map(f=>f.path),...soNoChat().filter(x=>x.startsWith(p)).map(x=>x+' (só no chat)')];
+   let l=[...estado.tree.filter(f=>f.path.startsWith(p)&&!NOISE.test(f.path)&&!BINEXT.test(f.path)).map(f=>f.path),...soNoChat().filter(x=>x.startsWith(p)).map(x=>x+' (só no chat)')];
+   if(estado.treeCut&&p.length>1)l=[...new Set([...l,...await pastaGitHub(p)])];
    out+='\n\n### Lista da pasta '+p+' ('+l.length+' arquivos)\n'+(l.slice(0,200).join('\n')||'(vazia ou inexistente)')+(l.length>200?'\n(…mostrando 200)':'');names.push(p);continue;
   }
-  const f=estado.tree.find(x=>x.path===p);
+  let f=estado.tree.find(x=>x.path===p);
+  /* lista incompleta (repositório muito grande): o arquivo pode existir fora dela; tenta ler direto (se não existir, o GitHub responde 404) */
+  if(!f&&estado.treeCut&&!soNoChat().includes(p))f={path:p,fora:1};
   if(!f){
    /* não está na branch, mas a IA entregou no chat (o usuário não enviou): manda a versão do chat */
    const v=soNoChat().includes(p)&&!sent.has(p)?await arquivoParaPrevia(p):null;
@@ -106,10 +109,18 @@ async function lerFetch(want,sent){
   if(estado.ctx.includes(p)){skip.push(p+' (já está em "Arquivos em contexto")');continue}
   if(sent.has(p)){skip.push(p+' (já enviado antes)');continue}
   if(left<=0){skip.push(p+' (limite de tamanho desta rodada; peça de novo, sozinho)');continue}
-  try{const c=await readFile(p),cut=c.length>left;out+='\n\n### '+p+'\n```\n'+c.slice(0,left)+(cut?'\n(…arquivo cortado)':'')+'\n```';left-=Math.min(c.length,left);sent.add(p);names.push(p+(cut?' (cortado)':''))}
-  catch(e){skip.push(p+' (erro: '+e.message+')')}
+  try{const c=await readFile(p);if(f.fora&&c.length>LERBIG){skip.push(p+' (grande demais: '+Math.round(c.length/1024)+' KB)');continue}const cut=c.length>left;out+='\n\n### '+p+'\n```\n'+c.slice(0,left)+(cut?'\n(…arquivo cortado)':'')+'\n```';left-=Math.min(c.length,left);sent.add(p);names.push(p+(cut?' (cortado)':''))}
+  catch(e){skip.push(p+(f.fora&&e.st===404?' (não existe na branch)':' (erro: '+e.message+')'))}
  }
  return{out,names,skip,extra:Math.max(0,want.length-LERN)};
+}
+/* lista de uma pasta direto do GitHub (API de conteúdo: até 1.000 itens, só o primeiro nível; subpastas terminam em /).
+   Usada quando a lista da branch veio incompleta. Erro ou pasta inexistente: lista vazia. */
+async function pastaGitHub(p){
+ try{
+  const a=await(await gh(`/repos/${estado.repo}/contents/${encodeURI(p.replace(/\/+$/,''))}?ref=${encodeURIComponent(estado.branch)}`)).json();
+  return Array.isArray(a)?a.filter(x=>x&&x.path&&!NOISE.test(x.path+(x.type==='dir'?'/':''))&&(x.type==='dir'||!BINEXT.test(x.path))).map(x=>x.path+(x.type==='dir'?'/':'')):[];
+ }catch{return[]}
 }
 const stopped=()=>Object.assign(Error('Parado por você.'),{stopped:1});
 /* ciclo automático: enquanto a IA pedir arquivos (bloco ler), busca e continua; no máximo LERMAX rodadas; ⏹ interrompe */
@@ -135,4 +146,4 @@ async function lerLoop(txt,sys){
 function packAuto(){estado.chat.forEach(m=>{if(m.auto&&m.pk){m.content=m.pk;delete m.pk}})}
 const aMsg=(txt,meta)=>({role:'assistant',content:txt,...(aiTh?{th:aiTh.slice(-20000)}:{}),...(meta.via?{via:meta.via}:{}),...(meta.tid?{tid:meta.tid}:{}),...(lastCut||openFence(txt)?{cut:1}:{})});
 
-export{BUSN,BUSHIT,parseBuscar,buscaCodigo,buscarCard,busCache,LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg};
+export{BUSN,BUSHIT,parseBuscar,buscaCodigo,buscarCard,busCache,LERMAX,LERN,LERBIG,BINEXT,NOISE,lerOn,LERTXT,fileList,lerTxt,parseLer,lerCard,lerFetch,stopped,lerLoop,packAuto,aMsg,pastaGitHub};

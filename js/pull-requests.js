@@ -1,5 +1,5 @@
 /* Pull Requests: previewPR, mergePR, closePR, prMenu, openPRs. */
-import{$,Sv,estado,gh,loadTree,logErr,pf,toast}from'./base.js';
+import{$,Sv,estado,gh,ghAll,loadTree,logErr,pf,toast}from'./base.js';
 import{avisoTxt}from'./avisos-sensiveis.js';
 import{pergunta}from'./dialogos.js';
 import{actStartPR}from'./github-actions.js';
@@ -9,7 +9,7 @@ import{hdr}from'./cabecalho-abas.js';
 async function previewPR(p){
  try{
   toast('Carregando prévia…',60000);
-  const fl=await(await gh(`/repos/${estado.repo}/pulls/${p.number}/files?per_page=100`)).json(),files=[];
+  const fl=await ghAll(`/repos/${estado.repo}/pulls/${p.number}/files`,3000),files=[];
   for(const f of fl.filter(x=>x.status!=='removed'&&/\.(html?|css|js)$/i.test(x.filename)))
    files.push({path:f.filename,code:await(await gh(`/repos/${estado.repo}/contents/${encodeURI(f.filename)}?ref=${encodeURIComponent(p.head.ref)}`,{headers:{Accept:'application/vnd.github.raw+json'}})).text()});
   $('#toast').style.display='none';showPreview(files,p);
@@ -23,7 +23,7 @@ async function mergePR(n,done,btn){
   const pr=await(await gh(`/repos/${estado.repo}/pulls/${n}`)).json();
   $('#toast').style.display='none';
   let av='';
-  try{const fl=await(await gh(`/repos/${estado.repo}/pulls/${n}/files?per_page=100`)).json();av=avisoTxt(fl.map(f=>f.filename))}
+  try{const fl=await ghAll(`/repos/${estado.repo}/pulls/${n}/files`,3000);av=avisoTxt(fl.map(f=>f.filename))}
   catch(e){logErr('arquivos do PR #'+n,e);av='⚠️ Não consegui conferir quais arquivos este PR altera. Veja em 🔍 antes de aceitar.'}
   if(!await pergunta((av?av+'\n\n':'')+'Aceitar o PR #'+n+' "'+pr.title+'" e apagar a branch '+pr.head.ref+'? As mudanças entram em '+pr.base.ref+'.',{sim:'Aceitar (merge)'}))return;
   toast('Fazendo merge…',60000);
@@ -47,7 +47,7 @@ function prMenu(p){
 async function openPRs(){
  sheet('Pull requests',[{t:'Carregando…',nop:1}],()=>{});
  try{
-  const a=await(await gh(`/repos/${estado.repo}/pulls?state=open&per_page=50`)).json();
+  const a=await ghAll(`/repos/${estado.repo}/pulls?state=open`,300);
   if(!a.length){closeSh();return toast('Nenhum Pull Request aberto.')}
   sheet('PRs abertos em '+estado.repo,a.map(p=>({t:'#'+p.number+' '+p.title,s:p.head.ref+' → '+p.base.ref,p})),i=>prMenu(i.p),true);
  }catch(e){closeSh();toast(e.message)}

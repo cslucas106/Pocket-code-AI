@@ -1,5 +1,5 @@
 /* Novo repositório e branches (newRepo, openBranches, delBranches). */
-import{Sv,estado,exitFree,gh,loadTree,toast}from'./base.js';
+import{Sv,estado,exitFree,gh,ghAll,loadTree,toast}from'./base.js';
 import{escolhe,pedeTexto,pergunta}from'./dialogos.js';
 import{enablePages}from'./pagina-inicial.js';
 import{openPRs}from'./pull-requests.js';
@@ -19,7 +19,7 @@ async function newRepo(){
 async function openBranches(){
  if(estado.free||!estado.repo)return openRepos();
  sheet('Branches',[{t:'Carregando…',nop:1}],()=>{});
- try{const a=await(await gh(`/repos/${estado.repo}/branches?per_page=100`)).json();
+ try{const a=await ghAll(`/repos/${estado.repo}/branches`);
   sheet('Branches de '+estado.repo,[{t:'🔀 Pull requests abertos',s:'ver prévia, aceitar ou fechar',pr:1},{t:'↩ Desfazer último commit',s:'da branch ativa, sem apagar o histórico',un:1},{t:'🗑 Apagar branches…',s:'escolha uma ou várias que você não usa mais',del:1},...a.map(b=>({t:b.name,s:b.name===estado.branch?'ativa':''}))],b=>{if(b.un)return undoLast();if(b.pr)return openPRs();if(b.del)return delBranches();estado.branch=b.t;Sv('branch',estado.branch);estado.ctx=[];Sv('ctx',estado.ctx);hdr();loadTree()},true)
  }catch(e){closeSh();toast(e.message)}
 }
@@ -29,9 +29,9 @@ async function delBranches(){
  sheet('Apagar branches',[{t:'Carregando…',nop:1}],()=>{});
  try{
   const d=(await(await gh(`/repos/${estado.repo}`)).json()).default_branch;
-  const a=(await(await gh(`/repos/${estado.repo}/branches?per_page=100`)).json()).filter(b=>b.name!==d&&b.name!==estado.branch);
+  const a=(await ghAll(`/repos/${estado.repo}/branches`)).filter(b=>b.name!==d&&b.name!==estado.branch);
   if(!a.length){closeSh();return toast('Nenhuma branch para apagar.')}
-  let prs=[];try{prs=await(await gh(`/repos/${estado.repo}/pulls?state=open&per_page=100`)).json()}catch{}
+  let prs=[];try{prs=await ghAll(`/repos/${estado.repo}/pulls?state=open`,300)}catch{}
   const prDe=n=>(Array.isArray(prs)?prs:[]).find(p=>p.head&&p.head.ref===n);
   const its=a.map(b=>{const p=prDe(b.name);return{t:b.name,s:p?'PR #'+p.number+' aberto: será fechado sem aceitar':'sem PR aberto',tg:[...(p?[['PR aberto','uso']]:[]),...(/^ai\//.test(b.name)?[['IA','']]:[])],pr:p}});
   sheetVarios('Apagar quais branches?',its,n=>n?'🗑 Apagar '+n+' branch'+(n>1?'es':''):'Marque as branches',async sel=>{
