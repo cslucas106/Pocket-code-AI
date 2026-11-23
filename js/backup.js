@@ -19,10 +19,10 @@ function bkRemind(){
   const now=Date.now(),day=864e5,last=+L('bkdate',0)||0,snz=+L('bksnooze',0)||0;
   if(last&&now-last<BKDAYS*day)return;
   if(snz&&now-snz<day)return;
-  setTimeout(()=>{
+  setTimeout(async()=>{
    if(busy||SRV.locked||SRV.ok===false)return;
    const d=Math.floor((now-last)/day);
-   if(confirm((last?'Faz '+d+' dia(s) que você não faz backup dos chats.':'Você ainda não fez backup dos seus chats.')+'\n\nSe você limpar os dados do navegador, eles somem. Exportar o backup agora? (vai para a pasta Downloads)'))exportBackup();
+   if(await pergunta((last?'Faz '+d+' dia(s) que você não faz backup dos chats.':'Você ainda não fez backup dos seus chats.')+'\n\nSe você limpar os dados do navegador, eles somem. Exportar o backup agora? (vai para a pasta Downloads)',{sim:'Exportar backup',nao:'Agora não'}))exportBackup();
    else Sv('bksnooze',Date.now());
   },4000);
  }catch(e){logErr('lembrete de backup',e)}
@@ -33,7 +33,7 @@ function telExport(){
  dl('pocketcode-teste-ias-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({app:'pocketcode-tel',v:1,date:new Date().toISOString(),registros:TEL}));
  toast(TEL.length+' registro(s) exportado(s). Procure na pasta Downloads.',6000);
 }
-function telClear(){if(!TEL.length)return;if(!confirm('Apagar os '+TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.'))return;TEL=[];telSave();rSet();toast('Registros apagados.')}
+async function telClear(){if(!TEL.length)return;if(!await pergunta('Apagar os '+TEL.length+' registros do painel de teste das IAs? Os chats não são afetados.',{sim:'Apagar',perigo:true}))return;TEL=[];telSave();rSet();toast('Registros apagados.')}
 const cleanMsgs=a=>(Array.isArray(a)?a:[]).filter(x=>x&&['user','assistant','err','info'].includes(x.role)&&typeof x.content==='string').slice(-60).map(x=>({role:x.role,content:x.content,...(typeof x.show==='string'?{show:x.show}:{}),...(typeof x.via==='string'?{via:x.via}:{}),...(+x.img>0?{img:Math.min(4,+x.img|0)}:{}),...(x.cut?{cut:1}:{}),...(x.plan?{plan:1}:{}),...(x.auto?{auto:1}:{}),...(x.role==='info'&&x.act&&typeof x.act==='object'?{act:cleanAct(x.act)}:{})}));
 function importBackup(){
  if(busy)return toast('Espere a IA terminar antes de importar.');
@@ -44,7 +44,7 @@ function importBackup(){
    if(!d||typeof d!=='object')throw Error('Esse arquivo não é um backup do PocketCode.');
    const ks=Object.keys(d).filter(k=>/^chats?:/.test(k)),n=ks.filter(k=>k.startsWith('chat:')).length;
    if(!n)throw Error('O backup não tem nenhum chat.');
-   if(!confirm('Importar '+n+' chat(s) deste backup? Chats com o mesmo código serão substituídos pelos do backup; os outros continuam como estão.'))return;
+   if(!await pergunta('Importar '+n+' chat(s) deste backup? Chats com o mesmo código serão substituídos pelos do backup; os outros continuam como estão.',{sim:'Importar'}))return;
    for(const k of ks){
     if(k.startsWith('chat:'))Sv(k,cleanMsgs(d[k]));
     else{

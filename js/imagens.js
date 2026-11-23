@@ -23,7 +23,7 @@ const gname=p=>p.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().r
 async function genImage(){
  if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(SRV.ok===false||SRV.locked)return toast(offMsg(),6000);
- const p=(prompt('Descreva a imagem (em inglês costuma ficar melhor):',$('#ta').value)||'').trim();
+ const p=(await pedeTexto('Descreva a imagem (em inglês costuma ficar melhor):',$('#ta').value,{sim:'Gerar imagem'})||'').trim();
  if(!p)return;
  $('#ta').value='';grow();
  chat.push({role:'user',content:'Gerar imagem: '+p});
@@ -60,13 +60,13 @@ async function gdl(id){
 async function gsave(id,btn){
  const g=await gget(id);if(!g)return toast('Essa imagem não está mais guardada. Gere de novo.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- const path=(prompt('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g))||'').trim().replace(/^\/+/,'');
+ const path=(await pedeTexto('Salvar no repositório em (caminho):','imagens/'+gname(g.p)+gext(g),{sim:'Salvar'})||'').trim().replace(/^\/+/,'');
  if(!path)return;
  if(btn)btn.disabled=true;
  try{
   setSt(id,'Enviando…');
   const sha=await ghSha(path,branch);
-  if(sha&&!confirm('Já existe um arquivo em '+path+'. Substituir?')){setSt(id,'');return}
+  if(sha&&!await pergunta('Já existe um arquivo em '+path+'. Substituir?',{sim:'Substituir',perigo:true})){setSt(id,'');return}
   const put=await(await gh(`/repos/${repo}/contents/${encodeURI(path)}`,{method:'PUT',body:JSON.stringify({message:'AI: imagem '+path,content:g.data,branch,...(sha?{sha}:{})})})).json();
   if(!tree.some(x=>x.path===path)){tree.push({path,type:'blob'});tree.sort((a,b)=>a.path.localeCompare(b.path));rFiles()}
   setSt(id,`<span style="color:var(--g2)">Salvo em</span> <code>${esc(path)}</code> (commit em <code>${esc(branch)}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${esc(branch)}">↩ Desfazer este commit</button>`);

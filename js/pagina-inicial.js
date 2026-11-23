@@ -15,7 +15,7 @@ async function genHome(btn,auto,pre){
   const old=t.find(x=>x.path==='index.html');
   const cur=old?await readFile('index.html'):'';
   if(auto&&(!old||!cur.includes(HOMEMARK)))return;
-  if(!auto&&old&&!cur.includes(HOMEMARK)&&!confirm('Já existe um index.html na raiz que não foi criado pelo PocketCode. Substituir?')){$('#toast').style.display='none';return}
+  if(!auto&&old&&!cur.includes(HOMEMARK)&&!await pergunta('Já existe um index.html na raiz que não foi criado pelo PocketCode. Substituir?',{sim:'Substituir',perigo:true})){$('#toast').style.display='none';return}
   const items=[];
   for(const d of dirs){let ti=d;try{const m=(await readFile(d+'/index.html')).match(/<title[^>]*>([\s\S]*?)<\/title>/i);if(m&&m[1].trim())ti=m[1].trim().replace(/\s+/g,' ')}catch(e){if(!e||e.st!==404)logErr('título de '+d,e)}items.push({d,ti})}
   const html='<!DOCTYPE html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="generator" content="'+HOMEMARK+'">\n<title>Meus apps</title>\n<style>body{margin:0;padding:24px 16px;background:#0d1117;color:#e6edf3;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto}h1{font-size:22px}a{display:block;margin:10px 0;padding:14px 16px;border:1px solid #30363d;border-radius:12px;background:#161b22;color:#58a6ff;text-decoration:none}small{display:block;color:#8b949e;font-size:12px}</style>\n</head>\n<body>\n<main>\n<h1>Meus apps</h1>\n'+(items.length?items.map(i=>'<a href="'+encodeURI(i.d)+'/">'+esc(i.ti)+'<small>'+esc(i.d)+'/</small></a>').join('\n'):'<p>Nenhum app ainda.</p>')+'\n</main>\n</body>\n</html>\n';

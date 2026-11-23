@@ -53,7 +53,7 @@ async function pwaApp(d,btn,imgFile){
    let old=null;try{old=await readFile(d+'/sw.js')}catch(e){if(!e||e.st!==404)logErr('ler sw.js',e)}
    const k=pwaSwKind(old);
    if(k==='old'){
-    if(!confirm('Este app já é instalável, mas o sw.js dele é a versão antiga (não abre sem internet). Atualizar só o sw.js para abrir também offline? É um commit na branch '+branch+'.'))return;
+    if(!await pergunta('Este app já é instalável, mas o sw.js dele é a versão antiga (não abre sem internet). Atualizar só o sw.js para abrir também offline? É um commit na branch '+branch+'.',{sim:'Atualizar sw.js'}))return;
     toast('Atualizando o sw.js…',60000);
     await commitTree([{path:d+'/sw.js',mode:'100644',type:'blob',content:PWA_SW}],'AI: sw.js offline em '+d);
     return toast('Pronto! Abra o app com internet uma vez (para guardar a cópia); depois ele abre também sem internet.',12000);
@@ -61,7 +61,7 @@ async function pwaApp(d,btn,imgFile){
    return toast(k==='new'?'Esse app já abre sem internet. Nada foi alterado.':'Esse app já tem um manifest. Nada foi alterado.',6000);
   }
   if(!/<head[^>]*>/i.test(h))return toast('Esse index.html não tem <head>. Peça à IA para corrigir antes.',7000);
-  if(!confirm('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+branch+'.'))return;
+  if(!await pergunta('Tornar "'+d+'/" instalável? Cria manifest.webmanifest, icon-192.png, icon-512.png e sw.js na pasta e acrescenta linhas no <head> do index.html. É um commit na branch '+branch+'.',{sim:'Tornar instalável'}))return;
   const m=h.match(/<title[^>]*>([\s\S]*?)<\/title>/i),ti=(m&&m[1].trim().replace(/\s+/g,' '))||d,ch=[...ti][0].toUpperCase();
   toast('Criando ícone e arquivos…',60000);
   const bl=async data=>(await(await gh(`/repos/${repo}/git/blobs`,{method:'POST',body:JSON.stringify({content:data,encoding:'base64'})})).json()).sha;

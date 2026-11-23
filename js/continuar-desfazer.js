@@ -31,7 +31,7 @@ async function undoCommit(sha,br,done,btn){
   const c=await(await gh(`/repos/${repo}/git/commits/${sha}`)).json();
   if(!c.parents||c.parents.length!==1)return toast('Esse commit não pode ser desfeito automaticamente.',8000);
   const title=String(c.message||'').split('\n')[0];
-  if(!confirm('Desfazer o commit "'+title+'" na branch '+br+'? Cria um novo commit que volta ao estado anterior, sem apagar o histórico.'))return;
+  if(!await pergunta('Desfazer o commit "'+title+'" na branch '+br+'? Cria um novo commit que volta ao estado anterior, sem apagar o histórico.',{sim:'Desfazer',perigo:true}))return;
   toast('Desfazendo…',60000);
   const p=await(await gh(`/repos/${repo}/git/commits/${c.parents[0].sha}`)).json();
   const cm=await(await gh(`/repos/${repo}/git/commits`,{method:'POST',body:JSON.stringify({message:'Desfazer: '+title,tree:p.tree.sha,parents:[sha]})})).json();

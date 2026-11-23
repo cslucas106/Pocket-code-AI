@@ -29,7 +29,7 @@ async function send(v0,show,extra){
 $('#snd').onclick=()=>$('#snd').dataset.stop?stopAi():send();
 function grow(){const t=$('#ta');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 $('#ta').oninput=grow;
-$('#clr').onclick=()=>{if(confirm('Limpar o histórico deste chat?')){chat=[];CS={};Sv(chatKey,chat);rChat()}};
+$('#clr').onclick=async()=>{if(await pergunta('Limpar o histórico deste chat?',{sim:'Limpar',perigo:true})){chat=[];CS={};Sv(chatKey,chat);rChat()}};
 /* ao trocar de repositório, carrega a conversa daquele projeto */
 function swChat(){CI=cidx(cr());const k=ck(cr(),CI.cur);if(k===chatKey)return;chatKey=k;chat=L(chatKey,[]);CS={};live='';rChat()}
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */

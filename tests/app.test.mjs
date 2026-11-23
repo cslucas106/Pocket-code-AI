@@ -510,10 +510,10 @@ test('cards: arquivo e projeto sensíveis mostram o aviso; arquivo normal não',
   assert.ok(!/class="warn"/.test(md('```file: .github/workflows/ci.yml\non: push\n```', true)), 'no Chat livre não há card');
 });
 test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu para conferir e fica normal nos demais casos', async () => {
-  const ghOrig = F.gh, confOrig = F.confirm;
+  const ghOrig = F.gh, confOrig = F.pergunta;
   const pr = { title: 'Mudança', head: { ref: 'ai/x', repo: { full_name: 'a/b' } }, base: { ref: 'main' } };
   const montar = arquivos => async p => ({ json: async () => { if (/\/files/.test(p)) { if (arquivos === 'erro') throw new Error('falhou'); return arquivos.map(filename => ({ filename })); } return pr; } });
-  const perguntar = async arquivos => { F.gh = montar(arquivos); let msg = ''; F.confirm = m => { msg = m; return false; }; await vm.runInContext('mergePR(7)', F); return msg; };
+  const perguntar = async arquivos => { F.gh = montar(arquivos); let msg = ''; F.pergunta = async m => { msg = m; return false; }; await vm.runInContext('mergePR(7)', F); return msg; };
   try {
     vm.runInContext('repo="a/b"', F);
     const a = await perguntar(['index.html', '.github/workflows/ci.yml']);
@@ -523,17 +523,84 @@ test('mergePR: a confirmação avisa de arquivo sensível, avisa quando não deu
     assert.ok(!/ATENÇÃO|Não consegui/.test(b)); assert.match(b, /^Aceitar o PR #7/);
     const c = await perguntar('erro');
     assert.match(c, /Não consegui conferir/); assert.match(c, /Aceitar o PR #7/);
-  } finally { F.gh = ghOrig; F.confirm = confOrig; vm.runInContext('repo=""', F); }
+  } finally { F.gh = ghOrig; F.pergunta = confOrig; vm.runInContext('repo=""', F); }
 });
 test('commit direto: pede confirmação se o arquivo é sensível; PR e arquivo normal não pedem', async () => {
-  const confOrig = F.confirm, promptOrig = F.prompt, msgs = [];
-  F.confirm = m => { msgs.push(m); return false; }; F.prompt = () => null;   // recusa tudo: nada chega a ir ao GitHub
+  const confOrig = F.pergunta, promptOrig = F.pedeTexto, msgs = [];
+  F.pergunta = async m => { msgs.push(m); return false; }; F.pedeTexto = async () => null;   // recusa tudo: nada chega a ir ao GitHub
   try {
     vm.runInContext('repo="a/b";branch="main";CH.t1={path:".github/workflows/ci.yml",code:"x"};CH.t2={path:"index.html",code:"x"};CH.t3={files:[{path:"a/index.html",code:"x"},{path:"a/deploy.sh",code:"x"}]};CH.t4={files:[{path:"a/index.html",code:"x"}]}', F);
     for (const c of ['apply("t1","commit")', 'apply("t1","pr")', 'apply("t2","commit")', 'applyProject("t3","commit")', 'applyProject("t3","pr")', 'applyProject("t4","commit")']) await vm.runInContext(c, F);
     assert.equal(msgs.length, 2);
     assert.match(msgs[0], /ci\.yml/); assert.match(msgs[0], /commit direto/);
     assert.match(msgs[1], /deploy\.sh/); assert.ok(!msgs[1].includes('index.html'));
-  } finally { F.confirm = confOrig; F.prompt = promptOrig; vm.runInContext('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
+  } finally { F.pergunta = confOrig; F.pedeTexto = promptOrig; vm.runInContext('repo="";branch="";delete CH.t1;delete CH.t2;delete CH.t3;delete CH.t4', F); }
 });
 
+
+/* ---------- Janelas próprias (dialogos.js) no lugar de confirm/prompt/alert ---------- */
+test('dialogos: nenhum arquivo do app usa confirm(), prompt() ou alert() do navegador', () => {
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js'))) {
+    const sem = ler('js/' + f).replace(/\/\*[\s\S]*?\*\//g, '');   // comentários podem citar os nomes
+    assert.ok(!/(^|[^\w.$])(confirm|prompt|alert)\s*\(/.test(sem), f);
+  }
+});
+/* DOM de mentira só com o que janela() usa: devolve a janela criada e o que foi colocado na tela */
+function domFalso() {
+  const abertas = [];
+  const el = () => {
+    const d = { dataset: {}, attrs: {}, isConnected: false, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.isConnected = false; abertas.splice(abertas.indexOf(this), 1); } };
+    d.form = { onsubmit: null, onclick: null };
+    d.inp = { value: '', focus() {}, select() {} };
+    d.querySelector = s => s === 'form' ? d.form : s === '.dlg-i' ? (d.innerHTML.includes('dlg-i') ? d.inp : null) : { focus() {} };
+    return d;
+  };
+  return { abertas, doc: { createElement: el, body: { appendChild: d => { d.isConnected = true; abertas.push(d); } }, querySelector: () => null } };
+}
+const botao = (i, cancelar) => ({ target: { closest: () => ({ type: i === 0 && !cancelar ? 'submit' : 'button', dataset: { i: String(i) }, classList: { contains: c => !!cancelar && c === 'dlg-c' } }) } });
+test('dialogos: pergunta, pedeTexto, escolhe e avisa devolvem o mesmo que confirm/prompt (e cancelar = false/null)', async () => {
+  const docOrig = F.document, { abertas, doc } = domFalso();
+  F.document = doc;
+  try {
+    // pergunta: botão principal = true; Cancelar, toque fora = false; texto escapado; perigo pinta de vermelho
+    let p = vm.runInContext('pergunta("Apagar <b>x</b>?\\nTem certeza?",{sim:"Apagar",perigo:true})', F);
+    let d = abertas[0];
+    assert.equal(d.attrs.role, 'dialog'); assert.equal(d.attrs['aria-modal'], 'true');
+    assert.match(d.innerHTML, /Apagar &lt;b&gt;x&lt;\/b&gt;\?<br>Tem certeza\?/);
+    assert.match(d.innerHTML, /class="btn dlg-p" type="submit" data-i="0">Apagar</);
+    assert.match(d.innerHTML, /class="btn gh2 dlg-c"[^>]*>Cancelar</);
+    d.form.onsubmit({ preventDefault() {} });
+    assert.equal(await p, true); assert.equal(abertas.length, 0, 'a janela fecha');
+    p = vm.runInContext('pergunta("Sair?")', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, false);
+    p = vm.runInContext('pergunta("Sair?")', F); d = abertas[0]; d.onclick({ target: d }); assert.equal(await p, false);
+    // pedeTexto: devolve o texto (até vazio) ou null
+    p = vm.runInContext('pedeTexto("Nome:","Chat 2",{sim:"Criar"})', F); d = abertas[0];
+    assert.equal(d.inp.value, 'Chat 2'); assert.match(d.innerHTML, /type="submit" data-i="0">Criar</);
+    d.inp.value = 'Meu chat'; d.form.onsubmit({ preventDefault() {} }); assert.equal(await p, 'Meu chat');
+    p = vm.runInContext('pedeTexto("Nome:")', F); d = abertas[0]; assert.equal(d.inp.value, ''); d.form.onsubmit({ preventDefault() {} }); assert.equal(await p, '');
+    p = vm.runInContext('pedeTexto("Nome:","x")', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, null);
+    // escolhe: índice da opção ou null
+    p = vm.runInContext('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onclick(botao(1)); assert.equal(await p, 1);
+    p = vm.runInContext('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onsubmit({ preventDefault() {} }); assert.equal(await p, 0);
+    p = vm.runInContext('escolhe("Visibilidade?",["Privado","Público"])', F); abertas[0].form.onclick(botao(0, true)); assert.equal(await p, null);
+    // avisa: só um botão OK, que fecha
+    p = vm.runInContext('avisa("Pronto")', F); d = abertas[0];
+    assert.ok(!/type="submit"/.test(d.innerHTML)); assert.match(d.innerHTML, /dlg-c"[^>]*>OK</);
+    d.form.onclick(botao(0, true)); assert.equal(await p, undefined);
+    // tocar duas vezes não resolve duas vezes nem quebra
+    p = vm.runInContext('pergunta("x")', F); d = abertas[0]; d.form.onsubmit({ preventDefault() {} }); d.onclick({ target: d }); assert.equal(await p, true);
+  } finally { F.document = docOrig; }
+});
+test('novo repositório: a escolha é Privado/Público, e cancelar não cria nada', async () => {
+  const orig = { pedeTexto: F.pedeTexto, escolhe: F.escolhe, gh: F.gh }, criados = [];
+  F.pedeTexto = async () => 'meu app';
+  F.gh = async (p, o) => { criados.push(JSON.parse(o.body)); throw new Error('parar aqui'); };
+  try {
+    F.escolhe = async () => null; await vm.runInContext('newRepo()', F);
+    assert.equal(criados.length, 0);
+    F.escolhe = async () => 1; await vm.runInContext('newRepo()', F);
+    assert.deepEqual(JSON.parse(JSON.stringify(criados)), [{ name: 'meu-app', private: false, auto_init: true }]);
+    F.escolhe = async () => 0; await vm.runInContext('newRepo()', F);
+    assert.equal(criados[1].private, true);
+  } finally { Object.assign(F, orig); }
+});

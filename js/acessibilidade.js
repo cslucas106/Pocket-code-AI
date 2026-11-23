@@ -1,5 +1,5 @@
 /* Acessibilidade (etapa F): aviso para leitor de tela (sr), janelas que prendem o foco e fecham com Esc.
-   Não muda o que o app faz: só observa as janelas (#sh, #pvw, #edw e a de senha #pwd) e cuida do foco. */
+   Não muda o que o app faz: só observa as janelas (#sh, #pvw, #edw, a de senha #pwd e as de pergunta .dlg, dialogos.js) e cuida do foco. */
 /* fala uma frase para leitores de tela (TalkBack) sem mostrar nada na tela */
 function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent='';setTimeout(()=>{e.textContent=m},60)}
 
@@ -8,7 +8,8 @@ function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent=
  /* janela -> o que recebe o foco ao abrir (o botão de fechar ou a própria janela; nunca um campo de texto, para não abrir o teclado) */
  const OV={'#sh':'#shb','#pvw':'#pvx','#edw':'#edx'};
  const on={},from={};
- const aberta=()=>Object.keys(OV).some(s=>$(s).classList.contains('on'))||!!$('#pwd');
+ const dlg=()=>!!document.querySelector('.dlg');
+ const aberta=()=>Object.keys(OV).some(s=>$(s).classList.contains('on'))||!!$('#pwd')||dlg();
  const volta=el=>{if(el&&el.isConnected&&typeof el.focus==='function')el.focus()};
  function sync(){
   /* 1) "inert" esconde o fundo do teclado e do leitor de tela e impede foco nele; vale só enquanto houver janela aberta */
@@ -20,6 +21,8 @@ function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent=
   }
   const pw=!!$('#pwd');
   if(pw&&!on.pwd)from.pwd=document.activeElement&&document.activeElement!==document.body?document.activeElement:null;
+  const dl=dlg();
+  if(dl&&!on.dlg)from.dlg=document.activeElement&&document.activeElement!==document.body?document.activeElement:null;
   app.inert=a;
   /* 2) foco: entra na janela que abriu e volta para onde estava quando ela fecha */
   for(const s of Object.keys(OV)){
@@ -30,6 +33,9 @@ function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent=
   }
   if(!pw&&on.pwd)volta(from.pwd);
   on.pwd=pw;
+  /* a janela de pergunta foca ela mesma (dialogos.js); aqui só devolve o foco quando a última fecha */
+  if(!dl&&on.dlg)volta(from.dlg);
+  on.dlg=dl;
  }
  if(typeof MutationObserver==='function'){
   const ob=new MutationObserver(sync);
@@ -39,6 +45,8 @@ function sr(m){const e=document.getElementById('sr');if(!e)return;e.textContent=
  /* Esc fecha a janela do topo (no editor, o botão Fechar já pergunta se há mudanças não salvas) */
  document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
+  const ds=document.querySelectorAll('.dlg');
+  if(ds.length){const c=ds[ds.length-1].querySelector('.dlg-c');if(c)c.click();return}
   const p=$('#pwd');
   if(p){const c=p.querySelector('#pwd-c');if(c)c.click();return}
   if($('#sh').classList.contains('on'))closeSh();

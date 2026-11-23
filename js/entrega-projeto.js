@@ -15,8 +15,8 @@ async function applyProject(k,mode,auto){
  const c=CH[k];if(!c)return;
  if(busy)return toast('Espere a IA terminar a resposta atual.');
  if(!repo||!branch)return toast('Escolha repositório e branch.');
- if(mode!=='pr'&&!auto){const av=avisoTxt(c.files.map(f=>f.path));if(av&&!confirm(av+'\n\nFazer o commit direto na branch mesmo assim?'))return}
- const msg=auto||prompt('Mensagem do commit:','AI: '+c.files.length+' arquivos');if(msg===null)return;
+ if(mode!=='pr'&&!auto){const av=avisoTxt(c.files.map(f=>f.path));if(av&&!await pergunta(av+'\n\nFazer o commit direto na branch mesmo assim?',{sim:'Fazer o commit',perigo:true}))return}
+ const msg=auto||await pedeTexto('Mensagem do commit:','AI: '+c.files.length+' arquivos',{sim:mode==='pr'?'Criar PR':'Fazer commit'});if(msg===null)return;
  const btns=document.querySelectorAll(`[data-k="${k}"]`);btns.forEach(b=>b.disabled=true);
  try{
   setSt(k,'Lendo branch…');

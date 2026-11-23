@@ -29,7 +29,7 @@ function avisoSens(paths){
  const l=sensiveis(paths);if(!l.length)return '';
  return '<div class="warn">⚠️ <b>Arquivo sensível nesta mudança</b>'+l.slice(0,SENSMAX).map(x=>'<div>• '+esc(x.p)+' <span class="wm">('+esc(x.w)+')</span></div>').join('')+(l.length>SENSMAX?'<div>• …e mais '+(l.length-SENSMAX)+'</div>':'')+'<div class="wm">Confira em 🔍 Ver mudanças. Se você não pediu isso, não aceite.</div></div>';
 }
-/* o mesmo aviso em texto puro, para confirm() (vazio se não há arquivo sensível) */
+/* o mesmo aviso em texto puro, para as janelas de confirmação (pergunta, dialogos.js; vazio se não há arquivo sensível) */
 function avisoTxt(paths){
  const l=sensiveis(paths);if(!l.length)return '';
  return '⚠️ ATENÇÃO: esta mudança mexe em arquivo sensível:\n'+l.slice(0,SENSMAX).map(x=>'• '+x.p+' ('+x.w+')').join('\n')+(l.length>SENSMAX?'\n• …e mais '+(l.length-SENSMAX):'')+'\nSe você não pediu isso, não aceite.';
