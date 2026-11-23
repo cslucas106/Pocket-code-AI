@@ -1,0 +1,26 @@
+name: Testes automáticos
+
+# Roda a cada commit (em qualquer branch) e também sob demanda (aba Actions > Run workflow).
+# Não precisa instalar nada: só usa o Node que já vem no GitHub. Falhar aqui NÃO impede o deploy do Cloudflare; serve de aviso.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Conferir a sintaxe de cada arquivo JavaScript
+        run: |
+          set -e
+          for f in js/*.js sw.js; do node --check "$f"; done
+      - name: Rodar os testes
+        run: node --test
