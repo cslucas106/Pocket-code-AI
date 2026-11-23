@@ -110,13 +110,8 @@ function perfil(id){
 const gemCtx=()=>pf.prov==='gemini'&&(!pf.fila||PERFIS.every(id=>{const p=perfil(id);return !p||p.k==='gemini'}));
 function toast(m,ms=3200){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',ms)}
 
-/* PWA */
-(function(){
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0d1117"/><path d="M190 170l-90 86 90 86M322 170l90 86-90 86" fill="none" stroke="#10b981" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><circle cx="256" cy="256" r="22" fill="#6366f1"/></svg>';
- const icon='data:image/svg+xml,'+encodeURIComponent(svg),base=location.href.split('#')[0].split('?')[0];
- const mf={name:'PocketCode AI',short_name:'PocketCode',display:'standalone',orientation:'portrait',background_color:'#0d1117',theme_color:'#0d1117',start_url:base,scope:base.replace(/[^/]*$/,''),icons:[{src:icon,sizes:'any',type:'image/svg+xml',purpose:'any maskable'}]};
- for(const [rel,href] of [['manifest',URL.createObjectURL(new Blob([JSON.stringify(mf)],{type:'application/manifest+json'}))],['icon',icon],['apple-touch-icon',icon]]){const l=document.createElement('link');l.rel=rel;l.href=href;document.head.appendChild(l)}
-})();
+/* PWA: manifest.webmanifest, ícones PNG e sw.js são arquivos reais na raiz (index.html liga o manifesto) */
+if('serviceWorker'in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(e=>logErr('service worker',e)));
 
 /* A senha do app não fica mais no aparelho: o login (senha.js) cria um cookie protegido no servidor. X-Requested-With prova ao proxy que o pedido veio do app. */
 let askedPw=0;const H=()=>({'X-Requested-With':'PocketCode'});
