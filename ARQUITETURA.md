@@ -125,6 +125,7 @@ js/pwa-apps.js              app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
 js/commit-pr.js             commit/PR (apply)
 js/cliques.js               tratamento dos cliques data-a de todo o app
+js/acessibilidade.js       acessibilidade (sr: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
 js/iniciar.js               início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, md, esc; carrega todos os scripts na ordem do index.html)
@@ -139,7 +140,7 @@ LICENSE  .gitignore         licença e arquivos ignorados pelo Git
 ARQUITETURA.md              recursos em detalhe, estrutura do código, rotas do proxy e guia para quem continuar
 ```
 
-**Como os arquivos se encaixam:** o `index.html` carrega `css/style.css` e depois os arquivos da pasta `js/` na ordem em que aparecem no `index.html` (base → sheet → senha → … → lista-arquivos → continuar-desfazer → … → github-actions → anexos → … → patch-diagnostico → backup → … → cliques → iniciar). São scripts comuns (sem módulos) e compartilham as mesmas variáveis e funções. A ordem importa: código solto (fora de funções) roda no instante em que o arquivo carrega, então um arquivo não deve chamar nesse momento algo definido num arquivo posterior. A única linha do `js/iniciar.js` (`hdr();rFiles();rSet();rChat();loadCfg();bkRemind();`) liga o app e por isso tem de ser sempre o ÚLTIMO script. Arquivo JS novo precisa de `<script src>` no `index.html`, na posição certa.
+**Como os arquivos se encaixam:** o `index.html` carrega `css/style.css` e depois os arquivos da pasta `js/` na ordem em que aparecem no `index.html` (base → sheet → senha → … → lista-arquivos → continuar-desfazer → … → github-actions → anexos → … → patch-diagnostico → backup → … → cliques → acessibilidade → iniciar). São scripts comuns (sem módulos) e compartilham as mesmas variáveis e funções. A ordem importa: código solto (fora de funções) roda no instante em que o arquivo carrega, então um arquivo não deve chamar nesse momento algo definido num arquivo posterior. A única linha do `js/iniciar.js` (`hdr();rFiles();rSet();rChat();loadCfg();bkRemind();`) liga o app e por isso tem de ser sempre o ÚLTIMO script. Arquivo JS novo precisa de `<script src>` no `index.html`, na posição certa.
 
 ## Rotas do proxy
 
@@ -172,7 +173,7 @@ Esta parte explica como assumir o trabalho de onde o anterior parou. Não depend
 2. **Peça e envie só o arquivo que precisa mudar** (gasta menos limite de uso). Use a tabela *Estrutura do repositório* e o *Mapa rápido* deste arquivo para achar o arquivo pelo assunto.
 3. O proxy chega por upload como `__path__.js`, porque o envio não aceita colchetes. No repositório o nome correto é `[[path]].js`, dentro de `functions/api/`.
 4. **Atualize a documentação na mesma entrega** (este `ARQUITETURA.md` e, se mudar instalação, configuração, segurança ou limitações, o `GUIA-COMPLETO.md`) em qualquer mudança relevante (arquivo novo, rota nova do proxy, variável ou binding novo no Cloudflare, função grande nova no app, comportamento que muda).
-5. Antes de entregar, confira: (a) a sintaxe de cada JS alterado (`node --check arquivo.js`, se houver Node; no celular, releia o código com atenção a chaves e crases); (b) que nada solto roda antes de seu arquivo carregar (ordem dos scripts); (c) que textos vindos da IA ou do usuário passam por `esc()` antes de entrar em `innerHTML`.
+5. Antes de entregar, confira: (a) a sintaxe de cada JS alterado (`node --check arquivo.js`, se houver Node; no celular, releia o código com atenção a chaves e crases); (b) que nada solto roda antes de seu arquivo carregar (ordem dos scripts); (c) que textos vindos da IA ou do usuário passam por `esc()` antes de entrar em `innerHTML`; (d) **acessibilidade**: botão só com emoji/ícone precisa de `aria-label` (com o nome do item quando há vários iguais, ex.: `Opções de ${path}`), campo de texto precisa de `aria-label`, ícone decorativo leva `aria-hidden="true"`, e o que é clicável tem de ser `<button>` (não `div` nem `span`).
 6. Não há console de erros no celular: use a faixa vermelha da **prévia** e os `toast()` do app para diagnosticar.
 
 ### Glossário para explicar a iniciantes
@@ -207,6 +208,7 @@ Esta parte explica como assumir o trabalho de onde o anterior parou. Não depend
 | Painel de teste das IAs | `TEL`, `TELMAX`, `telAdd`, `telMark`, `telErr`, `telMed`, `telSum`, `telSave` (base.js); `aiOne`, `aiT1`, `telHtml`, `telSeg`, `TELERR` (chamada-ia.js, painel-apis.js); `meta.k`/`meta.tid` e `aMsg` (`tid`), marcas em `preparePatch` e `checkLoop` (leitura-auto.js, patch-diagnostico.js, autoverificacao.js); `cont` (continuar-desfazer.js); `telExport`, `telClear` e cliques `telexp`/`telclr` (cliques.js); `tab` (cabecalho-abas.js) |
 | Imagem gerada | `genImage`, `gimgCard`, `gput/gload/gget` (imagens.js); rota `/api/image` (proxy) |
 | Senha, sessão e segurança do proxy | front: `askPw`, `doLogin`, `loginFlow`, `logout` (senha.js), `H`, `loadCfg` (base.js), botões `pw`/`logout` (cliques.js, `rSet` em painel-apis.js), `hostLib`/`hostDe` (ias-personalizadas.js, só avisa). Proxy: `assina`, `novaSessao`, `sessaoOk`, `cookieDe`, `setCookie`, `limite`, `GH_ROTAS`, `ghPermitido`, `ghCaminho`, `HOSTS_PADRAO`, `hostsExtra`, `hostOk`, `pickProv(provider, c, env)` ([[path]].js) |
+| Acessibilidade | `sr`, `sync` (observa `#sh`, `#pvw`, `#edw` e `#pwd`: `#app.inert`, foco ao abrir e ao fechar) e o atalho Esc (acessibilidade.js); `aria-label` dos botões em `index.html`, `hdr()`/`tab()`/`rPlan()` (cabecalho-abas.js: nome do seletor de IA e de repositório, `aria-current` na aba, `aria-pressed` nos botões 🧭 e 📋), `rChats`, `rFiles`, `rPrev`, `rSet`; aviso de "respondendo"/"concluída" em `setStop` (chat-envio.js); foco visível, `.sr` e cores de contraste no fim do `css/style.css`. O teste `tests/app.test.mjs` confere que os botões e campos do `index.html` têm nome |
 | Prévia e diff | `previewDoc`, `showPreview` (previa.js); `diffLines`, `showDiff` (diff.js) |
 | Backup | `exportBackup`, `importBackup`, `bkRemind`, `cleanMsgs` (backup.js) |
 | Configuração só no Cloudflare (não aparece no código) | segredos `APP_PASSWORD`, `GITHUB_TOKEN`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`, `CUSTOM_*_KEY`, `CUSTOM_HOSTS` (texto comum, não segredo), `ALLOWED_EMAIL`; binding KV `LOCK`; binding Workers AI `AI` (no proxy é `env.AI`; não confundir com a constante `AI` do arquivo, que é a tabela de provedores de texto) |
