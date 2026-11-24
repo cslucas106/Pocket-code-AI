@@ -4,6 +4,12 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.17.0 — 24/11/2026
+
+### Novidades
+- **📚 Criar pasta e adicionar skill** no menu de skills (botão 📚 Skill e Ajustes): **➕ Adicionar skill** (escolhe a pasta), **📁 Criar pasta** (nome da área nova + a primeira skill dela) e, dentro de cada pasta, **➕ Adicionar skill aqui**. Você escreve a skill na hora (nome, descrição e instruções numa caixa de várias linhas) ou deixa a IA escrever: o pedido já vai pronto para a caixa de mensagem.
+- **🔊 Volume dos sons de ambiente** (Vídeo > Sons de ambiente), em %, como o da trilha. O ▶ da revisão toca no volume escolhido.
+
 ## 1.16.0 — 24/11/2026
 
 ### Novidades (modo Vídeo)

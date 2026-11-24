@@ -973,6 +973,8 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
   await pg.locator('[data-v=mais][data-g=sons]').click();
   await pg.locator('.vcard[data-g=sons][data-x=ia]').click();
   await texto('[data-v=sec][data-s=sons]', 'IA escolhe');
+  await pg.locator('#vsvol').fill('70');
+  await texto('[data-v=sec][data-s=sons]', '70%');
   await pg.locator('[data-v=montar]').click();
   await texto('#vv .vsom', 'Rain on roof', 15000);
   assert.match(JSON.stringify(alvo.ia.pedidos[0].systemInstruction), /SOM DE AMBIENTE/);
@@ -999,4 +1001,48 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
     ]
   );
   assert.ok(pasta + '/sons/som-1.mp3' in arvore && pasta + '/sons/som-2.mp3' in arvore);
+  assert.equal(pedido.sonsVolume, 70);
+});
+
+test('📚 skills: criar pasta nova e adicionar uma skill escrita à mão (vai para o minhas-skills)', async () => {
+  alvo.github = criaGitHub({
+    repo: 'minhas-skills',
+    arquivos: {
+      'README.md': '# skills',
+      'jogos/threejs-3d.md': '---\nnome: threejs-3d\ndescricao: 3D\n---\nx'
+    }
+  });
+  /* janelas em sequência (uma abre quando a outra fecha): espera cada uma pelo texto dela */
+  const dlg = async (re, valor) => {
+    const d = pg.locator('.dlg', { has: pg.locator('.dlg-t', { hasText: re }) });
+    await d.waitFor({ timeout: 8000 });
+    await d.locator('.dlg-i').fill(valor);
+    await d.locator('button[type=submit]').click();
+    await d.waitFor({ state: 'detached' });
+  };
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
+  await texto('#ready', 'Chat livre pronto');
+  await pg.locator('#skb').click();
+  await pg.locator('#sh-l .it', { hasText: 'Criar pasta' }).click();
+  await dlg(/Nome da pasta nova/, 'Música Ambiente');
+  await dlg(/Nome da skill/, 'Trilha Calma!');
+  await pg.locator('.dlg button', { hasText: 'Eu escrevo agora' }).click();
+  await dlg(/Descrição em uma linha/, 'Para trilhas tranquilas');
+  await dlg(/Instruções da skill/, '1. Use 70 bpm.\n2. Acordes longos.');
+  await texto('#sh-t', 'musica-ambiente');
+  assert.equal(
+    alvo.github.arvoreDe('main')['musica-ambiente/trilha-calma.md'],
+    '---\nnome: trilha-calma\ndescricao: Para trilhas tranquilas\n---\n\n1. Use 70 bpm.\n2. Acordes longos.\n'
+  );
+  await texto('#sh-l', 'trilha-calma');
+  /* ➕ Adicionar skill aqui, numa pasta que já existe, pedindo à IA: o pedido vai para a caixa de mensagem */
+  await pg.locator('#sh-l .it', { hasText: 'Adicionar skill aqui' }).click();
+  await dlg(/Nome da skill/, 'piano');
+  await pg.locator('.dlg button', { hasText: 'A IA escreve' }).click();
+  assert.match(
+    await pg.locator('#ta').inputValue(),
+    /^Crie uma skill na pasta musica-ambiente chamada piano que ensine a: $/
+  );
 });

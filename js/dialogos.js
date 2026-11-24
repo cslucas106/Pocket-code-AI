@@ -1,7 +1,8 @@
 /* Janelas próprias no lugar de confirm(), prompt() e alert() do navegador (que no celular ficam feias, mostram o endereço do site
    e travam a página inteira). Todas devolvem uma Promise, então quem chama usa await (e a função que chama precisa ser async):
      pergunta(texto,{sim,nao,perigo})   → true (tocou no botão principal) ou false (Cancelar, Esc ou toque fora da janela)
-     pedeTexto(texto,padrao,{sim,nao})  → o texto digitado (pode ser '') ou null se cancelou, igual ao prompt()
+     pedeTexto(texto,padrao,{sim,nao,linhas}) → o texto digitado (pode ser '') ou null se cancelou, igual ao prompt();
+                                          linhas:true = caixa de várias linhas (Enter quebra a linha)
      escolhe(texto,[opções],{nao})      → o índice da opção tocada ou null se cancelou
      avisa(texto)                       → só mostra o texto com um botão OK
      marca(texto,[{t,s?,on?}],{sim,nao,extra}) → os índices marcados (pode ser []) e extra (a caixinha de baixo), ou null se cancelou
@@ -28,7 +29,9 @@ function janela(texto, o) {
         .map((linha, n) => (n ? html`<br>${linha}` : linha)),
       html`</div>`,
       o.campo
-        ? html`<input type="text" class="dlg-i" aria-labelledby="${id}" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">`
+        ? o.linhas
+          ? html`<textarea class="dlg-i dlg-ta" rows="9" aria-labelledby="${id}" autocomplete="off"></textarea>`
+          : html`<input type="text" class="dlg-i" aria-labelledby="${id}" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">`
         : '',
       (o.marcar || []).map(
         (m, n) =>
@@ -98,7 +101,13 @@ async function pergunta(texto, o) {
 }
 async function pedeTexto(texto, padrao, o) {
   o = o || {};
-  const r = await janela(texto, { campo: 1, padrao, botoes: [o.sim || 'OK'], nao: o.nao });
+  const r = await janela(texto, {
+    campo: 1,
+    linhas: !!o.linhas,
+    padrao,
+    botoes: [o.sim || 'OK'],
+    nao: o.nao
+  });
   return r.i === 0 ? r.v : null;
 }
 async function escolhe(texto, opcoes, o) {

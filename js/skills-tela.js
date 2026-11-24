@@ -11,7 +11,7 @@ import {
   salvar,
   toast
 } from './base.js';
-import { pedeTexto } from './dialogos.js';
+import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { abreSkills } from './skills.js';
 import {
@@ -94,7 +94,13 @@ async function escolheSkill(ver = false) {
               k: '_ini'
             }
           ]),
-      { t: '➕ Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
+      { t: '➕ Adicionar skill', s: 'escolha a pasta; você escreve ou a IA escreve', k: '_add' },
+      {
+        t: '📁 Criar pasta',
+        s: 'uma área nova (ex.: música, estudos) com a primeira skill',
+        k: '_pasta'
+      },
+      { t: '🤖 Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
       {
         t: '↻ Atualizar a lista',
         s: (c.erro ? '⚠ ' + c.erro + ' · ' : '') + 'relê o ' + NOME_REPO,
@@ -103,6 +109,8 @@ async function escolheSkill(ver = false) {
     ],
     (/** @type {any} */ i) => {
       if (i.k === '_nova') return pedidoNova();
+      if (i.k === '_add') return adicionaSkill('', ver);
+      if (i.k === '_pasta') return criaPasta(ver);
       if (i.k === '_rel') return carregaCentral(true).then(() => escolheSkill(ver));
       if (i.k === '_ini') {
         toast('Pondo as skills iniciais…', 20000);
@@ -124,12 +132,16 @@ function abreArea(/** @type {string} */ id, ver = false) {
       l = c.lista.filter(s => s.area === id);
     sheet(
       a.emoji + ' ' + a.nome + (ver ? '' : ' · toque para fixar ou tirar'),
-      l.map(s => ({
-        t: (fx.includes(s.path) ? '✓ ' : '') + '📚 ' + s.nome,
-        s: s.descricao || s.path,
-        k: s.path
-      })),
+      [
+        ...l.map(s => ({
+          t: (fx.includes(s.path) ? '✓ ' : '') + '📚 ' + s.nome,
+          s: s.descricao || s.path,
+          k: s.path
+        })),
+        { t: '➕ Adicionar skill aqui', s: 'na pasta ' + id + '/', k: '_add' }
+      ],
       (/** @type {any} */ i) => {
+        if (i.k === '_add') return adicionaSkill(id, ver);
         if (ver) {
           window.open(
             'https://github.com/' + c.repo + '/blob/' + c.ramo + '/' + i.k,
@@ -215,6 +227,104 @@ async function trocaRepo() {
   await carregaCentral(true);
   escolheSkill(true);
 }
+/* ---------- ➕ Adicionar skill e 📁 Criar pasta (no minhas-skills). Pasta no Git só existe com arquivo dentro, então
+   criar pasta = escolher o nome e já criar a primeira skill dela. ---------- */
+/** "Jogo de Plataforma!" → "jogo-de-plataforma" (minúsculas, sem acento, hífens) */
+const slug = (/** @type {string} */ t, max = 60) =>
+  String(t || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, max)
+    .replace(/-+$/, '');
+async function novaPasta() {
+  const t = await pedeTexto('Nome da pasta nova (ex.: música, estudos, apps):', '', {
+    sim: 'Continuar'
+  });
+  if (t == null) return null;
+  const id = slug(t, 40);
+  if (!id) {
+    toast('Use letras ou números no nome da pasta.');
+    return null;
+  }
+  return id;
+}
+async function criaPasta(ver = false) {
+  const id = await novaPasta();
+  if (!id) return;
+  toast('📁 A pasta ' + id + '/ aparece quando tiver a primeira skill: vamos criá-la.', 6000);
+  return adicionaSkill(id, ver);
+}
+async function adicionaSkill(/** @type {string} */ pasta, ver = false) {
+  const c = await carregaCentral();
+  if (!temRepo(c)) return semRepo(c);
+  if (!pasta) {
+    const areas = [...new Set([...AREAS.map(a => a.id), ...c.lista.map(s => s.area)])];
+    const i = await escolhe('Em qual pasta fica a skill?', [
+      ...areas.map(id => areaDe(id).emoji + ' ' + areaDe(id).nome),
+      '📁 Pasta nova'
+    ]);
+    if (i == null) return;
+    pasta = i < areas.length ? areas[i] : await novaPasta();
+    if (!pasta) return;
+  }
+  const t = await pedeTexto('Nome da skill (ex.: jogo de plataforma):', '', { sim: 'Continuar' });
+  if (t == null) return;
+  const nome = slug(t);
+  if (!nome) return toast('Use letras ou números no nome da skill.');
+  const path = pasta + '/' + nome + '.md';
+  if (
+    c.lista.some(s => s.path === path) &&
+    !(await pergunta('Já existe a skill ' + path + '. Escrever por cima?', {
+      sim: 'Escrever por cima',
+      perigo: true
+    }))
+  )
+    return;
+  const modo = await escolhe('Quem escreve a skill ' + nome + '?', [
+    '✍️ Eu escrevo agora',
+    '🤖 A IA escreve (você descreve no chat)'
+  ]);
+  if (modo == null) return;
+  if (modo === 1) {
+    const ta = /** @type {HTMLTextAreaElement} */ ($('#ta'));
+    if (!ta) return toast('Abra um chat (Código ou Chat livre) para pedir à IA.');
+    const ini = `Crie uma skill na pasta ${pasta} chamada ${nome} que ensine a: `;
+    ta.value = ini;
+    ta.dispatchEvent(new Event('input'));
+    ta.focus();
+    ta.setSelectionRange(ini.length, ini.length);
+    return toast(
+      'Complete o pedido e envie: a IA devolve um card 💾 Salvar em ' + NOME_REPO + '.',
+      7000
+    );
+  }
+  const desc = await pedeTexto('Descrição em uma linha (quando a IA deve usar):', '', {
+    sim: 'Continuar'
+  });
+  if (desc == null) return;
+  const texto = await pedeTexto(
+    'Instruções da skill (o passo a passo ou o padrão que a IA deve seguir):',
+    '',
+    { sim: '💾 Salvar', linhas: true }
+  );
+  if (texto == null) return;
+  if (!texto.trim()) return toast('A skill ficou vazia: nada foi salvo.');
+  toast('Salvando ' + path + '…', 20000);
+  try {
+    const r = await salvaSkill(
+      path,
+      `---\nnome: ${nome}\ndescricao: ${desc.replace(/\s+/g, ' ').trim()}\n---\n\n${texto.trim()}`
+    );
+    toast('📚 ' + (r.novo ? 'Skill criada: ' : 'Skill atualizada: ') + path, 6000);
+    abreArea(pasta, ver);
+  } catch (e) {
+    toast('Não deu para salvar: ' + String((e && e.message) || e), 9000);
+  }
+}
+
 function pedidoNova() {
   const ta = /** @type {HTMLTextAreaElement} */ ($('#ta'));
   if (!ta) return;
@@ -285,4 +395,4 @@ async function abreTodasSkills() {
   );
 }
 
-export { desenhaFixas, escolheSkill, tiraFixa, salvaDoCard, abreTodasSkills };
+export { desenhaFixas, escolheSkill, tiraFixa, salvaDoCard, abreTodasSkills, slug as slugSkill };

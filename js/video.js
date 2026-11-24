@@ -181,6 +181,7 @@ const opcoes = () => ({
   post: V.o.post !== false,
   /* sons de ambiente do Freesound: 'nenhum' ou 'ia' (a IA marca as cenas) */
   sons: V.o.sons === 'ia' ? 'ia' : 'nenhum',
+  sonsVolume: Number.isInteger(V.o.sonsVolume) ? V.o.sonsVolume : VOLUME_PADRAO,
   modelo: V.o.modelo || ''
 });
 function guarda() {
@@ -411,7 +412,7 @@ function telaPedido() {
     secao(
       'sons',
       'Sons de ambiente',
-      o.sons === 'ia' ? '🤖 IA escolhe' : 'Sem sons',
+      o.sons === 'ia' ? '🤖 IA escolhe · ' + o.sonsVolume + '%' : 'Sem sons',
       juntaHtml(
         escolha(
           'sons',
@@ -426,6 +427,9 @@ function telaPedido() {
           o.sons,
           'sons de ambiente'
         ),
+        o.sons === 'ia'
+          ? html`<div class="vvol"><label for="vsvol">Volume dos sons: <b id="vsvolT">${o.sonsVolume}%</b></label><input type="range" id="vsvol" min="0" max="100" step="5" value="${o.sonsVolume}" aria-label="Volume dos sons de ambiente em porcentagem"></div><div class="hint">50% é o padrão: o som fica por baixo da voz. Na revisão, o ▶ de cada som toca nesse volume.</div>`
+          : '',
         servidor.freesound
           ? ''
           : html`<div class="hint">Para usar, ponha o segredo FREESOUND_API_KEY no Cloudflare.</div>`
@@ -675,6 +679,7 @@ function tocaSom(/** @type {string} */ url, /** @type {HTMLElement} */ b) {
   paraSom();
   if (mesmo) return;
   const a = new Audio(url);
+  a.volume = volumeSom();
   somTocando = { a, url };
   a.onended = paraSom;
   b.textContent = '⏹';
@@ -684,6 +689,8 @@ function tocaSom(/** @type {string} */ url, /** @type {HTMLElement} */ b) {
     toast('Não consegui tocar o som aqui.');
   });
 }
+/** volume da prévia do som: proporcional ao volume escolhido (100% = volume cheio) */
+const volumeSom = () => Math.max(0, Math.min(1, opcoes().sonsVolume / 100));
 const segTxt = (/** @type {number} */ s) =>
   String(Math.round(s * 10) / 10).replace('.', ',') + ' s';
 function somDaCena(/** @type {any} */ c, /** @type {number} */ i) {
@@ -1840,6 +1847,8 @@ async function cliqueVideo(/** @type {Event} */ e) {
     else delete p.avisoIA;
     if (!o.post) delete p.post;
     /* sons de ambiente desligados depois do roteiro: saem do pedido */
+    if (o.sons === 'ia') p.sonsVolume = o.sonsVolume;
+    else delete p.sonsVolume;
     if (o.sons !== 'ia')
       p.cenas = (p.cenas || []).map((/** @type {any} */ c) => {
         const { som, somBusca, somArquivo, ...resto } = c;
@@ -2193,6 +2202,14 @@ $('#vv').addEventListener('input', (/** @type {Event} */ e) => {
   const alvo = /** @type {HTMLInputElement} */ (e.target);
   if (alvo.id === 'vped') {
     lePedidoTela();
+    guarda();
+  } else if (alvo.id === 'vsvol') {
+    V.o.sonsVolume = Math.max(0, Math.min(100, Math.round(Number(alvo.value) / 5) * 5));
+    const t = $('#vsvolT'),
+      r = document.querySelector('[data-s="sons"] .vsec-r');
+    if (t) t.textContent = V.o.sonsVolume + '%';
+    if (r) r.textContent = '🤖 IA escolhe · ' + V.o.sonsVolume + '%';
+    if (somTocando) somTocando.a.volume = volumeSom();
     guarda();
   } else if (alvo.id === 'vvol') {
     /* o volume muda sem redesenhar (o dedo continua no controle) */
