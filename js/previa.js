@@ -195,7 +195,7 @@ async function arquivoParaPrevia(p, ate) {
    Só pega erros que acontecem ao abrir e nos ~3 s seguintes (nada de toques/cliques). */
 const WEB = /\.(html?|js|css)$/i,
   NOISEERR = /^Script error\.?$|ResizeObserver loop/i,
-  CKMAX = 15,
+  CKMAX = 40,
   CKCHARS = 400000;
 function hiddenRun(files, main, ms = 3500) {
   return new Promise(res => {
