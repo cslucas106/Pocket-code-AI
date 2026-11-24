@@ -4653,3 +4653,17 @@ test('IA personalizada: endereço do site (openai.com, claude.ai…) vira o ende
     'https://api.groq.com/openai/v1/chat/completions'
   );
 });
+
+test('GitHub: os erros mais comuns ganham uma explicação em português (token errado, sem permissão, limite)', () => {
+  assert.match(
+    run(F, 'dicaGitHub(401,"Bad credentials")'),
+    /token do GitHub está errado.*GITHUB_TOKEN/
+  );
+  assert.match(
+    run(F, 'dicaGitHub(403,"Resource not accessible by personal access token")'),
+    /não tem permissão/
+  );
+  assert.match(run(F, 'dicaGitHub(403,"API rate limit exceeded for user")'), /limite de pedidos/);
+  assert.equal(run(F, 'dicaGitHub(404,"Not Found")'), '');
+  assert.equal(run(F, 'dicaGitHub(422,"Reference already exists")'), '');
+});

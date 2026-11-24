@@ -75,6 +75,22 @@ try {
   await pg.locator('.aj-top').waitFor();
   await pg.waitForTimeout(300);
   await pg.screenshot({ path: path.join(DEST, 'ajustes.png') });
+
+  /* modo Vídeo: a gaveta com as seções recolhidas e a trilha aberta no ＋ */
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#vped').fill('A população das capitais do Nordeste no Censo 2022');
+  await pg.locator('[data-v=sec][data-s=trilha]').click();
+  await pg.locator('[data-v=mais][data-g=musica]').click();
+  /* o aviso do repositório de vídeos (que não existe no GitHub de mentira) não entra na imagem */
+  await pg.evaluate(() => {
+    const a = document.getElementById('vaviso');
+    if (a) a.remove();
+    const s = document.querySelector('[data-s=modelo]');
+    if (s) s.scrollIntoView({ block: 'start' });
+  });
+  await pg.waitForTimeout(300);
+  await pg.screenshot({ path: path.join(DEST, 'video.png') });
   console.log('capturas em', DEST);
 } finally {
   await nav.close();

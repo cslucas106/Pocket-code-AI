@@ -78,7 +78,7 @@ async function mkRepo(k, priv) {
     );
   } catch (e) {
     const m = /not accessible|forbidden|403/i.test(e.message)
-      ? 'O token do GitHub não tem permissão para criar repositórios. Veja o README (seção Token do GitHub).'
+      ? 'O token do GitHub não tem permissão para criar repositórios: dê a ele a permissão Administration (escrita) e acesso a All repositories. Veja o GUIA-COMPLETO (seção Token do GitHub).'
       : /creation failed|already|422/i.test(e.message)
         ? 'Não deu para criar: talvez já exista um repositório com esse nome.'
         : e.message;

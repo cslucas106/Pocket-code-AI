@@ -9,12 +9,12 @@ import { desenhaFixas } from './skills-tela.js';
 const WELCOME = [
   'Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n',
   '- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n',
-  '\nAs chaves de API ficam no Cloudflare. No celular ficam só a senha do app, o histórico do chat e suas preferências.'
+  '\nAs chaves de API e a senha ficam no Cloudflare. No celular ficam só a sessão de login, o histórico do chat e suas preferências.'
 ].join('');
 const WELCOME_FREE = [
   'Olá! Este é o **Chat livre**: aqui você conversa comigo sem GitHub, sem arquivos e sem commits.\n',
   '\nPode perguntar, pedir ideias, textos ou explicações de código. ',
-  'Se quiser que eu mexa em um repositório, toque no topo e escolha **↩ Voltar** ou outro repositório.'
+  'Se quiser que eu mexa em um repositório, toque no topo e escolha um repositório (ou troque o modo no primeiro botão do topo).'
 ].join('');
 const FREESYS = [
   'Você é um assistente de IA prestativo. Responda em português do Brasil, de forma clara e objetiva. ',

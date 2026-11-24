@@ -952,11 +952,19 @@ function kitPostar(/** @type {any} */ r) {
           guarda();
           if (V.fase === 'pronto') desenhaVideo();
         })
-        .catch(() => {});
+        .catch(e => {
+          /* pedido sumiu (pasta apagada) ou sem rede: o kit fica só com a capa e o post.txt, sem "Carregando…" para sempre */
+          if (e && e.st !== 404) logErr('kit para postar', e);
+          if (!V.rel || V.rel.tag_name !== r.tag_name) return;
+          V.relPedido = {};
+          V.relPedidoTag = r.tag_name;
+          if (V.fase === 'pronto') desenhaVideo();
+        });
   }
   const texto = textoDoPost(ped);
   if (!capa && !post && !texto) return '';
-  const semPost = ped && !ped.post; // a pessoa desligou o post: o kit fica só com a capa
+  /* sem post no pedido e sem post.txt no Release: a pessoa desligou o post, o kit fica só com a capa */
+  const semPost = ped && !ped.post && !post;
   return juntaHtml(
     html`<div class="sec"><h3>${semPost ? '🖼️ Capa' : '📣 Kit para postar'}</h3>`,
     capa
@@ -964,8 +972,10 @@ function kitPostar(/** @type {any} */ r) {
       : '',
     texto
       ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">📋 Copiar texto do post</button>`
-      : semPost
-        ? ''
+      : ped
+        ? post
+          ? html`<p class="hint">O texto está no post.txt, logo abaixo.</p>`
+          : ''
         : html`<p class="hint">Carregando o texto do post…</p>`,
     html`<div class="varqs">${[
       [capa, '🖼️ capa.jpg'],

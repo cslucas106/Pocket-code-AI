@@ -4,6 +4,18 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.17.2 — 24/11/2026
+
+### Documentação
+- **README** e **ARQUITETURA** reescritos: visão geral, recursos por modo, diagramas de arquitetura e dos fluxos do agente e do vídeo, repositórios do ecossistema, segredos, segurança em camadas, limitações e qualidade (testes, tipos e publicação).
+- **[Guia de uso](docs/guia-de-uso.md)** novo: cada parte do app passo a passo, tabelas de solução de problemas (acesso, IA, GitHub, código, vídeo, dados no aparelho), onde achar a causa de um erro e como pedir ajuda a uma IA, inclusive a modelos gratuitos.
+- Capturas de tela atualizadas, com uma da gaveta do modo Vídeo.
+
+### Correções
+- **Erros do GitHub em português**: "Bad credentials", "Resource not accessible" e "rate limit" agora vêm com a explicação e o que fazer.
+- **Kit para postar** ficava em "Carregando o texto do post…" para sempre quando o pedido do vídeo não podia ser lido (pasta apagada, sem rede).
+- Textos com informação antiga: a mensagem de boas-vindas dizia que a senha ficava no celular (ela fica só no Cloudflare); o aviso de app bloqueado citava um botão "Definir senha" que não existe (é **Entrar**); o Chat livre ensinava a voltar por um item que saiu do menu; o erro de criar repositório apontava para uma seção que saiu do README.
+
 ## 1.17.1 — 24/11/2026
 
 ### Correções

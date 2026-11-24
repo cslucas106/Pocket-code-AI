@@ -1,6 +1,6 @@
 # Documentação técnica do PocketCode AI
 
-Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e configurar, veja o [README](../README.md) e o [GUIA-COMPLETO](../GUIA-COMPLETO.md).
+Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e configurar, veja o [README](../README.md) e o [GUIA-COMPLETO](../GUIA-COMPLETO.md); a visão de arquitetura está no [ARQUITETURA.md](../ARQUITETURA.md).
 
 | Arquivo | Leia quando quiser saber… |
 |---|---|
@@ -9,5 +9,6 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 | [telas.md](telas.md) | Chat livre, gerar imagem, repositórios e branches, aba Arquivos, site (GitHub Pages), IA e modelos, aba Ajustes |
 | [codigo.md](codigo.md) | o que há em cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
 | [proxy.md](proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
+| [guia-de-uso.md](guia-de-uso.md) | o uso do app passo a passo, a solução de problemas e como pedir ajuda a uma IA |
 
 O que mudou em cada versão está no [CHANGELOG](../CHANGELOG.md).

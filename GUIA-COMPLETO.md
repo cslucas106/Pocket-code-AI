@@ -1,6 +1,6 @@
 # PocketCode AI: guia completo
 
-> Guia detalhado de configuração, segurança e limitações. Para uma visão rápida do projeto, veja o [README](README.md).
+> Guia detalhado de instalação, configuração, segurança e limitações. Para uma visão geral, veja o [README](README.md); para o uso do dia a dia e a solução de problemas, o [Guia de uso](docs/guia-de-uso.md).
 
 Agente de código **feito para o navegador do celular**. Você descreve o que quer, a IA gera os arquivos e o app os envia ao GitHub (commit direto ou Pull Request). Tudo se configura pelo próprio navegador, sem computador. Os projetos criados ficam em um repositório separado e podem ser publicados com o GitHub Pages.
 
@@ -38,7 +38,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **Autoverificação**: depois que a IA entrega HTML, CSS ou JavaScript, o app roda o app numa prévia escondida, captura os erros de JavaScript e pede a correção à IA, em até 2 correções, mostrando o progresso no chat, com botão **⏹ Parar**. Dá para desligar na aba **Ajustes** → *Como o agente trabalha*.
 - **Verificação por GitHub Actions**: o app dispara um *workflow* (roteiro de tarefas que o GitHub roda na nuvem) no repositório, acompanha e mostra o resultado no chat: testes, lint e build se o app tem `package.json`, ou a conferência de sintaxe dos arquivos `.js` se não tem. Se falhar, **🔧 Pedir à IA para corrigir** manda o erro à IA. O botão **▶ Rodar verificação** aparece nos Pull Requests. Veja *Configuração → 4*.
 - **Alterações em trechos (patch)**: a IA manda só o que muda, em vez do arquivo inteiro. Se o trecho não bate, o app mostra o motivo (qual alteração, quantas vezes aparece ou qual linha difere) e, ao tocar em **🔁 Pedir os trechos de novo**, manda à IA o texto real de mais linhas ao redor, em até 3 tentativas (±12 linhas, ±40 linhas e, por último, o arquivo inteiro).
-- **Chat livre** sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML.
+- **Modos** (primeiro botão do cabeçalho): 🧑‍💻 Código, 💬 Chat livre (sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML), 🎬 Vídeo (vídeos com dados públicos, fotos do Wikimedia, Pixabay e NASA, sons do Freesound, trilhas, legendas e efeitos, renderizados no GitHub Actions) e 🎨 Mídia (imagens e narrações).
 - **📐 Tamanho dos apps** (botão na fileira acima da caixa de mensagem, também no Chat livre): escolha uma vez como a IA deve dimensionar páginas e jogos — **Celular** (padrão: cabe na largura da tela, sem rolar para o lado), **Tela cheia**, **Retrato 9:16**, **Paisagem 16:9** ou **Livre** (a IA decide). Fica salvo no aparelho e vale para os próximos pedidos; se a mensagem pedir outro tamanho, vale a mensagem.
 - **Avisos rápidos** no rodapé somem sozinhos e têm **✕** para fechar na hora.
 - **⛶ Tela cheia na prévia**: o botão ao lado de *Fechar prévia* esconde a barra da prévia e as barras do celular, deixando só o app; para sair, toque no **✕** do canto ou use o gesto de voltar. Não aparece onde o navegador não permite (ex.: iPhone).
@@ -88,7 +88,7 @@ Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para
    Sem esses segredos o passo *deploy* do workflow é pulado com um aviso, e o Cloudflare publica sozinho como antes. Para publicar de novo a versão atual: aba **Actions → Testes e deploy → Run workflow** na `main`.
 
 ### 2. Token do GitHub
-Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**. Para a **verificação por GitHub Actions**, acrescente **Actions** (leitura e escrita, para disparar e ler as execuções) e **Workflows** (escrita, para criar o arquivo do workflow). Para **criar repositórios** (botão ou IA), acrescente **Repository creation** (escrita). Se der erro ao **ativar o GitHub Pages** pelo app, ative em *Settings → Pages* do repositório. Essas são todas as permissões necessárias: não dê mais nada ao token. Para criar repositórios o acesso do token precisa ser **All repositories** (um token limitado a repositórios escolhidos não enxerga os criados depois); isso vale só para os repositórios da sua própria conta. Se só trabalha em repositórios existentes, é mais seguro limitar o token a eles. Prefira o token *fine-grained* com validade (por exemplo 90 dias): o app avisa quando estiver perto de vencer.
+Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**. Para a **verificação por GitHub Actions**, acrescente **Actions** (leitura e escrita, para disparar e ler as execuções) e **Workflows** (escrita, para criar o arquivo do workflow). Para **criar repositórios** (botão, IA ou o `minhas-skills`), acrescente **Administration** (escrita). Se der erro ao **ativar o GitHub Pages** pelo app, ative em *Settings → Pages* do repositório. Essas são todas as permissões necessárias: não dê mais nada ao token. Para criar repositórios o acesso do token precisa ser **All repositories** (um token limitado a repositórios escolhidos não enxerga os criados depois); isso vale só para os repositórios da sua própria conta. Se só trabalha em repositórios existentes, é mais seguro limitar o token a eles. Prefira o token *fine-grained* com validade (por exemplo 90 dias): o app avisa quando estiver perto de vencer.
 
 ### 3. Primeiro uso
 1. Ao abrir o app aparece a janela **Senha do app** (ou, na aba **Ajustes**, toque em **Entrar** na linha *Conexão*). Digite a mesma senha do segredo `APP_PASSWORD`. O campo esconde o que você digita e tem a opção **Mostrar a senha**.
@@ -97,12 +97,14 @@ Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**.
 4. Peça um app no chat e envie pelo card.
 
 ### 4. Modo Vídeo (opcional)
-1. Crie no GitHub um repositório **público** chamado `meus-videos` e copie para ele os arquivos do modelo (o projeto `meus-videos`: Remotion, narração com Edge TTS e os workflows `video.yml` e `voz.yml`).
+1. Crie no GitHub um repositório **público** chamado `meus-videos` e copie para ele os arquivos do modelo (o projeto `meus-videos`: a pasta `motor/` com o Remotion, a narração e a mistura de áudio, a pasta `videos/exemplo/` e os workflows de `.github/workflows/`: `video.yml`, `voz.yml` e `testes.yml`).
 2. O token do GitHub precisa enxergar esse repositório, com **Contents** e **Actions** (leitura e escrita).
 3. No app, troque para o modo **🎬 Vídeo** pelo botão quadrado do cabeçalho. Se o repositório tiver outro nome, ajuste em **Ajustes** do Vídeo **e** crie no Cloudflare a variável `VIDEOS_REPO` com `dono/nome` (tipo Texto): sem ela o botão 🗑 só apaga em repositórios chamados `meus-videos`.
 4. Cada vídeo, narração e imagem salva fica numa pasta própria do repositório (`videos/<nome>/`, `audios/<nome>/`, `imagens/<nome>/`), com um `LEIAME.md`. Os arquivos grandes ficam nos Releases. O **🗑** da aba Vídeos e da Galeria apaga o Release, a tag e a pasta.
 
-Nada de chave vai para esse repositório: a IA e as fontes de dados são chamadas pelo proxy do Cloudflare, e o Actions só recebe o pedido já aprovado.
+Nada de chave vai para esse repositório: a IA, as fontes de dados, as fotos (Pixabay, NASA, Wikimedia) e os sons (Freesound) são buscados pelo proxy do Cloudflare; o app grava no repositório só o pedido aprovado e os arquivos já baixados.
+
+5. **(Opcional) Fotos do Pixabay e sons de ambiente**: crie os segredos `PIXABAY_API_KEY` (pixabay.com/api/docs) e `FREESOUND_API_KEY` (freesound.org/apiv2/apply, coluna *Client secret/Api key*) e faça **Retry deployment**. Sem eles, a busca de fotos usa só o Wikimedia e a NASA, e os sons de ambiente ficam indisponíveis.
 
 ### 5. Verificação por GitHub Actions (opcional)
 1. Confira o token (passo 2): **Actions** e **Workflows** com leitura e escrita. Sem isso o app mostra "o token não tem permissão para Actions".

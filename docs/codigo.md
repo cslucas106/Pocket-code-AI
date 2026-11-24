@@ -80,13 +80,15 @@ js/gasto.js                 📊 gasto por chat em tokens aproximados (somaGasto
 js/acessibilidade.js       acessibilidade (anunciaLeitorTela: aviso para leitor de tela; janelas que prendem o foco, escondem o fundo com `inert` e fecham com Esc)
 js/iniciar.js               início do app (última linha; carregar por último)
 functions/api/[[path]].js   proxy seguro (Cloudflare Pages Functions): só confere a sessão e o cabeçalho do app, responde /api/config e encaminha
-functions/_proxy/           partes do proxy (não viram rota, porque não exportam onRequest): sessao.js (login, cookie, limite de tentativas, aparelhos), github.js (lista fechada GH_ROTAS, force, branch principal, ghBuscar), ia.js (provedores, formatos, streaming, modelos, imagem), dados.js (/api/dados: fontes públicas do modo Vídeo, FONTES_HOSTS), resposta.js (J)
+functions/_proxy/           partes do proxy (não viram rota, porque não exportam onRequest): sessao.js (login, cookie, limite de tentativas, aparelhos), github.js (lista fechada GH_ROTAS, force, branch principal, ghBuscar), ia.js (provedores, formatos, streaming, modelos, imagem), dados.js (/api/dados: fontes públicas do modo Vídeo, FONTES_HOSTS; /api/foto: baixa a foto escolhida, FOTO_HOSTS), fotos.js (/api/fotos: busca no Pixabay e na NASA), sons.js (/api/sons e /api/som: Freesound), resposta.js (J)
 tests/app.test.mjs          testes automáticos (node:test): proxy (pickProv, hostOk, buildReq, evText, fullText, ghPermitido, ghCaminho, sessão) e front (parsePatch, findFuzzy, applyPairs, markdownParaHtml, esc, html``, teste-guarda do HTML; carrega todos os scripts na ordem do index.html)
 tests/literais.mjs          ajuda do teste-guarda: lista os textos fixos de um arquivo JS (entende templates aninhados, regex e comentários)
 .github/workflows/testes.yml  roda a sintaxe (`node --check`), os testes de lógica e os testes no navegador a cada commit; na main, publica no Cloudflare Pages (wrangler) só se todos passarem
 tests/navegador/              testes no navegador (Playwright + Chrome com tela de celular): app.e2e.mjs (os testes), servidor.mjs (arquivos com o _headers e /api com o proxy de verdade), github-falso.mjs (GitHub na memória)
 tests/navegador/capturas.mjs  gera as capturas do README (docs/img/*.png) com o mesmo servidor de teste
-README.md                   apresentação curta do projeto
+README.md                   apresentação do projeto (visão geral, recursos, arquitetura, configuração)
+docs/guia-de-uso.md         guia de uso passo a passo, solução de problemas e como pedir ajuda a uma IA
+amostras/                   trechos de 13 s de cada trilha (gerados pelo musica.py do meus-videos) para o ▶ Testar com a voz
 GUIA-COMPLETO.md            instalação, configuração, segurança e limitações
 _headers                    cabeçalhos do Cloudflare Pages (segurança, Content-Security-Policy só na página principal; sw.js e manifesto sem cache)
 previa-quadro.html  previa-quadro.js   quadro em branco que recebe o app gerado pela IA por postMessage (pvLoad); sem CSP de propósito e com `sandbox` forçado no `_headers`
@@ -94,7 +96,7 @@ manifest.webmanifest        manifesto do PWA do próprio app (nome, cores, ícon
 sw.js                       service worker do próprio app (rede primeiro, cópia só offline; `previa-quadro.html?<n>` é guardado sem o parâmetro; versão do cache `pocketcode-v2`)
 icon-192.png  icon-512.png  icon-maskable-512.png   ícones PNG do app instalado
 LICENSE  .gitignore         licença e arquivos ignorados pelo Git
-ARQUITETURA.md              índice da documentação técnica (aponta para a pasta docs/)
+ARQUITETURA.md              arquitetura: componentes, fluxos, módulos, dados, segurança e qualidade (aponta para a pasta docs/)
 docs/                       documentação técnica por tema: agente, telas, código, proxy, guia para continuar
 CHANGELOG.md                o que mudou em cada versão (a versão aparece em Ajustes)
 jsconfig.json  tipos/       checagem de tipos do TypeScript sobre o JavaScript (ver Convenções acima)

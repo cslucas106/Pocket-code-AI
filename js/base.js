@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.17.1',
+const VERSAO = '1.17.2',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -581,11 +581,21 @@ async function gh(path, o = {}) {
       const j = await r.json();
       m = j.message || j.error || m;
     } catch {}
-    const er = Error('GitHub: ' + m);
+    const er = Error('GitHub: ' + m + dicaGitHub(r.status, String(m)));
     er.st = r.status;
     throw er;
   }
   return r;
+}
+/** Explica em português os erros do GitHub que mais aparecem (a mensagem dele vem em inglês). Vazio = sem dica. */
+function dicaGitHub(/** @type {number} */ st, /** @type {string} */ m) {
+  if (st === 401)
+    return ' (o token do GitHub está errado, foi apagado ou venceu: gere outro e troque o segredo GITHUB_TOKEN no Cloudflare, depois faça Retry deployment)';
+  if ((st === 403 || st === 429) && /rate limit/i.test(m))
+    return ' (limite de pedidos do GitHub por hora: espere alguns minutos e tente de novo)';
+  if (st === 403 && /not accessible|permission/i.test(m))
+    return ' (o token não tem permissão para isso neste repositório: confira, no GitHub, se o token enxerga o repositório e tem as permissões do README)';
+  return '';
 }
 /** 1 = já avisou que o token do GitHub vence logo (avisa uma vez por abertura) */
 gh.w = 0;
@@ -607,7 +617,7 @@ const offMsg = () =>
   servidor.locked
     ? servidor.setup
       ? 'Defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy.'
-      : 'App bloqueado: toque em Definir senha na aba Ajustes.'
+      : 'App bloqueado: toque em Entrar (aba Ajustes, linha Conexão) e digite a senha do app.'
     : servidor.err == 429
       ? 'Muitas senhas erradas seguidas: este aparelho foi bloqueado por um tempo (15 minutos na 1ª vez, mais se continuar). Espere e tente de novo.'
       : 'Proxy /api não respondeu (código ' +
@@ -704,6 +714,7 @@ async function loadProjeto() {
 export {
   VERSAO,
   versaoTxt,
+  dicaGitHub,
   ENTREGA,
   blocos,
   estado,

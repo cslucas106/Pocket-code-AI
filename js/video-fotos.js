@@ -161,7 +161,7 @@ const fontesFotoLiberadas = () => FONTES_FOTO.filter(f => f.id !== 'pixabay' || 
 
 /**
  * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Commons e põe a 1ª foto boa em cena.foto.
- * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i (para o "🔁 Outra foto").
+ * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i.
  * aviso(txt) mostra o andamento.
  */
 async function poeFotos(
