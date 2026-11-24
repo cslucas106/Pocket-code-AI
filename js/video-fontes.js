@@ -1,5 +1,8 @@
 /* Fontes de dados públicos liberadas no modo Vídeo (a mesma lista de domínios está no proxy, functions/_proxy/dados.js).
-   Cada fonte: nome, o que tem, domínio e exemplos de endereço. O texto vai no prompt da IA (fontesTxt) e na aba Fontes. */
+   Cada fonte: nome, o que tem, domínio e exemplos de endereço. O texto vai no prompt da IA (fontesTxt) e na aba Fontes.
+   Fontes extras: a pessoa cadastra na aba Fontes (➕ Adicionar fonte, guardadas em prefs.fontesExtras) e libera o domínio no
+   segredo DADOS_HOSTS do Cloudflare; o proxy só busca em domínios da lista fixa + DADOS_HOSTS. */
+import { prefs, salvar, servidor } from './base.js';
 
 const FONTES = [
   {
@@ -167,14 +170,94 @@ const FONTES = [
   }
 ];
 
-/** Catálogo em texto para o prompt da IA. */
-function fontesTxt() {
-  return FONTES.map(
-    f =>
-      `### ${f.nome} (${f.host})\n${f.oque}\n` +
-      f.exemplos.map(([o, u]) => `- ${o}: ${u}`).join('\n') +
-      (f.dicas ? `\n${f.dicas}` : '')
-  ).join('\n\n');
+/** Domínios da lista fixa (iguais aos do proxy) */
+const HOSTS_FIXOS = [
+  ...new Set([
+    ...FONTES.map(f => f.host),
+    'apisidra.ibge.gov.br',
+    'archive-api.open-meteo.com',
+    'geocoding-api.open-meteo.com'
+  ])
+];
+/** Fontes cadastradas pela pessoa: [{id, nome, host, oque, exemplo}] */
+const fontesExtras = () => (Array.isArray(prefs.fontesExtras) ? prefs.fontesExtras : []);
+/** O proxy busca nesse domínio? (lista fixa ou segredo DADOS_HOSTS, que o /api/config informa) */
+const hostLiberado = (/** @type {string} */ h) => {
+  h = String(h || '').toLowerCase();
+  const extras = /** @type {string[]} */ ((servidor && servidor.dadosHosts) || []);
+  return (
+    HOSTS_FIXOS.includes(h) ||
+    extras.some(x => x === h || (x.startsWith('*.') && h.endsWith(x.slice(1))))
+  );
+};
+/** @typedef {{id:string, nome:string, host:string, oque:string, licenca:string, exemplos:string[][], dicas?:string, extra?:boolean}} Fonte */
+/** Todas as fontes (as fixas e as cadastradas), no formato do catálogo
+    @returns {Fonte[]} */
+const fontesTodas = () => [
+  ...FONTES,
+  ...fontesExtras().map(f => ({
+    id: f.id,
+    nome: f.nome,
+    host: f.host,
+    oque: f.oque || '',
+    licenca: 'Cadastrada por você: confira a licença no site da fonte.',
+    exemplos: f.exemplo ? [['Exemplo de endereço', f.exemplo]] : [],
+    extra: true
+  }))
+];
+/** Cadastra (ou troca, pelo id) uma fonte extra */
+function salvaFonteExtra(/** @type {any} */ f) {
+  const l = fontesExtras().filter(x => x.id !== f.id);
+  prefs.fontesExtras = [...l, f];
+  salvar('pf', prefs);
+}
+function apagaFonteExtra(/** @type {string} */ id) {
+  prefs.fontesExtras = fontesExtras().filter(x => x.id !== id);
+  salvar('pf', prefs);
+}
+/** Domínio de um texto: "https://api.exemplo.gov.br/v1" ou "api.exemplo.gov.br" → "api.exemplo.gov.br" ('' se não for domínio) */
+function dominioDe(/** @type {string} */ t) {
+  let h = String(t || '')
+    .trim()
+    .toLowerCase();
+  try {
+    if (/^https?:\/\//.test(h)) h = new URL(h).hostname;
+  } catch {
+    return '';
+  }
+  h = h.replace(/\/.*$/, '').replace(/^\*\./, '');
+  return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(h) ? h : '';
+}
+/** Link legível: a API da Wikipédia (w/api.php?…titles=X) vira o artigo (wiki/X) */
+function urlBonita(/** @type {string} */ u) {
+  const m = /^https:\/\/([a-z]{2,3}\.wikipedia\.org)\/w\/api\.php\?.*[?&]titles=([^&]+)/.exec(
+    String(u || '')
+  );
+  return m ? `https://${m[1]}/wiki/${m[2]}` : String(u || '');
 }
 
-export { FONTES, fontesTxt };
+/** Catálogo em texto para o prompt da IA (as fontes extras só entram se o domínio estiver liberado no proxy). */
+function fontesTxt() {
+  return fontesTodas()
+    .filter(f => !f.extra || hostLiberado(f.host))
+    .map(
+      f =>
+        `### ${f.nome} (${f.host})\n${f.oque}\n` +
+        f.exemplos.map(([o, u]) => `- ${o}: ${u}`).join('\n') +
+        (f.dicas ? `\n${f.dicas}` : '')
+    )
+    .join('\n\n');
+}
+
+export {
+  FONTES,
+  HOSTS_FIXOS,
+  fontesTxt,
+  fontesTodas,
+  fontesExtras,
+  hostLiberado,
+  salvaFonteExtra,
+  apagaFonteExtra,
+  dominioDe,
+  urlBonita
+};

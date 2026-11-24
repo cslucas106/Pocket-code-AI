@@ -422,9 +422,10 @@ async function listaReleases(quantos = 40) {
 const arquivo = (/** @type {any} */ rel, /** @type {string} */ n) =>
   ((rel && rel.assets) || []).find((/** @type {any} */ a) => a.name === n) || null;
 
-/** Lê o pedido gravado (para refazer com outra voz) */
+/** Lê o pedido gravado (para o kit de postar de um vídeo aberto pela lista) */
 async function lePedido(nome, ramo) {
   const r = await repoVideos();
+  ramo = ramo || (await ramoVideos());
   const j = await (
     await gh(`/repos/${r}/contents/videos/${nome}/pedido.json?ref=${encodeURIComponent(ramo)}`)
   ).json();

@@ -18,7 +18,7 @@ import {
 } from '../_proxy/sessao.js';
 import { rotaGitHub } from '../_proxy/github.js';
 import { AI, CK, hostsLiberados, rotaChat, rotaImagem, rotaModelos } from '../_proxy/ia.js';
-import { rotaDados } from '../_proxy/dados.js';
+import { dadosExtras, rotaDados } from '../_proxy/dados.js';
 
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
@@ -68,6 +68,7 @@ export async function onRequest({ request, env, params }) {
         ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])),
         custom: Object.keys(env).filter(k => CK.test(k) && env[k]),
         hosts: hostsLiberados(env),
+        dadosHosts: dadosExtras(env),
         session: true,
         segredoSessao: estadoSegredo(env),
         senhaCurta: pw.length < 16,

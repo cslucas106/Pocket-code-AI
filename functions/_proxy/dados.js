@@ -3,7 +3,9 @@
    Usado pelo roteador functions/api/[[path]].js. */
 import { J } from './resposta.js';
 
-// Só https, só estes domínios exatos (nada de subdomínio solto). Para liberar uma fonte nova, acrescente aqui e em js/video-fontes.js.
+// Só https, só estes domínios exatos (nada de subdomínio solto). Para liberar uma fonte nova sem mexer no código, use o segredo
+// DADOS_HOSTS no Cloudflare (domínios separados por vírgula; "*.exemplo.gov.br" vale para os subdomínios) e cadastre a fonte na
+// aba Fontes do app. Para uma fonte para todos, acrescente aqui e em js/video-fontes.js.
 const FONTES_HOSTS = [
   'servicodados.ibge.gov.br',
   'apisidra.ibge.gov.br',
@@ -23,8 +25,23 @@ const DADOS_MAX = 2 * 1024 * 1024, // lê até 2 MB da fonte
   DADOS_TEMPO = 20000,
   DADOS_SALTOS = 2;
 
+/** Domínios extras do segredo DADOS_HOSTS (só domínios de verdade: nada de IP, localhost ou porta) */
+function dadosExtras(env) {
+  return String((env && env.DADOS_HOSTS) || '')
+    .split(/[\s,;]+/)
+    .map(x => x.trim().toLowerCase().replace(/\.$/, ''))
+    .filter(x => /^(\*\.)?(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(x))
+    .filter((x, i, a) => a.indexOf(x) === i);
+}
+/** O domínio está liberado (lista fixa ou DADOS_HOSTS)? */
+function hostLiberado(host, env) {
+  const h = String(host || '').toLowerCase();
+  if (FONTES_HOSTS.includes(h)) return true;
+  return dadosExtras(env).some(x => (x.startsWith('*.') ? h.endsWith(x.slice(1)) : h === x));
+}
+
 /** Endereço liberado? Devolve o URL normalizado ou null. */
-function urlLiberada(txt) {
+function urlLiberada(txt, env) {
   let u;
   try {
     u = new URL(String(txt || ''));
@@ -33,7 +50,7 @@ function urlLiberada(txt) {
   }
   if (u.protocol !== 'https:' || u.username || u.password || (u.port && u.port !== '443'))
     return null;
-  if (!FONTES_HOSTS.includes(u.hostname.toLowerCase())) return null;
+  if (!hostLiberado(u.hostname, env)) return null;
   u.hash = '';
   return u;
 }
@@ -70,9 +87,17 @@ async function leAte(r, max) {
 
 async function rotaDados(request, env, url) {
   if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
-  let alvo = urlLiberada(url.searchParams.get('url'));
+  let alvo = urlLiberada(url.searchParams.get('url'), env);
   if (!alvo)
-    return J({ error: 'Fonte não liberada. Só: ' + FONTES_HOSTS.join(', ') + ' (https).' }, 403);
+    return J(
+      {
+        error:
+          'Fonte não liberada. Só: ' +
+          [...FONTES_HOSTS, ...dadosExtras(env)].join(', ') +
+          ' (https). Para outra, acrescente o domínio ao segredo DADOS_HOSTS no Cloudflare.'
+      },
+      403
+    );
   const ac = new AbortController(),
     tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
   try {
@@ -88,7 +113,7 @@ async function rotaDados(request, env, url) {
       });
       const onde = r.headers.get('Location');
       if (r.status < 300 || r.status > 399 || !onde) break;
-      const prox = urlLiberada(new URL(onde, alvo).href);
+      const prox = urlLiberada(new URL(onde, alvo).href, env);
       if (!prox || n >= DADOS_SALTOS)
         return J({ error: 'A fonte redirecionou para fora da lista liberada.' }, 502);
       alvo = prox;
@@ -119,4 +144,4 @@ async function rotaDados(request, env, url) {
   }
 }
 
-export { FONTES_HOSTS, urlLiberada, rotaDados };
+export { FONTES_HOSTS, dadosExtras, hostLiberado as hostDadosLiberado, urlLiberada, rotaDados };

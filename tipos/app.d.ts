@@ -90,6 +90,8 @@ declare global {
     zero?: Record<string, string[]>;
     /** motivo de falha no último teste: provedor → modelo → motivo */
     falha?: Record<string, Record<string, string>>;
+    /** fontes de dados cadastradas na aba Fontes do Vídeo */
+    fontesExtras?: { id: string; nome: string; host: string; oque?: string; exemplo?: string }[];
     /** tempo da resposta no último teste (ms): provedor → modelo → ms */
     ms?: Record<string, Record<string, number>>;
     /** janela de contexto (tokens): provedor → modelo → tokens */
@@ -129,6 +131,8 @@ declare global {
     image?: boolean;
     custom?: string[];
     hosts?: string[];
+    /** domínios extras liberados no /api/dados (segredo DADOS_HOSTS) */
+    dadosHosts?: string[];
     /** o Cloudflare tem o KV LOCK: dá para listar e encerrar aparelhos */
     sessoes?: boolean;
     /** há GEMINI_API_KEY: dá para gerar imagens pelo Gemini */

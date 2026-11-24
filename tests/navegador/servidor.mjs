@@ -123,7 +123,10 @@ export async function iniciaServidor(alvo) {
     if (u.startsWith('https://api.github.com/')) return alvo.github.responder(u, o);
     if (u.startsWith('https://generativelanguage.googleapis.com/')) return alvo.ia.responder(u, o);
     /* fontes de dados públicos do modo Vídeo: alvo.dados(url) responde no lugar do IBGE, Banco Central... */
-    if (alvo.dados && /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br)\//.test(u))
+    if (
+      alvo.dados &&
+      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org)\//.test(u)
+    )
       return alvo.dados(u, o);
     throw new Error('Teste no navegador: o proxy tentou acessar ' + u);
   };

@@ -4,6 +4,19 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.8.0 — 23/11/2026
+
+### Novidades
+- **✍️ Roteiro livre** (modo Vídeo > Tipo de vídeo): para curiosidades, dicas e histórias sem estatística. A IA escreve sem buscar fontes; número só entra se você informar (✍️ Eu tenho esse dado). Com **📖 Conferir na Wikipédia** ligado, o app lê os artigos do assunto e só deixa passar os anos que aparecem neles. O fim do vídeo avisa: "texto escrito com IA, sem fonte conferida".
+  - Pediu um tema sem números (filosofia, história…) no vídeo com dados? Em vez de só dar erro, aparece **✍️ Fazer como roteiro livre**.
+- **🗓️ Cena linha do tempo**: acontecimentos em ordem, com o ano e o que aconteceu, sem gráfico. E a **cena lista**: dicas, curiosidades ou um Top 5 em texto, item por item.
+- **Modelos prontos**: 🏆 Top 5, ↔️ Antes e depois, 💡 Você sabia? e 🗓️ Linha do tempo (ou ✨ Livre escolha).
+- **📣 Kit para postar**: cada vídeo sai com **capa** (foto da abertura, sem legenda) e **texto do post** (2 a 3 frases, as fontes e as hashtags), conferido como o resto do roteiro. Aparece na tela do vídeo pronto, com **📋 Copiar texto do post**, e vai no Release (`capa.jpg` e `post.txt`).
+- **➕ Adicionar fonte** (aba Fontes do Vídeo): cadastre uma fonte pública (nome, domínio, o que tem, exemplo de endereço). Ela entra no catálogo da IA quando o domínio estiver no segredo `DADOS_HOSTS` do Cloudflare; o app avisa o que falta e copia o valor pronto.
+
+### Correções
+- **Ano sem ponto**: 1904, e não 1.904. Ano também não pode mais virar valor de gráfico (linha, barras, comparação): vai na linha do tempo.
+
 ## 1.7.2 — 23/11/2026
 
 ### Novidades

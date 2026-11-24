@@ -18,10 +18,21 @@ import {
 import { geradorImagem, pedeImagem } from './imagens.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
-import { FONTES } from './video-fontes.js';
-import { bateComTabela, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
+import {
+  FONTES,
+  HOSTS_FIXOS,
+  apagaFonteExtra,
+  dominioDe,
+  fontesExtras,
+  fontesTodas,
+  hostLiberado,
+  salvaFonteExtra,
+  urlBonita
+} from './video-fontes.js';
+import { bateComTabela, ehAno, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
 import {
   FUNDOS_MAX,
+  MODELOS,
   aplicaManuais,
   checaPedido,
   corrigeRoteiro,
@@ -38,6 +49,7 @@ import {
   enviaArquivos,
   listaReleases,
   itemDoRelease,
+  lePedido,
   nomePedido,
   pastaDoItem,
   releaseDe,
@@ -62,7 +74,9 @@ const TIPO_NOME = {
   ranking: 'Ranking',
   comparacao: 'Comparação',
   mapa: 'Mapa',
-  icones: 'Bonequinhos (%)'
+  icones: 'Bonequinhos (%)',
+  linhaTempo: 'Linha do tempo',
+  lista: 'Lista'
 };
 const MUSICA_NOME = { animada: 'Animada', calma: 'Calma', nenhuma: 'Sem música' };
 const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
@@ -82,7 +96,10 @@ const opcoes = () => ({
   velocidade: prefs.vVel || '+0%',
   musica: V.o.musica || 'animada',
   legenda: V.o.legenda !== false,
-  fundos: V.o.fundos !== false && temImagem()
+  fundos: V.o.fundos !== false && temImagem(),
+  livre: !!V.o.livre,
+  wiki: V.o.wiki !== false,
+  modelo: V.o.modelo || ''
 });
 function guarda() {
   /* as respostas das fontes podem ser grandes: guarda só até RESPOSTAS_GUARDA no aparelho */
@@ -102,11 +119,13 @@ const fmt = (/** @type {number} */ v, /** @type {number} */ c) =>
 const valorTxt = (/** @type {any} */ d) =>
   typeof d.valor !== 'number'
     ? '?'
-    : d.unidade === '%'
-      ? fmt(d.valor, d.casas) + '%'
-      : d.unidade === 'R$'
-        ? 'R$ ' + fmt(d.valor, d.casas ?? 2)
-        : fmt(d.valor, d.casas) + (d.unidade ? ' ' + d.unidade : '');
+    : ehAno(d)
+      ? String(Math.round(d.valor))
+      : d.unidade === '%'
+        ? fmt(d.valor, d.casas) + '%'
+        : d.unidade === 'R$'
+          ? 'R$ ' + fmt(d.valor, d.casas ?? 2)
+          : fmt(d.valor, d.casas) + (d.unidade ? ' ' + d.unidade : '');
 
 /* ---------- Telas ---------- */
 const chip = (
@@ -119,23 +138,31 @@ const chip = (
 
 function telaPedido() {
   const o = opcoes();
+  const nomesFontes = fontesTodas()
+    .map(f => f.nome.split(' ·')[0].split(' (')[0])
+    .filter((x, i, a) => a.indexOf(x) === i)
+    .join(', ');
   return juntaHtml(
     html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
-<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="Ex.: a população das capitais do Nordeste no Censo 2022">${o.pedido}</textarea>
+<label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, '📊 Com dados públicos', !o.livre)}${chip('livre', 1, '✍️ Roteiro livre', o.livre)}</div>
+<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>
+${
+  o.livre
+    ? html`<label>Datas</label><div class="vcs">${chip('wiki', 1, '📖 Conferir na Wikipédia', o.wiki)}${chip('wiki', 0, 'Sem datas exatas', !o.wiki)}</div>
+<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}. O fim do vídeo avisa: "texto escrito com IA, sem fonte conferida".</div>`
+    : ''
+}
+<label>Modelo</label><div class="vcs">${MODELOS.map(m => chip('modelo', m.id, m.emoji + ' ' + m.nome, o.modelo === m.id))}</div>
 <label>Formato</label><div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>
 <label>Duração</label><div class="vcs">${[30, 60, 90].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>
 <label>Voz</label><div class="vcs">${VOZES_TELA.map(v => chip('voz', v, NOMES_VOZ[v], o.voz === v))}</div>
 <label>Trilha</label><div class="vcs">${['animada', 'calma', 'nenhuma'].map(m => chip('musica', m, MUSICA_NOME[m], o.musica === m))}</div>
 <label>Legenda animada</label><div class="vcs">${chip('legenda', 1, 'Com legenda', o.legenda)}${chip('legenda', 0, 'Sem legenda', !o.legenda)}</div>
 ${temImagem() ? html`<label>Imagens de fundo (geradas pelo FLUX)</label><div class="vcs">${chip('fundos', 1, 'Com imagens', o.fundos)}${chip('fundos', 0, 'Sem imagens', !o.fundos)}</div>` : ''}
-<div class="hint">A IA busca os números só nas fontes liberadas (${FONTES.map(
-      f => f.nome.split(' ·')[0].split(' (')[0]
-    )
-      .filter((x, i, a) => a.indexOf(x) === i)
-      .join(', ')}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>
+${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
 </div>
-<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>🔎 Buscar dados e escrever roteiro</button>`,
+<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
@@ -156,10 +183,25 @@ function linhaDado(/** @type {any} */ d) {
       : st === 'conta'
         ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
         : st === 'ok'
-          ? html`<span class="vs ok">✓ conferido na fonte</span>`
+          ? html`<span class="vs ok">✓ conferido ${/wikipedia\.org/.test(d.url || '') ? 'na Wikipédia' : 'na fonte'}</span>`
           : html`<span class="vs mal">⚠ não achei na fonte</span>`;
   return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div>
-<div class="vdf">${d.url ? html`<a href="${d.url}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>` : d.fonte || ''} · ${d.data || 'sem data'} ${selo}</div></div>`;
+<div class="vdf">${d.url ? html`<a href="${urlBonita(d.url)}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>` : d.fonte || ''} · ${d.data || 'sem data'} ${selo}</div></div>`;
+}
+
+/* o que aparece na tela além da narração: os eventos da linha do tempo e os itens da lista */
+function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
+  const porId = Object.fromEntries(dados.map(d => [d.id, d]));
+  if (c.tipo === 'linhaTempo' && Array.isArray(c.eventos))
+    return html`<ol class="vev">${c.eventos.map(
+      (/** @type {any} */ x) =>
+        html`<li><b>${x && porId[x.dado] ? valorTxt(porId[x.dado]) : '?'}</b> ${(x && x.texto) || ''}${marcasNumeros((x && x.texto) || '', dados)}</li>`
+    )}</ol>`;
+  if (c.tipo === 'lista' && Array.isArray(c.itens))
+    return html`<ol class="vev">${c.itens.map(
+      (/** @type {any} */ t) => html`<li>${String(t)}${marcasNumeros(String(t), dados)}</li>`
+    )}</ol>`;
+  return '';
 }
 
 function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
@@ -218,7 +260,7 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3><div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]} · ${opcoes().legenda ? 'com' : 'sem'} legenda${
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">✍️ Roteiro livre: o fim do vídeo avisa "texto escrito com IA, sem fonte conferida"</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]} · ${opcoes().legenda ? 'com' : 'sem'} legenda${
       opcoes().fundos
         ? ' · ' +
           (p.cenas || []).filter((/** @type {any} */ c) => c.fundo).length +
@@ -230,7 +272,7 @@ function telaRevisao() {
           (/** @type {any} */ f, /** @type {number} */ i) =>
             html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''} <button class="lk vmini" data-v="manual" data-i="${i}">✍️ Eu tenho esse dado</button></li>`
         )}</ul>Nada foi inventado. Você pode seguir sem isso, pedir outra busca ou informar o dado (com a fonte).
-<div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button><button class="lk" data-v="outraFonte">Procurar em outra fonte</button></div></div>`
+<div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button>${p.livre ? '' : html`<button class="lk" data-v="outraFonte">Procurar em outra fonte</button>`}</div></div>`
       : '',
     V.form ? formManual() : '',
     telaGanchos(p, dados),
@@ -243,10 +285,13 @@ function telaRevisao() {
         /** @type {any} */ c,
         /** @type {number} */ i
       ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
+${detalheCena(c, dados)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
         c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
       }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
+    p.post
+      ? html`<div class="sec"><h3>📣 Texto para postar</h3><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">Vai junto do vídeo no Release (post.txt), com as fontes, e a capa (capa.jpg).</div></div>`
+      : '',
     (V.erros || []).length
       ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
 <button class="btn ai" data-v="corrigir">🔧 Corrigir com a IA</button>`
@@ -284,6 +329,71 @@ ${V.run ? html`<a class="lk" href="${V.run.url}" target="_blank" rel="noopener n
   );
 }
 
+/** Texto do post: o da IA (conferido), o aviso do roteiro livre, as fontes e as hashtags (igual ao post.txt do Release) */
+function textoDoPost(/** @type {any} */ p) {
+  if (!p) return '';
+  const post = p.post || {};
+  const fontes = [
+    ...new Set(
+      (p.dados || [])
+        .filter((/** @type {any} */ d) => d && d.calculo == null && (d.url || d.manual))
+        .map((/** @type {any} */ d) => String(d.fonte || ''))
+        .filter(Boolean)
+    )
+  ].sort();
+  return [
+    String(post.texto || p.titulo || '').trim(),
+    p.livre ? '✍️ Texto escrito com IA, sem fonte conferida.' : '',
+    fontes.length ? 'Fontes: ' + fontes.join('; ') : '',
+    (post.hashtags || []).join(' ')
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+/* 📣 Kit para postar: capa (foto da abertura), texto pronto e as fontes. O pedido do vídeo vem do app (acabou de gerar) ou do repositório. */
+let carregandoKit = '';
+function kitPostar(/** @type {any} */ r) {
+  const capa = arquivo(r, 'capa.jpg'),
+    post = arquivo(r, 'post.txt'),
+    voz = String(r.tag_name || '').startsWith('voz-');
+  if (voz) return '';
+  const ped = V.relPedidoTag === r.tag_name ? V.relPedido : null;
+  if (!ped && carregandoKit !== r.tag_name) {
+    carregandoKit = r.tag_name;
+    const it = itemDoRelease(r.tag_name);
+    if (it)
+      lePedido(it.nome)
+        .then(x => {
+          if (!V.rel || V.rel.tag_name !== r.tag_name) return;
+          V.relPedido = x;
+          V.relPedidoTag = r.tag_name;
+          guarda();
+          if (V.fase === 'pronto') desenhaVideo();
+        })
+        .catch(() => {});
+  }
+  const texto = textoDoPost(ped);
+  if (!capa && !post && !texto) return '';
+  return juntaHtml(
+    html`<div class="sec"><h3>📣 Kit para postar</h3>`,
+    capa
+      ? html`<img class="vcapa" src="${capa.browser_download_url}" alt="Capa do vídeo" loading="lazy">`
+      : '',
+    texto
+      ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">📋 Copiar texto do post</button>`
+      : html`<p class="hint">Carregando o texto do post…</p>`,
+    html`<div class="varqs">${[
+      [capa, '🖼️ capa.jpg'],
+      [post, '📝 post.txt']
+    ]
+      .filter(([x]) => x)
+      .map(
+        ([x, t]) =>
+          html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span></a>`
+      )}</div></div>`
+  );
+}
+
 function telaPronto() {
   const r = V.rel;
   if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
@@ -308,6 +418,7 @@ function telaPronto() {
       ([x, t]) =>
         html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
     )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir o Release no GitHub</a></div>`,
+    kitPostar(r),
     V.pedido && v
       ? html`<button class="btn gh2" data-v="trocaVoz">🔁 Gerar de novo com outra voz</button>`
       : '',
@@ -319,6 +430,10 @@ function telaPronto() {
 function telaErro() {
   return juntaHtml(
     html`<div class="warn vmal"><b>Não deu certo.</b><br>${V.msg || 'Erro desconhecido.'}</div>`,
+    V.semDados
+      ? html`<div class="sec"><h3>✍️ Que tal um roteiro livre?</h3><div class="hint">Esse tema não tem números nas fontes públicas (filosofia, história, dicas…). No roteiro livre a IA escreve sem buscar estatísticas, os anos podem ser conferidos na Wikipédia e o vídeo avisa no final que o texto foi escrito com IA.</div></div>
+<button class="btn ai" data-v="livreAgora">✍️ Fazer como roteiro livre</button>`
+      : '',
     V.run && !V.rel
       ? html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
       : '',
@@ -380,6 +495,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
   parar = false;
   log = [];
   const antigo = { ...V };
+  V.semDados = false;
   V.fase = 'buscando';
   guarda();
   desenhaVideo();
@@ -395,6 +511,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
         ...V,
         fase: 'erro',
         msg: 'A IA não achou fonte liberada para isso: ' + r.impossivel,
+        semDados: !!r.semDados,
         pedido: antigo.pedido
       };
       return;
@@ -583,6 +700,8 @@ async function seguir() {
     throw Error(
       'A execução terminou, mas não achei o Release. Veja a aba Releases do repositório.'
     );
+  V.relPedido = V.enviado || null;
+  V.relPedidoTag = V.rel.tag_name;
   V.fase = 'pronto';
   toast('Vídeo pronto! 🎬', 6000);
 }
@@ -666,13 +785,19 @@ async function cliqueVideo(/** @type {Event} */ e) {
     V.o[g] =
       g === 'duracao'
         ? Number(b.dataset.x)
-        : g === 'legenda' || g === 'fundos'
+        : g === 'legenda' || g === 'fundos' || g === 'livre' || g === 'wiki'
           ? b.dataset.x === '1'
           : b.dataset.x;
     guarda();
     return desenhaVideo();
   }
   if (a === 'montar') return montar();
+  if (a === 'livreAgora') {
+    V.o.livre = true;
+    V.semDados = false;
+    guarda();
+    return montar();
+  }
   if (a === 'cancelaMontar') {
     parar = true;
     ocupado = false;
@@ -755,6 +880,17 @@ async function cliqueVideo(/** @type {Event} */ e) {
     return gerar(p);
   }
   if (a === 'acompanhar') return continuar();
+  if (a === 'copiaPost') {
+    const t = /** @type {HTMLTextAreaElement|null} */ ($('#vpost'));
+    try {
+      await navigator.clipboard.writeText(t ? t.value : '');
+      b.textContent = '✅ Copiado';
+      setTimeout(() => (b.textContent = '📋 Copiar texto do post'), 1500);
+    } catch {
+      toast('Não foi possível copiar. Toque e segure no texto para selecionar.');
+    }
+    return;
+  }
   if (a === 'apagaRel') {
     if (await excluiRelease(V.rel, /** @type {HTMLButtonElement} */ (b))) {
       V = { fase: 'pedido', o: { ...V.o, pedido: '' } };
@@ -880,14 +1016,104 @@ async function desenhaListaVideos() {
 }
 
 /* ---------- Aba Fontes ---------- */
+let formFonte = /** @type {any} */ (null);
 function desenhaFontes() {
+  const extras = fontesTodas().filter(f => f.extra);
+  const faltam = extras.filter(f => !hostLiberado(f.host)).map(f => f.host);
+  const campo = (
+    /** @type {string} */ id,
+    /** @type {string} */ rotulo,
+    /** @type {string} */ ph,
+    /** @type {string} */ v
+  ) =>
+    html`<label for="${id}">${rotulo}</label><input type="text" id="${id}" placeholder="${ph}" value="${v || ''}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
   $('#vf').innerHTML = juntaHtml(
     html`<p class="hint">A IA só pode buscar números nestas fontes. O app confere se cada valor aparece mesmo na resposta da fonte, e o vídeo mostra todas as fontes no final.</p>`,
+    formFonte
+      ? html`<div class="sec vform"><h3>➕ ${formFonte.id ? 'Editar fonte' : 'Adicionar fonte'}</h3>
+${campo('ffN', 'Nome', 'Ex.: Prefeitura de São Paulo · dados abertos', formFonte.nome)}
+${campo('ffH', 'Domínio (ou um endereço do site)', 'Ex.: dados.prefeitura.sp.gov.br', formFonte.host)}
+${campo('ffO', 'O que tem lá', 'Ex.: ônibus, escolas e saúde da cidade, em JSON', formFonte.oque)}
+${campo('ffE', 'Exemplo de endereço que devolve dados (https)', 'https://…', formFonte.exemplo)}
+<p class="hint">A fonte precisa responder sem chave (pública). Ela entra no catálogo da IA quando o domínio estiver liberado no Cloudflare (veja abaixo).</p>
+<div class="vcs"><button class="btn gh" data-vf="salva">Salvar fonte</button><button class="btn gh2" data-vf="cancela">Cancelar</button></div></div>`
+      : html`<button class="btn gh2" data-vf="nova">➕ Adicionar fonte</button>`,
+    faltam.length
+      ? html`<div class="warn"><b>Falta liberar no Cloudflare:</b> ${faltam.join(', ')}<br>No Cloudflare: <i>Workers e Pages → o projeto do app → Configurações → Variáveis e segredos → Adicionar</i>, nome <code>DADOS_HOSTS</code>, valor <code>${[
+          ...(servidor.dadosHosts || []).filter(x => x),
+          ...faltam
+        ].join(
+          ', '
+        )}</code> (tipo Texto). Depois faça um novo deploy (ou rode a aba Actions do app). Até lá, a IA não vê essas fontes.
+<div class="vcs"><button class="lk" data-vf="copiaHosts" data-x="${[...(servidor.dadosHosts || []), ...faltam].join(', ')}">📋 Copiar o valor</button></div></div>`
+      : '',
+    extras.map(
+      f => html`<div class="sec"><div class="vdr"><h3>${f.nome}</h3><span><button class="lk" data-vf="edita" data-id="${f.id}">✏️</button><button class="vdel" data-vf="apaga" data-id="${f.id}" aria-label="Apagar a fonte ${f.nome}">🗑</button></span></div><div>${f.oque}</div>
+<div class="hint">${f.host} · ${hostLiberado(f.host) ? html`<span class="vs ok">✓ liberada no Cloudflare</span>` : html`<span class="vs mal">⚠ falta DADOS_HOSTS</span>`}</div>${
+        f.exemplos.length ? html`<div class="hint"><code>${f.exemplos[0][1]}</code></div>` : ''
+      }</div>`
+    ),
     FONTES.map(
       f => html`<div class="sec"><h3>${f.nome}</h3><div>${f.oque}</div><div class="hint">${f.host} · ${f.licenca}</div>
 <details><summary>Exemplos</summary>${f.exemplos.map(([o, u]) => html`<div class="hint"><b>${o}</b><br><code>${u}</code></div>`)}${f.dicas ? html`<div class="hint">${f.dicas}</div>` : ''}</details></div>`
     )
   );
+  $('#vf').onclick = cliqueFontes;
+}
+
+async function cliqueFontes(/** @type {Event} */ e) {
+  const b = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-vf]')
+  );
+  if (!b) return;
+  const a = b.dataset.vf;
+  const le = (/** @type {string} */ id) => String(($(id) || { value: '' }).value || '').trim();
+  if (a === 'nova') formFonte = { nome: '', host: '', oque: '', exemplo: '' };
+  else if (a === 'cancela') formFonte = null;
+  else if (a === 'edita')
+    formFonte = { ...(fontesExtras().find(x => x.id === b.dataset.id) || {}) };
+  else if (a === 'apaga') {
+    const f = fontesExtras().find(x => x.id === b.dataset.id);
+    if (
+      !f ||
+      !(await pergunta(`Apagar a fonte "${f.nome}" do catálogo?`, { sim: 'Apagar', perigo: 1 }))
+    )
+      return;
+    apagaFonteExtra(f.id);
+  } else if (a === 'copiaHosts') {
+    try {
+      await navigator.clipboard.writeText(String(b.dataset.x || ''));
+      toast('Copiado. Cole no valor do DADOS_HOSTS.');
+    } catch {
+      toast('Não foi possível copiar.');
+    }
+    return;
+  } else if (a === 'salva') {
+    const f = {
+      id: (formFonte && formFonte.id) || 'f' + Date.now().toString(36),
+      nome: le('#ffN'),
+      host: dominioDe(le('#ffH')),
+      oque: le('#ffO'),
+      exemplo: le('#ffE')
+    };
+    formFonte = { ...f, host: le('#ffH') };
+    if (!f.nome) return toast('Dê um nome à fonte.');
+    if (!f.host) return toast('O domínio não parece válido (ex.: dados.exemplo.gov.br).');
+    if (HOSTS_FIXOS.includes(f.host)) return toast('Esse domínio já é uma fonte liberada.');
+    if (f.exemplo && dominioDe(f.exemplo) !== f.host)
+      return toast('O exemplo precisa ser um endereço https do mesmo domínio (' + f.host + ').');
+    if (f.exemplo && !/^https:\/\//.test(f.exemplo))
+      return toast('O exemplo precisa começar com https://');
+    salvaFonteExtra(f);
+    formFonte = null;
+    toast(
+      hostLiberado(f.host)
+        ? 'Fonte salva: a IA já pode usar.'
+        : 'Fonte salva. Falta liberar o domínio no Cloudflare (DADOS_HOSTS).',
+      7000
+    );
+  }
+  desenhaFontes();
 }
 
 /* ---------- Ajustes do vídeo e da mídia ---------- */

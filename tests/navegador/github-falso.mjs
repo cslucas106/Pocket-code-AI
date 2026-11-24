@@ -254,7 +254,17 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         name: 'Vídeo de teste',
         created_at: new Date().toISOString(),
         html_url: 'https://github.com/' + nome + '/releases/tag/' + tag,
-        assets: ['video.mp4', 'video-sem-audio.mp4', 'narracao.mp3', 'legendas.srt'].map(arq)
+        assets: (x[1] === 'voz.yml'
+          ? ['narracao.mp3', 'legendas.srt']
+          : [
+              'video.mp4',
+              'video-sem-audio.mp4',
+              'narracao.mp3',
+              'legendas.srt',
+              'capa.jpg',
+              'post.txt'
+            ]
+        ).map(arq)
       });
       return new Response(null, { status: 204 });
     }

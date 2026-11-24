@@ -50,6 +50,15 @@ function compacta(texto) {
   } catch {
     return texto.length > FONTE_IA ? texto.slice(0, FONTE_IA) + '\n…(cortado)' : texto;
   }
+  /* artigo da Wikipédia (action=query&prop=extracts): o texto vai inteiro para a IA (os anos estão no meio dele) */
+  const pags = o && o.query && o.query.pages;
+  if (pags) {
+    const t = (Array.isArray(pags) ? pags : Object.values(pags))
+      .map((/** @type {any} */ x) => (x && x.extract ? `# ${x.title}\n${x.extract}` : ''))
+      .filter(Boolean)
+      .join('\n\n');
+    if (t) return t.length > FONTE_IA ? t.slice(0, FONTE_IA) + '\n…(cortado)' : t;
+  }
   const anda = (v, fundo) => {
     if (Array.isArray(v)) {
       const l =
@@ -120,8 +129,109 @@ const SYS_PLANO = () =>
     `Responda SÓ com um bloco \`\`\`json no formato {"buscas":[{"url":"...","para":"o que espera achar"}]}, no máximo ${BUSCAS_MAX} buscas.`,
     'Use filtros (últimos N, período, localidades) para respostas pequenas.',
     'Se não tiver certeza do código de uma tabela do IBGE, busque primeiro os /metadados dela.',
-    'Se nenhuma fonte liberada serve para o pedido, devolva {"buscas":[],"impossivel":"motivo em uma frase"}.'
+    'Se nenhuma fonte liberada serve para o pedido, devolva {"buscas":[],"impossivel":"motivo em uma frase"}.',
+    'Se o tema não tem números nem estatísticas (filosofia, história, dicas, curiosidades, uma pessoa), devolva {"buscas":[],"impossivel":"sem dados: …","semDados":true}: o app oferece o roteiro livre.'
   ].join('\n');
+
+/* Modelos prontos: uma estrutura de vídeo que a IA segue (vale no vídeo com dados e no roteiro livre) */
+const MODELOS = [
+  { id: '', nome: 'Livre escolha', emoji: '✨' },
+  {
+    id: 'top5',
+    nome: 'Top 5',
+    emoji: '🏆',
+    dica: 'MODELO TOP 5: abertura com a pergunta "quais são os 5…?"; mostre do 5º ao 1º, com suspense (o 1º por último). Com números da tabela use uma cena ranking (5 dados); sem números, uma cena lista com os 5 itens (o 1º lugar por último). Termine com uma conclusão curta.'
+  },
+  {
+    id: 'antesDepois',
+    nome: 'Antes e depois',
+    emoji: '↔️',
+    dica: 'MODELO ANTES E DEPOIS: mostre como era e como ficou. Com números, o centro do vídeo é uma cena comparacao (antes x depois, o mesmo indicador em dois momentos) e uma cena com a variação calculada; sem números, use lista ou linhaTempo para o antes e o depois. Termine dizendo o que mudou.'
+  },
+  {
+    id: 'voceSabia',
+    nome: 'Você sabia?',
+    emoji: '💡',
+    dica: 'MODELO VOCÊ SABIA?: abertura "Você sabia…?"; depois 3 a 5 curiosidades curtas e surpreendentes, uma por cena (texto, numero ou lista), cada uma começando a narração com "E…" ou "Mais:" para dar ritmo. Termine convidando a comentar.'
+  },
+  {
+    id: 'linhaTempo',
+    nome: 'Linha do tempo',
+    emoji: '🗓️',
+    dica: 'MODELO LINHA DO TEMPO: conte a história em ordem cronológica. O centro do vídeo é uma ou duas cenas linhaTempo (4 a 6 eventos cada), com os anos como dados de unidade "ano" tirados das respostas. Termine com o que isso significa hoje.'
+  }
+];
+const dicaModelo = o => {
+  const m = MODELOS.find(x => x.id === o.modelo && x.dica);
+  return m ? ['', m.dica] : [];
+};
+
+/* Partes comuns do roteiro (com dados e livre) */
+const TIPOS_TXT = [
+  'Tipos de cena:',
+  '- {"tipo":"titulo","titulo","subtitulo"}: abertura, de preferência uma pergunta-gancho.',
+  '- {"tipo":"numero","dado":"id","titulo"(opcional)}: um número forte.',
+  '- {"tipo":"comparacao","titulo","dados":[2 ids]}: antes x depois, A x B.',
+  '- {"tipo":"ranking","titulo","dados":[3 a 10 ids]}: quem é maior.',
+  '- {"tipo":"barras","titulo","dados":[2 a 8 ids]}: poucos valores lado a lado.',
+  '- {"tipo":"linha","titulo","dados":[2 a 12 ids em ordem do tempo]}: evolução de um VALOR; cada dado com "x" = rótulo do eixo, ex. "2019".',
+  '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil; cada dado com "uf" = sigla, ex. "CE".',
+  '- {"tipo":"icones","dado":"id","titulo"}: uma porcentagem de 0 a 100 (dado com unidade "%"), mostrada em 100 bonequinhos.',
+  '- {"tipo":"linhaTempo","titulo","eventos":[{"dado":"id de um ano","texto":"o que aconteceu (até 80 letras)"}, …2 a 6]}: acontecimentos em ordem, sem gráfico.',
+  '- {"tipo":"lista","titulo","itens":["…", …2 a 6 textos curtos]}: dicas, curiosidades, passos, um Top 5 em texto.',
+  '- {"tipo":"texto","texto"}: frase de impacto ou conclusão.',
+  'Em "dados", "dado" e "eventos[].dado" vão SÓ os ids da tabela, como texto: "dados":["pop2010","pop2022"]. Nunca objetos.',
+  'ANOS: ano é um dado com "unidade":"ano" (ex. {"id":"a1904","valor":1904,"unidade":"ano",…}). Ano NUNCA é valor de gráfico (nada de linha, barras, comparacao, ranking ou numero com anos): acontecimentos com data vão na cena linhaTempo. Para a evolução de um número ao longo dos anos, o valor é o número e o ano vai em "x".'
+];
+const direcaoTxt = o => [
+  '',
+  'DIREÇÃO (pense como quem edita vídeo curto, não slide):',
+  '- Uma ideia por cena: "narracao" com UMA frase curta (2 a 4 segundos falando, até 200 letras). Frase longa vira 2 ou 3 cenas.',
+  '- Nunca duas cenas seguidas do mesmo tipo. Comece com gancho e termine com conclusão curta.',
+  '- A voz não tem emoção: não escreva indicações de tom entre colchetes ([animado], [sussurrando]) nem emojis na narração.',
+  '- "ganchos": 3 aberturas diferentes para a cena 1, cada {"titulo","subtitulo","narracao"}: uma pergunta, um número ou fato surpreendente e um desafio ou curiosidade. Mesmas regras dos números. A cena 1 usa o primeiro gancho.',
+  '- "post": o texto para postar o vídeo nas redes, {"texto":"2 a 3 frases que dão vontade de assistir (até 500 letras, mesmas regras dos números)","hashtags":["#…", 3 a 6, sem espaço]}.',
+  '- Escreva o número (ou o ano) na narração da MESMA cena que o mostra: a animação começa quando a voz fala.',
+  '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
+  o.fundos
+    ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, cinematic, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem.`
+    : '- Não use "fundo" (sem imagens de fundo neste vídeo).',
+  `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
+  ...dicaModelo(o)
+];
+
+/* Roteiro livre: curiosidades, dicas e histórias, sem buscar estatística. Números só os do usuário; anos só os da Wikipédia. */
+const SYS_LIVRE = o =>
+  [
+    'Você escreve roteiros de vídeos curtos (curiosidades, dicas, histórias), em português do Brasil, para narração.',
+    'É um ROTEIRO LIVRE: você escreve com o que sabe, sem buscar estatísticas. O vídeo vai avisar no final: "texto escrito com IA, sem fonte conferida". Mesmo assim, seja correto e não invente fatos.',
+    '',
+    'REGRAS DOS NÚMEROS (o app confere; se quebrar, o vídeo não sai):',
+    '1. Na narração e nos textos NÃO escreva números (quantidades, porcentagens, medidas, idades, datas exatas), a não ser:',
+    '   - contagens pequenas (até 10), ordinais (1º, 2ª), séculos ("século 19", "século XIX") e décadas ("anos 90");',
+    '   - dados da tabela com "manual": true (informados pelo usuário): use como estão e nunca marque outro dado como manual;',
+    o.wiki
+      ? '   - ANOS que aparecem nos ARTIGOS DA WIKIPÉDIA da conversa: cada ano vira um dado {"id","rotulo","valor":ano,"unidade":"ano","fonte":"Wikipédia · <título do artigo>","url":EXATAMENTE o endereço do artigo na conversa,"data":"consultado em <mês/ano>"}. Ano que não está nos artigos: não use (diga "no começo do século 20", por exemplo).'
+      : '   - (não há artigos conferidos: sem anos exatos; use séculos e décadas).',
+    '2. A tabela "dados" só tem esses dados (manuais e, se houver, anos da Wikipédia).',
+    '',
+    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"post":{…}}.',
+    'Prefira as cenas titulo, texto, lista e linhaTempo (esta só com anos da tabela). As cenas de gráfico precisam de números da tabela.',
+    ...TIPOS_TXT,
+    ...direcaoTxt(o)
+  ].join('\n');
+
+/* Roteiro livre com conferência na Wikipédia: a IA diz quais artigos ler (o app busca) */
+const SYS_WIKI = () =>
+  [
+    'Você vai escrever um vídeo curto sobre o pedido do usuário. Antes, diga quais artigos da Wikipédia em português têm as datas e os nomes desse assunto.',
+    'Responda SÓ com um bloco ```json no formato {"artigos":["Título exato do artigo", …]}: de 1 a 3 artigos, com o título como aparece na Wikipédia (ex. "Aleister Crowley").'
+  ].join('\n');
+const WIKI_MAX = 3;
+/** Endereço da API da Wikipédia que devolve o texto do artigo (o app busca pelo /api/dados; pt.wikipedia.org é fonte liberada) */
+const urlWiki = (/** @type {string} */ titulo) =>
+  'https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&titles=' +
+  encodeURIComponent(String(titulo).trim().replace(/\s+/g, ' '));
 
 const SYS_ROTEIRO = (o, rodadasRestantes) =>
   [
@@ -138,30 +248,9 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
       ? `6. Se precisar buscar mais antes de escrever, responda só {"mais_buscas":[{"url":"…","para":"…"}]} (até ${BUSCAS_MAX}, só nas fontes liberadas). Você ainda pode fazer isso ${rodadasRestantes} vez(es).`
       : '6. Não há mais buscas: escreva com o que tem.',
     '',
-    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"faltando":[…]}.',
-    'Tipos de cena:',
-    '- {"tipo":"titulo","titulo","subtitulo"}: abertura, de preferência uma pergunta-gancho.',
-    '- {"tipo":"numero","dado":"id","titulo"(opcional)}: um número forte.',
-    '- {"tipo":"comparacao","titulo","dados":[2 ids]}: antes x depois, A x B.',
-    '- {"tipo":"ranking","titulo","dados":[3 a 10 ids]}: quem é maior.',
-    '- {"tipo":"barras","titulo","dados":[2 a 8 ids]}: poucos valores lado a lado.',
-    '- {"tipo":"linha","titulo","dados":[2 a 12 ids em ordem do tempo]}: evolução; cada dado com "x" = rótulo do eixo, ex. "2019".',
-    '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil; cada dado com "uf" = sigla, ex. "CE".',
-    '- {"tipo":"icones","dado":"id","titulo"}: uma porcentagem de 0 a 100 (dado com unidade "%"), mostrada em 100 bonequinhos.',
-    '- {"tipo":"texto","texto"}: frase de impacto ou conclusão.',
-    'Em "dados" e "dado" das cenas vão SÓ os ids da tabela, como texto: "dados":["pop2010","pop2022"]. Nunca objetos.',
-    '',
-    'DIREÇÃO (pense como quem edita vídeo curto, não slide):',
-    '- Uma ideia por cena: "narracao" com UMA frase curta (2 a 4 segundos falando, até 200 letras). Frase longa vira 2 ou 3 cenas.',
-    '- Nunca duas cenas seguidas do mesmo tipo. Comece com gancho e termine com conclusão curta.',
-    '- A voz não tem emoção: não escreva indicações de tom entre colchetes ([animado], [sussurrando]) nem emojis na narração.',
-    '- "ganchos": 3 aberturas diferentes para a cena 1, cada {"titulo","subtitulo","narracao"}: uma pergunta, um número surpreendente da tabela e um desafio ou curiosidade. Mesmas regras dos números. A cena 1 usa o primeiro gancho.',
-    '- Escreva o número na narração da MESMA cena que mostra esse número: a animação começa quando a voz fala o número.',
-    '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
-    o.fundos
-      ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo e texto): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, cinematic, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem.`
-      : '- Não use "fundo" (sem imagens de fundo neste vídeo).',
-    `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
+    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"post":{…},"faltando":[…]}.',
+    ...TIPOS_TXT,
+    ...direcaoTxt(o),
     '',
     'Fontes liberadas, caso precise de mais buscas:',
     fontesTxt()
@@ -188,6 +277,7 @@ const pedidoTxt = o =>
  * Devolve { pedido, respostas, faltando, impossivel? }.
  */
 async function montaRoteiro(o, aviso, anteriores = []) {
+  if (o.livre) return montaLivre(o, aviso);
   const respostas = [...anteriores];
   aviso('Escolhendo as fontes…');
   const plano = extraiJson(
@@ -209,7 +299,12 @@ async function montaRoteiro(o, aviso, anteriores = []) {
     )
   );
   if (plano.impossivel && !(plano.buscas || []).length)
-    return { impossivel: String(plano.impossivel), respostas, faltando: [] };
+    return {
+      impossivel: String(plano.impossivel),
+      semDados: !!plano.semDados || /^sem dados/i.test(String(plano.impossivel)),
+      respostas,
+      faltando: []
+    };
   await buscaTodas(plano.buscas, respostas, aviso);
   for (let rodada = 1; ; rodada++) {
     aviso('Escrevendo o roteiro com os dados encontrados…');
@@ -237,6 +332,68 @@ async function montaRoteiro(o, aviso, anteriores = []) {
       ganchos: limpaGanchos(j.ganchos)
     };
   }
+}
+
+/** Roteiro livre: (se pedido) busca os artigos da Wikipédia que a IA indicar e escreve o roteiro sem estatísticas. */
+async function montaLivre(o, aviso) {
+  const respostas = [];
+  if (o.wiki) {
+    aviso('Escolhendo os artigos da Wikipédia…');
+    let artigos = [];
+    try {
+      const j = extraiJson(
+        await pedeIa([{ role: 'user', content: pedidoTxt(o) }], SYS_WIKI(), undefined, {
+          k: 'video'
+        })
+      );
+      artigos = (Array.isArray(j.artigos) ? j.artigos : [])
+        .map(x => String(x || '').trim())
+        .filter(Boolean)
+        .slice(0, WIKI_MAX);
+    } catch {}
+    for (const [i, t] of artigos.entries()) {
+      aviso(`Lendo a Wikipédia (${i + 1} de ${artigos.length}): ${t}`);
+      try {
+        const r = await buscaFonte(urlWiki(t));
+        if (
+          !r.erro &&
+          /"missing"\s*:\s*true/.test(r.corpo || '') &&
+          !/"extract"/.test(r.corpo || '')
+        )
+          continue; // artigo que não existe
+        respostas.push(r);
+      } catch (e) {
+        respostas.push({
+          pedida: urlWiki(t),
+          url: urlWiki(t),
+          erro: String((e && e.message) || e)
+        });
+      }
+    }
+  }
+  aviso('Escrevendo o roteiro…');
+  const lidos = respostas.filter(r => !r.erro);
+  const j = extraiJson(
+    await pedeIa(
+      [
+        {
+          role: 'user',
+          content:
+            pedidoTxt(o) +
+            (lidos.length ? '\n\nARTIGOS DA WIKIPÉDIA:\n\n' + respostasTxt(lidos) : '')
+        }
+      ],
+      SYS_LIVRE({ ...o, wiki: !!lidos.length }),
+      undefined,
+      { k: 'video' }
+    )
+  );
+  return {
+    pedido: completa(j, o),
+    respostas,
+    faltando: [],
+    ganchos: limpaGanchos(j.ganchos)
+  };
 }
 
 async function buscaTodas(lista, respostas, aviso) {
@@ -268,6 +425,21 @@ const limpaGanchos = (/** @type {any} */ g) =>
       narracao: String(x.narracao).slice(0, 600)
     }));
 
+/** Texto e hashtags do post (kit para postar): hashtags sem espaço e com #; o que vier torto fica de fora */
+function limpaPost(/** @type {any} */ x) {
+  if (!x || typeof x !== 'object' || typeof x.texto !== 'string' || !x.texto.trim()) return null;
+  const tags = (Array.isArray(x.hashtags) ? x.hashtags : [])
+    .map(h =>
+      String(h || '')
+        .replace(/\s+/g, '')
+        .replace(/^#*/, '#')
+    )
+    .filter(h => /^#[\p{L}\p{N}_]{2,40}$/u.test(h))
+    .filter((h, i, a) => a.indexOf(h) === i)
+    .slice(0, 8);
+  return { texto: x.texto.trim().slice(0, 700), hashtags: tags };
+}
+
 /* O que o usuário escolheu na tela vale mais que o que a IA pôs */
 const completa = (j, o) => ({
   versao: 1,
@@ -277,6 +449,8 @@ const completa = (j, o) => ({
   velocidade: o.velocidade || '+0%',
   musica: o.musica || 'animada',
   legenda: o.legenda !== false,
+  ...(o.livre ? { livre: true } : {}),
+  ...(limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
   dados: Array.isArray(j.dados) ? j.dados : [],
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
@@ -285,6 +459,10 @@ const completa = (j, o) => ({
       // a IA às vezes manda o dado inteiro em vez do id: fica só o id (senão aparecia "[object Object]")
       if (Array.isArray(resto.dados)) resto.dados = resto.dados.map(soId);
       if (resto.dado != null) resto.dado = soId(resto.dado);
+      if (Array.isArray(resto.eventos))
+        resto.eventos = resto.eventos.map((/** @type {any} */ x) =>
+          x && typeof x === 'object' ? { ...x, dado: soId(x.dado) } : x
+        );
       // só as primeiras FUNDOS_MAX descrições de fundo valem, e só com a opção ligada
       if (!o.fundos || l.slice(0, i).filter(x => x && x.fundo).length >= FUNDOS_MAX)
         delete resto.fundo;
@@ -301,7 +479,12 @@ async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) 
       [
         {
           role: 'user',
-          content: pedidoTxt(o) + '\n\nRESPOSTAS DAS FONTES:\n\n' + respostasTxt(respostas)
+          content:
+            pedidoTxt(o) +
+            (respostas.some(r => !r.erro)
+              ? (o.livre ? '\n\nARTIGOS DA WIKIPÉDIA:\n\n' : '\n\nRESPOSTAS DAS FONTES:\n\n') +
+                respostasTxt(o.livre ? respostas.filter(r => !r.erro) : respostas)
+              : '')
         },
         { role: 'assistant', content: '```json\n' + JSON.stringify(atual) + '\n```' },
         {
@@ -314,7 +497,7 @@ async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) 
             'Devolva o JSON completo corrigido, seguindo as mesmas regras. Se um número não existe nas respostas, tire-o (não invente).'
         }
       ],
-      SYS_ROTEIRO(o, 0),
+      o.livre ? SYS_LIVRE({ ...o, wiki: respostas.some(r => !r.erro) }) : SYS_ROTEIRO(o, 0),
       undefined,
       { k: 'video' }
     )
@@ -379,6 +562,9 @@ export {
   valorNaFonte,
   extraiJson,
   limpaGanchos,
+  limpaPost,
+  urlWiki,
+  MODELOS,
   completa,
   montaRoteiro,
   corrigeRoteiro,

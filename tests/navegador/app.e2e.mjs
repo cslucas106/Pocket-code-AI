@@ -407,6 +407,10 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
           { tipo: 'numero', dado: 'selic', narracao: 'A meta está em 15%.', transicao: 'zoom' },
           { tipo: 'texto', texto: 'Juros altos.', narracao: 'Juros altos.' }
         ],
+        post: {
+          texto: 'A Selic está em 15%. Veja o que isso quer dizer.',
+          hashtags: ['#Selic', 'juros']
+        },
         faltando: []
       }) +
       '\n```'
@@ -432,7 +436,13 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   const item = nome.split('/')[1];
   assert.equal(alvo.github.execucoes[0].inputs.pedido, item);
   assert.ok(await pg.locator('#vv video.vplay').count());
-  assert.equal(await pg.locator('#vv .vbx').count(), 4);
+  /* 📣 kit para postar: capa, texto (com as fontes e as hashtags arrumadas) e os arquivos */
+  assert.equal(await pg.locator('#vv .vbx').count(), 6);
+  assert.ok(await pg.locator('#vv img.vcapa').count());
+  const post = await pg.locator('#vpost').inputValue();
+  assert.match(post, /^A Selic está em 15%\./);
+  assert.match(post, /Fontes: Banco Central/);
+  assert.match(post, /#Selic #juros$/);
   /* outra versão do mesmo vídeo (outra voz): mesma pasta, Release novo */
   await pg.locator('[data-v=trocaVoz]').click();
   await pg.locator('#sh-l .it', { hasText: 'Antonio' }).click();
@@ -562,4 +572,125 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   /* Ajustes do Vídeo/Mídia também têm ↻ Atualizar app */
   await pg.locator('nav button[data-tab=vset]').click();
   assert.ok(await pg.locator('#vs [data-a=reload]').isVisible());
+});
+
+test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na Wikipédia, linha do tempo e aviso', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  const WIKI =
+    'https://pt.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&redirects=1&format=json&formatversion=2&titles=Thelema';
+  const lidas = [];
+  alvo.dados = async u => {
+    lidas.push(u);
+    return Response.json({
+      query: {
+        pages: [
+          {
+            title: 'Thelema',
+            extract:
+              'Thelema é uma filosofia criada por Aleister Crowley. Em 1904 ele escreveu O Livro da Lei. Em 1920 fundou a Abadia de Thelema em Cefalù.'
+          }
+        ]
+      }
+    });
+  };
+  const ano = (id, valor) => ({
+    id,
+    rotulo: 'ano ' + valor,
+    valor,
+    unidade: 'ano',
+    fonte: 'Wikipédia · Thelema',
+    url: WIKI,
+    data: 'consultado em 2026-11'
+  });
+  alvo.ia.fila.push(
+    /* 1º: plano de buscas, num tema sem estatística */
+    '```json\n{"buscas":[],"impossivel":"sem dados: é um tema de filosofia","semDados":true}\n```',
+    /* 2º: quais artigos da Wikipédia ler */
+    '```json\n{"artigos":["Thelema"]}\n```',
+    /* 3º: o roteiro livre */
+    '```json\n' +
+      JSON.stringify({
+        titulo: 'O que é Thelema',
+        dados: [ano('a1904', 1904), ano('a1920', 1920)],
+        cenas: [
+          {
+            tipo: 'titulo',
+            titulo: 'O que é Thelema?',
+            narracao: 'Você já ouviu falar de Thelema?'
+          },
+          {
+            tipo: 'linhaTempo',
+            titulo: 'Como começou',
+            eventos: [
+              { dado: 'a1904', texto: 'Crowley escreve O Livro da Lei' },
+              { dado: 'a1920', texto: 'Abadia de Thelema em Cefalù' }
+            ],
+            narracao: 'Tudo começou em 1904, e em 1920 veio a Abadia.'
+          },
+          {
+            tipo: 'lista',
+            titulo: 'Três ideias',
+            itens: ['Faz o que tu queres', 'Vontade verdadeira', 'Amor sob vontade'],
+            narracao: 'São três ideias centrais.'
+          },
+          {
+            tipo: 'texto',
+            texto: 'Uma filosofia do século 20.',
+            narracao: 'Uma filosofia do século 20.'
+          }
+        ],
+        post: { texto: 'Thelema nasceu em 1904.', hashtags: ['#Thelema'] }
+      }) +
+      '\n```'
+  );
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#vped').fill('O que é Thelema');
+  await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'Que tal um roteiro livre?', 15000);
+  await pg.locator('[data-v=livreAgora]').click();
+  await texto('#vv', 'Roteiro livre:', 15000);
+  assert.deepEqual(lidas, [WIKI], 'o app leu o artigo da Wikipédia');
+  await texto('#vv .vs.ok', 'conferido na Wikipédia');
+  await texto('#vv .vev', 'Crowley escreve O Livro da Lei');
+  await texto('#vv .vev', 'Faz o que tu queres');
+  await texto('#vv', '📣 Texto para postar');
+  assert.ok(await pg.locator('[data-v=aprovar]').isEnabled(), 'roteiro livre conferido');
+  /* os anos aparecem sem ponto */
+  assert.ok((await pg.locator('#vv .vev').first().innerText()).includes('1904'));
+  assert.ok(!(await pg.locator('#vv').innerText()).includes('1.904'));
+  await pg.locator('[data-v=aprovar]').click();
+  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  const arq = Object.keys(alvo.github.arvoreDe('main')).find(k =>
+    /^videos\/o-que-e-thelema-.*\/pedido\.json$/.test(k)
+  );
+  const p = JSON.parse(alvo.github.arvoreDe('main')[arq]);
+  assert.equal(p.livre, true);
+  assert.equal(p.cenas[1].tipo, 'linhaTempo');
+  assert.match(
+    await pg.locator('#vpost').inputValue(),
+    /Texto escrito com IA, sem fonte conferida/
+  );
+  delete alvo.dados;
+});
+
+test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Cloudflare', async () => {
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('nav button[data-tab=vfontes]').click();
+  await pg.locator('[data-vf=nova]').click();
+  await pg.locator('#ffN').fill('Prefeitura de Recife · dados abertos');
+  await pg.locator('#ffH').fill('https://dados.recife.pe.gov.br/dataset');
+  await pg.locator('#ffO').fill('Ônibus, escolas e saúde da cidade');
+  await pg.locator('#ffE').fill('https://dados.recife.pe.gov.br/api/3/action/package_list');
+  await pg.locator('[data-vf=salva]').click();
+  await texto('#vf', 'Falta liberar no Cloudflare');
+  await texto('#vf .vs.mal', 'falta DADOS_HOSTS');
+  assert.match(await pg.locator('#vf .warn code').last().innerText(), /dados\.recife\.pe\.gov\.br/);
+  /* apagar */
+  await pg.locator('#vf [data-vf=apaga]').click();
+  await pg.getByRole('button', { name: 'Apagar', exact: true }).click();
+  await pg.waitForFunction(() => !document.querySelector('#vf [data-vf=apaga]'));
 });

@@ -4007,3 +4007,105 @@ test('vídeo/voz: erro de rede (app minimizado, sem internet) é diferente de er
   assert.equal(run(F, 'ehRede(Object.assign(new Error("GitHub: Not Found"), {st: 404}))'), false);
   assert.equal(run(F, 'ehRede(new Error("O repositório não existe"))'), false);
 });
+
+/* ---------- 1.8.0: roteiro livre, linha do tempo, kit para postar, modelos e fontes extras ---------- */
+test('proxy /api/dados: domínios extras do segredo DADOS_HOSTS (só domínios de verdade)', () => {
+  const env = {
+    DADOS_HOSTS: 'api.exemplo.gov.br, *.dados.sp.gov.br 127.0.0.1;localhost http://x.com'
+  };
+  assert.deepEqual(P.dadosExtras(env), ['api.exemplo.gov.br', '*.dados.sp.gov.br']);
+  assert.ok(P.urlLiberada('https://api.exemplo.gov.br/v1/x', env));
+  assert.ok(P.urlLiberada('https://a.dados.sp.gov.br/x', env));
+  assert.equal(P.urlLiberada('https://dados.sp.gov.br.evil.com/x', env), null);
+  assert.equal(
+    P.urlLiberada('https://api.exemplo.gov.br/v1/x', {}),
+    null,
+    'sem o segredo continua fechado'
+  );
+  assert.equal(P.urlLiberada('http://api.exemplo.gov.br/v1/x', env), null, 'só https');
+});
+test('fontes extras: domínio, link da Wikipédia legível e liberação pelo /api/config', () => {
+  assert.equal(
+    run(F, 'dominioDe("https://Dados.Recife.pe.gov.br/dataset?x=1")'),
+    'dados.recife.pe.gov.br'
+  );
+  assert.equal(run(F, 'dominioDe("dados.recife.pe.gov.br/abc")'), 'dados.recife.pe.gov.br');
+  assert.equal(run(F, 'dominioDe("127.0.0.1")'), '');
+  assert.equal(run(F, 'dominioDe("nada")'), '');
+  assert.equal(
+    run(F, 'urlBonita(urlWiki("Aleister Crowley"))'),
+    'https://pt.wikipedia.org/wiki/Aleister%20Crowley'
+  );
+  assert.equal(run(F, 'urlBonita("https://api.bcb.gov.br/x")'), 'https://api.bcb.gov.br/x');
+  vmApp('servidor.dadosHosts=["*.recife.pe.gov.br"]', F);
+  try {
+    assert.equal(run(F, 'hostLiberado("dados.recife.pe.gov.br")'), true);
+    assert.equal(run(F, 'hostLiberado("api.bcb.gov.br")'), true);
+    assert.equal(run(F, 'hostLiberado("evil.com")'), false);
+  } finally {
+    vmApp('delete servidor.dadosHosts', F);
+  }
+});
+test('vídeo: post limpo, roteiro livre marcado e eventos da linha do tempo só com ids', () => {
+  assert.deepEqual(run(F, 'limpaPost({texto:" Oi ",hashtags:["#a b","sem","#ok","#ok",3]})'), {
+    texto: 'Oi',
+    hashtags: ['#ab', '#sem', '#ok']
+  });
+  assert.equal(run(F, 'limpaPost({hashtags:["#x"]})'), null);
+  F.__m = {
+    titulo: 'T',
+    post: { texto: 'p', hashtags: ['#tt'] },
+    dados: [],
+    cenas: [{ tipo: 'linhaTempo', eventos: [{ dado: { id: 'a1904' }, texto: 'x' }] }]
+  };
+  const p = run(F, 'completa(__m,{formato:"vertical",voz:"v",livre:true})');
+  assert.equal(p.livre, true);
+  assert.deepEqual(p.post, { texto: 'p', hashtags: ['#tt'] });
+  assert.equal(p.cenas[0].eventos[0].dado, 'a1904');
+  assert.equal(run(F, 'completa(__m,{formato:"vertical",voz:"v"}).livre'), undefined);
+});
+test('vídeo: artigo da Wikipédia vai inteiro para a IA (os anos ficam no meio do texto)', () => {
+  F.__m = JSON.stringify({
+    query: { pages: [{ title: 'Thelema', extract: 'x'.repeat(500) + ' Em 1904 ele escreveu.' }] }
+  });
+  const t = run(F, 'compacta(__m)');
+  assert.match(t, /^# Thelema\n/);
+  assert.match(t, /Em 1904 ele escreveu\./);
+});
+test('vídeo: modelos prontos entram no prompt e ano não é valor de gráfico', () => {
+  assert.deepEqual(run(F, 'MODELOS.map(m => m.id)'), [
+    '',
+    'top5',
+    'antesDepois',
+    'voceSabia',
+    'linhaTempo'
+  ]);
+  assert.equal(run(F, 'ehAno({unidade:"ano"})'), true);
+  assert.equal(run(F, 'ehAno({unidade:"habitantes"})'), false);
+  F.__m = {
+    titulo: 'T',
+    formato: 'vertical',
+    dados: [
+      {
+        id: 'a',
+        rotulo: 'a',
+        valor: 1900,
+        unidade: 'ano',
+        fonte: 'f',
+        url: 'https://x.org',
+        data: 'd'
+      },
+      {
+        id: 'b',
+        rotulo: 'b',
+        valor: 1950,
+        unidade: 'ano',
+        fonte: 'f',
+        url: 'https://x.org',
+        data: 'd'
+      }
+    ],
+    cenas: [{ tipo: 'linha', dados: ['a', 'b'], narracao: 'x' }]
+  };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /ano não entra em linha/);
+});
