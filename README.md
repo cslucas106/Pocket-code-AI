@@ -1,4 +1,4 @@
-# PocketCode AI
+# PocketCode AI 
 
 **Um agente de código e um estúdio de vídeos que cabem no navegador do celular.**
 Você descreve o que quer; a IA escreve o código e o app o entrega ao GitHub, por commit ou Pull Request, sempre com a sua aprovação. No modo Vídeo, a IA busca dados públicos, escreve o roteiro e o GitHub Actions monta o vídeo com narração, trilha e legendas. Tudo se instala e se usa pelo celular, sem computador.
