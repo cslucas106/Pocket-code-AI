@@ -4698,3 +4698,34 @@ test('Phaser: a prévia tem o aviso com o link do GitHub Pages e o envio chama p
   // a pergunta de ativar o Pages nunca aparece no envio automático (modo Até terminar)
   assert.match(ep, /!op\.auto &&\s*!phaserPerguntou\.has\(repo\)/);
 });
+
+/* ---------- Cabeçalho das skills em YAML válido (o GitHub mostra "Error in user YAML" com ": " sem aspas) ---------- */
+test('skills: descrição com ": " vai entre aspas ao salvar e volta sem aspas ao ler', () => {
+  assert.equal(run(F, 'yamlTexto("Jogos 2D simples")'), 'Jogos 2D simples');
+  assert.equal(
+    run(F, 'yamlTexto("Estilo (TikTok): gancho forte")'),
+    '"Estilo (TikTok): gancho forte"'
+  );
+  assert.equal(run(F, `yamlTexto('Diz "oi": sempre')`), '"Diz \\"oi\\": sempre"');
+  assert.equal(run(F, 'yamlTexto("- começa com traço")'), '"- começa com traço"');
+  assert.equal(run(F, `desaspa('"Diz \\\\"oi\\\\": sempre"')`), 'Diz "oi": sempre');
+  assert.equal(run(F, `desaspa("'it''s'")`), "it's");
+  const h = run(
+    F,
+    'cabecalhoSkill(".pocketcode/skills/x.md", "---\\nnome: x\\ndescricao: \\"Ritmo: rápido\\"\\n---\\ntexto")'
+  );
+  assert.equal(h.descricao, 'Ritmo: rápido');
+});
+test('skills: consertaCabecalho põe aspas só onde precisa e não mexe no resto do arquivo', () => {
+  const antes =
+    '---\nnome: tiktok\ndescricao: Estilo viral: gancho forte\n---\n\nPasso 1: abrir com pergunta\n';
+  assert.equal(
+    run(F, `consertaCabecalho(${JSON.stringify(antes)})`),
+    '---\nnome: tiktok\ndescricao: "Estilo viral: gancho forte"\n---\n\nPasso 1: abrir com pergunta\n'
+  );
+  const ok = '---\nnome: a\ndescricao: "já: com aspas"\n---\nx';
+  assert.equal(run(F, `consertaCabecalho(${JSON.stringify(ok)})`), ok);
+  // as skills que vêm com o app já estão certas
+  for (const [p, t] of Object.entries(run(F, 'SKILLS_INICIAIS')))
+    assert.equal(run(F, `consertaCabecalho(${JSON.stringify(t)})`), t, p);
+});

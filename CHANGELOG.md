@@ -4,6 +4,11 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.18.1 — 24/11/2026
+
+### Correções
+- **Skills com erro de YAML no GitHub:** uma descrição com dois-pontos ("Estilo viral: gancho forte") fazia o GitHub mostrar "Error in user YAML" no arquivo. Agora o app põe a descrição entre aspas ao salvar qualquer skill (escrita à mão ou entregue pela IA) e tira as aspas ao ler. As skills que vêm com o app, e as que já estavam no `minhas-skills` e no `meus-videos`, foram corrigidas.
+
 ## 1.18.0 — 24/11/2026
 
 ### Novidades

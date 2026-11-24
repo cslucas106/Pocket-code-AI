@@ -20,12 +20,39 @@ const skillsDaArvore = () =>
   estado.tree
     .filter(f => f.path.startsWith(PASTA_SKILLS) && /\.md$/i.test(f.path))
     .slice(0, SKILLS_MAX);
+/* Valor de uma linha do cabeçalho em YAML: texto com ": " ou " #" (ou que começa com um símbolo do YAML) vai entre aspas, senão o GitHub
+   mostra "Error in user YAML" no arquivo. desaspa faz o contrário na leitura. */
+/** @param {string} v */
+const yamlTexto = v => {
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  return /: |\s#|^[-?:,[\]{}#&*!|>'"%@`]/.test(s) || /:$/.test(s)
+    ? '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'
+    : s;
+};
+/** @param {string} v */
+const desaspa = v => {
+  const s = v.trim();
+  if (s.length > 1 && s[0] === '"' && s.endsWith('"'))
+    return s.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  if (s.length > 1 && s[0] === "'" && s.endsWith("'")) return s.slice(1, -1).replace(/''/g, "'");
+  return s;
+};
+/* conserta o cabeçalho de uma skill antes de salvar: nome e descricao sem aspas viram yamlTexto (a IA às vezes escreve "Estilo: calmo"
+   sem aspas, e o GitHub acusa erro de YAML). O resto do arquivo não muda. */
+/** @param {string} texto */
+const consertaCabecalho = texto =>
+  String(texto).replace(/^---[ \t]*\n[\s\S]*?\n---[ \t]*(?=\n|$)/, cab =>
+    cab.replace(
+      /^([ \t]*(?:nome|name|descricao|descrição|description)[ \t]*:[ \t]*)(\S.*?)[ \t]*$/gim,
+      (l, ch, v) => (/^["']/.test(v) || /^[>|]/.test(v) ? l : ch + yamlTexto(v))
+    )
+  );
 /** lê o cabeçalho (--- nome / descricao ---) ou, sem ele, usa o nome do arquivo e a 1ª linha de texto */
 function cabecalhoSkill(path, texto) {
   const t = String(texto || ''),
     m = /^---\s*\n([\s\S]*?)\n---\s*(\n|$)/.exec(t),
     campo = n =>
-      (m && (new RegExp('^\\s*' + n + '\\s*:\\s*(.+)$', 'im').exec(m[1]) || [])[1]) || '';
+      desaspa((m && (new RegExp('^\\s*' + n + '\\s*:\\s*(.+)$', 'im').exec(m[1]) || [])[1]) || '');
   const nome = (
     campo('nome') ||
     campo('name') ||
@@ -63,7 +90,7 @@ function skillsTxt(lista) {
     'Se o usuário pedir uma skill SÓ DESTE repositório (do jeito deste projeto), entregue o arquivo ',
     PASTA_SKILLS +
       'nome-em-minusculas-com-hifens.md num bloco file:, começando por ---, uma linha nome: (o nome), uma linha ',
-    'descricao: (quando usar, numa frase) e ---, seguido das instruções em passos curtos e objetivos.'
+    'descricao: (quando usar, numa frase; se a frase tiver dois-pontos, escreva-a entre aspas duplas) e ---, seguido das instruções em passos curtos e objetivos.'
   ].join('');
   if (!lista.length) return criar;
   return (
@@ -119,6 +146,9 @@ async function abreSkills() {
 }
 
 export {
+  consertaCabecalho,
+  yamlTexto,
+  desaspa,
   abreSkills,
   PASTA_SKILLS,
   SKILLS_MAX,

@@ -74,7 +74,7 @@ descricao: Controles de toque para jogos no celular (joystick virtual, botões, 
 
 const DOCUMENTARIO = `---
 nome: diretor-documentario
-descricao: Estilo de direção de vídeo documentário: calmo, informativo, com contexto e conclusão
+descricao: "Estilo de direção de vídeo documentário: calmo, informativo, com contexto e conclusão"
 ---
 
 # Estilo documentário
@@ -90,7 +90,7 @@ descricao: Estilo de direção de vídeo documentário: calmo, informativo, com 
 
 const TIKTOK = `---
 nome: diretor-tiktok
-descricao: Estilo de direção de vídeo curto viral (TikTok, Reels, Shorts): gancho forte e ritmo rápido
+descricao: "Estilo de direção de vídeo curto viral (TikTok, Reels, Shorts): gancho forte e ritmo rápido"
 ---
 
 # Estilo TikTok / Reels

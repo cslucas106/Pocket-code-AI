@@ -13,7 +13,7 @@ import {
 } from './base.js';
 import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
-import { abreSkills } from './skills.js';
+import { abreSkills, yamlTexto } from './skills.js';
 import {
   AREAS,
   FIXAS_MAX,
@@ -316,7 +316,7 @@ async function adicionaSkill(/** @type {string} */ pasta, ver = false) {
   try {
     const r = await salvaSkill(
       path,
-      `---\nnome: ${nome}\ndescricao: ${desc.replace(/\s+/g, ' ').trim()}\n---\n\n${texto.trim()}`
+      `---\nnome: ${nome}\ndescricao: ${yamlTexto(desc)}\n---\n\n${texto.trim()}`
     );
     toast('📚 ' + (r.novo ? 'Skill criada: ' : 'Skill atualizada: ') + path, 6000);
     abreArea(pasta, ver);

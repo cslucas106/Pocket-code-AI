@@ -7,7 +7,7 @@
    - "Crie uma skill de…": a IA entrega um bloco ```skill-nova:area/nome.md e o card salva direto no minhas-skills.
    - No modo Vídeo, as skills da pasta videos/ viram o "Estilo de direção". */
 import { b64, estado, gh, html, juntaHtml, prefs, salvar, carregar, toast } from './base.js';
-import { PASTA_SKILLS, cabecalhoSkill } from './skills.js';
+import { PASTA_SKILLS, cabecalhoSkill, consertaCabecalho } from './skills.js';
 import { SKILLS_INICIAIS } from './skills-iniciais.js';
 
 const NOME_REPO = 'minhas-skills',
@@ -200,7 +200,7 @@ async function centralTxt() {
     [...new Set([...AREAS.map(a => a.id), ...c.lista.map(s => s.area)])].join(', ') + '). ',
     'Se o usuário pedir para criar ou ensinar uma skill (um jeito de fazer algo que deve ser lembrado em qualquer conversa), entregue um bloco cercado ',
     'cuja linha de abertura seja exatamente ```skill-nova:area/nome-em-minusculas-com-hifens.md (escolha a área certa ou crie uma nova, em minúsculas), ',
-    'começando por ---, uma linha nome: (o nome), uma linha descricao: (quando usar, numa frase) e ---, seguido das instruções em passos curtos e objetivos. ',
+    'começando por ---, uma linha nome: (o nome), uma linha descricao: (quando usar, numa frase; se a frase tiver dois-pontos, escreva-a entre aspas duplas) e ---, seguido das instruções em passos curtos e objetivos. ',
     'O usuário salva pelo card. Para mudar uma skill, leia antes e entregue o arquivo COMPLETO do mesmo jeito. ',
     'Skill nova vai para cá por padrão; só use a pasta .pocketcode/skills/ do repositório aberto quando o usuário pedir uma skill só daquele projeto.'
   ].join('');
@@ -305,7 +305,7 @@ async function salvaSkill(/** @type {string} */ path, /** @type {string} */ text
       method: 'PUT',
       body: JSON.stringify({
         message: (sha ? '📚 Skill atualizada: ' : '📚 Skill nova: ') + path,
-        content: b64(String(texto).replace(/\s*$/, '\n')),
+        content: b64(consertaCabecalho(texto).replace(/\s*$/, '\n')),
         branch: c.ramo,
         ...(sha ? { sha } : {})
       })
