@@ -125,7 +125,7 @@ export async function iniciaServidor(alvo) {
     /* fontes de dados públicos do modo Vídeo: alvo.dados(url) responde no lugar do IBGE, Banco Central... */
     if (
       alvo.dados &&
-      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org|commons\.wikimedia\.org)\//.test(
+      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org|images-api\.nasa\.gov|images-assets\.nasa\.gov)\//.test(
         u
       )
     )

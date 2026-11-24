@@ -809,3 +809,119 @@ test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova 
   );
   await texto('#msgs', '📚 App enviou à IA');
 });
+
+test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a foto escolhida vai baixada junto com o pedido', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  const foto = (n, w = 1600) => ({
+    pageid: n,
+    index: n,
+    title: 'File:Coffee ' + n + '.jpg',
+    imageinfo: [
+      {
+        thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Coffee_${n}.jpg/1280px-Coffee_${n}.jpg`,
+        url: `https://upload.wikimedia.org/wikipedia/commons/a/ab/Coffee_${n}.jpg`,
+        descriptionurl: `https://commons.wikimedia.org/wiki/File:Coffee_${n}.jpg`,
+        width: w,
+        height: 1200,
+        mime: 'image/jpeg',
+        extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' }, Artist: { value: 'Ana ' + n } }
+      }
+    ]
+  });
+  const buscas = [];
+  alvo.dados = async u => {
+    if (/commons\.wikimedia\.org\/w\/api\.php/.test(u)) {
+      const q = new URL(u).searchParams.get('gsrsearch');
+      buscas.push(q);
+      return Response.json({ query: { pages: /coffee beans/.test(q) ? [foto(1), foto(2)] : [] } });
+    }
+    if (/images-api\.nasa\.gov\/search/.test(u))
+      return Response.json({
+        collection: {
+          items: [
+            {
+              data: [{ nasa_id: 'ISS-1', title: 'Coffee in space', center: 'JSC' }],
+              links: [
+                {
+                  href: 'https://images-assets.nasa.gov/image/ISS-1/ISS-1~thumb.jpg',
+                  render: 'image'
+                }
+              ]
+            }
+          ]
+        }
+      });
+    if (/^https:\/\/(upload\.wikimedia\.org|images-assets\.nasa\.gov)\//.test(u))
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), {
+        headers: { 'Content-Type': 'image/jpeg' }
+      });
+    return new Response('', { status: 404 });
+  };
+  alvo.ia.fila.push(
+    '```json\n' +
+      JSON.stringify({
+        titulo: 'Café',
+        dados: [],
+        cenas: [
+          {
+            tipo: 'titulo',
+            titulo: 'Café',
+            narracao: 'Você sabe de onde vem o café?',
+            foto: 'coffe beens'
+          },
+          { tipo: 'texto', texto: 'Ele nasceu na Etiópia.', narracao: 'Ele nasceu na Etiópia.' }
+        ],
+        post: { texto: 'Café!', hashtags: ['#cafe'] }
+      }) +
+      '\n```'
+  );
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
+  await pg.locator('#vped').fill('Curiosidades do café');
+  await pg.locator('[data-v=sec][data-s=imagens]').click();
+  await pg.locator('[data-v=mais][data-g=imagens]').click();
+  await pg.locator('.vcard[data-g=imagens][data-x=fotos]').click();
+  await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'Sem foto para "coffe beens"', 15000);
+  /* a busca abre com o termo da IA (errado) e dá para corrigir */
+  await pg.locator('[data-v=fotoAbre]').first().click();
+  await texto('.vbusca', 'Nada com licença livre');
+  await pg.locator('#vfq').fill('coffee beans');
+  await pg.locator('#vfq').press('Enter');
+  await texto('.vbusca', 'Resultados do Wikimedia');
+  assert.equal(await pg.locator('.vgf').count(), 2);
+  await pg.locator('.vgf').nth(1).click();
+  await texto('.vfoto', 'Ana 2');
+  assert.equal(await pg.locator('.vbusca').count(), 0, 'escolher fecha a busca');
+  /* trocar pela NASA */
+  await pg.locator('[data-v=fotoAbre]').first().click();
+  await texto('.vbusca', 'Resultados do Wikimedia');
+  assert.equal(await pg.locator('.vgf.on').count(), 1, 'a foto atual aparece marcada');
+  await pg.locator('[data-v=fotoFonte][data-x=nasa]').click();
+  await texto('.vbusca', 'Resultados do NASA');
+  await pg.locator('.vgf').first().click();
+  await texto('.vfoto', 'NASA / JSC');
+  await texto('.vfoto', 'Domínio público (NASA)');
+  /* busca automática do roteiro, a busca ao abrir (termo da IA), a corrigida e a reaberta */
+  assert.deepEqual(buscas, [
+    'coffe beens filetype:bitmap',
+    'coffe beens filetype:bitmap',
+    'coffee beans filetype:bitmap',
+    'coffee beans filetype:bitmap'
+  ]);
+  await pg.locator('[data-v=aprovar]').click();
+  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  const arvore = alvo.github.arvoreDe('main');
+  const nome = Object.keys(arvore).find(k => /^videos\/cafe-.*\/pedido\.json$/.test(k));
+  const pasta = nome.replace(/\/pedido\.json$/, '');
+  const pedido = JSON.parse(arvore[nome]);
+  assert.equal(pedido.cenas[0].imagem, 'foto-1.jpg');
+  assert.equal(pedido.cenas[0].foto.fonte, 'NASA');
+  assert.equal(
+    pedido.cenas[0].foto.url,
+    'https://images-assets.nasa.gov/image/ISS-1/ISS-1~large.jpg'
+  );
+  assert.ok(pasta + '/fundos/foto-1.jpg' in arvore, 'a foto foi gravada junto com o pedido');
+});

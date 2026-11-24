@@ -18,6 +18,7 @@ const P = {
   ...(await doProxy('functions/_proxy/github.js')),
   ...(await doProxy('functions/_proxy/sessao.js')),
   ...(await doProxy('functions/_proxy/dados.js')),
+  ...(await doProxy('functions/_proxy/fotos.js')),
   ...(await doProxy('functions/api/[[path]].js'))
 };
 
@@ -817,6 +818,116 @@ test('🎬 vídeo: /api/foto só baixa JPEG/PNG de upload.wikimedia.org e devolv
       new URL('https://x/api/foto?url=https://evil.com/a.jpg')
     );
     assert.equal(r.status, 403);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terceiros) no formato das fotos do Commons', async () => {
+  const orig = globalThis.fetch;
+  const pede = (q, env = {}) =>
+    P.rotaFotos(new Request('https://x/api/fotos'), env, new URL('https://x/api/fotos?' + q));
+  try {
+    let visto = '';
+    globalThis.fetch = async u => {
+      visto = String(u);
+      return Response.json({
+        hits: [
+          {
+            largeImageURL: 'https://pixabay.com/get/g1.jpg',
+            webformatURL: 'https://pixabay.com/get/g1_640.jpg',
+            pageURL: 'https://pixabay.com/photos/caju-1/',
+            user: 'Maria',
+            tags: 'caju, fruta',
+            imageWidth: 4000,
+            imageHeight: 3000
+          },
+          { largeImageURL: 'https://evil.com/x.jpg', pageURL: 'https://pixabay.com/x/' }
+        ]
+      });
+    };
+    let r = await pede('fonte=pixabay&q=caju');
+    assert.equal(r.status, 501, 'sem a chave no Cloudflare');
+    r = await pede('fonte=pixabay&q=caju&pagina=2', { PIXABAY_API_KEY: 'k123' });
+    const j = await r.json();
+    assert.equal(j.fotos.length, 1, 'endereço fora do Pixabay sai');
+    assert.deepEqual(
+      { ...j.fotos[0] },
+      {
+        url: 'https://pixabay.com/get/g1.jpg',
+        miniatura: 'https://pixabay.com/get/g1_640.jpg',
+        pagina: 'https://pixabay.com/photos/caju-1/',
+        autor: 'Maria',
+        licenca: 'Licença Pixabay',
+        titulo: 'caju, fruta',
+        largura: 4000,
+        altura: 3000,
+        fonte: 'Pixabay'
+      }
+    );
+    assert.match(visto, /key=k123/);
+    assert.match(visto, /page=2/);
+    assert.ok(!JSON.stringify(j).includes('k123'), 'a chave não volta para o app');
+    const item = (id, extra = {}) => ({
+      data: [{ nasa_id: id, title: 'Saturn ' + id, center: 'JPL', ...extra }],
+      links: [
+        { href: `https://images-assets.nasa.gov/image/${id}/${id}~thumb.jpg`, render: 'image' }
+      ]
+    });
+    globalThis.fetch = async () =>
+      Response.json({
+        collection: {
+          items: [
+            item('PIA1'),
+            item('X2', { description: 'Photo © Getty Images' }),
+            item('A3', { photographer: 'Bill Ingalls' })
+          ]
+        }
+      });
+    const n = await (await pede('fonte=nasa&q=saturn')).json();
+    assert.deepEqual(
+      n.fotos.map(f => [f.url, f.pagina, f.autor, f.licenca, f.fonte]),
+      [
+        [
+          'https://images-assets.nasa.gov/image/PIA1/PIA1~large.jpg',
+          'https://images.nasa.gov/details/PIA1',
+          'NASA / JPL',
+          'Domínio público (NASA)',
+          'NASA'
+        ],
+        [
+          'https://images-assets.nasa.gov/image/A3/A3~large.jpg',
+          'https://images.nasa.gov/details/A3',
+          'Bill Ingalls / NASA',
+          'Domínio público (NASA)',
+          'NASA'
+        ]
+      ]
+    );
+    assert.equal((await pede('fonte=flickr&q=a')).status, 400);
+    assert.equal((await pede('fonte=nasa&q=')).status, 400);
+    /* download: Pixabay e NASA passam; a NASA cai para ~medium quando não há ~large */
+    assert.ok(P.urlFotoLiberada('https://pixabay.com/get/g1.jpg'));
+    assert.ok(P.urlFotoLiberada('https://images-assets.nasa.gov/image/A3/A3~large.jpg'));
+    assert.equal(P.urlFotoLiberada('https://images.nasa.gov/details/A3'), null);
+    const pedidos = [];
+    globalThis.fetch = async u => {
+      pedidos.push(String(u));
+      return /~large/.test(u)
+        ? new Response('', { status: 404 })
+        : new Response(new Uint8Array([9]), { headers: { 'Content-Type': 'image/jpeg' } });
+    };
+    r = await P.rotaFoto(
+      new Request('https://x/api/foto'),
+      new URL(
+        'https://x/api/foto?url=' +
+          encodeURIComponent('https://images-assets.nasa.gov/image/A3/A3~large.jpg')
+      )
+    );
+    assert.equal((await r.json()).image, 'CQ==');
+    assert.deepEqual(
+      pedidos.map(u => u.split('~')[1]),
+      ['large.jpg', 'medium.jpg']
+    );
   } finally {
     globalThis.fetch = orig;
   }

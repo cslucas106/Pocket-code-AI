@@ -145,9 +145,16 @@ async function rotaDados(request, env, url) {
   }
 }
 
-/* /api/foto?url=https://upload.wikimedia.org/...: baixa a foto do Wikimedia Commons para o app gravar junto com o pedido do vídeo.
-   O GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub), então quem baixa é o Cloudflare.
-   Só upload.wikimedia.org, só JPEG/PNG, até FOTO_MAX. Devolve { image (base64), mime }, como o /api/image. */
+/* /api/foto?url=...: baixa a foto escolhida para uma cena (Wikimedia Commons, Pixabay ou NASA) para o app gravar junto com o pedido
+   do vídeo. O GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub) e o Pixabay não deixa usar o
+   endereço deles direto, então quem baixa é o Cloudflare. Só os domínios de FOTO_HOSTS, só JPEG/PNG, até FOTO_MAX.
+   Devolve { image (base64), mime }, como o /api/image. Foto da NASA: tenta a versão ~large e, se não houver, ~medium e ~small. */
+const FOTO_HOSTS = [
+  'upload.wikimedia.org',
+  'pixabay.com',
+  'cdn.pixabay.com',
+  'images-assets.nasa.gov'
+];
 const FOTO_MAX = 6 * 1024 * 1024;
 /** Endereço de foto do Commons aceito (https://upload.wikimedia.org/...), ou null */
 function urlFotoLiberada(txt) {
@@ -157,7 +164,7 @@ function urlFotoLiberada(txt) {
   } catch {
     return null;
   }
-  if (u.protocol !== 'https:' || u.hostname !== 'upload.wikimedia.org' || u.username || u.password)
+  if (u.protocol !== 'https:' || !FOTO_HOSTS.includes(u.hostname) || u.username || u.password)
     return null;
   if (u.port && u.port !== '443') return null;
   u.hash = '';
@@ -171,18 +178,27 @@ function base64De(/** @type {Uint8Array} */ b) {
 async function rotaFoto(request, url) {
   if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
   const alvo = urlFotoLiberada(url.searchParams.get('url'));
-  if (!alvo) return J({ error: 'Só fotos de https://upload.wikimedia.org.' }, 403);
+  if (!alvo) return J({ error: 'Só fotos de ' + FOTO_HOSTS.join(', ') + ' (https).' }, 403);
   const ac = new AbortController(),
     tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
   try {
-    const r = await fetch(alvo.href, {
-      headers: {
-        Accept: 'image/jpeg, image/png',
-        'User-Agent': 'pocketcode-ai/1.0 (video com fotos do Commons; github.com/cslucas106)'
-      },
-      redirect: 'error',
-      signal: ac.signal
-    });
+    const tentativas =
+      alvo.hostname === 'images-assets.nasa.gov' && /~large\.jpg$/.test(alvo.pathname)
+        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => alvo.href.replace(/~large\.jpg$/, v))
+        : [alvo.href];
+    let r;
+    for (const t of tentativas) {
+      r = await fetch(t, {
+        headers: {
+          Accept: 'image/jpeg, image/png',
+          'User-Agent': 'pocketcode-ai/1.0 (fotos para video; github.com/cslucas106)'
+        },
+        redirect: 'error',
+        signal: ac.signal
+      });
+      if (r.status !== 404 && r.status !== 403) break;
+    }
+    if (!r) return J({ error: 'Foto não encontrada.' }, 502);
     const mime = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (!r.ok) return J({ error: 'O Commons respondeu ' + r.status + '.' }, 502);
     if (!/^image\/(jpeg|png)$/.test(mime)) return J({ error: 'Não é JPEG nem PNG.' }, 502);
@@ -230,6 +246,7 @@ export {
   hostLiberado as hostDadosLiberado,
   urlLiberada,
   urlFotoLiberada,
+  FOTO_HOSTS,
   rotaDados,
   rotaFoto
 };

@@ -1,4 +1,4 @@
-/* 📷 Fotos reais do Wikimedia Commons para o fundo das cenas do vídeo.
+/* 📷 Fotos reais para o fundo das cenas do vídeo: Wikimedia Commons (padrão), Pixabay e NASA (tela de busca da cena).
    A IA sugere um termo de busca por cena ("fotoBusca"); o app procura no Commons pelo /api/dados (commons.wikimedia.org é
    fonte liberada), fica só com licença livre (CC0, domínio público, CC BY, CC BY-SA) e guarda na cena o endereço, o autor,
    a licença e a página da foto. Ao gravar o pedido, o app baixa cada foto pelo /api/foto (o Cloudflare busca no Commons) e grava em
@@ -11,8 +11,15 @@ import { MAX_FOTOS, fotoValida } from './video-regras.js';
 const LARGURA = 1280, // tamanho da foto que o vídeo usa (a miniatura do Commons nessa largura)
   POR_BUSCA = 12;
 
-/** Endereço da busca de imagens no Commons (arquivos de imagem, com autor e licença) */
-function urlBuscaCommons(/** @type {string} */ termo) {
+/* Fontes da busca de fotos: o Commons o app busca pelo /api/dados; Pixabay (com a chave no Cloudflare) e NASA pelo /api/fotos */
+const FONTES_FOTO = [
+  { id: 'commons', nome: 'Wikimedia' },
+  { id: 'pixabay', nome: 'Pixabay' },
+  { id: 'nasa', nome: 'NASA' }
+];
+
+/** Endereço da busca de imagens no Commons (arquivos de imagem, com autor e licença); pagina começa em 1 */
+function urlBuscaCommons(/** @type {string} */ termo, pagina = 1) {
   const q = new URLSearchParams({
     action: 'query',
     format: 'json',
@@ -20,6 +27,7 @@ function urlBuscaCommons(/** @type {string} */ termo) {
     generator: 'search',
     gsrnamespace: '6',
     gsrlimit: String(POR_BUSCA),
+    gsroffset: String((Math.max(1, pagina) - 1) * POR_BUSCA),
     gsrsearch: String(termo || '').trim() + ' filetype:bitmap',
     prop: 'imageinfo',
     iiprop: 'url|size|mime|extmetadata',
@@ -64,8 +72,12 @@ function fotosDaResposta(/** @type {string} */ corpo) {
       const m = ii.extmetadata || {};
       const licenca = semHtml(m.LicenseShortName && m.LicenseShortName.value);
       const autor = semHtml(m.Artist && m.Artist.value).slice(0, 120);
+      const url = String(ii.thumburl || ii.url || '');
       return {
-        url: String(ii.thumburl || ii.url || ''),
+        url,
+        /* miniatura para a grade: a mesma foto em 330 px (tamanho padrão das miniaturas do Commons) */
+        miniatura: url.replace(/\/\d+px-([^/]+)$/, '/330px-$1'),
+        fonte: 'Wikimedia Commons',
         pagina: String(ii.descriptionurl || ''),
         autor: autor || '',
         licenca: licenca.slice(0, 40),
@@ -87,20 +99,40 @@ function fotosDaResposta(/** @type {string} */ corpo) {
     .map(({ mime, ...f }) => f);
 }
 
-/** Procura fotos para um termo. Devolve a lista (pode ser vazia); erro de rede/fonte vira lista vazia. */
-async function buscaFotos(/** @type {string} */ termo) {
+/** Procura fotos para um termo numa fonte (commons, pixabay ou nasa), na página pedida. Devolve a lista (pode ser vazia).
+    erro = true: erros da fonte viram exceção (para a tela de busca mostrar o motivo); senão viram lista vazia. */
+async function buscaFotos(
+  /** @type {string} */ termo,
+  fonte = 'commons',
+  pagina = 1,
+  erro = false
+) {
   if (!termo || servidor.ok === false || servidor.locked) {
     if (servidor.locked) throw Error(offMsg());
     return [];
   }
   try {
-    const r = await fetch('/api/dados?url=' + encodeURIComponent(urlBuscaCommons(termo)), {
-      headers: cabecalhosApp()
-    });
-    const j = await r.json();
-    if (!r.ok || !j.ok) return [];
-    return fotosDaResposta(String(j.corpo || ''));
-  } catch {
+    if (fonte === 'commons') {
+      const r = await fetch(
+        '/api/dados?url=' + encodeURIComponent(urlBuscaCommons(termo, pagina)),
+        {
+          headers: cabecalhosApp()
+        }
+      );
+      const j = await r.json();
+      if (!r.ok || !j.ok)
+        throw Error(j.error || 'O Commons respondeu ' + (j.status || r.status) + '.');
+      return fotosDaResposta(String(j.corpo || ''));
+    }
+    const q = new URLSearchParams({ fonte, q: termo, pagina: String(pagina) });
+    const r = await fetch('/api/fotos?' + q.toString(), { headers: cabecalhosApp() });
+    const j = await r
+      .json()
+      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+    if (!r.ok) throw Error(j.error || String(r.status));
+    return (j.fotos || []).filter((/** @type {any} */ f) => fotoValida(f));
+  } catch (e) {
+    if (erro) throw e;
     return [];
   }
 }
@@ -124,6 +156,9 @@ async function baixaFoto(/** @type {string} */ url) {
   }
 }
 
+/** Fontes que dá para usar agora (o Pixabay só com o segredo PIXABAY_API_KEY no Cloudflare) */
+const fontesFotoLiberadas = () => FONTES_FOTO.filter(f => f.id !== 'pixabay' || servidor.pixabay);
+
 /**
  * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Commons e põe a 1ª foto boa em cena.foto.
  * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i (para o "🔁 Outra foto").
@@ -143,7 +178,9 @@ async function poeFotos(
     .slice(0, MAX_FOTOS);
   for (const [k, [c, i]] of alvo.entries()) {
     aviso(`Procurando fotos (${k + 1} de ${alvo.length}): ${c.fotoBusca}`);
-    const l = await buscaFotos(c.fotoBusca);
+    /* primeiro no Commons; sem nada (e com a chave do Pixabay no Cloudflare), no Pixabay */
+    let l = await buscaFotos(c.fotoBusca);
+    if (!l.length && servidor.pixabay) l = await buscaFotos(c.fotoBusca, 'pixabay');
     opcoes[i] = l;
     const { foto, ...resto } = c;
     cenas[i] = l.length ? { ...resto, foto: l[0] } : resto;
@@ -151,4 +188,13 @@ async function poeFotos(
   return { pedido: { ...pedido, cenas }, opcoes };
 }
 
-export { LICENCA_LIVRE, urlBuscaCommons, fotosDaResposta, buscaFotos, baixaFoto, poeFotos };
+export {
+  FONTES_FOTO,
+  LICENCA_LIVRE,
+  urlBuscaCommons,
+  fotosDaResposta,
+  buscaFotos,
+  baixaFoto,
+  fontesFotoLiberadas,
+  poeFotos
+};

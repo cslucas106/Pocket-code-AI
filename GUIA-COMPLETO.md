@@ -69,6 +69,7 @@ Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para
 | `OPENROUTER_API_KEY` | opcional | chave do OpenRouter |
 | `CUSTOM_<NOME>_KEY` | opcional | chave de uma IA cadastrada em **➕ Adicionar outra IA**, em qualquer formato (o app mostra o nome exato; formato `CUSTOM_LETRAS_E_NUMEROS_KEY`, tudo maiúsculo) |
 | `CUSTOM_HOSTS` | só se precisar | domínios extras para IAs personalizadas (veja *Segurança*). Pode ser **Texto** (não precisa ser segredo). Ex.: `api.exemplo.com, *.minhaia.com` |
+| `PIXABAY_API_KEY` | opcional | chave do **Pixabay** (pixabay.com/api/docs, grátis): libera a aba Pixabay na busca de fotos das cenas do modo Vídeo. Use **Secret** (Criptografar) |
 | `DADOS_HOSTS` | só se precisar | domínios extras de **fontes de dados** para o modo Vídeo (aba Fontes → ➕ Adicionar fonte). Separados por vírgula; `*.exemplo.gov.br` vale para os subdomínios. Pode ser **Texto**. Só fontes públicas, sem chave |
 | `VIDEOS_REPO` | só se precisar | `dono/nome` do repositório dos vídeos, quando ele **não** se chama `meus-videos` (o 🗑 só apaga Releases e tags nesse repositório). Pode ser **Texto** |
 

@@ -4,7 +4,8 @@
 //   github.js  /api/github/*: lista fechada de chamadas, bloqueios e redirecionamentos
 //   ia.js      /api/models, /api/chat e /api/image: provedores, formatos, streaming
 //   dados.js   /api/dados: dados públicos (IBGE, Banco Central...) para o modo Vídeo, só fontes liberadas;
-//              /api/foto: baixa a foto do Commons que vai no vídeo
+//              /api/foto: baixa a foto (Commons, Pixabay ou NASA) que vai no vídeo
+//   fotos.js   /api/fotos: busca fotos no Pixabay (segredo PIXABAY_API_KEY) e na NASA
 //   resposta.js  a resposta JSON (J)
 import { J } from '../_proxy/resposta.js';
 import {
@@ -20,6 +21,7 @@ import {
 import { rotaGitHub } from '../_proxy/github.js';
 import { AI, CK, hostsLiberados, rotaChat, rotaImagem, rotaModelos } from '../_proxy/ia.js';
 import { dadosExtras, rotaDados, rotaFoto } from '../_proxy/dados.js';
+import { rotaFotos } from '../_proxy/fotos.js';
 
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
@@ -66,6 +68,7 @@ export async function onRequest({ request, env, params }) {
         protected: true,
         image: !!env.AI,
         imageGemini: !!env.GEMINI_API_KEY,
+        pixabay: !!env.PIXABAY_API_KEY,
         ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])),
         custom: Object.keys(env).filter(k => CK.test(k) && env[k]),
         hosts: hostsLiberados(env),
@@ -86,5 +89,6 @@ export async function onRequest({ request, env, params }) {
   if (path === 'image' && request.method === 'POST') return rotaImagem(request, env);
   if (path === 'dados') return rotaDados(request, env, url);
   if (path === 'foto') return rotaFoto(request, url);
+  if (path === 'fotos') return rotaFotos(request, env, url);
   return J({ error: 'Rota não encontrada' }, 404);
 }

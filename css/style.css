@@ -286,6 +286,16 @@ body[data-modo=midia] .pill{display:none}
 .vtg[aria-checked="true"] .vtg-s::after{transform:translateX(18px)}
 .vtg:disabled{opacity:.45}
 .vvol{margin:10px 0 8px}
+/* busca de fotos da cena */
+.vbusca{margin-top:8px;padding:10px;border:1px solid #f9731666;border-radius:10px;background:var(--bg)}
+.vbusca-l{display:flex;gap:8px}
+.vbusca-l input{flex:1;min-width:0;min-height:44px;background:var(--c);border:1px solid #6e7681;border-radius:8px;padding:0 12px;color:var(--t);font-size:16px}
+.vbusca-b{width:52px;margin:0;flex-shrink:0}
+.vgrade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.vgf{display:flex;flex-direction:column;gap:4px;padding:4px;border:2px solid transparent;border-radius:10px;background:var(--c);text-align:left}
+.vgf.on{border-color:#f97316}
+.vgf img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:7px;background:var(--b)}
+.vgf small{color:var(--m);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
 .vvol input{width:100%;height:36px;accent-color:#f97316}
 .vpassos{margin:8px 0;padding-left:22px}
 .vpassos li{padding:4px 0;color:var(--m)}

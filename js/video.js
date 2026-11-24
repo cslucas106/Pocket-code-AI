@@ -39,7 +39,7 @@ import {
   ufDoMunicipio,
   VOZES
 } from './video-regras.js';
-import { baixaFoto, buscaFotos, poeFotos } from './video-fotos.js';
+import { baixaFoto, buscaFotos, fontesFotoLiberadas, poeFotos } from './video-fotos.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import {
   FUNDOS_MAX,
@@ -294,7 +294,10 @@ function telaPedido() {
       {
         v: 'fotos',
         t: '📷 Fotos reais',
-        s: 'Wikimedia Commons, só com licença livre; o crédito aparece na cena e no fim. Você vê e troca cada foto antes de aprovar.'
+        s:
+          'Wikimedia Commons' +
+          (servidor.pixabay ? ' e Pixabay' : '') +
+          ', só com licença livre; o crédito aparece na cena e no fim. Na revisão você busca e troca cada foto (também na NASA).'
       },
       ...(temImagem()
         ? [
@@ -559,14 +562,76 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
 }
 
 /* 📷 foto da cena (Commons): miniatura, crédito e trocar/tirar */
+/* 📷 Foto de cada cena: a foto atual (com o crédito) e o botão que abre a busca. A busca (V.busca) fica aberta dentro da cena:
+   campo de texto que você edita, fonte (Wikimedia, Pixabay, NASA), grade de resultados e "Mais resultados". */
 function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
-  if (opcoes().imagens !== 'fotos' || (!c.foto && !c.fotoBusca)) return '';
-  if (!c.foto)
-    return html`<div class="hint">📷 Sem foto para "${c.fotoBusca}". <button class="lk vmini" data-v="fotoOutra" data-i="${i}">🔎 Procurar de novo</button></div>`;
-  const f = c.foto,
-    n = ((V.fotosOp || {})[i] || []).length;
-  return html`<div class="vfoto"><img src="${f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a> · ${f.licenca} · Wikimedia Commons</div>
-<div class="vcs"><button class="lk vmini" data-v="fotoOutra" data-i="${i}">🔁 Outra foto${n > 1 ? ` (${n})` : ''}</button><button class="lk vmini" data-v="fotoBusca" data-i="${i}">✏️ Buscar outra coisa</button><button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button></div></div>`;
+  if (opcoes().imagens !== 'fotos') return '';
+  const aberta = V.busca && V.busca.i === i;
+  const f = c.foto;
+  return juntaHtml(
+    f
+      ? html`<div class="vfoto"><img src="${f.miniatura || f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a> · ${f.licenca} · ${f.fonte || 'Wikimedia Commons'}</div></div>`
+      : c.fotoBusca
+        ? html`<div class="hint">📷 Sem foto para "${c.fotoBusca}".</div>`
+        : '',
+    aberta
+      ? buscaFotoHtml(i)
+      : html`<div class="vcs"><button class="lk vmini" data-v="fotoAbre" data-i="${i}">${f ? '🔎 Trocar foto' : '🔎 Procurar foto'}</button>${f ? html`<button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button>` : ''}</div>`
+  );
+}
+function buscaFotoHtml(/** @type {number} */ i) {
+  const B = V.busca,
+    fontes = fontesFotoLiberadas(),
+    atual = (V.pedido && (V.pedido.cenas || [])[i]) || {},
+    nomeFonte = (fontes.find(x => x.id === B.fonte) || fontes[0]).nome;
+  return html`<div class="vbusca" role="group" aria-label="Buscar foto para a cena ${i + 1}">
+<div class="vbusca-l"><input type="search" id="vfq" value="${B.termo}" placeholder="Ex.: caju, cashew fruit" aria-label="O que procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="fotoBusca">🔎</button></div>
+<div class="vcs">${fontes.map(x => html`<button class="vc${B.fonte === x.id ? ' on' : ''}" data-v="fotoFonte" data-x="${x.id}" aria-pressed="${B.fonte === x.id}">${x.nome}</button>`)}</div>
+${servidor.pixabay ? '' : html`<div class="hint">Pixabay: ponha o segredo PIXABAY_API_KEY no Cloudflare para buscar lá também.</div>`}
+<div class="hint">Dica: em inglês costuma achar mais (ex.: "cashew fruit").${B.fonte === 'nasa' ? ' NASA: espaço, planetas, foguetes e a Terra vista de cima.' : ''}</div>
+${
+  B.carregando && !(B.lista || []).length
+    ? html`<p class="hint">⏳ Procurando no ${nomeFonte}…</p>`
+    : B.erro
+      ? html`<div class="warn">${B.erro}</div>`
+      : B.lista
+        ? B.lista.length
+          ? html`<div class="hint">Resultados do ${nomeFonte}: toque numa foto para usar.</div><div class="vgrade">${B.lista.map(
+              (/** @type {any} */ x, /** @type {number} */ k) =>
+                html`<button class="vgf${atual.foto && atual.foto.url === x.url ? ' on' : ''}" data-v="fotoEscolhe" data-k="${k}" aria-label="Usar a foto ${x.titulo || k + 1}, de ${x.autor}"><img src="${x.miniatura || x.url}" alt="" loading="lazy"><small>${x.autor}</small></button>`
+            )}</div>${B.mais ? html`<button class="btn gh2" data-v="fotoMais"${B.carregando ? ' disabled' : ''}>${B.carregando ? '⏳ Carregando…' : 'Mais resultados'}</button>` : ''}`
+          : html`<p class="hint">Nada com licença livre para "${B.feito || B.termo}" no ${nomeFonte}. Tente outras palavras ou outra fonte.</p>`
+        : ''
+}
+<div class="vcs">${atual.foto ? html`<button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button>` : ''}<button class="lk vmini" data-v="fotoFecha">Fechar a busca</button></div></div>`;
+}
+/** Faz a busca aberta (V.busca); mais = true acrescenta a próxima página */
+async function buscaDaCena(mais = false) {
+  const B = V.busca;
+  if (!B || !B.termo) return;
+  const pagina = mais ? (B.pagina || 1) + 1 : 1;
+  Object.assign(B, { carregando: true, erro: '' }, mais ? {} : { lista: null });
+  desenhaVideo();
+  try {
+    const l = await buscaFotos(B.termo, B.fonte, pagina, true);
+    if (V.busca !== B) return;
+    const vistas = new Set((mais ? B.lista || [] : []).map((/** @type {any} */ x) => x.url));
+    B.lista = [
+      ...(mais ? B.lista || [] : []),
+      ...l.filter((/** @type {any} */ x) => !vistas.has(x.url))
+    ];
+    B.pagina = pagina;
+    B.mais = l.length >= 6;
+    B.feito = B.termo;
+  } catch (e) {
+    if (V.busca !== B) return;
+    B.erro = String((e && e.message) || e);
+  } finally {
+    if (V.busca === B) B.carregando = false;
+  }
+  desenhaVideo();
+  const g = $('#vfq');
+  if (g && !mais) g.closest('.vbusca').scrollIntoView({ block: 'nearest' });
 }
 
 function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
@@ -952,6 +1017,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
     V.faltaOk = false;
     V.ganchos = r.ganchos || [];
     V.fotosOp = {};
+    V.busca = null;
     await procuraFotos();
     if (parar) {
       V = antigo;
@@ -1428,8 +1494,47 @@ async function cliqueVideo(/** @type {Event} */ e) {
     );
   }
   if (a === 'corrigir') return corrigir('');
-  if (a === 'fotoOutra' || a === 'fotoBusca' || a === 'fotoTira') {
+  if (a === 'fotoAbre') {
     const i = Number(b.dataset.i),
+      c = ((V.pedido && V.pedido.cenas) || [])[i];
+    if (!c) return;
+    const fontes = fontesFotoLiberadas(),
+      daFoto =
+        c.foto &&
+        { 'Wikimedia Commons': 'commons', Pixabay: 'pixabay', NASA: 'nasa' }[c.foto.fonte];
+    V.busca = {
+      i,
+      termo: c.fotoBusca || '',
+      fonte: fontes.some(x => x.id === daFoto) ? daFoto : 'commons',
+      lista: null
+    };
+    desenhaVideo();
+    if (V.busca.termo) return buscaDaCena();
+    const q = $('#vfq');
+    if (q) q.focus();
+    return;
+  }
+  if (a === 'fotoFecha') {
+    V.busca = null;
+    return desenhaVideo();
+  }
+  if (a === 'fotoFonte') {
+    if (!V.busca) return;
+    const q = $('#vfq');
+    if (q) V.busca.termo = q.value.trim();
+    V.busca.fonte = String(b.dataset.x);
+    return buscaDaCena();
+  }
+  if (a === 'fotoBusca') {
+    const q = $('#vfq');
+    if (!V.busca || !q) return;
+    V.busca.termo = q.value.trim();
+    if (!V.busca.termo) return toast('Escreva o que procurar.');
+    return buscaDaCena();
+  }
+  if (a === 'fotoMais') return buscaDaCena(true);
+  if (a === 'fotoEscolhe' || a === 'fotoTira') {
+    const i = a === 'fotoTira' ? Number(b.dataset.i) : V.busca ? V.busca.i : -1,
       cenas = [...((V.pedido && V.pedido.cenas) || [])],
       c = cenas[i];
     if (!c || ocupado) return;
@@ -1437,32 +1542,12 @@ async function cliqueVideo(/** @type {Event} */ e) {
       const { foto, fotoBusca, ...resto } = c;
       cenas[i] = resto;
     } else {
-      let termo = c.fotoBusca || '';
-      if (a === 'fotoBusca') {
-        termo = (
-          (await pedeTexto('Buscar que foto? (em inglês costuma achar mais)', termo, {
-            sim: 'Buscar'
-          })) || ''
-        ).trim();
-        if (!termo) return;
-      }
-      let l = a === 'fotoBusca' ? null : (V.fotosOp || {})[i];
-      if (!l || !l.length || a === 'fotoBusca') {
-        toast('Procurando fotos…', 20000);
-        l = await buscaFotos(termo);
-        V.fotosOp = { ...(V.fotosOp || {}), [i]: l };
-      }
-      if (!l.length) {
-        toast('Não achei foto com licença livre para "' + termo + '".', 6000);
-        cenas[i] = { ...c, fotoBusca: termo };
-        delete cenas[i].foto;
-      } else {
-        const atual = l.findIndex(x => c.foto && x.url === c.foto.url);
-        const prox = a === 'fotoBusca' ? l[0] : l[(atual + 1) % l.length];
-        cenas[i] = { ...c, fotoBusca: termo, foto: prox };
-        toast('📷 ' + prox.autor + ' · ' + prox.licenca, 3000);
-      }
+      const f = (V.busca.lista || [])[Number(b.dataset.k)];
+      if (!f) return;
+      cenas[i] = { ...c, fotoBusca: V.busca.feito || V.busca.termo, foto: f };
+      toast('📷 ' + f.autor + ' · ' + f.fonte, 3000);
     }
+    V.busca = null;
     V.pedido = { ...V.pedido, cenas };
     confere();
     guarda();
@@ -1871,6 +1956,14 @@ function desenhaAbaVideo(/** @type {string} */ n) {
 $('#vv').addEventListener('click', cliqueVideo);
 $('#vs').addEventListener('click', cliqueAjustesVideo);
 $('#vlr').onclick = desenhaListaVideos;
+/* Enter no campo da busca de fotos = buscar */
+$('#vv').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
+  const alvo = /** @type {HTMLInputElement} */ (e.target);
+  if (alvo.id !== 'vfq' || e.key !== 'Enter') return;
+  e.preventDefault();
+  const b = /** @type {HTMLElement|null} */ ($('[data-v="fotoBusca"]'));
+  if (b) b.click();
+});
 $('#vv').addEventListener('input', (/** @type {Event} */ e) => {
   const alvo = /** @type {HTMLInputElement} */ (e.target);
   if (alvo.id === 'vped') {

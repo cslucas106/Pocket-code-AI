@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.15.0 — 24/11/2026
+
+### Novidades (modo Vídeo)
+- **🔎 Busca de fotos de verdade** em cada cena do roteiro: **Trocar foto** (ou **Procurar foto**, em qualquer cena) abre um campo que você edita (Enter busca), a escolha da fonte **Wikimedia · Pixabay · NASA** e uma grade com as fotos. Toque numa para usar; **Mais resultados** traz a próxima página. Antes, "Outra foto" só alternava entre os resultados do mesmo termo e um termo errado não tinha conserto.
+- **Pixabay** (precisa do segredo `PIXABAY_API_KEY` no Cloudflare) e **NASA** (sem chave; ficam de fora as fotos de terceiros). A busca automática do roteiro tenta o Commons e, sem nada, o Pixabay.
+- O crédito de cada foto (autor, licença e fonte) aparece na cena, na tela de fontes, nas notas do Release e no post.
+
 ## 1.14.0 — 24/11/2026
 
 ### Novidades (modo Vídeo)
