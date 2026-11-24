@@ -87,6 +87,7 @@ const TIPO_NOME = {
   ranking: 'Ranking',
   comparacao: 'Comparação',
   mapa: 'Mapa',
+  animacao: '🧪 Animação',
   icones: 'Bonequinhos (%)',
   linhaTempo: 'Linha do tempo',
   lista: 'Lista'
@@ -124,6 +125,7 @@ const opcoes = () => ({
   tema: V.o.tema || 'escuro',
   efeitos: V.o.efeitos !== false,
   storyboard: V.o.storyboard !== false,
+  animacoes: !!V.o.animacoes,
   estilo: V.o.estilo || '',
   estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
   livre: !!V.o.livre,
@@ -193,6 +195,8 @@ ${o.imagens === 'fotos' ? html`<div class="hint">📷 Fotos do Wikimedia Commons
 <label>Tema visual</label><div class="vcs">${TEMAS_VIDEO.map(t => chip('tema', t.id, t.emoji + ' ' + t.nome, o.tema === t.id))}</div>
 <label>Efeitos sonoros</label><div class="vcs">${chip('efeitos', 1, '🔊 Com efeitos', o.efeitos)}${chip('efeitos', 0, 'Sem efeitos', !o.efeitos)}</div>
 <div id="vestilo">${estiloHtml()}</div>
+<label>Cenas animadas pela IA</label><div class="vcs">${chip('animacoes', 1, '🧪 Pode criar', o.animacoes)}${chip('animacoes', 0, 'Só cenas prontas', !o.animacoes)}</div>
+${o.animacoes ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>` : ''}
 <label>Antes do vídeo</label><div class="vcs">${chip('storyboard', 1, '🎞️ Ver o storyboard', o.storyboard)}${chip('storyboard', 0, 'Gerar direto', !o.storyboard)}</div>
 ${o.storyboard ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>` : ''}
 ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
@@ -244,6 +248,8 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
       (/** @type {any} */ x) =>
         html`<li><b>${x && porId[x.dado] ? valorTxt(porId[x.dado]) : '?'}</b> ${(x && x.texto) || ''}${marcasNumeros((x && x.texto) || '', dados)}</li>`
     )}</ol>`;
+  if (c.tipo === 'animacao')
+    return html`<details class="vanim"><summary>🧪 Código da animação (${String(c.codigo || '').length} letras)</summary><pre>${String(c.codigo || '')}</pre></details>`;
   if (c.tipo === 'mapa') {
     const ds = (c.dados || []).map((/** @type {string} */ id) => porId[id]).filter(Boolean);
     const uf = ds.length && ds.every(d => d.mun != null) ? ufDoMunicipio(ds[0].mun) : '';
@@ -509,7 +515,7 @@ function telaStoryboard() {
     l.length
       ? html`<div class="vsb">${l.map((/** @type {any} */ q) => {
           const c = q.tipo === 'fontes' ? null : (p.cenas || [])[q.n - 1];
-          return html`<div class="vsbq"><img src="${q.url}" alt="Foto da cena ${q.n}" loading="lazy"><div><div class="vct">${q.tipo === 'fontes' ? 'Fim · Fontes' : q.n + ' · ' + (TIPO_NOME[q.tipo] || q.tipo)}</div>${c ? html`<div class="hint">🗣️ ${c.narracao || ''}</div>` : ''}${a && c ? html`<button class="lk" data-v="sbOuve" data-t="${q.inicio}" data-f="${q.fim}">▶ Ouvir esta cena</button>` : ''}</div></div>`;
+          return html`<div class="vsbq"><img src="${q.url}" alt="Foto da cena ${q.n}" loading="lazy"><div><div class="vct">${q.tipo === 'fontes' ? 'Fim · Fontes' : q.n + ' · ' + (TIPO_NOME[q.tipo] || q.tipo)}</div>${q.aviso ? html`<div class="warn">🧪 A animação não funcionou e virou texto: ${q.aviso}</div>` : ''}${c ? html`<div class="hint">🗣️ ${c.narracao || ''}</div>` : ''}${a && c ? html`<button class="lk" data-v="sbOuve" data-t="${q.inicio}" data-f="${q.fim}">▶ Ouvir esta cena</button>` : ''}</div></div>`;
         })}</div>`
       : html`<div class="warn">Não achei as fotos deste storyboard.</div>`,
     html`<a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a></div>`,
@@ -940,7 +946,8 @@ async function cliqueVideo(/** @type {Event} */ e) {
             g === 'livre' ||
             g === 'wiki' ||
             g === 'efeitos' ||
-            g === 'storyboard'
+            g === 'storyboard' ||
+            g === 'animacoes'
           ? b.dataset.x === '1'
           : b.dataset.x;
     guarda();

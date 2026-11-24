@@ -405,6 +405,14 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
             transicao: 'corte'
           },
           { tipo: 'numero', dado: 'selic', narracao: 'A meta está em 15%.', transicao: 'zoom' },
+          {
+            tipo: 'animacao',
+            titulo: 'A Selic subindo',
+            dados: ['selic'],
+            codigo:
+              'const k = mola(5); return h("svg", {viewBox: "0 0 1000 1000", width: L, height: A}, h("rect", {x: 400, y: 900 - 600 * k, width: 200, height: 600 * k, fill: cor.destaque}), h("text", {x: 500, y: 980, fill: cor.texto, fontSize: 80, textAnchor: "middle"}, conta("selic", p)));',
+            narracao: 'Veja a Selic subindo.'
+          },
           { tipo: 'texto', texto: 'Juros altos.', narracao: 'Juros altos.' }
         ],
         post: {
@@ -420,8 +428,10 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
   await pg.locator('#vped').fill('A Selic hoje');
   await pg.locator('[data-v=op][data-g=musica][data-x=calma]').click();
+  await pg.locator('[data-v=op][data-g=animacoes][data-x="1"]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'trilha Calma');
+  await texto('#vv details.vanim summary', 'Código da animação');
   await texto('[data-v=aprovar]', 'ver o storyboard');
   await pg.locator('[data-v=aprovar]').click();
   /* 🎞️ storyboard primeiro: uma foto por cena com a narração dela; aprovar dispara o vídeo sem gravar o pedido de novo */
@@ -450,6 +460,9 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   assert.ok(nome, 'pedido gravado: ' + Object.keys(arvore).join(', '));
   const pedido = JSON.parse(arvore[nome]);
   assert.equal(pedido.musica, 'calma');
+  /* 🧪 cena animação: a IA soube que podia (opção ligada) e o código foi junto no pedido */
+  assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /CENA ANIMAÇÃO/);
+  assert.match(pedido.cenas[2].codigo, /conta\("selic", p\)/);
   assert.equal(pedido.legenda, true);
   const item = nome.split('/')[1];
   assert.equal(alvo.github.execucoes[0].inputs.pedido, item);

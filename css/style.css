@@ -318,3 +318,5 @@ body[data-modo=video] .rb .ic,body[data-modo=midia] .rb .ic{display:none}
 .vsb{display:flex;flex-direction:column;gap:10px;margin:8px 0}
 .vsbq{display:flex;gap:10px;align-items:flex-start;border-bottom:1px solid var(--b);padding-bottom:10px}
 .vsbq img{width:38%;max-width:180px;flex:none;border-radius:8px;border:1px solid var(--b)}
+.vanim summary{cursor:pointer;color:var(--i);margin:4px 0}
+.vanim pre{max-height:220px;overflow:auto;font:12px var(--mono);white-space:pre-wrap;word-break:break-word}

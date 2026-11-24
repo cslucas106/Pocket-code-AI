@@ -4,6 +4,14 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.12.0 — 24/11/2026
+
+### Novidades
+- **🧪 Cenas animadas pela IA** (modo Vídeo, opção *Cenas animadas pela IA → Pode criar*; vem desligada): em até 2 cenas, a IA escreve o código de uma animação que as cenas prontas não fazem, como um copo enchendo até a porcentagem, moedas empilhando ou uma barra subindo com o número.
+  - **Segurança:** o código só pode usar um pedaço pequeno e seguro do JavaScript (sem laços, sem acesso à página, à internet ou ao repositório) e roda num teste isolado antes do vídeo. Todo número que aparece na tela é conferido com a tabela, como na narração.
+  - **Se der errado**, a cena vira um texto com o título, o vídeo sai do mesmo jeito e o storyboard avisa o motivo.
+  - Na revisão do roteiro, **🧪 Código da animação** mostra o código de cada uma.
+
 ## 1.11.0 — 24/11/2026
 
 ### Novidades

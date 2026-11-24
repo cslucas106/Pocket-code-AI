@@ -439,7 +439,8 @@ function storyboardDoRelease(rel) {
             tipo: String(q.tipo || ''),
             inicio: Math.max(0, Number(q.inicio) || 0),
             fim: Math.max(0, Number(q.fim) || 0),
-            url: String(a.browser_download_url || '')
+            url: String(a.browser_download_url || ''),
+            aviso: typeof q.aviso === 'string' ? q.aviso.slice(0, 300) : ''
           }
         : null;
     })

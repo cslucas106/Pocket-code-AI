@@ -237,6 +237,7 @@ const direcaoTxt = o => [
       : '- Não use "fundo" nem "foto" (sem imagens de fundo neste vídeo).',
   `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
   ...dicaModelo(o),
+  ...(o.animacoes ? ANIMACAO_TXT : []),
   ...(o.estiloTxt
     ? [
         '',
@@ -244,6 +245,20 @@ const direcaoTxt = o => [
         String(o.estiloTxt).slice(0, 8000)
       ]
     : [])
+];
+
+/* 🧪 Cena animação: só quando a pessoa liga "Cenas animadas pela IA". As regras são as de checaCodigo (video-regras.js). */
+const ANIMACAO_TXT = [
+  '',
+  'CENA ANIMAÇÃO (opcional, até 2 por vídeo, só quando nenhuma cena pronta mostra bem a ideia: um copo enchendo, moedas empilhando, um foguete subindo junto com o número):',
+  '{"tipo":"animacao","titulo":"…","dados":[ids usados],"codigo":"…","narracao":"…"}. "codigo" é o CORPO de uma função JavaScript que roda a cada quadro e termina com return h(…).',
+  'Pode usar só: h(tag, atributos, ...filhos) com as peças div span b i p svg g path circle rect line polyline polygon ellipse text tspan defs linearGradient radialGradient stop clipPath mask (sem imagens, links nem eventos);',
+  'f (quadro da cena, de 0), fps, dur (quadros da cena), p (progresso de 0 a 1), L e A (largura e altura da área em px), cor (fundo, cartao, borda, texto, suave, destaque, brilho, barras[lista]);',
+  'dados (os da cena), valor(id), texto(id) (valor formatado), rotulo(id), conta(id, k) (o valor formatado contando de 0 até ele, k de 0 a 1);',
+  'entre(a, b, ini, fim) (vai de a a b enquanto p vai de ini a fim, suave), mola(atraso) (0 a 1 com mola), onda(vel) (seno de -1 a 1), faixa(n) (lista 0…n-1, até 200), pega(lista, i), Math, const, let, =>, ?:, ... e textos com crase.',
+  'PROIBIDO (o app recusa): laços (for, while: use faixa(n).map), function (use =>), this, new, class, import, eval, try, acessar com colchetes (lista[i] ou obj["x"]: use pega(lista, i) e obj.nome), window, document, fetch, Object, Array.',
+  'Todo número escrito na tela precisa estar na tabela: mostre com texto(id) ou conta(id, k), nunca escrito à mão. Desenhe num h("svg", {viewBox:"0 0 1000 1000", width:L, height:A}, …). O titulo aparece em cima da área e é o que fica se a animação falhar.',
+  'Exemplo (copo enchendo até a porcentagem de "parte"): const k = mola(8); const nivel = 760 * k * valor("parte") / 100; return h("svg", {viewBox:"0 0 1000 1000", width:L, height:A}, h("rect", {x:318, y:900 - nivel, width:364, height:nivel, fill:cor.destaque, rx:16}), h("text", {x:500, y:870 - nivel, fill:cor.texto, fontSize:90, textAnchor:"middle"}, conta("parte", entre(0, 1, 0.05, 0.6))));'
 ];
 
 /* Roteiro livre: curiosidades, dicas e histórias, sem buscar estatística. Números só os do usuário; anos só os da Wikipédia. */
@@ -615,6 +630,7 @@ function checaPedido(p, respostas) {
 
 export {
   direcaoTxt,
+  ANIMACAO_TXT,
   FUNDOS_MAX,
   BUSCAS_MAX,
   RODADAS_MAX,

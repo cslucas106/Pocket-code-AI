@@ -4281,3 +4281,32 @@ test('estilo de direção: o texto da skill vai no fim das regras de direção d
   assert.match(t, /ESTILO DE DIREÇÃO escolhido pelo usuário[\s\S]*Ritmo rápido e gancho forte\./);
   assert.doesNotMatch(run(F, 'direcaoTxt({duracao:60}).join("\\n")'), /ESTILO DE DIREÇÃO/);
 });
+
+/* ---------- 1.12.0: cena animação (código da IA) ---------- */
+test('animação: as regras do código são as mesmas do meus-videos; a instrução só vai com a opção ligada', () => {
+  assert.deepEqual(
+    run(
+      F,
+      'checaCodigo("const k = mola(5); return h(\\"svg\\", {width: L}, ...faixa(3).map(i => h(\\"circle\\", {r: 10 * k, fill: pega(cor.barras, i)})))")'
+    ),
+    []
+  );
+  for (const [c, re] of [
+    ['for (;;) {} return h("div")', /laços/],
+    ['return (x => 1).constructor', /constructor/],
+    ['return lista[0]', /colchetes/],
+    ['return fetch("x")', /fetch/]
+  ])
+    assert.match(run(F, 'checaCodigo(' + JSON.stringify(c) + ').join(" ")'), re, c);
+  assert.match(
+    run(F, 'direcaoTxt({duracao:60, animacoes:true}).join("\\n")'),
+    /CENA ANIMAÇÃO[\s\S]*PROIBIDO/
+  );
+  assert.doesNotMatch(run(F, 'direcaoTxt({duracao:60}).join("\\n")'), /CENA ANIMAÇÃO/);
+  F.__m = {
+    tag_name: 'storyboard-a-1',
+    body: '<!-- storyboard:[{"n":1,"tipo":"texto","arquivo":"cena-01.jpg","inicio":0,"fim":3,"aviso":"não devolveu um desenho"}] -->',
+    assets: [{ name: 'cena-01.jpg', browser_download_url: 'https://github.com/x/cena-01.jpg' }]
+  };
+  assert.equal(run(F, 'storyboardDoRelease(__m)[0].aviso'), 'não devolveu um desenho');
+});
