@@ -60,8 +60,27 @@ function hostLib(u) {
   );
 }
 /* completa o endereço do jeito que cada formato precisa */
+/* Endereço do SITE no lugar do da API (erro comum: "openai.com"): troca pelo endereço certo da API */
+const SITE_PARA_API = {
+  'openai.com': 'https://api.openai.com/v1',
+  'chatgpt.com': 'https://api.openai.com/v1',
+  'platform.openai.com': 'https://api.openai.com/v1',
+  'anthropic.com': 'https://api.anthropic.com',
+  'claude.ai': 'https://api.anthropic.com',
+  'console.anthropic.com': 'https://api.anthropic.com',
+  'deepseek.com': 'https://api.deepseek.com',
+  'chat.deepseek.com': 'https://api.deepseek.com',
+  'x.ai': 'https://api.x.ai/v1',
+  'mistral.ai': 'https://api.mistral.ai/v1',
+  'console.mistral.ai': 'https://api.mistral.ai/v1'
+};
 function fixAddr(f, u) {
   u = u.trim().replace(/\/+$/, '');
+  if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+  try {
+    const h = new URL(u).hostname.replace(/^www\./, '');
+    if (SITE_PARA_API[h]) u = SITE_PARA_API[h];
+  } catch {}
   if (f === 'anthropic') return /\/messages$/.test(u) ? u : u.replace(/\/v1$/, '') + '/v1/messages';
   if (f === 'cohere') return /\/v2\/chat$/.test(u) ? u : u.replace(/\/v2$/, '') + '/v2/chat';
   if (f === 'gemini') {

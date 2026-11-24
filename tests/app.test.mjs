@@ -4633,3 +4633,23 @@ test('animação: as regras do código são as mesmas do meus-videos; a instruç
   };
   assert.equal(run(F, 'storyboardDoRelease(__m)[0].aviso'), 'não devolveu um desenho');
 });
+
+test('IA personalizada: endereço do site (openai.com, claude.ai…) vira o endereço da API; sem https ganha https', () => {
+  assert.equal(
+    run(F, 'fixAddr("openai","openai.com")'),
+    'https://api.openai.com/v1/chat/completions'
+  );
+  assert.equal(
+    run(F, 'fixAddr("openai","https://www.openai.com/")'),
+    'https://api.openai.com/v1/chat/completions'
+  );
+  assert.equal(run(F, 'fixAddr("anthropic","claude.ai")'), 'https://api.anthropic.com/v1/messages');
+  assert.equal(
+    run(F, 'fixAddr("openai","api.deepseek.com")'),
+    'https://api.deepseek.com/chat/completions'
+  );
+  assert.equal(
+    run(F, 'fixAddr("openai","https://api.groq.com/openai/v1")'),
+    'https://api.groq.com/openai/v1/chat/completions'
+  );
+});

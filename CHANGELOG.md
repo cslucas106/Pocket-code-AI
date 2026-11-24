@@ -4,6 +4,11 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.17.1 — 24/11/2026
+
+### Correções
+- **IA personalizada**: se o endereço digitado for o do site (ex.: `openai.com`, `chatgpt.com`, `claude.ai`, `deepseek.com`), o app troca sozinho pelo endereço da API (`https://api.openai.com/v1`…). Antes dava "Domínio openai.com não liberado". Endereço sem `https://` também é corrigido.
+
 ## 1.17.0 — 24/11/2026
 
 ### Novidades
