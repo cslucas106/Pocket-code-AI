@@ -5,7 +5,7 @@
 import { cabecalhosApp, offMsg, servidor } from './base.js';
 import { pedeIa, tiraThink } from './chamada-ia.js';
 import { fontesTxt } from './video-fontes.js';
-import { MAX_CENAS, fotoValida, validaPedido } from './video-regras.js';
+import { EFEITOS, MAX_CENAS, fotoValida, validaPedido } from './video-regras.js';
 
 const BUSCAS_MAX = 6, // por rodada
   RODADAS_MAX = 3, // rodadas de busca no total (plano + até 2 pedidos de "mais_buscas")
@@ -14,7 +14,7 @@ const BUSCAS_MAX = 6, // por rodada
   LISTA_IA = 40; // listas maiores que isso são resumidas para a IA (começo + fim)
 
 /* cenas curtas (2 a 4 s de fala cada) dão ritmo de vídeo, e não de slide */
-const DURACOES = { 30: 10, 60: 16, 90: 22 };
+const DURACOES = { 30: 10, 60: 16, 90: 22, 120: 24 };
 const cenasPara = dur => Math.min(MAX_CENAS, DURACOES[dur] || 16);
 const FUNDOS_MAX = 6;
 
@@ -195,6 +195,12 @@ const TEMAS_VIDEO = [
     estilo: 'bold colorful pop art, flat vivid shapes, yellow and pink palette'
   }
 ];
+/* "🤖 IA decide": a IA escolhe o tema e o estilo dos efeitos pelo assunto (e pelo estilo de direção, se houver) */
+const TEMA_TXT = TEMAS_VIDEO.map(t => t.id).join(', ');
+const TEMAS_DICA =
+  'escuro (cinematográfico, mistério, economia), neon (tecnologia, futuro, games), jornal (notícia, história, política), natureza (meio ambiente, comida, saúde, animais) ou pop (curiosidades leves, divertido)';
+const EFEITOS_DICA =
+  'completo (whoosh nas trocas, pops nas listas e contagem nos números), suave (discretos, para assuntos sérios), transicoes (só nas trocas de cena) ou arcade (bipes de videogame, para assuntos leves)';
 const estiloDoTema = (/** @type {string} */ t) =>
   (TEMAS_VIDEO.find(x => x.id === t) || TEMAS_VIDEO[0]).estilo;
 
@@ -202,6 +208,10 @@ const dicaModelo = o => {
   const m = MODELOS.find(x => x.id === o.modelo && x.dica);
   return m ? ['', m.dica] : [];
 };
+
+/** Campos que a IA escolhe quando a pessoa deixou "IA decide" */
+const extrasJson = (/** @type {any} */ o) =>
+  (o.tema === 'ia' ? '"tema",' : '') + (o.efeitos === 'ia' ? '"efeitos",' : '');
 
 /* Partes comuns do roteiro (com dados e livre) */
 const TIPOS_TXT = [
@@ -227,7 +237,19 @@ const direcaoTxt = o => [
   '- Nunca duas cenas seguidas do mesmo tipo. Comece com gancho e termine com conclusão curta.',
   '- A voz não tem emoção: não escreva indicações de tom entre colchetes ([animado], [sussurrando]) nem emojis na narração.',
   '- "ganchos": 3 aberturas diferentes para a cena 1, cada {"titulo","subtitulo","narracao"}: uma pergunta, um número ou fato surpreendente e um desafio ou curiosidade. Mesmas regras dos números. A cena 1 usa o primeiro gancho.',
-  '- "post": o texto para postar o vídeo nas redes, {"texto":"2 a 3 frases que dão vontade de assistir (até 500 letras, mesmas regras dos números)","hashtags":["#…", 3 a 6, sem espaço]}.',
+  o.post === false
+    ? '- Não escreva "post" (o usuário desligou o texto para as redes).'
+    : '- "post": o texto para postar o vídeo nas redes, {"texto":"2 a 3 frases que dão vontade de assistir (até 500 letras, mesmas regras dos números)","hashtags":["#…", 3 a 6, sem espaço]}.',
+  ...(o.tema === 'ia'
+    ? [
+        `- "tema": o visual do vídeo que combina com o assunto e com o estilo de direção: ${TEMAS_DICA}. Escreva só o id.`
+      ]
+    : []),
+  ...(o.efeitos === 'ia'
+    ? [
+        `- "efeitos": o estilo dos efeitos sonoros que combina com o assunto: ${EFEITOS_DICA}. Escreva só o id.`
+      ]
+    : []),
   '- Escreva o número (ou o ano) na narração da MESMA cena que o mostra: a animação começa quando a voz fala.',
   '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
   o.imagens === 'fotos'
@@ -265,7 +287,9 @@ const ANIMACAO_TXT = [
 const SYS_LIVRE = o =>
   [
     'Você escreve roteiros de vídeos curtos (curiosidades, dicas, histórias), em português do Brasil, para narração.',
-    'É um ROTEIRO LIVRE: você escreve com o que sabe, sem buscar estatísticas. O vídeo vai avisar no final: "texto escrito com IA, sem fonte conferida". Mesmo assim, seja correto e não invente fatos.',
+    o.avisoIA === false
+      ? 'É um ROTEIRO LIVRE: você escreve com o que sabe, sem buscar estatísticas. Seja correto e não invente fatos.'
+      : 'É um ROTEIRO LIVRE: você escreve com o que sabe, sem buscar estatísticas. O vídeo vai avisar no final: "texto escrito com IA, sem fonte conferida". Mesmo assim, seja correto e não invente fatos.',
     '',
     'REGRAS DOS NÚMEROS (o app confere; se quebrar, o vídeo não sai):',
     '1. Na narração e nos textos NÃO escreva números (quantidades, porcentagens, medidas, idades, datas exatas), a não ser:',
@@ -276,7 +300,7 @@ const SYS_LIVRE = o =>
       : '   - (não há artigos conferidos: sem anos exatos; use séculos e décadas).',
     '2. A tabela "dados" só tem esses dados (manuais e, se houver, anos da Wikipédia).',
     '',
-    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"post":{…}}.',
+    `Resposta: SÓ um bloco \`\`\`json com {"titulo",${extrasJson(o)}"dados":[…],"cenas":[…],"ganchos":[…]${o.post === false ? '' : ',"post":{…}'}}.`,
     'Prefira as cenas titulo, texto, lista e linhaTempo (esta só com anos da tabela). As cenas de gráfico precisam de números da tabela.',
     ...TIPOS_TXT,
     ...direcaoTxt(o)
@@ -309,7 +333,7 @@ const SYS_ROTEIRO = (o, rodadasRestantes) =>
       ? `6. Se precisar buscar mais antes de escrever, responda só {"mais_buscas":[{"url":"…","para":"…"}]} (até ${BUSCAS_MAX}, só nas fontes liberadas). Você ainda pode fazer isso ${rodadasRestantes} vez(es).`
       : '6. Não há mais buscas: escreva com o que tem.',
     '',
-    'Resposta: SÓ um bloco ```json com {"titulo","dados":[…],"cenas":[…],"ganchos":[…],"post":{…},"faltando":[…]}.',
+    `Resposta: SÓ um bloco \`\`\`json com {"titulo",${extrasJson(o)}"dados":[…],"cenas":[…],"ganchos":[…]${o.post === false ? '' : ',"post":{…}'},"faltando":[…]}.`,
     ...TIPOS_TXT,
     ...direcaoTxt(o),
     '',
@@ -501,6 +525,23 @@ function limpaPost(/** @type {any} */ x) {
   return { texto: x.texto.trim().slice(0, 700), hashtags: tags };
 }
 
+/** Tema do vídeo: o escolhido; com "IA decide" (ia), o que a IA escreveu (se for um tema que existe) */
+const temaFinal = (/** @type {any} */ escolhido, /** @type {any} */ daIa) =>
+  TEMAS_VIDEO.some(t => t.id === escolhido)
+    ? escolhido
+    : TEMAS_VIDEO.some(t => t.id === daIa)
+      ? daIa
+      : 'escuro';
+/** Efeitos: false (sem), o estilo escolhido, ou com "IA decide" o que a IA escreveu (senão completo) */
+const efeitosFinal = (/** @type {any} */ escolhido, /** @type {any} */ daIa) =>
+  escolhido === false || escolhido == null
+    ? false
+    : EFEITOS.includes(escolhido)
+      ? escolhido
+      : escolhido === 'ia' && EFEITOS.includes(daIa)
+        ? daIa
+        : 'completo';
+
 /* O que o usuário escolheu na tela vale mais que o que a IA pôs */
 const completa = (j, o) => ({
   versao: 1,
@@ -508,12 +549,17 @@ const completa = (j, o) => ({
   formato: o.formato,
   voz: o.voz,
   velocidade: o.velocidade || '+0%',
-  musica: o.musica || 'animada',
-  legenda: o.legenda !== false,
-  ...(o.livre ? { livre: true } : {}),
-  tema: TEMAS_VIDEO.some(t => t.id === o.tema) ? o.tema : 'escuro',
-  efeitos: o.efeitos !== false,
-  ...(limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
+  musica: o.musica || 'nenhuma',
+  ...(o.musica && o.musica !== 'nenhuma' && Number.isInteger(o.musicaVolume)
+    ? { musicaVolume: Math.max(0, Math.min(100, o.musicaVolume)) }
+    : {}),
+  legenda: o.legenda === false ? false : o.legenda || 'animada',
+  ...(o.livre ? { livre: true, avisoIA: o.avisoIA !== false } : {}),
+  falarFontes: !!o.falarFontes,
+  mostrarFontes: o.mostrarFontes !== false,
+  tema: temaFinal(o.tema, j.tema),
+  efeitos: efeitosFinal(o.efeitos, j.efeitos),
+  ...(o.post !== false && limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
   dados: Array.isArray(j.dados) ? j.dados : [],
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
@@ -646,6 +692,8 @@ export {
   MODELOS,
   TEMAS_VIDEO,
   estiloDoTema,
+  temaFinal,
+  efeitosFinal,
   completa,
   montaRoteiro,
   corrigeRoteiro,

@@ -4,6 +4,20 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.14.0 — 24/11/2026
+
+### Novidades (modo Vídeo)
+- **Gaveta nova**: cada menu (Modelo, Formato, Duração, Voz, Trilha, Legenda, Imagens, Tema, Efeitos, Direção, Datas, Final do vídeo, Cenas animadas, Antes do vídeo) vem **recolhido**, com a escolha atual no título. Toque para abrir. Nos menus de escolha aparece só a opção atual e um **＋**, que abre as outras em cartões; a escolhida troca de lugar com a anterior.
+- **Padrões novos**: voz Antonio, sem trilha, sem imagens, tema 🤖 *IA decide*, sem efeitos, direção padrão, sem datas exatas e gerar sem storyboard.
+- **🎵 5 trilhas novas** (todas geradas na hora, sem direito autoral): Lo-fi, Épica, Suspense, Alegre e Eletrônica.
+- **Volume da trilha** em %, com **▶ Testar com a voz** (um trecho da trilha com a narração do seu último vídeo). A trilha também ficou mais alta: 50% já fica bem mais audível que antes, e ela abaixa menos quando a voz fala.
+- **Legenda**: *Sem legenda* ou *Com legenda*, com 4 estilos: Animada, Simples (faixa de TV), Grande (uma palavra por vez) e Caixa.
+- **Efeitos sonoros**: *Sem efeitos* ou *Com efeitos*, com os estilos Completo, Suave, Só transições, Arcade e 🤖 IA decide.
+- **Tema visual 🤖 IA decide**: a IA escolhe o visual que combina com o assunto e com o estilo de direção; a revisão mostra o que ela escolheu.
+- **Final do vídeo**: interruptores para **mostrar a tela de fontes**, **falar as fontes** (a voz lê as instituições no fim), **aviso de texto escrito com IA** (roteiro livre) e **post e hashtags**. Sem fontes e sem aviso, o vídeo termina na última cena.
+- **Duração ~120 s**.
+- O aviso do roteiro livre agora diz *"Só as datas e os números foram conferidos"* quando há datas da Wikipédia (antes dizia "sem fonte conferida" mesmo com elas).
+
 ## 1.13.0 — 24/11/2026
 
 ### Novidades

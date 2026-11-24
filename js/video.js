@@ -30,6 +30,8 @@ import {
   urlBonita
 } from './video-fontes.js';
 import {
+  EFEITOS,
+  LEGENDAS,
   bateComTabela,
   ehAno,
   lerNumero,
@@ -77,7 +79,7 @@ const NOMES_VOZ = {
   'pt-PT-RaquelNeural': 'Raquel (Portugal)',
   'pt-PT-DuarteNeural': 'Duarte (Portugal)'
 };
-const VOZES_TELA = VOZES.slice(0, 3);
+const VOZ_PADRAO = 'pt-BR-AntonioNeural';
 const TIPO_NOME = {
   titulo: 'Título',
   numero: 'Número',
@@ -92,22 +94,53 @@ const TIPO_NOME = {
   linhaTempo: 'Linha do tempo',
   lista: 'Lista'
 };
-const MUSICA_NOME = { animada: 'Animada', calma: 'Calma', nenhuma: 'Sem música' };
+/* Opções da gaveta (o primeiro de cada lista é o padrão) */
+const MUSICAS_TELA = [
+  { v: 'nenhuma', t: '🔇 Sem trilha' },
+  { v: 'calma', t: '🌊 Calma', s: 'acordes suaves, devagar' },
+  { v: 'animada', t: '🎉 Animada', s: 'arpejo e batida leve' },
+  { v: 'lofi', t: '☕ Lo-fi', s: 'batida arrastada e chiado de vinil' },
+  { v: 'epica', t: '🏔️ Épica', s: 'acordes cheios e tambores graves' },
+  { v: 'suspense', t: '🕵️ Suspense', s: 'tom menor e pulso de coração' },
+  { v: 'alegre', t: '🌞 Alegre', s: 'saltitante, com palmas' },
+  { v: 'eletronica', t: '🎛️ Eletrônica', s: 'bumbo em todo tempo' }
+];
+const MUSICA_NOME = Object.fromEntries(MUSICAS_TELA.map(m => [m.v, m.t.replace(/^\S+\s/, '')]));
+const LEGENDAS_TELA = [
+  { v: 'animada', t: '✨ Animada', s: '2 a 4 palavras por vez; a palavra falada acende' },
+  { v: 'simples', t: '📺 Simples', s: 'uma linha numa faixa escura, como na TV' },
+  { v: 'grande', t: '🔠 Grande', s: 'uma palavra por vez, bem grande' },
+  { v: 'caixa', t: '🗨️ Caixa', s: 'palavras numa caixa; a falada muda de cor' }
+];
+const EFEITOS_TELA = [
+  { v: 'ia', t: '🤖 IA decide', s: 'a IA escolhe o estilo que combina com o assunto' },
+  {
+    v: 'completo',
+    t: '🔊 Completo',
+    s: 'whoosh nas trocas, pops nas listas e contagem nos números'
+  },
+  { v: 'suave', t: '🍃 Suave', s: 'os mesmos, mais baixos e sem a contagem' },
+  { v: 'transicoes', t: '↔️ Só transições', s: 'só nas trocas de cena' },
+  { v: 'arcade', t: '🕹️ Arcade', s: 'bipes de videogame' }
+];
+const VOLUME_PADRAO = 50;
 const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
 
 /** @type {any} */
 let V = carregar('vid', null) || { fase: 'pedido' };
 if (!V.o) V.o = { pedido: '', formato: 'vertical', duracao: 60 };
+/** Teste do volume da trilha: { m: trilha, v: narração (ou null), t: timer } */
+let teste = /** @type {any} */ (null);
 let ocupado = false,
   parar = false,
   log = /** @type {string[]} */ ([]),
   repoAviso = '',
   repoConferido = false;
 const temImagem = () => !!(servidor.image || servidor.imageGemini);
-/** Imagens de fundo: 'nenhuma', 'flux' (geradas; precisa de gerador no Cloudflare) ou 'fotos' (Wikimedia Commons; sem chave).
+/** Imagens de fundo: 'nenhuma' (padrão), 'flux' (geradas; precisa de gerador no Cloudflare) ou 'fotos' (Wikimedia Commons; sem chave).
     Pedidos antigos tinham só fundos: true/false. */
 const tipoImagens = () => {
-  const t = V.o.imagens || (V.o.fundos === false ? 'nenhuma' : 'flux');
+  const t = V.o.imagens || (V.o.fundos === true ? 'flux' : 'nenhuma');
   return t === 'flux' && !temImagem()
     ? 'nenhuma'
     : ['nenhuma', 'flux', 'fotos'].includes(t)
@@ -116,20 +149,35 @@ const tipoImagens = () => {
 };
 const opcoes = () => ({
   ...V.o,
-  voz: V.o.voz || prefs.vVoz || VOZES[0],
+  voz: V.o.voz || prefs.vVoz || VOZ_PADRAO,
   velocidade: prefs.vVel || '+0%',
-  musica: V.o.musica || 'animada',
-  legenda: V.o.legenda !== false,
+  musica: MUSICAS_TELA.some(m => m.v === V.o.musica) ? V.o.musica : 'nenhuma',
+  musicaVolume: Number.isInteger(V.o.musicaVolume) ? V.o.musicaVolume : VOLUME_PADRAO,
+  /* legenda: false ou o estilo (pedidos antigos: true = animada) */
+  legenda: V.o.legenda === false ? false : LEGENDAS.includes(V.o.legenda) ? V.o.legenda : 'animada',
   imagens: tipoImagens(),
   fundos: tipoImagens() === 'flux',
-  tema: V.o.tema || 'escuro',
-  efeitos: V.o.efeitos !== false,
-  storyboard: V.o.storyboard !== false,
+  /* tema e efeitos: 'ia' = a IA escolhe no roteiro */
+  tema: V.o.tema || 'ia',
+  efeitos:
+    V.o.efeitos == null || V.o.efeitos === false
+      ? false
+      : V.o.efeitos === true
+        ? 'completo'
+        : V.o.efeitos === 'ia' || EFEITOS.includes(V.o.efeitos)
+          ? V.o.efeitos
+          : 'ia',
+  storyboard: !!V.o.storyboard,
   animacoes: !!V.o.animacoes,
   estilo: V.o.estilo || '',
   estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
   livre: !!V.o.livre,
-  wiki: V.o.wiki !== false,
+  wiki: !!V.o.wiki,
+  /* final do vídeo */
+  falarFontes: !!V.o.falarFontes,
+  mostrarFontes: V.o.mostrarFontes !== false,
+  avisoIA: V.o.avisoIA !== false,
+  post: V.o.post !== false,
   modelo: V.o.modelo || ''
 });
 function guarda() {
@@ -167,40 +215,278 @@ const chip = (
 ) =>
   html`<button class="vc${on ? ' on' : ''}" data-v="op" data-g="${grupo}" data-x="${String(valor)}" aria-pressed="${on}">${txt}</button>`;
 
+/* ---------- Gaveta do pedido: cada menu é uma seção que abre e fecha (fechadas por padrão), com a escolha atual no título.
+   Nos menus de escolha aparece só a opção escolhida e um ＋: ele abre as outras (cartões); a escolhida troca de lugar com a anterior.
+   V.secoes = { id: true } (abertas), V.mais = grupo com o ＋ aberto. ---------- */
+const secAberta = (/** @type {string} */ id) => !!(V.secoes && V.secoes[id]);
+function secao(
+  /** @type {string} */ id,
+  /** @type {string} */ titulo,
+  /** @type {string} */ resumo,
+  /** @type {any} */ corpo
+) {
+  const ab = secAberta(id);
+  return html`<div class="vsec${ab ? ' on' : ''}"><button class="vsec-h" data-v="sec" data-s="${id}" aria-expanded="${ab}"><span class="vsec-t">${titulo}</span><span class="vsec-r">${resumo}</span><span class="vsec-i" aria-hidden="true">${ab ? '▾' : '▸'}</span></button>${ab ? html`<div class="vsec-c">${corpo}</div>` : ''}</div>`;
+}
+/** Cartão de opção (com a explicação embaixo) */
+const cartao = (/** @type {string} */ g, /** @type {any} */ i) =>
+  html`<button class="vc vcard" data-v="op" data-g="${g}" data-x="${String(i.v)}" aria-pressed="false"><b>${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}</button>`;
+/** Escolha com ＋: a opção atual e, aberto, as outras em cartões. itens = [{v, t, s?}] (o primeiro é o padrão). */
+function escolha(
+  /** @type {string} */ g,
+  /** @type {{v:any, t:string, s?:string}[]} */ itens,
+  /** @type {any} */ atual,
+  /** @type {string} */ rotulo
+) {
+  const cur = itens.find(i => String(i.v) === String(atual)) || itens[0],
+    aberto = V.mais === g,
+    outras = itens.filter(i => i !== cur);
+  return juntaHtml(
+    html`<div class="vcs vesc">${chip(g, cur.v, cur.t, true)}`,
+    outras.length
+      ? html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="${g}" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + rotulo}">${aberto ? '✕' : '＋'}</button>`
+      : '',
+    html`</div>`,
+    cur.s ? html`<div class="hint">${cur.s}</div>` : '',
+    aberto ? html`<div class="vopc">${outras.map(i => cartao(g, i))}</div>` : ''
+  );
+}
+/** Interruptor (final do vídeo) */
+const chave = (
+  /** @type {string} */ g,
+  /** @type {boolean} */ on,
+  /** @type {string} */ t,
+  /** @type {string} */ sub,
+  desligado = false
+) =>
+  html`<button class="vtg" data-v="tg" data-g="${g}" role="switch" aria-checked="${on}"${desligado ? html` disabled` : ''}><span><b>${t}</b><small>${sub}</small></span><span class="vtg-s" aria-hidden="true"></span></button>`;
+const nomeTema = (/** @type {string} */ id) =>
+  id === 'ia'
+    ? '🤖 IA decide'
+    : (t => t.emoji + ' ' + t.nome)(TEMAS_VIDEO.find(t => t.id === id) || TEMAS_VIDEO[0]);
+const nomeEfeitos = (/** @type {any} */ e) =>
+  e === false ? 'Sem efeitos' : (EFEITOS_TELA.find(x => x.v === e) || EFEITOS_TELA[0]).t;
+const nomeLegenda = (/** @type {any} */ l) =>
+  l === false ? 'Sem legenda' : (LEGENDAS_TELA.find(x => x.v === l) || LEGENDAS_TELA[0]).t;
+const nomeEstilo = (/** @type {string} */ p) =>
+  p ? '📚 ' + String(p.split('/').pop()).replace(/\.md$/, '') : '🎬 Padrão';
+/** O que vai no fim do vídeo, em poucas palavras (título da seção Final do vídeo) */
+function resumoFinal(/** @type {any} */ o) {
+  const l = [];
+  if (o.mostrarFontes) l.push(o.falarFontes ? 'fontes (com voz)' : 'fontes');
+  if (o.livre && o.avisoIA) l.push('aviso de IA');
+  if (o.post) l.push('post');
+  return l.length ? l.join(' · ') : 'nada';
+}
+
 function telaPedido() {
   const o = opcoes();
   const nomesFontes = fontesTodas()
     .map(f => f.nome.split(' ·')[0].split(' (')[0])
     .filter((x, i, a) => a.indexOf(x) === i)
     .join(', ');
+  const modelo = MODELOS.find(m => m.id === o.modelo) || MODELOS[0],
+    vozes = VOZES.map(v => ({ v, t: '🎙️ ' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
+      a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
+    ),
+    imagens = [
+      { v: 'nenhuma', t: '🚫 Sem imagens' },
+      {
+        v: 'fotos',
+        t: '📷 Fotos reais',
+        s: 'Wikimedia Commons, só com licença livre; o crédito aparece na cena e no fim. Você vê e troca cada foto antes de aprovar.'
+      },
+      ...(temImagem()
+        ? [
+            {
+              v: 'flux',
+              t: '🎨 Geradas (FLUX)',
+              s: 'imagens criadas pela IA de imagem, no estilo do tema'
+            }
+          ]
+        : [])
+    ],
+    temas = [
+      {
+        v: 'ia',
+        t: '🤖 IA decide',
+        s: 'a IA escolhe o visual que combina com o assunto (e com o estilo de direção)'
+      },
+      ...TEMAS_VIDEO.map(t => ({ v: t.id, t: t.emoji + ' ' + t.nome }))
+    ],
+    semFinal = !o.mostrarFontes && !(o.livre && o.avisoIA);
   return juntaHtml(
     html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
 <label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, '📊 Com dados públicos', !o.livre)}${chip('livre', 1, '✍️ Roteiro livre', o.livre)}</div>
-<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>
-${
-  o.livre
-    ? html`<label>Datas</label><div class="vcs">${chip('wiki', 1, '📖 Conferir na Wikipédia', o.wiki)}${chip('wiki', 0, 'Sem datas exatas', !o.wiki)}</div>
-<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}. O fim do vídeo avisa: "texto escrito com IA, sem fonte conferida".</div>`
-    : ''
-}
-<label>Modelo</label><div class="vcs">${MODELOS.map(m => chip('modelo', m.id, m.emoji + ' ' + m.nome, o.modelo === m.id))}</div>
-<label>Formato</label><div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>
-<label>Duração</label><div class="vcs">${[30, 60, 90].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>
-<label>Voz</label><div class="vcs">${VOZES_TELA.map(v => chip('voz', v, NOMES_VOZ[v], o.voz === v))}</div>
-<label>Trilha</label><div class="vcs">${['animada', 'calma', 'nenhuma'].map(m => chip('musica', m, MUSICA_NOME[m], o.musica === m))}</div>
-<label>Legenda animada</label><div class="vcs">${chip('legenda', 1, 'Com legenda', o.legenda)}${chip('legenda', 0, 'Sem legenda', !o.legenda)}</div>
-<label>Imagens de fundo</label><div class="vcs">${chip('imagens', 'nenhuma', 'Sem imagens', o.imagens === 'nenhuma')}${temImagem() ? chip('imagens', 'flux', '🎨 Geradas (FLUX)', o.imagens === 'flux') : ''}${chip('imagens', 'fotos', '📷 Fotos reais', o.imagens === 'fotos')}</div>
-${o.imagens === 'fotos' ? html`<div class="hint">📷 Fotos do Wikimedia Commons, só com licença livre. O crédito (autor e licença) aparece na cena e no fim do vídeo. Você vê e troca cada foto antes de aprovar.</div>` : ''}
-<label>Tema visual</label><div class="vcs">${TEMAS_VIDEO.map(t => chip('tema', t.id, t.emoji + ' ' + t.nome, o.tema === t.id))}</div>
-<label>Efeitos sonoros</label><div class="vcs">${chip('efeitos', 1, '🔊 Com efeitos', o.efeitos)}${chip('efeitos', 0, 'Sem efeitos', !o.efeitos)}</div>
-<div id="vestilo">${estiloHtml()}</div>
-<label>Cenas animadas pela IA</label><div class="vcs">${chip('animacoes', 1, '🧪 Pode criar', o.animacoes)}${chip('animacoes', 0, 'Só cenas prontas', !o.animacoes)}</div>
-${o.animacoes ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>` : ''}
-<label>Antes do vídeo</label><div class="vcs">${chip('storyboard', 1, '🎞️ Ver o storyboard', o.storyboard)}${chip('storyboard', 0, 'Gerar direto', !o.storyboard)}</div>
-${o.storyboard ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>` : ''}
-${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
-</div>
+<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
+    o.livre
+      ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
+      : '',
+    html`<div class="vsecs">`,
+    secao(
+      'modelo',
+      'Modelo',
+      modelo.emoji + ' ' + modelo.nome,
+      escolha(
+        'modelo',
+        MODELOS.map(m => ({ v: m.id, t: m.emoji + ' ' + m.nome })),
+        o.modelo,
+        'modelo'
+      )
+    ),
+    secao(
+      'formato',
+      'Formato',
+      o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16',
+      html`<div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>`
+    ),
+    secao(
+      'duracao',
+      'Duração',
+      '~' + o.duracao + ' s',
+      juntaHtml(
+        html`<div class="vcs">${[30, 60, 90, 120].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>`,
+        html`<div class="hint">É uma meta: a duração certa sai do tempo da narração. Vídeo mais longo gasta mais a IA e demora mais no GitHub.</div>`
+      )
+    ),
+    secao('voz', 'Voz', NOMES_VOZ[o.voz] || o.voz, escolha('voz', vozes, o.voz, 'voz')),
+    secao(
+      'trilha',
+      'Trilha',
+      MUSICA_NOME[o.musica],
+      escolha('musica', MUSICAS_TELA, o.musica, 'trilha')
+    ),
+    o.musica !== 'nenhuma'
+      ? secao(
+          'volume',
+          'Volume da trilha',
+          o.musicaVolume + '%',
+          html`<div class="vvol"><label for="vvol">Volume: <b id="vvolT">${o.musicaVolume}%</b></label><input type="range" id="vvol" min="0" max="100" step="5" value="${o.musicaVolume}" aria-label="Volume da trilha em porcentagem"></div>
+<button class="btn gh2" data-v="testaTrilha" id="vtesta">${teste ? '⏹ Parar o teste' : '▶ Testar com a voz'}</button>
+<div class="hint">Prévia aproximada: um trecho da trilha com a narração do seu último vídeo (se houver). No vídeo, a trilha abaixa um pouco quando a voz fala. 50% é o padrão.</div>`
+        )
+      : '',
+    secao(
+      'legenda',
+      'Legenda',
+      nomeLegenda(o.legenda),
+      juntaHtml(
+        html`<div class="vcs">${chip('legenda', 0, 'Sem legenda', o.legenda === false)}${chip('legenda', o.legenda || 'animada', 'Com legenda', o.legenda !== false)}</div>`,
+        o.legenda !== false
+          ? juntaHtml(
+              html`<label>Estilo da legenda</label>`,
+              escolha('legenda', LEGENDAS_TELA, o.legenda, 'legenda')
+            )
+          : ''
+      )
+    ),
+    secao(
+      'imagens',
+      'Imagens',
+      (imagens.find(i => i.v === o.imagens) || imagens[0]).t,
+      escolha('imagens', imagens, o.imagens, 'imagens')
+    ),
+    secao('tema', 'Tema visual', nomeTema(o.tema), escolha('tema', temas, o.tema, 'tema visual')),
+    secao(
+      'efeitos',
+      'Efeitos sonoros',
+      nomeEfeitos(o.efeitos),
+      juntaHtml(
+        html`<div class="vcs">${chip('efeitos', 0, 'Sem efeitos', o.efeitos === false)}${chip('efeitos', o.efeitos || 'ia', '🔊 Com efeitos', o.efeitos !== false)}</div>`,
+        o.efeitos !== false
+          ? juntaHtml(
+              html`<label>Estilo dos efeitos</label>`,
+              escolha('efeitos', EFEITOS_TELA, o.efeitos, 'efeitos')
+            )
+          : ''
+      )
+    ),
+    html`<div id="vestilo">${estiloHtml()}</div>`,
+    o.livre
+      ? secao(
+          'datas',
+          'Datas',
+          o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
+          escolha(
+            'wiki',
+            [
+              { v: 0, t: 'Sem datas exatas', s: 'a IA fala em séculos e décadas, sem anos exatos' },
+              {
+                v: 1,
+                t: '📖 Conferir na Wikipédia',
+                s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
+              }
+            ],
+            o.wiki ? 1 : 0,
+            'datas'
+          )
+        )
+      : '',
+    secao(
+      'final',
+      'Final do vídeo',
+      resumoFinal(o),
+      juntaHtml(
+        chave(
+          'mostrarFontes',
+          o.mostrarFontes,
+          'Mostrar a tela de fontes',
+          'a lista das fontes e dos créditos no fim do vídeo'
+        ),
+        chave(
+          'falarFontes',
+          o.falarFontes && !semFinal,
+          'Falar as fontes',
+          'a voz lê as fontes' + (o.livre ? ' (e o aviso de IA)' : '') + ' na tela final',
+          semFinal
+        ),
+        o.livre
+          ? chave(
+              'avisoIA',
+              o.avisoIA,
+              'Aviso de texto escrito com IA',
+              'no fim do vídeo e no post. Recomendado: as redes pedem que conteúdo feito com IA seja identificado.'
+            )
+          : '',
+        chave(
+          'post',
+          o.post,
+          'Post e hashtags',
+          'a IA escreve o texto para postar nas redes (vem no Kit para postar e no post.txt)'
+        ),
+        semFinal
+          ? html`<div class="hint">Sem fontes e sem aviso, o vídeo termina na última cena. Os créditos das fotos continuam na própria cena.</div>`
+          : ''
+      )
+    ),
+    secao(
+      'animacoes',
+      'Cenas animadas pela IA',
+      o.animacoes ? '🧪 Pode criar' : 'Só cenas do app',
+      juntaHtml(
+        html`<div class="vcs">${chip('animacoes', 0, 'Só cenas do app', !o.animacoes)}${chip('animacoes', 1, '🧪 Pode criar', o.animacoes)}</div>`,
+        o.animacoes
+          ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>`
+          : html`<div class="hint">Só as cenas que o app já sabe desenhar: título, número, gráficos, ranking, comparação, mapa, bonequinhos, linha do tempo, lista e texto.</div>`
+      )
+    ),
+    secao(
+      'storyboard',
+      'Antes do vídeo',
+      o.storyboard ? '🎞️ Com storyboard' : 'Sem storyboard',
+      juntaHtml(
+        html`<div class="vcs">${chip('storyboard', 0, 'Gerar sem storyboard', !o.storyboard)}${chip('storyboard', 1, '🎞️ Gerar com storyboard', o.storyboard)}</div>`,
+        o.storyboard
+          ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>`
+          : ''
+      )
+    ),
+    html`</div>`,
+    o.livre
+      ? ''
+      : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
+    html`</div>
 <button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
@@ -208,15 +494,24 @@ ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes li
   );
 }
 
-/* 🎬 Estilo de direção: as skills da pasta videos/ do minhas-skills (a lista guardada; desenhaVideo relê do GitHub) */
+/* 🎬 Direção: as skills da pasta videos/ do minhas-skills (a lista guardada; desenhaVideo relê do GitHub) */
 function estiloHtml() {
   const o = opcoes(),
     l = listaGuardada().filter(s => s.area === 'videos');
-  return juntaHtml(
-    html`<label>Estilo de direção</label><div class="vcs">${chip('estilo', '', '🎬 Padrão', !o.estilo)}${l.map(s => chip('estilo', s.path, '📚 ' + s.nome, o.estilo === s.path))}</div>`,
-    l.length
-      ? ''
-      : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`
+  const itens = [
+    { v: '', t: '🎬 Padrão', s: '' },
+    ...l.map(s => ({ v: s.path, t: '📚 ' + s.nome, s: s.descricao || '' }))
+  ];
+  return secao(
+    'direcao',
+    'Direção',
+    nomeEstilo(o.estilo),
+    juntaHtml(
+      escolha('estilo', itens, o.estilo, 'direção'),
+      l.length
+        ? html`<div class="hint">As skills de direção mudam o jeito de escrever (gancho, ritmo, cortes); o tema muda o visual.</div>`
+        : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`
+    )
   );
 }
 
@@ -330,7 +625,11 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">✍️ Roteiro livre: o fim do vídeo avisa "texto escrito com IA, sem fonte conferida"</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]} · ${opcoes().legenda ? 'com' : 'sem'} legenda${
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">✍️ Roteiro livre${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
+      opcoes().legenda
+    )
+      .replace(/^\S+\s/, '')
+      .toLowerCase()}${
       opcoes().fundos
         ? ' · ' +
           (p.cenas || []).filter((/** @type {any} */ c) => c.fundo).length +
@@ -338,7 +637,11 @@ function telaRevisao() {
         : opcoes().imagens === 'fotos'
           ? ' · ' + (p.cenas || []).filter((/** @type {any} */ c) => c.foto).length + ' fotos'
           : ''
-    } · tema ${(TEMAS_VIDEO.find(t => t.id === opcoes().tema) || TEMAS_VIDEO[0]).nome} · ${opcoes().efeitos ? 'com' : 'sem'} efeitos${opcoes().estilo ? ' · estilo ' + opcoes().estilo.split('/')[1].replace(/\.md$/, '') : ''}</div></div>`,
+    } · tema ${opcoes().tema === 'ia' ? nomeTema(p.tema || 'escuro') + ' (a IA escolheu)' : nomeTema(opcoes().tema)} · efeitos: ${
+      opcoes().efeitos === 'ia'
+        ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)'
+        : nomeEfeitos(opcoes().efeitos)
+    }${opcoes().estilo ? ' · direção ' + nomeEstilo(opcoes().estilo) : ''} · fim: ${resumoFinal(opcoes())}</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -404,7 +707,7 @@ ${V.run ? html`<a class="lk" href="${V.run.url}" target="_blank" rel="noopener n
 
 /** Texto do post: o da IA (conferido), o aviso do roteiro livre, as fontes e as hashtags (igual ao post.txt do Release) */
 function textoDoPost(/** @type {any} */ p) {
-  if (!p) return '';
+  if (!p || !p.post) return ''; // post desligado (Final do vídeo > Post e hashtags)
   const post = p.post || {};
   const fontes = [
     ...new Set(
@@ -416,7 +719,11 @@ function textoDoPost(/** @type {any} */ p) {
   ].sort();
   return [
     String(post.texto || p.titulo || '').trim(),
-    p.livre ? '✍️ Texto escrito com IA, sem fonte conferida.' : '',
+    p.livre && p.avisoIA !== false
+      ? fontes.length
+        ? '✍️ Texto escrito com IA; só as datas e os números foram conferidos.'
+        : '✍️ Texto escrito com IA, sem fonte conferida.'
+      : '',
     fontes.length ? 'Fontes: ' + fontes.join('; ') : '',
     (post.hashtags || []).join(' ')
   ]
@@ -447,14 +754,17 @@ function kitPostar(/** @type {any} */ r) {
   }
   const texto = textoDoPost(ped);
   if (!capa && !post && !texto) return '';
+  const semPost = ped && !ped.post; // a pessoa desligou o post: o kit fica só com a capa
   return juntaHtml(
-    html`<div class="sec"><h3>📣 Kit para postar</h3>`,
+    html`<div class="sec"><h3>${semPost ? '🖼️ Capa' : '📣 Kit para postar'}</h3>`,
     capa
       ? html`<img class="vcapa" src="${capa.browser_download_url}" alt="Capa do vídeo" loading="lazy">`
       : '',
     texto
       ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">📋 Copiar texto do post</button>`
-      : html`<p class="hint">Carregando o texto do post…</p>`,
+      : semPost
+        ? ''
+        : html`<p class="hint">Carregando o texto do post…</p>`,
     html`<div class="varqs">${[
       [capa, '🖼️ capa.jpg'],
       [post, '📝 post.txt']
@@ -729,7 +1039,7 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
     const p =
       c.fundo +
       ', ' +
-      estiloDoTema(opcoes().tema) +
+      estiloDoTema(pedido.tema) +
       ', no text' +
       (pedido.formato === 'horizontal'
         ? ', wide landscape composition'
@@ -970,6 +1280,69 @@ function salvaManual() {
   );
 }
 
+/* ▶ Testar a trilha: toca um trecho da trilha (amostras/trilha-<estilo>.mp3, gerada pelo mesmo musica.py do meus-videos) com a
+   narração do último vídeo, no volume escolhido. É uma prévia aproximada: no vídeo, a trilha abaixa um pouco quando a voz fala. */
+const TESTE_SEG = 12;
+/** volume do elemento de áudio da trilha: o mesmo ganho do juntar.py (0,6 × %), abaixado quando há voz por cima */
+const volumeTeste = (/** @type {number} */ pct, /** @type {boolean} */ comVoz) =>
+  Math.max(0, Math.min(1, 0.6 * (pct / 100) * (comVoz ? 0.55 : 1)));
+function volumeDoTeste() {
+  if (teste) teste.m.volume = volumeTeste(opcoes().musicaVolume, !!teste.v);
+}
+function paraTeste() {
+  if (!teste) return;
+  clearTimeout(teste.t);
+  for (const a of [teste.m, teste.v])
+    if (a)
+      try {
+        a.pause();
+      } catch {}
+  teste = null;
+  const b = $('#vtesta');
+  if (b) b.textContent = '▶ Testar com a voz';
+}
+/** narração do último vídeo pronto (Release video-*), para tocar junto com a trilha */
+let vozDoTeste = /** @type {string|null|undefined} */ (undefined);
+async function narracaoParaTeste() {
+  if (vozDoTeste !== undefined) return vozDoTeste;
+  try {
+    const r = (await listaReleases(30)).find(
+      (/** @type {any} */ x) =>
+        String(x.tag_name).startsWith('video-') && arquivo(x, 'narracao.mp3')
+    );
+    vozDoTeste = r ? arquivo(r, 'narracao.mp3').browser_download_url : null;
+  } catch {
+    vozDoTeste = null;
+  }
+  return vozDoTeste;
+}
+async function testaTrilha() {
+  if (teste) return paraTeste();
+  const o = opcoes();
+  if (o.musica === 'nenhuma') return;
+  const b = $('#vtesta');
+  if (b) b.textContent = '⏳ Preparando…';
+  const url = servidor.github ? await narracaoParaTeste() : null;
+  const m = new Audio('amostras/trilha-' + o.musica + '.mp3'),
+    v = url ? new Audio(url) : null;
+  teste = { m, v, t: setTimeout(paraTeste, TESTE_SEG * 1000) };
+  volumeDoTeste();
+  m.onended = paraTeste;
+  try {
+    await m.play();
+    if (v) {
+      v.currentTime = 0;
+      v.play().catch(() => {});
+    }
+    if (b) b.textContent = '⏹ Parar o teste';
+    if (!v) toast('Sem um vídeo pronto para pegar a voz: tocando só a trilha.', 4000);
+  } catch (e) {
+    logErr('testar trilha', e);
+    paraTeste();
+    toast('Não consegui tocar a trilha aqui.');
+  }
+}
+
 async function cliqueVideo(/** @type {Event} */ e) {
   const b = /** @type {HTMLElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-v]')
@@ -978,22 +1351,51 @@ async function cliqueVideo(/** @type {Event} */ e) {
   const a = b.dataset.v;
   if (a === 'op') {
     lePedidoTela();
-    const g = String(b.dataset.g);
+    const g = String(b.dataset.g),
+      x = String(b.dataset.x);
     V.o[g] =
       g === 'duracao'
-        ? Number(b.dataset.x)
-        : g === 'legenda' ||
-            g === 'fundos' ||
-            g === 'livre' ||
-            g === 'wiki' ||
-            g === 'efeitos' ||
-            g === 'storyboard' ||
-            g === 'animacoes'
-          ? b.dataset.x === '1'
-          : b.dataset.x;
+        ? Number(x)
+        : ['fundos', 'livre', 'wiki', 'storyboard', 'animacoes'].includes(g)
+          ? x === '1'
+          : g === 'legenda' || g === 'efeitos'
+            ? x === '0'
+              ? false
+              : x
+            : x;
+    if (V.mais === g) V.mais = null;
+    if (g === 'musica') paraTeste();
     guarda();
     return desenhaVideo();
   }
+  if (a === 'sec') {
+    lePedidoTela();
+    const id = String(b.dataset.s);
+    V.secoes = { ...(V.secoes || {}), [id]: !secAberta(id) };
+    if (!V.secoes[id]) delete V.secoes[id];
+    guarda();
+    desenhaVideo();
+    const h = document.querySelector(`[data-v="sec"][data-s="${id}"]`);
+    if (h) /** @type {HTMLElement} */ (h).focus();
+    return;
+  }
+  if (a === 'mais') {
+    lePedidoTela();
+    const g = String(b.dataset.g);
+    V.mais = V.mais === g ? null : g;
+    desenhaVideo();
+    const m = document.querySelector(`[data-v="mais"][data-g="${g}"]`);
+    if (m) /** @type {HTMLElement} */ (m).focus();
+    return;
+  }
+  if (a === 'tg') {
+    lePedidoTela();
+    const g = String(b.dataset.g);
+    V.o[g] = !(/** @type {any} */ (opcoes())[g]);
+    guarda();
+    return desenhaVideo();
+  }
+  if (a === 'testaTrilha') return testaTrilha();
   if (a === 'montar') return montar();
   if (a === 'livreAgora') {
     V.o.livre = true;
@@ -1113,15 +1515,28 @@ async function cliqueVideo(/** @type {Event} */ e) {
     confere();
     if ((V.erros || []).length) return desenhaVideo();
     const o = opcoes();
+    /* "IA decide": o tema e os efeitos que a IA escolheu no roteiro (V.pedido); o resto é o que está na tela agora */
     const p = {
       ...V.pedido,
       voz: o.voz,
       velocidade: o.velocidade,
       musica: o.musica,
       legenda: o.legenda,
-      tema: o.tema,
-      efeitos: o.efeitos
+      tema: o.tema === 'ia' ? V.pedido.tema || 'escuro' : o.tema,
+      efeitos:
+        o.efeitos === 'ia'
+          ? V.pedido.efeitos && V.pedido.efeitos !== true
+            ? V.pedido.efeitos
+            : 'completo'
+          : o.efeitos,
+      falarFontes: o.falarFontes,
+      mostrarFontes: o.mostrarFontes
     };
+    if (o.musica !== 'nenhuma') p.musicaVolume = o.musicaVolume;
+    else delete p.musicaVolume;
+    if (p.livre) p.avisoIA = o.avisoIA;
+    else delete p.avisoIA;
+    if (!o.post) delete p.post;
     return gerar(p, false, 'video', { modo: o.storyboard ? 'storyboard' : 'video' });
   }
   if (a === 'acompanhar') return continuar();
@@ -1400,7 +1815,7 @@ async function desenhaAjustesVideo() {
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
 <div class="sec"><h3>🎙️ Voz padrão</h3><div class="vcs">${VOZES.map(
       v =>
-        html`<button class="vc${(prefs.vVoz || VOZES[0]) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZES[0]) === v}">${NOMES_VOZ[v]}</button>`
+        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === v}">${NOMES_VOZ[v]}</button>`
     )}</div>
 <label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
       x =>
@@ -1457,8 +1872,18 @@ $('#vv').addEventListener('click', cliqueVideo);
 $('#vs').addEventListener('click', cliqueAjustesVideo);
 $('#vlr').onclick = desenhaListaVideos;
 $('#vv').addEventListener('input', (/** @type {Event} */ e) => {
-  if (/** @type {HTMLElement} */ (e.target).id === 'vped') {
+  const alvo = /** @type {HTMLInputElement} */ (e.target);
+  if (alvo.id === 'vped') {
     lePedidoTela();
+    guarda();
+  } else if (alvo.id === 'vvol') {
+    /* o volume muda sem redesenhar (o dedo continua no controle) */
+    V.o.musicaVolume = Math.max(0, Math.min(100, Math.round(Number(alvo.value) / 5) * 5));
+    const t = $('#vvolT'),
+      r = document.querySelector('[data-s="volume"] .vsec-r');
+    if (t) t.textContent = V.o.musicaVolume + '%';
+    if (r) r.textContent = V.o.musicaVolume + '%';
+    volumeDoTeste();
     guarda();
   }
 });

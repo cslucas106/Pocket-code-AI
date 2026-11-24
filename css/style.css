@@ -260,6 +260,33 @@ body[data-modo=midia] .pill{display:none}
 .vcs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 .vc{min-height:44px;padding:0 14px;border:1px solid var(--b);border-radius:10px;background:var(--bg);font-size:14px}
 .vc.on{border-color:#f97316;color:#fdba74;background:#f9731618}
+/* Gaveta do vídeo: seções que abrem e fecham, escolha com ＋, cartões e interruptores */
+.vsecs{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px}
+.vsec{border:1px solid var(--b);border-radius:10px;background:var(--bg);overflow:hidden}
+.vsec.on{border-color:#f9731666}
+.vsec-h{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 12px;text-align:left;background:none;color:var(--t)}
+.vsec-t{font-weight:600;font-size:14px;flex-shrink:0}
+.vsec-r{flex:1;min-width:0;text-align:right;color:#fdba74;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsec-i{color:var(--m);font-size:13px;width:14px;text-align:center}
+.vsec-c{padding:0 12px 12px;border-top:1px solid var(--b)}
+.vsec-c>.vcs:first-child{margin-top:10px}
+.vmais{min-width:48px;padding:0;font-size:20px;color:var(--m)}
+.vmais.on{color:var(--t)}
+.vopc{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.vcard{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:56px;padding:8px 10px;text-align:left}
+.vcard b{font-weight:600;font-size:14px}
+.vcard small{color:var(--m);font-size:11.5px;line-height:1.3}
+.vtg{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 0;text-align:left;background:none;color:var(--t);border-bottom:1px solid var(--b)}
+.vtg:last-of-type{border-bottom:0}
+.vtg>span:first-child{flex:1;display:flex;flex-direction:column;gap:2px}
+.vtg small{color:var(--m);font-size:12px;line-height:1.35}
+.vtg-s{position:relative;flex-shrink:0;width:44px;height:26px;border-radius:13px;background:var(--b);transition:background .15s}
+.vtg-s::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.vtg[aria-checked="true"] .vtg-s{background:#f97316}
+.vtg[aria-checked="true"] .vtg-s::after{transform:translateX(18px)}
+.vtg:disabled{opacity:.45}
+.vvol{margin:10px 0 8px}
+.vvol input{width:100%;height:36px;accent-color:#f97316}
 .vpassos{margin:8px 0;padding-left:22px}
 .vpassos li{padding:4px 0;color:var(--m)}
 .vpassos li.ok{color:var(--g2)}.vpassos li.ok::marker{content:'✓ '}

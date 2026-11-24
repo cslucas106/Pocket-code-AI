@@ -427,8 +427,21 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
   await pg.locator('#vped').fill('A Selic hoje');
-  await pg.locator('[data-v=op][data-g=musica][data-x=calma]').click();
+  /* gaveta: as seções vêm fechadas; a trilha se escolhe pelo ＋ (cartões) e o volume aparece depois */
+  assert.equal(await pg.locator('[data-v=op][data-g=musica]').count(), 0, 'seção fechada');
+  await pg.locator('[data-v=sec][data-s=trilha]').click();
+  await texto('[data-v=sec][data-s=trilha]', 'Sem trilha');
+  await pg.locator('[data-v=mais][data-g=musica]').click();
+  await pg.locator('.vcard[data-g=musica][data-x=calma]').click();
+  await texto('[data-v=sec][data-s=trilha]', 'Calma');
+  assert.equal(await pg.locator('.vcard[data-g=musica]').count(), 0, 'escolher fecha o ＋');
+  await pg.locator('[data-v=sec][data-s=volume]').click();
+  await pg.locator('#vvol').fill('70');
+  await texto('[data-v=sec][data-s=volume]', '70%');
+  await pg.locator('[data-v=sec][data-s=animacoes]').click();
   await pg.locator('[data-v=op][data-g=animacoes][data-x="1"]').click();
+  await pg.locator('[data-v=sec][data-s=storyboard]').click();
+  await pg.locator('[data-v=op][data-g=storyboard][data-x="1"]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'trilha Calma');
   await texto('#vv details.vanim summary', 'Código da animação');
@@ -460,10 +473,13 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   assert.ok(nome, 'pedido gravado: ' + Object.keys(arvore).join(', '));
   const pedido = JSON.parse(arvore[nome]);
   assert.equal(pedido.musica, 'calma');
+  assert.equal(pedido.musicaVolume, 70);
+  assert.equal(pedido.efeitos, false, 'efeitos: desligados por padrão');
+  assert.equal(pedido.mostrarFontes, true);
   /* 🧪 cena animação: a IA soube que podia (opção ligada) e o código foi junto no pedido */
   assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /CENA ANIMAÇÃO/);
   assert.match(pedido.cenas[2].codigo, /conta\("selic", p\)/);
-  assert.equal(pedido.legenda, true);
+  assert.equal(pedido.legenda, 'animada');
   const item = nome.split('/')[1];
   assert.equal(alvo.github.execucoes[0].inputs.pedido, item);
   assert.ok(await pg.locator('#vv video.vplay').count());
@@ -476,7 +492,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   assert.match(post, /#Selic #juros$/);
   /* outra versão do mesmo vídeo (outra voz): mesma pasta, Release novo */
   await pg.locator('[data-v=trocaVoz]').click();
-  await pg.locator('#sh-l .it', { hasText: 'Antonio' }).click();
+  await pg.locator('#sh-l .it', { hasText: 'Francisca' }).click();
   await pg.waitForFunction(() => document.querySelectorAll('[data-v=apagaRel]').length === 1);
   await texto('#vv', 'Abrir o Release no GitHub', 20000);
   assert.equal(alvo.github.releases.length, 2);
@@ -678,8 +694,14 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
   await pg.locator('#vped').fill('O que é Thelema');
-  /* sem storyboard: o aprovar vai direto para o vídeo inteiro */
-  await pg.locator('[data-v=op][data-g=storyboard][data-x="0"]').click();
+  /* sem storyboard (o padrão): o aprovar vai direto para o vídeo inteiro.
+     Datas da Wikipédia: a seção Datas só aparece no roteiro livre; a escolha fica guardada ao voltar para "com dados" */
+  await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
+  await pg.locator('[data-v=sec][data-s=datas]').click();
+  await pg.locator('[data-v=mais][data-g=wiki]').click();
+  await pg.locator('.vcard[data-g=wiki][data-x="1"]').click();
+  await texto('[data-v=sec][data-s=datas]', 'Wikipédia');
+  await pg.locator('[data-v=op][data-g=livre][data-x="0"]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'Que tal um roteiro livre?', 15000);
   await pg.locator('[data-v=livreAgora]').click();
@@ -703,7 +725,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   assert.equal(p.cenas[1].tipo, 'linhaTempo');
   assert.match(
     await pg.locator('#vpost').inputValue(),
-    /Texto escrito com IA, sem fonte conferida/
+    /Texto escrito com IA; só as datas e os números foram conferidos/
   );
   delete alvo.dados;
 });

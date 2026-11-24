@@ -4208,12 +4208,56 @@ test('vídeo: termo de foto da IA vira fotoBusca (só no modo fotos), tema e efe
   assert.equal(p.cenas[0].fotoBusca, 'coffee beans');
   assert.equal(p.cenas[0].foto, undefined);
   assert.equal(p.tema, 'neon');
-  assert.equal(p.efeitos, true);
+  assert.equal(p.efeitos, false, 'sem escolher: sem efeitos (o padrão da gaveta)');
   p = run(F, 'completa(__m,{formato:"vertical",voz:"v",imagens:"flux",tema:"rosa",efeitos:false})');
   assert.equal(p.cenas[0].fotoBusca, undefined);
   assert.equal(p.tema, 'escuro');
   assert.equal(p.efeitos, false);
   assert.match(run(F, 'estiloDoTema("neon")'), /neon/);
+});
+test('vídeo: "IA decide" no tema e nos efeitos usa o que a IA escreveu (se existir); legenda, volume, fim e post', () => {
+  F.__m = {
+    titulo: 'T',
+    tema: 'jornal',
+    efeitos: 'arcade',
+    dados: [],
+    cenas: [],
+    post: { texto: 'Veja', hashtags: ['#a1'] }
+  };
+  let p = run(
+    F,
+    'completa(__m,{formato:"vertical",voz:"v",tema:"ia",efeitos:"ia",legenda:"grande",musica:"lofi",musicaVolume:70,falarFontes:true,mostrarFontes:false})'
+  );
+  assert.equal(p.tema, 'jornal');
+  assert.equal(p.efeitos, 'arcade');
+  assert.equal(p.legenda, 'grande');
+  assert.equal(p.musica, 'lofi');
+  assert.equal(p.musicaVolume, 70);
+  assert.equal(p.falarFontes, true);
+  assert.equal(p.mostrarFontes, false);
+  assert.equal(p.post.texto, 'Veja');
+  assert.equal(p.avisoIA, undefined, 'aviso de IA só no roteiro livre');
+  F.__m = {
+    titulo: 'T',
+    tema: 'roxo',
+    efeitos: 'trovão',
+    dados: [],
+    cenas: [],
+    post: { texto: 'Veja' }
+  };
+  p = run(
+    F,
+    'completa(__m,{formato:"vertical",voz:"v",tema:"ia",efeitos:"ia",post:false,livre:true,avisoIA:false})'
+  );
+  assert.equal(p.tema, 'escuro');
+  assert.equal(p.efeitos, 'completo');
+  assert.equal(p.post, undefined, 'post desligado');
+  assert.equal(p.avisoIA, false);
+  assert.equal(p.musica, 'nenhuma');
+  assert.equal(p.musicaVolume, undefined);
+  assert.equal(p.legenda, 'animada');
+  assert.equal(run(F, 'efeitosFinal(true,"x")'), 'completo');
+  assert.equal(run(F, 'temaFinal("pop","neon")'), 'pop');
 });
 
 /* ---------- 1.10.0: storyboard e mapa de municípios ---------- */
