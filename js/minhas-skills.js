@@ -314,32 +314,41 @@ async function criaRepoSkills() {
       })
     })
   ).json();
+  return poeIniciais(8);
+}
+/** Põe as skills iniciais no repositório (também num minhas-skills criado à mão, vazio). esperas = tentativas até o
+    primeiro commit aparecer (o GitHub leva uns segundos depois de criar). Não troca skill que já existe (só o README). */
+async function poeIniciais(esperas = 1) {
   const r = await repoSkills();
-  /* o GitHub leva uns segundos para o primeiro commit (auto_init) aparecer */
-  let ramo = 'main';
-  for (let i = 0; i < 8; i++) {
+  let ramo = 'main',
+    temRamo = false;
+  for (let i = 0; i < esperas && !temRamo; i++) {
     try {
       ramo = (await (await gh(`/repos/${r}`)).json()).default_branch || 'main';
       await gh(`/repos/${r}/git/ref/heads/${encodeURIComponent(ramo)}`);
-      break;
+      temRamo = true;
     } catch {
-      await new Promise(ok => setTimeout(ok, 1500));
+      if (i < esperas - 1) await new Promise(ok => setTimeout(ok, 1500));
     }
   }
   for (const [path, texto] of Object.entries(SKILLS_INICIAIS)) {
     let sha;
-    try {
-      sha = (await (await gh(`/repos/${r}/contents/${path}?ref=${ramo}`)).json()).sha;
-    } catch {}
+    if (temRamo)
+      try {
+        sha = (await (await gh(`/repos/${r}/contents/${path}?ref=${ramo}`)).json()).sha;
+      } catch {}
+    if (sha && path !== 'README.md') continue;
     await gh(`/repos/${r}/contents/${path}`, {
       method: 'PUT',
       body: JSON.stringify({
         message: '📚 ' + path,
         content: b64(texto),
-        branch: ramo,
+        /* repositório vazio (sem nenhum commit): o primeiro arquivo cria a branch principal */
+        ...(temRamo ? { branch: ramo } : {}),
         ...(sha ? { sha } : {})
       })
     });
+    temRamo = true;
   }
   return carregaCentral(true);
 }
@@ -384,6 +393,7 @@ export {
   lerSkills,
   salvaSkill,
   criaRepoSkills,
+  poeIniciais,
   skillNovaCard,
   skillLerCard
 };

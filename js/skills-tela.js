@@ -21,6 +21,7 @@ import {
   areaDe,
   carregaCentral,
   criaRepoSkills,
+  poeIniciais,
   fixas,
   gravaFixas,
   repoSkills,
@@ -86,7 +87,13 @@ async function escolheSkill(ver = false) {
         .filter(Boolean),
       ...(c.lista.length
         ? []
-        : [{ t: 'Nenhuma skill ainda', s: 'crie uma com a IA (abaixo)', nop: 1 }]),
+        : [
+            {
+              t: '✨ Pôr as skills iniciais',
+              s: 'jogos (Three.js, canvas, toque), vídeos, sites e design',
+              k: '_ini'
+            }
+          ]),
       { t: '➕ Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
       {
         t: '↻ Atualizar a lista',
@@ -97,6 +104,15 @@ async function escolheSkill(ver = false) {
     (/** @type {any} */ i) => {
       if (i.k === '_nova') return pedidoNova();
       if (i.k === '_rel') return carregaCentral(true).then(() => escolheSkill(ver));
+      if (i.k === '_ini') {
+        toast('Pondo as skills iniciais…', 20000);
+        return poeIniciais()
+          .then(r => {
+            toast('📚 ' + r.lista.length + ' skills em ' + r.repo + '.', 6000);
+            escolheSkill(ver);
+          })
+          .catch(e => toast('Não deu: ' + String((e && e.message) || e), 9000));
+      }
       abreArea(i.k, ver);
     }
   );
@@ -168,7 +184,11 @@ function semRepo(/** @type {any} */ c) {
         toast(
           'Não deu para criar: ' +
             String((e && e.message) || e) +
-            (e && e.st === 422 ? ' (já existe um repositório com esse nome?)' : ''),
+            (e && e.st === 422
+              ? ' (já existe um repositório com esse nome?)'
+              : e && e.st === 403
+                ? '. O token do GitHub não pode criar repositórios: crie o minhas-skills no GitHub (pode ser vazio), libere ele no token e toque em ✨ Pôr as skills iniciais.'
+                : ''),
           9000
         );
       }
