@@ -1,6 +1,7 @@
 /* Inicialização do app (carrega a configuração e desenha as telas). Tem de ser o ÚLTIMO script. */
 /* Os chats vêm do IndexedDB (armazem-chats.js): a tela aparece na hora e o chat é desenhado quando eles terminam de carregar. */
-import { $, loadCfg } from './base.js';
+import { $, loadCfg, prefs, carregar } from './base.js';
+import { desenhaComandos } from './comandos.js';
 import { carregarChats, chatInicial, chatProteger } from './armazem-chats.js';
 import { bkRemind } from './backup.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
@@ -13,6 +14,12 @@ desenhaArquivos();
 desenhaAjustes();
 desenhaChat();
 loadCfg();
+
+addEventListener('storage', e => {
+  if (e.key !== 'pf') return;
+  Object.assign(prefs, carregar('pf', {}));
+  desenhaComandos();
+});
 carregarChats().then(() => {
   chatInicial();
   desenhaChat();
