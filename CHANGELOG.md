@@ -4,6 +4,14 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.17.3 — 24/11/2026
+
+### Correções
+- O nome da permissão do token para **criar repositórios** estava errado na documentação e no aviso de erro: o certo é **Repository creation** (leitura e escrita), não Administration.
+
+### Qualidade
+- Teste novo (`tests/regras-copia.test.mjs`): confere se as regras do vídeo do app são iguais às do `meus-videos`. Se alguém mudar só uma das cópias, o teste fica vermelho e o app não é publicado.
+
 ## 1.17.2 — 24/11/2026
 
 ### Documentação

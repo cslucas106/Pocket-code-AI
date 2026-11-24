@@ -1,5 +1,6 @@
-/* Regras do pedido de vídeo: CÓPIA de meus-videos/scripts/regras.mjs (o GitHub Actions roda as mesmas regras de novo).
-   Se mudar aqui, mude lá também. Nenhum número entra no vídeo sem estar na tabela de dados, com fonte e data. */
+/* Regras do pedido de vídeo: CÓPIA de meus-videos/motor/scripts/regras.mjs (o GitHub Actions roda as mesmas regras de novo).
+   Se mudar aqui, mude lá também: o teste tests/regras-copia.test.mjs compara as duas cópias e fica vermelho se forem diferentes.
+   Nenhum número entra no vídeo sem estar na tabela de dados, com fonte e data. */
 
 export const FORMATOS = { vertical: [1080, 1920], horizontal: [1920, 1080] };
 export const TIPOS = [
