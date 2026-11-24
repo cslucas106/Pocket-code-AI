@@ -145,4 +145,91 @@ async function rotaDados(request, env, url) {
   }
 }
 
-export { FONTES_HOSTS, dadosExtras, hostLiberado as hostDadosLiberado, urlLiberada, rotaDados };
+/* /api/foto?url=https://upload.wikimedia.org/...: baixa a foto do Wikimedia Commons para o app gravar junto com o pedido do vídeo.
+   O GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub), então quem baixa é o Cloudflare.
+   Só upload.wikimedia.org, só JPEG/PNG, até FOTO_MAX. Devolve { image (base64), mime }, como o /api/image. */
+const FOTO_MAX = 6 * 1024 * 1024;
+/** Endereço de foto do Commons aceito (https://upload.wikimedia.org/...), ou null */
+function urlFotoLiberada(txt) {
+  let u;
+  try {
+    u = new URL(String(txt || ''));
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.hostname !== 'upload.wikimedia.org' || u.username || u.password)
+    return null;
+  if (u.port && u.port !== '443') return null;
+  u.hash = '';
+  return u;
+}
+function base64De(/** @type {Uint8Array} */ b) {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function rotaFoto(request, url) {
+  if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
+  const alvo = urlFotoLiberada(url.searchParams.get('url'));
+  if (!alvo) return J({ error: 'Só fotos de https://upload.wikimedia.org.' }, 403);
+  const ac = new AbortController(),
+    tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
+  try {
+    const r = await fetch(alvo.href, {
+      headers: {
+        Accept: 'image/jpeg, image/png',
+        'User-Agent': 'pocketcode-ai/1.0 (video com fotos do Commons; github.com/cslucas106)'
+      },
+      redirect: 'error',
+      signal: ac.signal
+    });
+    const mime = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+    if (!r.ok) return J({ error: 'O Commons respondeu ' + r.status + '.' }, 502);
+    if (!/^image\/(jpeg|png)$/.test(mime)) return J({ error: 'Não é JPEG nem PNG.' }, 502);
+    const leitor = r.body && r.body.getReader();
+    if (!leitor) return J({ error: 'Resposta vazia.' }, 502);
+    const partes = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      n += value.length;
+      if (n > FOTO_MAX) {
+        try {
+          await leitor.cancel();
+        } catch {}
+        return J({ error: 'Foto grande demais.' }, 413);
+      }
+      partes.push(value);
+    }
+    const tudo = new Uint8Array(n);
+    let o = 0;
+    for (const p of partes) {
+      tudo.set(p, o);
+      o += p.length;
+    }
+    return J({ image: base64De(tudo), mime });
+  } catch (e) {
+    return J(
+      {
+        error:
+          e && e.name === 'AbortError'
+            ? 'O Commons demorou demais para mandar a foto.'
+            : 'Não consegui baixar a foto: ' + ((e && e.message) || e)
+      },
+      502
+    );
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
+export {
+  FONTES_HOSTS,
+  dadosExtras,
+  hostLiberado as hostDadosLiberado,
+  urlLiberada,
+  urlFotoLiberada,
+  rotaDados,
+  rotaFoto
+};

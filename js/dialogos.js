@@ -4,6 +4,7 @@
      pedeTexto(texto,padrao,{sim,nao})  → o texto digitado (pode ser '') ou null se cancelou, igual ao prompt()
      escolhe(texto,[opções],{nao})      → o índice da opção tocada ou null se cancelou
      avisa(texto)                       → só mostra o texto com um botão OK
+     marca(texto,[{t,s?,on?}],{sim,nao,extra}) → os índices marcados (pode ser []) e extra (a caixinha de baixo), ou null se cancelou
    perigo:true pinta o botão principal de vermelho (apagar, desfazer...). O foco, o fundo inativo e o Esc são cuidados pelo
    acessibilidade.js, que trata toda janela com a classe .dlg (Esc = botão .dlg-c, o de cancelar). */
 /* MÓDULO (sem dependências além do base.js). */
@@ -29,6 +30,13 @@ function janela(texto, o) {
       o.campo
         ? html`<input type="text" class="dlg-i" aria-labelledby="${id}" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">`
         : '',
+      (o.marcar || []).map(
+        (m, n) =>
+          html`<label class="dlg-m"><input type="checkbox" data-m="${n}"${m.on === false ? '' : html` checked`}><span><b>${m.t}</b>${m.s ? html`<small>${m.s}</small>` : ''}</span></label>`
+      ),
+      o.extra
+        ? html`<label class="dlg-m dlg-x"><input type="checkbox" data-x="1"><span>${o.extra}</span></label>`
+        : '',
       bs.map(
         (b, n) =>
           html`<button class="btn ${n ? 'gh2' : o.perigo ? 'dlg-p' : 'ai'}" type="${n ? 'button' : 'submit'}" data-i="${n}">${b}</button>`
@@ -42,7 +50,19 @@ function janela(texto, o) {
       if (d.dataset.fim) return;
       d.dataset.fim = '1';
       d.remove();
-      res({ i, v: inp ? inp.value : '' });
+      const caixas = o.marcar || o.extra;
+      res({
+        i,
+        v: inp ? inp.value : '',
+        m: caixas
+          ? [...d.querySelectorAll('input[data-m]')]
+              .filter(c => /** @type {HTMLInputElement} */ (c).checked)
+              .map(c => +(/** @type {HTMLElement} */ (c).dataset.m ?? 0))
+          : [],
+        x: caixas
+          ? !!(/** @type {HTMLInputElement|null} */ (d.querySelector('input[data-x]'))?.checked)
+          : false
+      });
     };
     f.onsubmit = e => {
       e.preventDefault();
@@ -85,8 +105,20 @@ async function escolhe(texto, opcoes, o) {
   o = o || {};
   return (await janela(texto, { botoes: opcoes, nao: o.nao })).i;
 }
+/** Caixinhas para marcar: { m: índices marcados, x: caixinha extra } ou null se cancelou (o 2º botão, se houver, devolve m: []) */
+async function marca(texto, itens, o) {
+  o = o || {};
+  const r = await janela(texto, {
+    marcar: itens,
+    extra: o.extra,
+    botoes: [o.sim || 'OK', ...(o.outro ? [o.outro] : [])],
+    nao: o.nao
+  });
+  if (r.i === null) return null;
+  return { m: r.i === 0 ? r.m : [], x: r.x };
+}
 async function avisa(texto) {
   await janela(texto, { nao: 'OK' });
 }
 
-export { janela, pergunta, pedeTexto, escolhe, avisa };
+export { janela, pergunta, pedeTexto, escolhe, marca, avisa };

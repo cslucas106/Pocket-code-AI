@@ -245,6 +245,19 @@ function parseSkillLer(/** @type {string} */ t) {
   ];
   return a.length ? a : null;
 }
+/** Para a janela de aprovação: cada skill pedida com nome e descrição (as que não existem também, para avisar) */
+async function infoSkills(/** @type {string[]} */ want) {
+  await carregaCentral();
+  return want.slice(0, LER_MAX).map(p => {
+    const s = acha(p) || acha(p + '.md');
+    return {
+      p,
+      t: s ? s.nome : p,
+      s: s ? s.descricao || s.path : 'não existe em ' + NOME_REPO,
+      on: !!s
+    };
+  });
+}
 /** Busca as skills pedidas: { out (texto para a IA), names, skip } */
 async function lerSkills(/** @type {string[]} */ want) {
   await carregaCentral();
@@ -391,6 +404,7 @@ export {
   centralTxt,
   parseSkillLer,
   lerSkills,
+  infoSkills,
   salvaSkill,
   criaRepoSkills,
   poeIniciais,

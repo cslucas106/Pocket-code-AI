@@ -785,6 +785,42 @@ test('🎬 vídeo: o proxy de dados só busca https nas fontes liberadas', () =>
   ])
     assert.equal(P.urlLiberada(u), null, u);
 });
+test('🎬 vídeo: /api/foto só baixa JPEG/PNG de upload.wikimedia.org e devolve em base64', async () => {
+  assert.ok(P.urlFotoLiberada('https://upload.wikimedia.org/wikipedia/commons/f/fd/Caju.jpg'));
+  for (const u of [
+    'http://upload.wikimedia.org/a.jpg',
+    'https://upload.wikimedia.org.evil.com/a.jpg',
+    'https://commons.wikimedia.org/wiki/File:a.jpg',
+    'https://x@upload.wikimedia.org/a.jpg',
+    'https://upload.wikimedia.org:8443/a.jpg',
+    ''
+  ])
+    assert.equal(P.urlFotoLiberada(u), null, u);
+  const orig = globalThis.fetch;
+  try {
+    globalThis.fetch = async () =>
+      new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/jpeg' } });
+    let r = await P.rotaFoto(
+      new Request('https://x/api/foto'),
+      new URL('https://x/api/foto?url=' + encodeURIComponent('https://upload.wikimedia.org/a.jpg'))
+    );
+    assert.deepEqual(await r.json(), { image: 'AQID', mime: 'image/jpeg' });
+    globalThis.fetch = async () =>
+      new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
+    r = await P.rotaFoto(
+      new Request('https://x/api/foto'),
+      new URL('https://x/api/foto?url=' + encodeURIComponent('https://upload.wikimedia.org/a.jpg'))
+    );
+    assert.equal(r.status, 502);
+    r = await P.rotaFoto(
+      new Request('https://x/api/foto'),
+      new URL('https://x/api/foto?url=https://evil.com/a.jpg')
+    );
+    assert.equal(r.status, 403);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
 test('🎬 vídeo: o proxy de dados recusa redirecionamento para fora da lista', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () =>
@@ -3876,7 +3912,7 @@ test('mídia: indicações entre colchetes saem do texto da narração', () => {
   assert.equal(run(F, 'semColchetes(__m)'), 'Eu não vou parar de beber!\nFim.');
   assert.equal(run(F, 'semColchetes("[só isso]")'), '');
 });
-test('chat: bloco de código longo aparece recolhido; Baixar só no Chat livre; Prévia no topo', () => {
+test('chat: bloco de código longo aparece recolhido; Baixar só no Chat livre; Prévia no pé do bloco', () => {
   const longo = Array.from({ length: 12 }, (_, i) => 'linha' + i).join('\n');
   F.__m = 'Veja:\n```html\n<!doctype html>\n' + longo + '\n```';
   let h = run(F, 'free=false;markdownParaHtml(__m,77)');
@@ -3885,8 +3921,8 @@ test('chat: bloco de código longo aparece recolhido; Baixar só no Chat livre; 
   assert.match(h, /Mostrar tudo \(13 linhas\)/);
   assert.doesNotMatch(h, /data-a="cbdl"/);
   assert.ok(
-    h.indexOf('data-a="cprev"') < h.indexOf('<pre'),
-    'Prévia fica no topo, antes do código'
+    h.indexOf('data-a="cprev"') > h.indexOf('data-a="cbtog"'),
+    'Prévia fica no pé do bloco, depois do código e do Mostrar tudo'
   );
   h = run(F, 'free=true;markdownParaHtml(__m,77)');
   assert.match(h, /data-a="cbdl"[^>]*data-f="codigo-\d+\.html"/);
@@ -3915,6 +3951,11 @@ test('chat: 📋 Copiar em toda mensagem; ✏️ Editar só nas que eu escrevi',
   h = run(F, 'msgHtml(__m,4,4)');
   assert.match(h, /msgcopy/);
   assert.doesNotMatch(h, /msgedit/);
+  /* resposta que é quase só código: só o Copiar do bloco (sem dois botões de copiar) */
+  F.__m = { role: 'assistant', content: 'Aqui está:\n```html\n<p>oi</p>\n```' };
+  assert.doesNotMatch(run(F, 'msgHtml(__m,5,5)'), /msgcopy/);
+  F.__m = { role: 'assistant', content: 'x'.repeat(400) + '\n```js\nlet a=1\n```' };
+  assert.match(run(F, 'msgHtml(__m,5,5)'), /msgcopy/);
   F.__m = { role: 'assistant', content: '<think>hmm</think>\n**Oi**' };
   assert.equal(run(F, 'textoDaMensagem(__m)'), '**Oi**');
   F.__m = { role: 'user', content: 'expandido', show: '/cmd' };

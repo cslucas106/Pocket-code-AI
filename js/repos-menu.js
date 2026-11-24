@@ -1,6 +1,6 @@
 /* Chat livre e menu de repositórios (setFree, openRepos). */
-/* Chat livre: o primeiro item do menu de repositórios leva para a conversa sem GitHub */
-import { servidor, salvar, estado, exitFree, gh, ghAll, loadTree, toast } from './base.js';
+/* O Chat livre tem o próprio modo (botão de modos): o menu de repositórios só lista repositórios */
+import { servidor, salvar, estado, exitFree, ganchos, gh, ghAll, loadTree, toast } from './base.js';
 import { newRepo, openBranches } from './branches.js';
 import { sheet } from './sheet.js';
 import { swChat } from './chat-envio.js';
@@ -23,19 +23,13 @@ function setFree(on) {
     4000
   );
 }
-const itemChatLivre = () => ({
-  t: estado.free ? '💬 Chat livre · ativo' : '💬 Chat livre (sem GitHub)',
-  s: 'conversar com a IA sem repositório, arquivos nem commits',
-  fr: 1
-});
 const itemVoltarAoRepo = () =>
   estado.free && estado.repo
     ? [{ t: '↩ Voltar para ' + estado.repo, s: 'branch ' + estado.branch, back: 1 }]
     : [];
 async function openRepos() {
   const pick = r => {
-    if (r.fr) return setFree(true);
-    if (r.back) return setFree(false);
+    if (r.back) return ganchos.trocaModo('codigo');
     if (r.nw) return newRepo();
     if (estado.busy) return toast('Espere a IA terminar antes de trocar de repositório.');
     estado.repo = r.t;
@@ -44,23 +38,22 @@ async function openRepos() {
     salvar('branch', estado.branch);
     estado.ctx = [];
     salvar('ctx', estado.ctx);
+    if (estado.free) {
+      ganchos.trocaModo('codigo');
+      return openBranches();
+    }
     exitFree();
     swChat();
     desenhaCabecalho();
     loadTree();
     openBranches();
   };
-  sheet(
-    'Repositórios',
-    [itemChatLivre(), ...itemVoltarAoRepo(), { t: 'Carregando…', nop: 1 }],
-    pick
-  );
+  sheet('Repositórios', [...itemVoltarAoRepo(), { t: 'Carregando…', nop: 1 }], pick);
   try {
     const a = await ghAll('/user/repos?sort=updated');
     sheet(
       'Repositórios (ou digite dono/nome e Enter)',
       [
-        itemChatLivre(),
         ...itemVoltarAoRepo(),
         { t: '+ Criar novo repositório', s: 'cria no GitHub já com README', nw: 1 },
         ...a.map(r => ({
@@ -75,14 +68,10 @@ async function openRepos() {
   } catch (e) {
     sheet(
       'Repositórios',
-      [
-        itemChatLivre(),
-        ...itemVoltarAoRepo(),
-        { t: 'Não consegui listar os repositórios', s: e.message, nop: 1 }
-      ],
+      [...itemVoltarAoRepo(), { t: 'Não consegui listar os repositórios', s: e.message, nop: 1 }],
       pick
     );
   }
 }
 
-export { setFree, itemChatLivre, itemVoltarAoRepo, openRepos };
+export { setFree, itemVoltarAoRepo, openRepos };

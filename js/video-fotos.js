@@ -1,7 +1,9 @@
 /* 📷 Fotos reais do Wikimedia Commons para o fundo das cenas do vídeo.
    A IA sugere um termo de busca por cena ("fotoBusca"); o app procura no Commons pelo /api/dados (commons.wikimedia.org é
    fonte liberada), fica só com licença livre (CC0, domínio público, CC BY, CC BY-SA) e guarda na cena o endereço, o autor,
-   a licença e a página da foto. Quem baixa a foto é o GitHub Actions (scripts/fotos.mjs do meus-videos), e o crédito aparece
+   a licença e a página da foto. Ao gravar o pedido, o app baixa cada foto pelo /api/foto (o Cloudflare busca no Commons) e grava em
+   videos/<nome>/fundos/foto-N.jpg: o GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub).
+   Foto que o app não conseguir baixar fica só com o endereço, e o scripts/fotos.mjs do meus-videos ainda tenta. O crédito aparece
    na cena, no fim do vídeo, nas notas e no post. */
 import { cabecalhosApp, offMsg, servidor } from './base.js';
 import { MAX_FOTOS, fotoValida } from './video-regras.js';
@@ -103,6 +105,25 @@ async function buscaFotos(/** @type {string} */ termo) {
   }
 }
 
+/** Baixa a foto pelo proxy: { image (base64), mime }. Erro vira exceção. */
+async function baixaFoto(/** @type {string} */ url) {
+  const ac = new AbortController(),
+    tm = setTimeout(() => ac.abort(), 30000);
+  try {
+    const r = await fetch('/api/foto?url=' + encodeURIComponent(url), {
+      headers: cabecalhosApp(),
+      signal: ac.signal
+    });
+    const j = await r
+      .json()
+      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+    if (!r.ok || !j.image) throw Error(j.error || String(r.status));
+    return j;
+  } finally {
+    clearTimeout(tm);
+  }
+}
+
 /**
  * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Commons e põe a 1ª foto boa em cena.foto.
  * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i (para o "🔁 Outra foto").
@@ -130,4 +151,4 @@ async function poeFotos(
   return { pedido: { ...pedido, cenas }, opcoes };
 }
 
-export { LICENCA_LIVRE, urlBuscaCommons, fotosDaResposta, buscaFotos, poeFotos };
+export { LICENCA_LIVRE, urlBuscaCommons, fotosDaResposta, buscaFotos, baixaFoto, poeFotos };

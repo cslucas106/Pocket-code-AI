@@ -9,14 +9,16 @@ import {
   historicoParaIa,
   html,
   prefs,
-  readFile
+  readFile,
+  salvar
 } from './base.js';
 import { pedeIa, pensamentoIa, lastCut } from './chamada-ia.js';
 import { openFence } from './continuar-desfazer.js';
 import { desenhaChat } from './chat-render.js';
 import { onLive } from './chat-envio.js';
 import { arquivoParaPrevia, soNoChat } from './previa.js';
-import { lerSkills, parseSkillLer } from './minhas-skills.js';
+import { infoSkills, lerSkills, parseSkillLer } from './minhas-skills.js';
+import { marca } from './dialogos.js';
 const LERMAX = 3,
   LERN = 4,
   LERBIG = 500000;
@@ -386,6 +388,30 @@ async function pastaGitHub(p) {
   }
 }
 const stopped = () => Object.assign(Error('Parado por você.'), { stopped: 1 });
+/** 📚 Pergunta quais skills pedidas pela IA enviar (a não ser que "sempre permitir" esteja ligado em Ajustes).
+    Devolve { ok: caminhos aprovados, nao: caminhos negados } */
+async function aprovaSkills(/** @type {string[]} */ sk) {
+  if (prefs.skAuto) return { ok: sk, nao: [] };
+  const itens = await infoSkills(sk);
+  const r = await marca(
+    '📚 A IA quer ler ' +
+      (itens.length > 1 ? 'estas skills' : 'esta skill') +
+      '. Marque o que enviar:',
+    itens,
+    {
+      sim: 'Enviar marcadas',
+      outro: '🚫 Não enviar nenhuma',
+      nao: 'Fechar',
+      extra: 'Sempre enviar sem perguntar (dá para mudar em Ajustes)'
+    }
+  );
+  if (r && r.x && r.m.length) {
+    prefs.skAuto = true;
+    salvar('pf', prefs);
+  }
+  const ok = r ? r.m.map(i => itens[i].p) : [];
+  return { ok, nao: itens.map(x => x.p).filter(p => !ok.includes(p)) };
+}
 /* ciclo automático: enquanto a IA pedir arquivos (bloco ler), busca e continua; no máximo LERMAX rodadas; ⏹ interrompe */
 async function lerLoop(txt, sys) {
   const sent = new Set();
@@ -407,7 +433,13 @@ async function lerLoop(txt, sys) {
     rd++;
     const r = want ? await lerFetch(want, sent) : { out: '', names: [], skip: [], extra: 0 };
     const b = qs && !estado.stopReq ? await buscaCodigo(qs) : null;
-    const sl = sk && !estado.stopReq ? await lerSkills(sk) : null;
+    let sl = null;
+    if (sk && !estado.stopReq) {
+      const ap = await aprovaSkills(sk);
+      sl = ap.ok.length ? await lerSkills(ap.ok) : { out: '', names: [], skip: [] };
+      if (ap.nao.length)
+        sl.skip.push(ap.nao.join(', ') + ' (o usuário preferiu não enviar: siga sem elas)');
+    }
     if (estado.stopReq) throw stopped();
     const nm = want ? r.names.join(', ') || 'nenhum arquivo' : '',
       bs = b ? 'busca ' + b.resumo.join(', ') : '',

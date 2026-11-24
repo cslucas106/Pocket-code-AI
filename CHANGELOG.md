@@ -4,6 +4,19 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.13.0 — 24/11/2026
+
+### Novidades
+- **📚 Você escolhe as skills que a IA lê**: quando a IA pede para ler skills, abre uma janela com uma caixinha para cada uma (vêm marcadas). Toque em **Enviar marcadas**, desmarque as que não quer ou toque em **🚫 Não enviar nenhuma** (a IA continua sem elas). Para não ser perguntado de novo, marque *Sempre enviar sem perguntar* ou ligue **📚 Enviar skills sem perguntar** em Ajustes > Como o agente trabalha.
+- **🎙️ Narração separada** na tela do vídeo pronto: player e botão **⬇️ Baixar narração (MP3)** logo abaixo do vídeo. A trilha sozinha (MP3) também aparece na lista de arquivos.
+
+### Mudanças
+- **Menu de repositórios** sem o item *Chat livre*: o Chat livre tem o próprio modo (botão de modos, no começo do cabeçalho). Escolher um repositório estando no Chat livre volta para o modo Código.
+- **Bloco de código**: ⬇️ Baixar e Copiar ficam em cima e **👁 Abrir prévia** vai para o pé do bloco. Resposta que é quase só código não mostra mais o 📋 Copiar da mensagem (o do bloco basta).
+
+### Correções
+- **Fotos do Wikimedia Commons não apareciam no vídeo**: a Wikimedia responde 429 (excesso de acessos) aos servidores do GitHub. Agora o app baixa cada foto pelo Cloudflare (rota nova `/api/foto`) e grava junto com o pedido, em `fundos/foto-N.jpg`; o GitHub só tenta baixar as que faltarem, esperando mais quando recebe 429.
+
 ## 1.12.0 — 24/11/2026
 
 ### Novidades

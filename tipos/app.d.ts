@@ -100,6 +100,8 @@ declare global {
     ctxT?: Record<string, number>;
     /** leitura automática de arquivos (padrão ligado) */
     ler?: boolean;
+    /** 📚 enviar sem perguntar as skills que a IA pede (bloco ```skill) */
+    skAuto?: boolean;
     /** resumo automático de conversa longa */
     res?: boolean;
     /** modo 🔁 Até terminar */

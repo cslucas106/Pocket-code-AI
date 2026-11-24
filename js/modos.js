@@ -99,6 +99,7 @@ ganchos.abaAberta = (/** @type {string} */ n) => {
   else desenhaAbaVideo(n);
 };
 ganchos.cabecalhoModo = cabecalhoModo;
+ganchos.trocaModo = trocaModo;
 
 $('#modoBtn').onclick = abreModos;
 /* No Vídeo e na Mídia, tocar no cabeçalho abre os modos (e não a lista de repositórios/branches) */

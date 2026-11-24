@@ -68,8 +68,8 @@ function escrevendo(nome, code, ativo, w) {
     html`</details>`
   );
 }
-/* Bloco de código comum (fora dos cards de arquivo): Copiar, 👁 Prévia e ⬇️ Baixar (só no Chat livre, onde não tem commit) sempre no topo;
-   com mais de LINHAS_RECOLHE linhas ele aparece recolhido, com "Mostrar tudo" embaixo. Os abertos ficam em CB_ABERTO (o chat é redesenhado o tempo todo). */
+/* Bloco de código comum (fora dos cards de arquivo): ⬇️ Baixar (só no Chat livre, onde não tem commit) e Copiar no topo;
+   com mais de LINHAS_RECOLHE linhas ele aparece recolhido, com "Mostrar tudo" embaixo; 👁 Abrir prévia (HTML) fica no pé do bloco. Os abertos ficam em CB_ABERTO (o chat é redesenhado o tempo todo). */
 const LINHAS_RECOLHE = 8;
 const CB_ABERTO = new Set();
 /* extensão do arquivo baixado: pelo nome no info ("index.html", "html:jogo.html"), pela linguagem ou pelo começo do código */
@@ -143,7 +143,6 @@ function blocoCodigo(info, code, nb, chave, hold) {
     aberto = CB_ABERTO.has(chave);
   return juntaHtml(
     html`<div class="cb"><div><span>${info || 'código'}</span><span class="cbb">`,
-    pv ? html`<button class="cpy" data-a="cprev" data-n="${nb}">👁 Prévia</button>` : '',
     estado.free
       ? html`<button class="cpy" data-a="cbdl" data-n="${nb}" data-f="${nomeDoBloco(info, code, nb)}">⬇️ Baixar</button>`
       : '',
@@ -152,6 +151,7 @@ function blocoCodigo(info, code, nb, chave, hold) {
     longo
       ? html`<button class="cbmais" data-a="cbtog" data-w="${chave}" data-l="${linhas}" aria-expanded="${aberto}">${aberto ? 'Recolher ▲' : 'Mostrar tudo (' + linhas + ' linhas) ▼'}</button>`
       : '',
+    pv ? html`<button class="cbprev" data-a="cprev" data-n="${nb}">👁 Abrir prévia</button>` : '',
     html`</div>`
   );
 }

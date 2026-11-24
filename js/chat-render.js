@@ -36,8 +36,19 @@ const comQuebras = t =>
     .map((linha, n) => (n ? html`<br>${linha}` : linha));
 /* 📋 Copiar em toda mensagem da IA e minha; ✏️ Editar e reenviar só nas que eu escrevi (não nas que o app mandou sozinho) */
 const editavel = m => m.role === 'user' && !m.auto && (!m.show || /^\//.test(m.show));
+/* Resposta da IA que é quase só um bloco de código: o Copiar do próprio bloco basta (não mostra dois botões de copiar) */
+const soCodigo = m =>
+  m.role === 'assistant' &&
+  /```/.test(String(m.content || '')) &&
+  String(m.content || '')
+    .replace(/```[\s\S]*?(```|$)/g, '')
+    .trim().length < 300;
 const barraMsg = (m, i) =>
-  html`<div class="mbar"><button class="mbt" data-a="msgcopy" data-i="${i}" aria-label="Copiar a mensagem">📋 Copiar</button>${
+  html`<div class="mbar">${
+    soCodigo(m)
+      ? ''
+      : html`<button class="mbt" data-a="msgcopy" data-i="${i}" aria-label="Copiar a mensagem">📋 Copiar</button>`
+  }${
     editavel(m)
       ? html`<button class="mbt" data-a="msgedit" data-i="${i}"${estado.busy ? html` disabled` : ''}>✏️ Editar e reenviar</button>`
       : ''

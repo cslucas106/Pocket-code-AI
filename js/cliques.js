@@ -60,6 +60,10 @@ document.addEventListener('click', async e => {
     prefs.ler = prefs.ler === false;
     salvar('pf', prefs);
     desenhaAjustes();
+  } else if (a === 'skauto') {
+    prefs.skAuto = !prefs.skAuto;
+    salvar('pf', prefs);
+    desenhaAjustes();
   } else if (a === 'chkauto') {
     prefs.chk = prefs.chk === false;
     salvar('pf', prefs);

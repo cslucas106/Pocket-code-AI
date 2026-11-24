@@ -37,7 +37,7 @@ import {
   ufDoMunicipio,
   VOZES
 } from './video-regras.js';
-import { buscaFotos, poeFotos } from './video-fotos.js';
+import { baixaFoto, buscaFotos, poeFotos } from './video-fotos.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import {
   FUNDOS_MAX,
@@ -475,7 +475,8 @@ function telaPronto() {
   const arqs = [
     ['video.mp4', '🎬 Vídeo com narração'],
     ['video-sem-audio.mp4', '🔇 Vídeo sem áudio'],
-    ['narracao.mp3', '🎙️ Só a narração'],
+    ['narracao.mp3', '🎙️ Narração do narrador (MP3)'],
+    ['trilha.mp3', '🎵 Só a trilha (MP3)'],
     ['legendas.srt', '💬 Legendas (.srt)']
   ]
     .map(([n, t]) => [arquivo(r, n), t])
@@ -487,6 +488,9 @@ function telaPronto() {
       : a
         ? html`<audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio>`
         : '',
+    v && a
+      ? html`<div class="vnarr"><b>🎙️ Narração separada</b><audio class="vplay" controls preload="none" src="${a.browser_download_url}"></audio><a class="btn gh2" href="${a.browser_download_url}" target="_blank" rel="noopener noreferrer" download>⬇️ Baixar narração (MP3, ${Math.max(1, Math.round(a.size / 1024))} KB)</a></div>`
+      : '',
     html`<div class="varqs">${arqs.map(
       ([x, t]) =>
         html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
@@ -755,6 +759,43 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
   return { ...pedido, cenas };
 }
 
+/* Baixa as fotos do Commons das cenas (pelo /api/foto) e grava em fundos/foto-N.jpg, com cena.imagem apontando para ela.
+   A cena continua com cena.foto (crédito); a foto vale mais que a imagem gerada da mesma cena, como no GitHub.
+   Foto que falhar fica só com o endereço (sem cena.imagem): o GitHub ainda tenta baixar. */
+async function comFotos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
+  const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.foto && c.foto.url);
+  if (!alvo.length) return pedido;
+  let k = 0,
+    falhas = 0;
+  const cenas = [];
+  for (const c of pedido.cenas) {
+    if (!alvo.includes(c)) {
+      cenas.push(c);
+      continue;
+    }
+    k++;
+    V.msg = `Baixando foto ${k} de ${alvo.length}…`;
+    desenhaVideo();
+    try {
+      const j = await baixaFoto(c.foto.url);
+      const nome = `foto-${k}.${/png/.test(j.mime || '') ? 'png' : 'jpg'}`;
+      arquivos.push({ path: `${pastaDoItem('video', V.nome)}/fundos/${nome}`, base64: j.image });
+      cenas.push({ ...c, imagem: nome });
+    } catch (e) {
+      logErr('foto do vídeo', e);
+      falhas++;
+      const { imagem, ...resto } = c;
+      cenas.push(/^foto-/.test(String(imagem || '')) ? resto : c);
+    }
+  }
+  if (falhas)
+    toast(
+      `${falhas} foto(s) não baixaram aqui; o GitHub vai tentar de novo na hora do vídeo.`,
+      8000
+    );
+  return { ...pedido, cenas };
+}
+
 /* repete = true: mesmo roteiro e mesmas imagens, só troca a voz (reaproveita o nome e a pasta das imagens) */
 /* op.modo = 'storyboard': só a foto de cada cena e a narração (o vídeo vem depois, com op.soDispara: o pedido já está gravado) */
 async function gerar(
@@ -786,7 +827,7 @@ async function gerar(
       else {
         /* roteiro mudado depois do storyboard: mesma pasta (o pedido e as imagens são regravados) */
         V.nome = V.reusaNome || nomePedido(pedido.titulo);
-        p = await comFundos(pedido, arquivos);
+        p = await comFotos(await comFundos(pedido, arquivos), arquivos);
       }
       arquivos.push({
         path: `${pastaDoItem('video', V.nome)}/pedido.json`,

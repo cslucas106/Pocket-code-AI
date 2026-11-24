@@ -40,6 +40,7 @@ a{color:#58a6ff}
 .cbb{display:flex;flex-shrink:0}
 .cbb .cpy{padding:8px 7px}
 .cb pre.rec{max-height:calc(8 * 1.45 * 12.5px + 20px);overflow:hidden;-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
+.cbprev{display:block;width:100%;min-height:44px;border-top:1px solid var(--b);background:var(--c);color:var(--g2);font-size:14px;font-weight:600}
 .cbmais{display:block;width:100%;min-height:40px;border-top:1px solid var(--b);background:var(--c);color:var(--g2);font:12px var(--mono)}
 .mbar{display:flex;gap:4px;justify-content:flex-end;margin:6px -6px -6px 0}
 .mbt{min-height:32px;padding:0 8px;border-radius:8px;color:var(--m);font-size:12px}
@@ -155,6 +156,11 @@ textarea,input[type=text],input[type=search],input[type=password]{border-color:#
 .dlg-t:focus,.dlg-t:focus-visible{outline:none!important}
 .dlg-i{width:100%;background:var(--bg);border:1px solid #6e7681;border-radius:8px;padding:12px;outline:none;color:var(--t);font-size:16px}
 .dlg .btn{width:100%;margin:0}
+.dlg-m{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--b);border-radius:8px;background:var(--bg);cursor:pointer}
+.dlg-m input{width:20px;height:20px;flex-shrink:0;margin:1px 0 0;accent-color:var(--g2)}
+.dlg-m span{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.dlg-m small{color:var(--m);font-size:12px}
+.dlg-x{border-style:dashed;font-size:13px;color:var(--m)}
 .dlg .btn.dlg-p{background:#b62324;color:#fff}
 
 /* ✕ do aviso rápido (toast) */
@@ -293,6 +299,8 @@ body[data-modo=midia] .pill{display:none}
 .vcentro{text-align:center}
 .vplay{display:block;width:100%;max-height:60vh;margin:8px 0;border-radius:10px;background:#000}
 audio.vplay{background:none}
+.vnarr{display:flex;flex-direction:column;gap:6px;margin:10px 0;padding:10px;border:1px solid var(--b);border-radius:10px;background:var(--bg)}
+.vnarr .btn{text-align:center;text-decoration:none;margin:0}
 .varqs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .vbx{display:flex;flex-direction:column;justify-content:center;min-height:56px;padding:8px 10px;border:1px solid var(--b);border-radius:10px;background:var(--bg);color:var(--t);text-decoration:none;font-size:13px}
 .vbx small{color:var(--m)}

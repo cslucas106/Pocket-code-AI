@@ -296,6 +296,12 @@ function desenhaAjustes() {
         'A IA pede os arquivos que precisa ler (até 3 rodadas; cada uma gasta cota). Desligada, só vê os marcados.'
       ),
       chave(
+        'skauto',
+        !!prefs.skAuto,
+        '📚 Enviar skills sem perguntar',
+        'Quando a IA pede para ler uma skill, o app pergunta quais enviar. Ligado, envia todas direto.'
+      ),
+      chave(
         'chkauto',
         prefs.chk !== false,
         'Autoverificação da prévia',

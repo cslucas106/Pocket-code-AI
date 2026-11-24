@@ -773,6 +773,8 @@ test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova 
     'Feito, com gravidade.'
   );
   await envia('Faça um jogo de plataforma');
+  /* o app pergunta quais skills enviar (vem tudo marcado) */
+  await janela(/A IA quer ler/);
   await texto('#msgs', 'Feito, com gravidade.');
   const ped = alvo.ia.pedidos.at(-1);
   assert.match(
