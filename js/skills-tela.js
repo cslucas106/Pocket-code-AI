@@ -170,10 +170,16 @@ function semRepo(/** @type {any} */ c) {
         s: 'já vem com skills de jogos (Three.js, canvas, toque), vídeos, sites e design',
         k: '_cria'
       },
+      {
+        t: '↻ Já criei: procurar de novo',
+        s: 'se não achar, libere o repositório no token do GitHub',
+        k: '_rel'
+      },
       { t: '✏️ Usar outro repositório', s: 'dono/nome de um que já existe', k: '_outro' }
     ],
     async (/** @type {any} */ i) => {
       if (i.k === '_outro') return trocaRepo();
+      if (i.k === '_rel') return carregaCentral(true).then(() => escolheSkill());
       if (i.k !== '_cria') return;
       toast('Criando o ' + NOME_REPO + '…', 20000);
       try {
