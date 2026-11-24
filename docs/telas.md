@@ -72,7 +72,15 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 ## 📚 Skills
 - Manuais em Markdown em `.pocketcode/skills/<nome>.md` (skills.js). O começo do arquivo: `---`, `nome: …`, `descricao: …` (quando usar), `---`; sem isso, vale o nome do arquivo e a 1ª linha de texto (`cabecalhoSkill`).
 - A cada pedido (fora do Chat livre), `buildSys` (prompts.js) acrescenta `skillsTxt`: como criar uma skill (a IA entrega o arquivo num card file:, como qualquer outro) e a lista das que existem, com nome, descrição e caminho. A IA lê a skill com o bloco ```` ```ler ```` (leitura automática) antes de fazer algo ligado a ela, então o manual só gasta contexto quando é usado. Os cabeçalhos ficam em cache por caminho + sha (só relê quando o arquivo muda); no máximo `SKILLS_MAX` (30) skills.
-- **Ajustes → Como o agente trabalha → 📚 Skills** (`abreSkills`): lista as skills (tocar abre no editor) e **➕ Criar skill com a IA** (escreve o pedido na caixa de mensagem).
+- **Ajustes → Como o agente trabalha → 📚 Skills** (`abreTodasSkills`, skills-tela.js): **📚 Minhas skills** (o repositório central), **📂 Deste repositório** (`abreSkills`: tocar abre no editor) e **✏️ Trocar o repositório das minhas skills** (`prefs.skRepo`).
+
+### 📚 Minhas skills (repositório central, todos os modos)
+- Repositório `minhas-skills` na conta do token (ou o de `prefs.skRepo`), com uma pasta por área (`jogos/`, `videos/`, `sites/`, `design/`… `AREAS`) e skills `area/nome.md` (`caminhoValido`), mesmo cabeçalho das skills do repositório. Sem o repositório, o 📚 oferece **✨ Criar minhas-skills (privado)** (`criaRepoSkills`: `POST user/repos` + as skills iniciais de `skills-iniciais.js`: Three.js, canvas 2D, toque, diretor documentário e TikTok, landing page, paleta e tipografia).
+- `carregaCentral` (minhas-skills.js) lê a árvore (até 80 skills) e os cabeçalhos (guardados por sha em `skh`; a lista em `skc`, relida a cada 10 minutos ou no ↻).
+- **📚 Skill** (fileira de cima da caixa de mensagem, também no Chat livre): área → skill; toque fixa ou tira (até 4 por chat, guardadas no índice de chats em `skills`). As fixadas aparecem como etiquetas `📚 nome ✕` (toque tira) e vão inteiras em todo pedido daquele chat (`centralTxt`, até 24.000 caracteres).
+- Sem fixar, a IA recebe a lista e pede a skill com um bloco ```` ```skill ```` (um caminho por linha, até 3); o `lerLoop` (leitura-auto.js) busca com `lerSkills` e continua sozinho, em qualquer modo.
+- "Crie uma skill de…": a IA entrega ```` ```skill-nova:area/nome.md ```` e o card **💾 Salvar em minhas-skills** grava pelo `PUT contents` (`salvaSkill`). Skill só de um projeto continua em `.pocketcode/skills/` (card file:).
+- No modo Vídeo, as skills de `videos/` aparecem em **Estilo de direção** (`estiloHtml`); o texto da escolhida vai no fim das regras de direção (`direcaoTxt`, `estiloTxt`), sem mudar as regras dos números.
 
 
 ## Modos

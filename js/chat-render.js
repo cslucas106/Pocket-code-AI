@@ -5,6 +5,7 @@ import { actBtns, actBz } from './github-actions.js';
 import { ateBtns } from './ate-terminar.js';
 import { cardImagem } from './imagens.js';
 import { markdownParaHtml, pensou, scrollEnd } from './markdown.js';
+import { desenhaFixas } from './skills-tela.js';
 const WELCOME = [
   'Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n',
   '- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n',
@@ -70,6 +71,7 @@ function msgHtml(m, i, lastA) {
   return html`${m.content}`;
 }
 function desenhaChat() {
+  desenhaFixas(); /* 📚 skills fixadas: cada chat tem as suas (só mexe na tela quando muda) */
   estado.cards = {};
   estado.blocosCodigo = [];
   const lastA = estado.chat.map(m => m.role).lastIndexOf('assistant');

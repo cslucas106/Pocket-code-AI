@@ -8,6 +8,7 @@ import { contLive } from './continuar-desfazer.js';
 import { ATEHOLD, HOLD, projCard } from './entrega-projeto.js';
 import { tarefasCard } from './ate-terminar.js';
 import { buscarCard, lerCard } from './leitura-auto.js';
+import { skillLerCard, skillNovaCard } from './minhas-skills.js';
 import { parsePatch, patchCard } from './patch.js';
 /* o texto é escapado ANTES (esc) e só depois ganha <code>, <b> e links de https: por isso o bruto() é seguro aqui */
 const formataTrecho = s =>
@@ -204,7 +205,7 @@ function markdownParaHtml(t, mi) {
     const info = k.info,
       code = k.code.replace(/\n$/, '');
     /* resposta salva que acabou dentro deste bloco (cortada): mostra o código, sem botões de commit */
-    if (!vivo && !k.ok && !/^(tarefas|ler|buscar)$/i.test(info)) {
+    if (!vivo && !k.ok && !/^(tarefas|ler|buscar|skill)$/i.test(info)) {
       estado.blocosCodigo.push(code);
       out.push(
         html`<div class="cb"><div><span>${info || 'código'} · ✂️ incompleto (a resposta foi cortada)</span>`,
@@ -219,13 +220,25 @@ function markdownParaHtml(t, mi) {
         nome = info.replace(/^(file|patch|repo):/i, '').trim() || 'código';
       /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
       if (
-        !/^(ler|buscar|projeto|tarefas)$/i.test(info) &&
+        !/^(ler|buscar|projeto|tarefas|skill)$/i.test(info) &&
         (ult || !tipo || (tipo === 'file' && grp))
       ) {
         out.push(escrevendo(nome, code, ult, 'live-' + n));
         n++;
         continue;
       }
+    }
+    /* 📚 minhas skills: valem em todos os modos (também no Chat livre) */
+    if (/^skill$/i.test(info)) {
+      out.push(skillLerCard(code));
+      continue;
+    }
+    if (/^skill-nova:/i.test(info)) {
+      const key = mi + '_' + n++,
+        path = info.slice(11).trim().replace(/^\/+/, '');
+      estado.cards[key] = { skill: path, code };
+      out.push(skillNovaCard(key, path, !!hold));
+      continue;
     }
     if (!estado.free && /^tarefas$/i.test(info)) {
       out.push(tarefasCard(code));

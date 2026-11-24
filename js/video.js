@@ -38,6 +38,7 @@ import {
   VOZES
 } from './video-regras.js';
 import { buscaFotos, poeFotos } from './video-fotos.js';
+import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import {
   FUNDOS_MAX,
   MODELOS,
@@ -123,6 +124,8 @@ const opcoes = () => ({
   tema: V.o.tema || 'escuro',
   efeitos: V.o.efeitos !== false,
   storyboard: V.o.storyboard !== false,
+  estilo: V.o.estilo || '',
+  estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
   livre: !!V.o.livre,
   wiki: V.o.wiki !== false,
   modelo: V.o.modelo || ''
@@ -189,6 +192,7 @@ ${
 ${o.imagens === 'fotos' ? html`<div class="hint">📷 Fotos do Wikimedia Commons, só com licença livre. O crédito (autor e licença) aparece na cena e no fim do vídeo. Você vê e troca cada foto antes de aprovar.</div>` : ''}
 <label>Tema visual</label><div class="vcs">${TEMAS_VIDEO.map(t => chip('tema', t.id, t.emoji + ' ' + t.nome, o.tema === t.id))}</div>
 <label>Efeitos sonoros</label><div class="vcs">${chip('efeitos', 1, '🔊 Com efeitos', o.efeitos)}${chip('efeitos', 0, 'Sem efeitos', !o.efeitos)}</div>
+<div id="vestilo">${estiloHtml()}</div>
 <label>Antes do vídeo</label><div class="vcs">${chip('storyboard', 1, '🎞️ Ver o storyboard', o.storyboard)}${chip('storyboard', 0, 'Gerar direto', !o.storyboard)}</div>
 ${o.storyboard ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>` : ''}
 ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
@@ -197,6 +201,18 @@ ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes li
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
+  );
+}
+
+/* 🎬 Estilo de direção: as skills da pasta videos/ do minhas-skills (a lista guardada; desenhaVideo relê do GitHub) */
+function estiloHtml() {
+  const o = opcoes(),
+    l = listaGuardada().filter(s => s.area === 'videos');
+  return juntaHtml(
+    html`<label>Estilo de direção</label><div class="vcs">${chip('estilo', '', '🎬 Padrão', !o.estilo)}${l.map(s => chip('estilo', s.path, '📚 ' + s.nome, o.estilo === s.path))}</div>`,
+    l.length
+      ? ''
+      : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`
   );
 }
 
@@ -316,7 +332,7 @@ function telaRevisao() {
         : opcoes().imagens === 'fotos'
           ? ' · ' + (p.cenas || []).filter((/** @type {any} */ c) => c.foto).length + ' fotos'
           : ''
-    } · tema ${(TEMAS_VIDEO.find(t => t.id === opcoes().tema) || TEMAS_VIDEO[0]).nome} · ${opcoes().efeitos ? 'com' : 'sem'} efeitos</div></div>`,
+    } · tema ${(TEMAS_VIDEO.find(t => t.id === opcoes().tema) || TEMAS_VIDEO[0]).nome} · ${opcoes().efeitos ? 'com' : 'sem'} efeitos${opcoes().estilo ? ' · estilo ' + opcoes().estilo.split('/')[1].replace(/\.md$/, '') : ''}</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -541,6 +557,13 @@ function desenhaVideo() {
   el.innerHTML = (TELAS[V.fase] || telaPedido)();
   /* voltou ao app com um vídeo sendo feito (o celular tinha parado a página): volta a acompanhar sozinho */
   if (V.fase === 'gerando' && V.run && !ocupado && servidor.github) setTimeout(continuar, 0);
+  if (V.fase === 'pedido' && servidor.github)
+    carregaCentral()
+      .then(() => {
+        const e = $('#vestilo');
+        if (e) e.innerHTML = estiloHtml();
+      })
+      .catch(() => {});
   if (!repoConferido && V.fase === 'pedido' && servidor.github) {
     repoConferido = true;
     confereRepo()
@@ -577,6 +600,16 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
   guarda();
   desenhaVideo();
   try {
+    V.estiloTxt = '';
+    if (V.o.estilo) {
+      avisoMontar('Lendo o estilo de direção…');
+      try {
+        V.estiloTxt = await textoSkill(V.o.estilo);
+      } catch (e) {
+        toast('Não consegui ler o estilo de direção; sigo no padrão.', 6000);
+        logErr('estilo de direção', e);
+      }
+    }
     const o = { ...opcoes(), nota };
     const r = await montaRoteiro(o, avisoMontar, anteriores);
     if (parar) {

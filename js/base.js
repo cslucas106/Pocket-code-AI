@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.10.0',
+const VERSAO = '1.11.0',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -256,7 +256,7 @@ estado.busy = false;
    - num arquivo .md, uma linha ```bash (palavra) abre um bloco INTERNO (exemplo de código do README), fechado por uma linha ```;
    - fora disso, ``` seguido de texto na mesma linha fecha o bloco (o resto da linha volta a ser texto).
    Devolve [{info, code, a, b, ok}]: a = início da linha de abertura, b = fim do bloco no texto, ok = fechado (false = a resposta acabou dentro dele). */
-const ENTREGA = /^(file|patch|repo):|^(ler|buscar|projeto|tarefas)\s*$/i;
+const ENTREGA = /^(file|patch|repo|skill-nova):|^(ler|buscar|projeto|tarefas|skill)\s*$/i;
 /** blocos de código cercados (```) de um texto @param {string} t */
 function blocos(t) {
   t = String(t || '');

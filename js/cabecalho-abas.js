@@ -15,6 +15,7 @@ import {
 } from './base.js';
 import { rAte } from './ate-terminar.js';
 import { desenhaComandos } from './comandos.js';
+import { desenhaFixas } from './skills-tela.js';
 import { sheet } from './sheet.js';
 import { TAMS, tamAtual } from './tamanhos.js';
 import { ctxInfo } from './aviso-contexto.js';
@@ -62,12 +63,19 @@ function desenhaCabecalho() {
   /** @type {NodeListOf<HTMLButtonElement>} */ (
     document.querySelectorAll('nav button[data-tab="files"]')
   ).forEach(b => (b.style.display = estado.free ? 'none' : ''));
-  /* no Chat livre os atalhos de código e o 🔁 não valem: ficam o 📐 Tamanho e os ⚡ comandos seus */
+  desenhaFixas();
+  /* no Chat livre os atalhos de código e o 🔁 não valem: ficam o 📐 Tamanho, os ⚡ comandos seus e as 📚 skills */
   $('#chips')
     .querySelectorAll('button')
     .forEach(x => {
       x.style.display =
-        estado.free && x.id !== 'tamb' && !x.classList.contains('cmd') ? 'none' : '';
+        estado.free &&
+        x.id !== 'tamb' &&
+        x.id !== 'skb' &&
+        !x.classList.contains('cmd') &&
+        !x.classList.contains('skp')
+          ? 'none'
+          : '';
     });
   $('#ta').placeholder = estado.free
     ? 'Converse com a IA…'

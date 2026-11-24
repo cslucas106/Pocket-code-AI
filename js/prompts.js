@@ -4,6 +4,7 @@ import { lerTxt } from './leitura-auto.js';
 import { FREESYS } from './chat-render.js';
 import { tamTxt } from './tamanhos.js';
 import { listaSkills, skillsTxt } from './skills.js';
+import { centralTxt } from './minhas-skills.js';
 import { resumoTxt } from './resumo-auto.js';
 const PATCHTXT = [
   ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. ',
@@ -51,7 +52,8 @@ let cutFiles =
 /** prompt de sistema: regras, arquivos em contexto, PROJETO.md, leitura automática @param {any} [u] @returns {Promise<string>} */
 async function buildSys(u) {
   cutFiles = [];
-  if (estado.free) return FREESYS + tamTxt() + resumoTxt();
+  const central = await centralTxt().catch(() => '');
+  if (estado.free) return FREESYS + central + tamTxt() + resumoTxt();
   let files = '';
   const lim = ctxLim();
   /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
@@ -96,6 +98,7 @@ async function buildSys(u) {
     projTxt(pj) +
     lerTxt() +
     skillsTxt(skills) +
+    central +
     (files ? '\n\nArquivos em contexto:' + files : '');
   return sys + tamTxt() + resumoTxt();
 }

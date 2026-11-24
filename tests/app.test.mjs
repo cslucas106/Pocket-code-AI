@@ -597,6 +597,7 @@ const HTML_A_MAO = {
   'markdown.js': 6, // <code>/<b>/<a> do Markdown (já escapado antes) e <think>
   'pagina-inicial.js': 6, // a página inicial que vira arquivo no repositório
   'previa.js': 3, // documento da prévia isolada
+  'skills-iniciais.js': 3, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
   'tamanhos.js': 1 // texto para a IA
@@ -934,7 +935,7 @@ test('📚 skills: lê nome e descrição do cabeçalho (ou do arquivo) e entra 
   );
   assert.match(t, /- video: Vídeos \(arquivo \.pocketcode\/skills\/video\.md\)/);
   assert.match(t, /bloco ler ANTES/);
-  assert.match(run(F, 'skillsTxt([])'), /criar ou ensinar uma skill/);
+  assert.match(run(F, 'skillsTxt([])'), /skill SÓ DESTE repositório/);
 });
 test('failHtml: card do patch que não bate escapa o motivo e põe a chave do card no botão', () => {
   F.__src = 'linha 1\nlinha <2> & "3"\n';
@@ -4235,4 +4236,48 @@ test('mapa de municípios: código IBGE de 7 dígitos, um estado só (mesma regr
     ).join(' '),
     /um estado só/
   );
+});
+
+/* ---------- 1.11.0: minhas skills (repositório central) ---------- */
+test('minhas skills: pedido de leitura (```skill), caminho area/nome.md e card de skill nova em qualquer modo', () => {
+  assert.deepEqual(
+    run(
+      F,
+      'parseSkillLer("Vou ler.\\n```skill\\njogos/threejs-3d.md\\n- skill:design/paleta.md\\n```")'
+    ),
+    ['jogos/threejs-3d.md', 'design/paleta.md']
+  );
+  assert.equal(
+    run(F, 'parseSkillLer("```skill-nova:jogos/a.md\\nx\\n```\\n```skill\\njogos/b.md\\n```")'),
+    null
+  );
+  assert.equal(run(F, 'parseSkillLer("sem pedido")'), null);
+  assert.ok(run(F, 'caminhoValido("jogos/plataforma-2d.md")'));
+  for (const p of ['Jogos/a.md', 'jogos/sub/a.md', '../a.md', 'jogos/a.txt', 'a.md'])
+    assert.ok(!run(F, `caminhoValido(${JSON.stringify(p)})`), p);
+  for (const livre of [false, true]) {
+    run(F, 'free=' + livre);
+    F.__m =
+      'Pronto:\n```skill-nova:jogos/plataforma.md\n---\nnome: plataforma\ndescricao: jogos de plataforma\n---\n1. Pulo com gravidade.\n```\n```skill\njogos/threejs-3d.md\n```';
+    const h = run(F, 'markdownParaHtml(__m,"9")');
+    assert.match(h, /data-a="skillsalva" data-k="9_0"/, 'livre=' + livre);
+    assert.match(h, /A IA pediu para ler 1 skill/);
+    assert.equal(run(F, 'cards["9_0"].skill'), 'jogos/plataforma.md');
+    assert.match(run(F, 'cards["9_0"].code'), /^---\nnome: plataforma/);
+  }
+  run(F, 'free=false');
+  F.__m = '```skill-nova:Jogos/../x.md\nabc\n```';
+  assert.doesNotMatch(
+    run(F, 'markdownParaHtml(__m,"8")'),
+    /skillsalva/,
+    'caminho inválido não tem botão de salvar'
+  );
+});
+test('estilo de direção: o texto da skill vai no fim das regras de direção do roteiro', () => {
+  const t = run(
+    F,
+    'direcaoTxt({duracao:60, estiloTxt:"Ritmo rápido e gancho forte."}).join("\\n")'
+  );
+  assert.match(t, /ESTILO DE DIREÇÃO escolhido pelo usuário[\s\S]*Ritmo rápido e gancho forte\./);
+  assert.doesNotMatch(run(F, 'direcaoTxt({duracao:60}).join("\\n")'), /ESTILO DE DIREÇÃO/);
 });

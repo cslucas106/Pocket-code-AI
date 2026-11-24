@@ -60,7 +60,7 @@ async function listaSkills() {
 function skillsTxt(lista) {
   const criar = [
     '\n\nSKILLS: são manuais em Markdown deste repositório, na pasta ' + PASTA_SKILLS + '. ',
-    'Se o usuário pedir para criar ou ensinar uma skill (um jeito de fazer algo que deve ser lembrado), entregue o arquivo ',
+    'Se o usuário pedir uma skill SÓ DESTE repositório (do jeito deste projeto), entregue o arquivo ',
     PASTA_SKILLS +
       'nome-em-minusculas-com-hifens.md num bloco file:, começando por ---, uma linha nome: (o nome), uma linha ',
     'descricao: (quando usar, numa frase) e ---, seguido das instruções em passos curtos e objetivos.'

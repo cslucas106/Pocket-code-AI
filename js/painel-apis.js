@@ -310,7 +310,7 @@ function desenhaAjustes() {
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
       html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>📚 Skills</b>`,
-      html`<small>${estado.free || !estado.repo ? 'manuais que a IA lê quando precisa (escolha um repositório)' : skillsDaArvore().length + ' neste repositório · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
+      html`<small>${estado.free || !estado.repo ? 'minhas skills (valem em todos os modos)' : skillsDaArvore().length + ' neste repositório + minhas skills · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
       html`<small>${geradorTxt()}</small></span>${CHEV}</button>`
     )

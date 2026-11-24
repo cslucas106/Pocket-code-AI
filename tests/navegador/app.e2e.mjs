@@ -714,3 +714,61 @@ test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Clo
   await pg.getByRole('button', { name: 'Apagar', exact: true }).click();
   await pg.waitForFunction(() => !document.querySelector('#vf [data-vf=apaga]'));
 });
+
+test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova salva no minhas-skills; a IA lê com ```skill', async () => {
+  alvo.github = criaGitHub({
+    repo: 'minhas-skills',
+    arquivos: {
+      'README.md': '# skills',
+      'jogos/threejs-3d.md':
+        '---\nnome: threejs-3d\ndescricao: Cenas 3D no celular\n---\nUse sempre o importmap do three.'
+    }
+  });
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
+  await texto('#ready', 'Chat livre pronto');
+  await pg.locator('#skb').click();
+  await texto('#sh-t', 'Fixar skill neste chat');
+  await pg.locator('#sh-l .it', { hasText: 'Jogos' }).click();
+  await pg.locator('#sh-l .it', { hasText: 'threejs-3d' }).click();
+  await texto('#chips .skp', 'threejs-3d ✕');
+  /* a IA entrega uma skill nova: o card salva direto no repositório central */
+  alvo.ia.fila.push(
+    'Pronto:\n```skill-nova:jogos/plataforma.md\n---\nnome: plataforma\ndescricao: Jogos de plataforma\n---\n1. Gravidade de verdade.\n```'
+  );
+  await envia('Crie uma skill de jogos de plataforma');
+  await pg.locator('button[data-a=skillsalva]').waitFor({ timeout: 8000 });
+  const sys = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
+  assert.match(
+    sys,
+    /SKILLS FIXADAS[\s\S]*Use sempre o importmap do three\./,
+    'a skill fixada foi inteira'
+  );
+  assert.match(sys, /skill-nova:area\//, 'a IA sabe criar skills');
+  await pg.locator('button[data-a=skillsalva]').click();
+  await texto('#msgs .st', 'Skill salva');
+  assert.match(
+    alvo.github.arvoreDe('main')['jogos/plataforma.md'],
+    /^---\nnome: plataforma[\s\S]*Gravidade de verdade\.\n$/
+  );
+  /* sem fixar: a IA vê a lista e pede para ler (bloco skill); o app busca e continua sozinho */
+  await pg.locator('#chips .skp').click();
+  assert.equal(await pg.locator('#chips .skp').count(), 0);
+  alvo.ia.fila.push(
+    'Vou ler a skill.\n```skill\njogos/plataforma.md\n```',
+    'Feito, com gravidade.'
+  );
+  await envia('Faça um jogo de plataforma');
+  await texto('#msgs', 'Feito, com gravidade.');
+  const ped = alvo.ia.pedidos.at(-1);
+  assert.match(
+    JSON.stringify(ped.contents),
+    /### skill:jogos\/plataforma\.md[\s\S]*Gravidade de verdade/
+  );
+  assert.match(
+    JSON.stringify(ped.systemInstruction),
+    /jogos\/plataforma\.md \(plataforma\): Jogos de plataforma/
+  );
+  await texto('#msgs', '📚 App enviou à IA');
+});

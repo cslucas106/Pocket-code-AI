@@ -236,7 +236,14 @@ const direcaoTxt = o => [
       ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem. Não use "foto".`
       : '- Não use "fundo" nem "foto" (sem imagens de fundo neste vídeo).',
   `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
-  ...dicaModelo(o)
+  ...dicaModelo(o),
+  ...(o.estiloTxt
+    ? [
+        '',
+        'ESTILO DE DIREÇÃO escolhido pelo usuário (uma skill dele): siga o tom, o ritmo e a estrutura, mas NUNCA quebre as regras dos números nem o formato do JSON:',
+        String(o.estiloTxt).slice(0, 8000)
+      ]
+    : [])
 ];
 
 /* Roteiro livre: curiosidades, dicas e histórias, sem buscar estatística. Números só os do usuário; anos só os da Wikipédia. */
@@ -607,6 +614,7 @@ function checaPedido(p, respostas) {
 }
 
 export {
+  direcaoTxt,
   FUNDOS_MAX,
   BUSCAS_MAX,
   RODADAS_MAX,

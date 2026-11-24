@@ -4,6 +4,14 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.11.0 — 24/11/2026
+
+### Novidades
+- **📚 Minhas skills**: um repositório só para as suas skills (`minhas-skills`, privado), com uma pasta por área (jogos, vídeos, sites, design…), que vale em **todos os modos**, inclusive o Chat livre. Se ele ainda não existe, o app cria e já põe skills de Three.js, jogo 2D, controles de toque, dois estilos de vídeo, landing page e paleta de cores.
+- **Botão 📚 Skill** (em cima da caixa de mensagem): escolha a área e a skill para **fixar** no chat. Ela aparece como etiqueta (`📚 threejs-3d ✕`) e vale em todas as mensagens daquele chat até você tocar no ✕. Sem fixar nada, a IA vê a lista e lê sozinha a skill que precisar.
+- **Criar skill pelo chat**: "crie uma skill de jogos de plataforma" traz um card **💾 Salvar em minhas-skills**, que grava direto na pasta certa.
+- **🎬 Estilo de direção** (modo Vídeo): as skills da pasta `videos/` viram estilos para escolher (ex.: documentário, TikTok).
+
 ## 1.10.0 — 23/11/2026
 
 ### Novidades
