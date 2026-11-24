@@ -4,6 +4,11 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.18.0 — 24/11/2026
+
+### Novidades
+- **Jogos em Phaser:** o app percebe quando o projeto usa Phaser (pelo CDN, pelo `import` ou por `new Phaser.Game`). A prévia mostra o aviso **🎮 Jogo Phaser**, porque nela as imagens e os sons do repositório não carregam, e traz o link **Abrir no GitHub Pages**. Depois do commit, se o Pages estiver desligado, o app pergunta se quer ativar. Se o Pages publica outra branch, ele avisa. No modo Até terminar ele não pergunta nada, só deixa a dica.
+
 ## 1.17.3 — 24/11/2026
 
 ### Correções

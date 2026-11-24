@@ -4667,3 +4667,34 @@ test('GitHub: os erros mais comuns ganham uma explicação em português (token 
   assert.equal(run(F, 'dicaGitHub(404,"Not Found")'), '');
   assert.equal(run(F, 'dicaGitHub(422,"Reference already exists")'), '');
 });
+
+/* ---------- Jogo Phaser: a prévia avisa e o teste de verdade é no GitHub Pages (previa.js, entrega-projeto.js) ---------- */
+test('usaPhaser: reconhece Phaser por CDN, import e código; não confunde com outros jogos', () => {
+  const sim = [
+    '<script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js"></script>',
+    '<script src="https://unpkg.com/phaser@4/dist/phaser.js"></script>',
+    'import Phaser from "phaser";',
+    'const jogo = new Phaser.Game({ type: Phaser.AUTO });',
+    'class Fase extends Phaser.Scene {}'
+  ];
+  const nao = [
+    '<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>',
+    'const c = canvas.getContext("2d"); // jogo de nave, sem phaser',
+    'body{}'
+  ];
+  for (const c of sim)
+    assert.equal(run(F, `usaPhaser([{path:"a.js",code:${JSON.stringify(c)}}])`), true, c);
+  for (const c of nao)
+    assert.equal(run(F, `usaPhaser([{path:"a.js",code:${JSON.stringify(c)}}])`), false, c);
+  assert.equal(run(F, 'usaPhaser([{path:"a.png"}])'), false);
+});
+test('Phaser: a prévia tem o aviso com o link do GitHub Pages e o envio chama phaserNoSite (commit, PR e projeto)', () => {
+  assert.match(ler('index.html'), /id="pvph"[^]*id="pvphu"/);
+  assert.match(ler('js/previa.js'), /\$\('#pvph'\)\.classList\.toggle\('on', ph\)/);
+  const cp = ler('js/commit-pr.js'),
+    ep = ler('js/entrega-projeto.js');
+  assert.equal((cp.match(/phaserNoSite\(/g) || []).length, 2);
+  assert.equal((ep.match(/phaserNoSite\(files, k, \{/g) || []).length, 2);
+  // a pergunta de ativar o Pages nunca aparece no envio automático (modo Até terminar)
+  assert.match(ep, /!op\.auto &&\s*!phaserPerguntou\.has\(repo\)/);
+});

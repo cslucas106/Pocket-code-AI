@@ -1,10 +1,11 @@
 /* Site publicado, card de projeto novo e applyProject. */
-import { estado, gh, html, juntaHtml, toast } from './base.js';
+import { estado, gh, html, juntaHtml, logErr, toast } from './base.js';
 import { avisoSens, avisoTxt } from './avisos-sensiveis.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { actBtn } from './github-actions.js';
-import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
+import { enablePages, homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
+import { usaPhaser } from './previa.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 const pagesBase = () => {
   const [o, n] = estado.repo.split('/'),
@@ -22,6 +23,53 @@ function siteUrl(paths) {
 }
 const siteLink = p =>
   estado.repo ? html` · <a href="${siteUrl(p)}" target="_blank" rel="noopener">Abrir site</a>` : '';
+/* Jogo Phaser: o teste de verdade é no GitHub Pages (a prévia não carrega as imagens e os sons do repositório). Depois do envio, junta
+   ao status do card uma dica e confere o Pages: se não estiver ativo, oferece ativar (uma vez por repositório; nunca no envio automático);
+   se publicar outra branch, avisa. Erro aqui nunca atrapalha o envio, que já terminou. */
+const phaserPerguntou = new Set();
+/**
+ * @param {{path: string, code?: string}[]} files
+ * @param {string} k chave do card
+ * @param {{pr?: boolean, auto?: boolean}} [op]
+ */
+async function phaserNoSite(files, k, op = {}) {
+  if (!estado.repo || !usaPhaser(files)) return;
+  const repo = estado.repo,
+    branch = estado.branch;
+  let dica = '';
+  if (op.pr) dica = 'Aceite o PR e teste pelo site (GitHub Pages).';
+  else {
+    /** @type {any} */
+    let pg = null;
+    try {
+      pg = await (await gh(`/repos/${repo}/pages`)).json();
+    } catch (e) {
+      if (!/not found/i.test(e.message)) logErr('Phaser: status do Pages', e);
+    }
+    if (estado.repo !== repo) return;
+    const fonte = pg && pg.source && pg.source.branch;
+    if (fonte && fonte !== branch)
+      dica = `O site publica a branch ${fonte}, não ${branch}: leve as mudanças para ${fonte} (PR) para testar no site.`;
+    else if (pg) dica = 'Teste pelo "Abrir site" (em cerca de 1 minuto).';
+    else if (
+      !op.auto &&
+      !phaserPerguntou.has(repo) &&
+      (phaserPerguntou.add(repo),
+      await pergunta(
+        'Este jogo usa Phaser. Na prévia as imagens e os sons não carregam: o teste de verdade é no site (GitHub Pages), que ainda não está ativo neste repositório.\n\nAtivar o GitHub Pages agora?',
+        { sim: 'Ativar', nao: 'Agora não' }
+      ))
+    ) {
+      await enablePages();
+      dica = 'Teste pelo "Abrir site" (em cerca de 1 minuto).';
+    } else dica = 'Para testar de verdade, ative o GitHub Pages (menu do site do repositório).';
+  }
+  if (estado.repo !== repo || !estado.statusCards[k]) return;
+  mostraStatusCard(
+    k,
+    html`${estado.statusCards[k]}<div class="hint">🎮 Jogo Phaser: a prévia não carrega imagens e sons do repositório. ${dica}</div>`
+  );
+}
 /* aviso no lugar dos botões enquanto a IA ainda está escrevendo (usado também no app5) */
 const HOLD = html`<div class="hint">⏳ Recebendo… os botões aparecem quando a IA terminar.</div>`;
 /* no lugar dos botões de commit nas respostas do modo 🔁 Até terminar (o app envia sozinho; o PR aparece no fim) */
@@ -134,6 +182,7 @@ async function applyProject(k, mode, auto) {
           html`✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
         )
       );
+      phaserNoSite(files, k, { pr: true }).catch(e => logErr('Phaser', e));
     } else {
       await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`, {
         method: 'PATCH',
@@ -148,6 +197,7 @@ async function applyProject(k, mode, auto) {
           html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
         )
       );
+      phaserNoSite(files, k, { auto: !!auto }).catch(e => logErr('Phaser', e));
     }
     paths.forEach(p => {
       if (!estado.tree.some(t => t.path === p)) estado.tree.push({ path: p, type: 'blob' });
@@ -159,4 +209,4 @@ async function applyProject(k, mode, auto) {
   btns.forEach(b => (b.disabled = false));
 }
 
-export { pagesBase, siteUrl, siteLink, HOLD, ATEHOLD, projCard, applyProject };
+export { phaserNoSite, pagesBase, siteUrl, siteLink, HOLD, ATEHOLD, projCard, applyProject };

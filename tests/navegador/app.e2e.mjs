@@ -211,6 +211,7 @@ test('prévia: abre o app gerado num quadro isolado (sandbox, sem acesso ao Pock
   await pg.locator('button[data-a=prev]').last().click();
   await pg.locator('#pvw.on').waitFor();
   await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).waitFor();
+  assert.equal(await pg.locator('#pvph.on').count(), 0, 'sem Phaser, sem o aviso');
   const sb = await pg.locator('#pvf').getAttribute('sandbox');
   assert.ok(sb && !/allow-same-origin/.test(sb), 'sandbox sem allow-same-origin: ' + sb);
   const quadro = pg.frames().find(f => f.url().includes('previa-quadro.html'));
@@ -226,6 +227,26 @@ test('prévia: abre o app gerado num quadro isolado (sandbox, sem acesso ao Pock
   );
   await pg.locator('#pvx').click();
   await pg.locator('#pvw.on').waitFor({ state: 'detached' });
+});
+
+test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit oferece ativar o Pages', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(
+    'Pronto.\n```file:index.html\n<!DOCTYPE html>\n<html><body>\n<h1>Jogo</h1>\n<script>\nif (window.Phaser) new Phaser.Game({});\n</script>\n</body></html>\n```\nPode testar.'
+  );
+  await envia('Crie um jogo em Phaser');
+  await respostaPronta();
+  await pg.locator('button[data-a=prev]').last().click();
+  await pg.frameLocator('#pvf').locator('h1', { hasText: 'Jogo' }).waitFor();
+  await texto('#pvph.on', 'Jogo Phaser');
+  assert.equal(await pg.locator('#pvphu').getAttribute('href'), 'https://eu.github.io/app/');
+  await pg.locator('#pvx').click();
+  await pg.locator('button[data-a=commit]').last().click();
+  await janela(/Mensagem do commit/, { campo: 'Jogo' });
+  await texto('.st', 'Commit feito em');
+  await janela(/Este jogo usa Phaser/, { cancelar: true }); // o Pages falso está desligado
+  await texto('.st', 'ative o GitHub Pages');
 });
 
 test('arquivo sensível: o card avisa e o commit direto pede confirmação (cancelar não envia nada)', async () => {

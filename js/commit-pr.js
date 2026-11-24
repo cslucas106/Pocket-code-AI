@@ -1,9 +1,9 @@
 /* Commit e Pull Request dos arquivos entregues pela IA: mostraStatusCard, commitDoCard. */
 /* Commit / PR */
-import { b64, estado, gh, ghSha, html, juntaHtml, toast } from './base.js';
+import { b64, estado, gh, ghSha, html, juntaHtml, logErr, toast } from './base.js';
 import { avisoTxt } from './avisos-sensiveis.js';
 import { pedeTexto, pergunta } from './dialogos.js';
-import { siteLink } from './entrega-projeto.js';
+import { phaserNoSite, siteLink } from './entrega-projeto.js';
 import { actBtn } from './github-actions.js';
 import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
 import { desenhaArquivos } from './lista-arquivos.js';
@@ -104,7 +104,8 @@ async function commitDoCard(k, mode, auto) {
           html`✖ Fechar sem aceitar</button>${actBtn(target, [path])}`
         )
       );
-    } else
+      phaserNoSite([{ path, code }], k, { pr: true }).catch(e => logErr('Phaser', e));
+    } else {
       mostraStatusCard(
         k,
         juntaHtml(
@@ -113,6 +114,8 @@ async function commitDoCard(k, mode, auto) {
           html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
         )
       );
+      phaserNoSite([{ path, code }], k, { auto: !!auto }).catch(e => logErr('Phaser', e));
+    }
   } catch (e) {
     mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
   }
