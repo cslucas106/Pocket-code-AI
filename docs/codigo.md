@@ -72,7 +72,8 @@ js/video.js                 🎬 telas do modo Vídeo: pedido → dados e roteir
 js/video-ia.js              🎬 a IA do Vídeo: plano de buscas, /api/dados, roteiro, correção e a conferência (checaPedido, valorNaFonte, compacta)
 js/video-github.js          🎬 o GitHub do Vídeo e da Mídia: pastas videos/ audios/ imagens/ do meus-videos (pastaDoItem, enviaArquivos), dispara video.yml/voz.yml, acompanha, acha o Release, lê o storyboard (storyboardDoRelease), apaga (apagaItem, apagaStoryboard, apagaCaminhos) e salva imagens
 js/video-regras.js          🎬 regras do pedido (validaPedido, numerosDoTexto, bateComTabela, calcula sem eval): CÓPIA de meus-videos/scripts/regras.mjs
-js/video-fotos.js           🎬 fotos do Wikimedia Commons para as cenas (FONTES_FOTO, urlBuscaCommons, fotosDaResposta, buscaFotos por fonte e página, baixaFoto, fontesFotoLiberadas, poeFotos)
+js/video-sons.js            🔊 sons de ambiente do Freesound para as cenas (buscaSons, baixaSom, poeSons)
+js/video-fotos.js           🎬 fotos (Wikimedia Commons, Pixabay, NASA) para as cenas (FONTES_FOTO, urlBuscaCommons, fotosDaResposta, buscaFotos por fonte e página, baixaFoto, fontesFotoLiberadas, poeFotos)
 js/video-fontes.js          🎬 fontes de dados liberadas (FONTES, fontesTxt); a lista de domínios também está em functions/_proxy/dados.js
 js/midia.js                 🎨 modo Mídia: imagem, narração e galeria
 js/gasto.js                 📊 gasto por chat em tokens aproximados (somaGasto, gastoDe, gastoCurto, gastoTxt, apagaGasto)

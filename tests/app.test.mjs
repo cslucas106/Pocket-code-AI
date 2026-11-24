@@ -19,6 +19,7 @@ const P = {
   ...(await doProxy('functions/_proxy/sessao.js')),
   ...(await doProxy('functions/_proxy/dados.js')),
   ...(await doProxy('functions/_proxy/fotos.js')),
+  ...(await doProxy('functions/_proxy/sons.js')),
   ...(await doProxy('functions/api/[[path]].js'))
 };
 
@@ -928,6 +929,100 @@ test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terce
       pedidos.map(u => u.split('~')[1]),
       ['large.jpg', 'medium.jpg']
     );
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+test('🔊 /api/sons e /api/som: Freesound só CC0 e CC BY, de 1 a 30 s; a chave fica no servidor', async () => {
+  const orig = globalThis.fetch;
+  const busca = (q, env = {}) =>
+    P.rotaSons(new Request('https://x/api/sons'), env, new URL('https://x/api/sons?' + q));
+  const som = (id, license, duration = 8, extra = {}) => ({
+    id,
+    name: 'Rain ' + id,
+    username: 'joao',
+    license,
+    duration,
+    url: `https://freesound.org/people/joao/sounds/${id}/`,
+    previews: { 'preview-hq-mp3': `https://cdn.freesound.org/previews/1/${id}_2-hq.mp3` },
+    ...extra
+  });
+  try {
+    let visto = '';
+    globalThis.fetch = async u => {
+      visto = String(u);
+      return Response.json({
+        next: 'https://freesound.org/apiv2/search/text/?page=2',
+        results: [
+          som(1, 'http://creativecommons.org/publicdomain/zero/1.0/'),
+          som(2, 'https://creativecommons.org/licenses/by/4.0/'),
+          som(3, 'https://creativecommons.org/licenses/by-nc/4.0/'),
+          som(4, 'http://creativecommons.org/licenses/sampling+/1.0/'),
+          som(5, 'http://creativecommons.org/publicdomain/zero/1.0/', 95),
+          som(6, 'http://creativecommons.org/publicdomain/zero/1.0/', 5, {
+            previews: { 'preview-hq-mp3': 'https://evil.com/a.mp3' }
+          })
+        ]
+      });
+    };
+    assert.equal((await busca('q=rain')).status, 501, 'sem a chave');
+    const j = await (await busca('q=rain', { FREESOUND_API_KEY: 'fs1' })).json();
+    assert.deepEqual(
+      j.sons.map(s => [s.licenca, s.url, s.pagina, s.autor, s.duracao, s.fonte]),
+      [
+        [
+          'CC0',
+          'https://cdn.freesound.org/previews/1/1_2-hq.mp3',
+          'https://freesound.org/people/joao/sounds/1/',
+          'joao',
+          8,
+          'Freesound'
+        ],
+        [
+          'CC BY 4.0',
+          'https://cdn.freesound.org/previews/1/2_2-hq.mp3',
+          'https://freesound.org/people/joao/sounds/2/',
+          'joao',
+          8,
+          'Freesound'
+        ]
+      ]
+    );
+    assert.equal(j.mais, true);
+    assert.match(visto, /token=fs1/);
+    assert.match(new URL(visto).searchParams.get('filter'), /^duration:\[1 TO 30\] license:/);
+    assert.ok(!JSON.stringify(j).includes('fs1'));
+    assert.equal((await busca('q=', { FREESOUND_API_KEY: 'fs1' })).status, 400);
+    /* download: só prévias MP3 do cdn.freesound.org */
+    assert.ok(P.urlSomLiberada('https://cdn.freesound.org/previews/1/1_2-hq.mp3'));
+    for (const u of [
+      'https://freesound.org/x.mp3',
+      'https://cdn.freesound.org/sounds/1.wav',
+      'http://cdn.freesound.org/previews/1/a.mp3',
+      ''
+    ])
+      assert.equal(P.urlSomLiberada(u), null, u);
+    globalThis.fetch = async () =>
+      new Response(new Uint8Array([0x49, 0x44, 0x33, 4]), {
+        headers: { 'Content-Type': 'audio/mpeg' }
+      });
+    let r = await P.rotaSom(
+      new Request('https://x/api/som'),
+      new URL(
+        'https://x/api/som?url=' +
+          encodeURIComponent('https://cdn.freesound.org/previews/1/1_2-hq.mp3')
+      )
+    );
+    assert.deepEqual(await r.json(), { audio: 'SUQzBA==', mime: 'audio/mpeg' });
+    globalThis.fetch = async () => new Response('<html>');
+    r = await P.rotaSom(
+      new Request('https://x/api/som'),
+      new URL(
+        'https://x/api/som?url=' +
+          encodeURIComponent('https://cdn.freesound.org/previews/1/1_2-hq.mp3')
+      )
+    );
+    assert.equal(r.status, 502, 'não é MP3');
   } finally {
     globalThis.fetch = orig;
   }
@@ -4369,6 +4464,38 @@ test('vídeo: "IA decide" no tema e nos efeitos usa o que a IA escreveu (se exis
   assert.equal(p.legenda, 'animada');
   assert.equal(run(F, 'efeitosFinal(true,"x")'), 'completo');
   assert.equal(run(F, 'temaFinal("pop","neon")'), 'pop');
+});
+
+test('vídeo: "som" da IA vira somBusca (só com Sons de ambiente ligado, até 3); som válido volta numa correção', () => {
+  const som = {
+    url: 'https://cdn.freesound.org/previews/1/1_2-hq.mp3',
+    pagina: 'https://freesound.org/people/j/sounds/1/',
+    autor: 'j',
+    licenca: 'CC0'
+  };
+  F.__m = {
+    titulo: 'T',
+    dados: [],
+    cenas: [
+      { tipo: 'texto', texto: 'a', narracao: 'a', som: ' heavy rain ' },
+      { tipo: 'texto', texto: 'b', narracao: 'b', som },
+      { tipo: 'texto', texto: 'c', narracao: 'c', som: 'x', somArquivo: 'som-9.mp3' },
+      { tipo: 'texto', texto: 'd', narracao: 'd', som: 'y' },
+      { tipo: 'texto', texto: 'e', narracao: 'e', som: 'z' }
+    ]
+  };
+  let p = run(F, 'completa(__m,{formato:"vertical",voz:"v",sons:"ia"})');
+  assert.equal(p.cenas[0].somBusca, 'heavy rain');
+  assert.deepEqual(p.cenas[1].som, som);
+  assert.equal(p.cenas[2].somBusca, 'x');
+  assert.equal(p.cenas[2].somArquivo, undefined, 'o nome do arquivo é o app que põe');
+  assert.equal(p.cenas[3].somBusca, 'y');
+  assert.equal(p.cenas[4].somBusca, undefined, 'no máximo 3 termos');
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"v"})');
+  assert.ok(
+    p.cenas.every(c => c.somBusca === undefined && c.som === undefined),
+    'sem a opção, sem sons'
+  );
 });
 
 /* ---------- 1.10.0: storyboard e mapa de municípios ---------- */

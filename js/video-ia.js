@@ -5,7 +5,14 @@
 import { cabecalhosApp, offMsg, servidor } from './base.js';
 import { pedeIa, tiraThink } from './chamada-ia.js';
 import { fontesTxt } from './video-fontes.js';
-import { EFEITOS, MAX_CENAS, fotoValida, validaPedido } from './video-regras.js';
+import {
+  EFEITOS,
+  MAX_CENAS,
+  MAX_SONS,
+  fotoValida,
+  somValido,
+  validaPedido
+} from './video-regras.js';
 
 const BUSCAS_MAX = 6, // por rodada
   RODADAS_MAX = 3, // rodadas de busca no total (plano + até 2 pedidos de "mais_buscas")
@@ -248,6 +255,11 @@ const direcaoTxt = o => [
   ...(o.efeitos === 'ia'
     ? [
         `- "efeitos": o estilo dos efeitos sonoros que combina com o assunto: ${EFEITOS_DICA}. Escreva só o id.`
+      ]
+    : []),
+  ...(o.sons === 'ia'
+    ? [
+        `- "som" (opcional, no máximo ${MAX_SONS} cenas): termo de busca EM INGLÊS, curto e concreto, de um SOM DE AMBIENTE real que combine com o que a cena fala (ex. "rain forest", "ocean waves", "stadium crowd", "city traffic", "crackling fire", "birds morning"). Só quando a narração fala de algo concreto que faz som; nunca em cenas de número, gráfico, ranking ou mapa. Na dúvida, não use: o vídeo já tem efeitos nas trocas de cena.`
       ]
     : []),
   '- Escreva o número (ou o ano) na narração da MESMA cena que o mostra: a animação começa quando a voz fala.',
@@ -564,7 +576,22 @@ const completa = (j, o) => ({
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
-      const { imagem, foto, ...resto } = c; // o nome do arquivo de imagem é o app que põe, na hora de gerar
+      const { imagem, foto, som, somArquivo, ...resto } = c; // os nomes dos arquivos (imagem, som) é o app que põe, na hora de gerar
+      // "som" da IA é só o termo de busca: vira somBusca, e o app troca pelo som do Freesound (video-sons.js)
+      if (
+        o.sons === 'ia' &&
+        typeof som === 'string' &&
+        som.trim() &&
+        l.slice(0, i).filter(x => x && typeof x.som === 'string').length < MAX_SONS
+      )
+        resto.somBusca = som.trim().slice(0, 60);
+      // numa correção, o som já escolhido volta como objeto: continua se ainda for válido
+      if (o.sons === 'ia' && som && typeof som === 'object' && somValido(som)) resto.som = som;
+      if (typeof resto.somBusca === 'string') resto.somBusca = resto.somBusca.trim().slice(0, 60);
+      if (o.sons !== 'ia') {
+        delete resto.somBusca;
+        delete resto.som;
+      }
       // "foto" da IA é só o termo de busca: vira fotoBusca, e o app troca pela foto de verdade (video-fotos.js)
       if (
         o.imagens === 'fotos' &&

@@ -40,6 +40,7 @@ import {
   VOZES
 } from './video-regras.js';
 import { baixaFoto, buscaFotos, fontesFotoLiberadas, poeFotos } from './video-fotos.js';
+import { baixaSom, buscaSons, poeSons } from './video-sons.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import {
   FUNDOS_MAX,
@@ -178,6 +179,8 @@ const opcoes = () => ({
   mostrarFontes: V.o.mostrarFontes !== false,
   avisoIA: V.o.avisoIA !== false,
   post: V.o.post !== false,
+  /* sons de ambiente do Freesound: 'nenhum' ou 'ia' (a IA marca as cenas) */
+  sons: V.o.sons === 'ia' ? 'ia' : 'nenhum',
   modelo: V.o.modelo || ''
 });
 function guarda() {
@@ -403,6 +406,29 @@ function telaPedido() {
               escolha('efeitos', EFEITOS_TELA, o.efeitos, 'efeitos')
             )
           : ''
+      )
+    ),
+    secao(
+      'sons',
+      'Sons de ambiente',
+      o.sons === 'ia' ? '🤖 IA escolhe' : 'Sem sons',
+      juntaHtml(
+        escolha(
+          'sons',
+          [
+            { v: 'nenhum', t: '🔇 Sem sons', s: 'só a voz, a trilha e os efeitos' },
+            {
+              v: 'ia',
+              t: '🤖 IA escolhe',
+              s: 'em até 3 cenas que falam de algo com som (chuva, mar, multidão…), a IA escolhe um som de ambiente do Freesound; toca baixinho por baixo da voz. Você ouve e troca na revisão.'
+            }
+          ],
+          o.sons,
+          'sons de ambiente'
+        ),
+        servidor.freesound
+          ? ''
+          : html`<div class="hint">Para usar, ponha o segredo FREESOUND_API_KEY no Cloudflare.</div>`
       )
     ),
     html`<div id="vestilo">${estiloHtml()}</div>`,
@@ -634,6 +660,104 @@ async function buscaDaCena(mais = false) {
   if (g && !mais) g.closest('.vbusca').scrollIntoView({ block: 'nearest' });
 }
 
+/* 🔊 Som de ambiente de cada cena: o som atual (▶ ouvir, crédito) e a busca (V.buscaSom) dentro da cena */
+let somTocando = /** @type {{a: HTMLAudioElement, url: string}|null} */ (null);
+function paraSom() {
+  if (!somTocando) return;
+  try {
+    somTocando.a.pause();
+  } catch {}
+  somTocando = null;
+  document.querySelectorAll('[data-v="somOuve"]').forEach(b => (b.textContent = '▶'));
+}
+function tocaSom(/** @type {string} */ url, /** @type {HTMLElement} */ b) {
+  const mesmo = somTocando && somTocando.url === url;
+  paraSom();
+  if (mesmo) return;
+  const a = new Audio(url);
+  somTocando = { a, url };
+  a.onended = paraSom;
+  b.textContent = '⏹';
+  a.play().catch(e => {
+    logErr('ouvir som', e);
+    paraSom();
+    toast('Não consegui tocar o som aqui.');
+  });
+}
+const segTxt = (/** @type {number} */ s) =>
+  String(Math.round(s * 10) / 10).replace('.', ',') + ' s';
+function somDaCena(/** @type {any} */ c, /** @type {number} */ i) {
+  if (opcoes().sons !== 'ia') return '';
+  const aberta = V.buscaSom && V.buscaSom.i === i,
+    s = c.som;
+  /* cena sem som: dá para pôr um, enquanto o vídeo tiver menos de 3 (só em cenas de texto, título e lista) */
+  if (!s && !c.somBusca && !aberta) {
+    const n = ((V.pedido && V.pedido.cenas) || []).filter(
+      (/** @type {any} */ x) => x && x.som
+    ).length;
+    return n < 3 && ['titulo', 'texto', 'lista', 'linhaTempo'].includes(c.tipo)
+      ? html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">🔊 Pôr som de ambiente</button></div>`
+      : '';
+  }
+  return juntaHtml(
+    s
+      ? html`<div class="vsom"><button class="vc vsom-p" data-v="somOuve" data-u="${s.url}" aria-label="Ouvir o som ${s.titulo || ''}">▶</button><div class="hint">🔊 <a href="${s.pagina}" target="_blank" rel="noopener noreferrer">${s.titulo || 'som'}</a> · ${s.autor} · ${s.licenca} · Freesound${s.duracao ? ' · ' + segTxt(s.duracao) : ''}</div></div>`
+      : c.somBusca
+        ? html`<div class="hint">🔊 Sem som para "${c.somBusca}".</div>`
+        : '',
+    aberta
+      ? buscaSomHtml(i)
+      : html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">${s ? '🔎 Trocar som' : '🔎 Procurar som'}</button>${s ? html`<button class="lk vmini" data-v="somTira" data-i="${i}">✖ Sem som</button>` : ''}</div>`
+  );
+}
+function buscaSomHtml(/** @type {number} */ i) {
+  const B = V.buscaSom,
+    atual = (V.pedido && (V.pedido.cenas || [])[i]) || {};
+  return html`<div class="vbusca" role="group" aria-label="Buscar som para a cena ${i + 1}">
+<div class="vbusca-l"><input type="search" id="vsq" value="${B.termo}" placeholder="Ex.: rain, ocean waves" aria-label="Que som procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="somBusca">🔎</button></div>
+<div class="hint">Em inglês acha mais (ex.: "heavy rain", "crowd cheering"). Só sons de 1 a 30 s, com licença CC0 ou CC BY.</div>
+${
+  B.carregando && !(B.lista || []).length
+    ? html`<p class="hint">⏳ Procurando no Freesound…</p>`
+    : B.erro
+      ? html`<div class="warn">${B.erro}</div>`
+      : B.lista
+        ? B.lista.length
+          ? html`<div class="hint">Resultados do Freesound: ▶ ouve, toque no nome para usar.</div><div class="vsons">${B.lista.map(
+              (/** @type {any} */ x, /** @type {number} */ k) =>
+                html`<div class="vsom${atual.som && atual.som.url === x.url ? ' on' : ''}"><button class="vc vsom-p" data-v="somOuve" data-u="${x.url}" aria-label="Ouvir ${x.titulo}">▶</button><button class="vsom-u" data-v="somEscolhe" data-k="${k}"><b>${x.titulo}</b><small>${x.autor} · ${x.licenca} · ${segTxt(x.duracao)}</small></button></div>`
+            )}</div>${B.mais ? html`<button class="btn gh2" data-v="somMais"${B.carregando ? ' disabled' : ''}>${B.carregando ? '⏳ Carregando…' : 'Mais resultados'}</button>` : ''}`
+          : html`<p class="hint">Nada com licença livre para "${B.feito || B.termo}". Tente outras palavras (em inglês).</p>`
+        : ''
+}
+<div class="vcs">${atual.som ? html`<button class="lk vmini" data-v="somTira" data-i="${i}">✖ Sem som</button>` : ''}<button class="lk vmini" data-v="somFecha">Fechar a busca</button></div></div>`;
+}
+async function buscaSomDaCena(mais = false) {
+  const B = V.buscaSom;
+  if (!B || !B.termo) return;
+  const pagina = mais ? (B.pagina || 1) + 1 : 1;
+  Object.assign(B, { carregando: true, erro: '' }, mais ? {} : { lista: null });
+  desenhaVideo();
+  try {
+    const r = await buscaSons(B.termo, pagina, true);
+    if (V.buscaSom !== B) return;
+    const vistos = new Set((mais ? B.lista || [] : []).map((/** @type {any} */ x) => x.url));
+    B.lista = [
+      ...(mais ? B.lista || [] : []),
+      ...r.sons.filter((/** @type {any} */ x) => !vistos.has(x.url))
+    ];
+    B.pagina = pagina;
+    B.mais = r.mais;
+    B.feito = B.termo;
+  } catch (e) {
+    if (V.buscaSom !== B) return;
+    B.erro = String((e && e.message) || e);
+  } finally {
+    if (V.buscaSom === B) B.carregando = false;
+  }
+  desenhaVideo();
+}
+
 function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
   const nums = numerosDoTexto(txt);
   if (!nums.length) return '';
@@ -706,7 +830,13 @@ function telaRevisao() {
       opcoes().efeitos === 'ia'
         ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)'
         : nomeEfeitos(opcoes().efeitos)
-    }${opcoes().estilo ? ' · direção ' + nomeEstilo(opcoes().estilo) : ''} · fim: ${resumoFinal(opcoes())}</div></div>`,
+    }${opcoes().estilo ? ' · direção ' + nomeEstilo(opcoes().estilo) : ''} · fim: ${resumoFinal(opcoes())}${
+      opcoes().sons === 'ia'
+        ? ' · ' +
+          (p.cenas || []).filter((/** @type {any} */ c) => c.som).length +
+          ' som(ns) de ambiente'
+        : ''
+    }</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -725,7 +855,7 @@ function telaRevisao() {
         /** @type {any} */ c,
         /** @type {number} */ i
       ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-${detalheCena(c, dados)}${fotoDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
+${detalheCena(c, dados)}${fotoDaCena(c, i)}${somDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
         c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
       }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
@@ -1018,7 +1148,9 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
     V.ganchos = r.ganchos || [];
     V.fotosOp = {};
     V.busca = null;
+    V.buscaSom = null;
     await procuraFotos();
+    await procuraSons();
     if (parar) {
       V = antigo;
       return;
@@ -1036,6 +1168,10 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
 }
 
 /** Fotos reais (opção 📷): procura no Commons as cenas que ainda não têm foto. Guarda as outras opções para trocar. */
+async function procuraSons() {
+  if (opcoes().sons !== 'ia' || !V.pedido || !servidor.freesound) return;
+  V.pedido = await poeSons(V.pedido, avisoMontar);
+}
 async function procuraFotos() {
   if (opcoes().imagens !== 'fotos' || !V.pedido) return;
   const r = await poeFotos(V.pedido, avisoMontar);
@@ -1072,6 +1208,7 @@ async function corrigir(/** @type {string} */ instrucao) {
       V.faltaOk = false;
     }
     await procuraFotos();
+    await procuraSons();
     confere();
   } catch (e) {
     toast(String((e && e.message) || e), 8000);
@@ -1172,6 +1309,38 @@ async function comFotos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos
   return { ...pedido, cenas };
 }
 
+/* Baixa os sons de ambiente das cenas (pelo /api/som) e grava em sons/som-N.mp3, com cena.somArquivo. Som que falhar sai da cena. */
+async function comSons(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
+  const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.som && c.som.url);
+  if (!alvo.length) return pedido;
+  let k = 0,
+    falhas = 0;
+  const cenas = [];
+  for (const c of pedido.cenas) {
+    const { somArquivo, ...semArquivo } = c;
+    if (!alvo.includes(c)) {
+      cenas.push(semArquivo);
+      continue;
+    }
+    k++;
+    V.msg = `Baixando som ${k} de ${alvo.length}…`;
+    desenhaVideo();
+    try {
+      const j = await baixaSom(c.som.url);
+      const nome = `som-${k}.mp3`;
+      arquivos.push({ path: `${pastaDoItem('video', V.nome)}/sons/${nome}`, base64: j.audio });
+      cenas.push({ ...semArquivo, somArquivo: nome });
+    } catch (e) {
+      logErr('som do vídeo', e);
+      falhas++;
+      const { som, ...resto } = semArquivo;
+      cenas.push(resto);
+    }
+  }
+  if (falhas) toast(`${falhas} som(ns) de ambiente não baixaram; essas cenas ficam sem som.`, 8000);
+  return { ...pedido, cenas };
+}
+
 /* repete = true: mesmo roteiro e mesmas imagens, só troca a voz (reaproveita o nome e a pasta das imagens) */
 /* op.modo = 'storyboard': só a foto de cada cena e a narração (o vídeo vem depois, com op.soDispara: o pedido já está gravado) */
 async function gerar(
@@ -1203,7 +1372,7 @@ async function gerar(
       else {
         /* roteiro mudado depois do storyboard: mesma pasta (o pedido e as imagens são regravados) */
         V.nome = V.reusaNome || nomePedido(pedido.titulo);
-        p = await comFotos(await comFundos(pedido, arquivos), arquivos);
+        p = await comSons(await comFotos(await comFundos(pedido, arquivos), arquivos), arquivos);
       }
       arquivos.push({
         path: `${pastaDoItem('video', V.nome)}/pedido.json`,
@@ -1494,6 +1663,54 @@ async function cliqueVideo(/** @type {Event} */ e) {
     );
   }
   if (a === 'corrigir') return corrigir('');
+  if (a === 'somOuve') return tocaSom(String(b.dataset.u), b);
+  if (a === 'somAbre') {
+    const i = Number(b.dataset.i),
+      c = ((V.pedido && V.pedido.cenas) || [])[i];
+    if (!c) return;
+    paraSom();
+    V.buscaSom = { i, termo: c.somBusca || '', lista: null };
+    desenhaVideo();
+    if (V.buscaSom.termo) return buscaSomDaCena();
+    const q = $('#vsq');
+    if (q) q.focus();
+    return;
+  }
+  if (a === 'somFecha') {
+    paraSom();
+    V.buscaSom = null;
+    return desenhaVideo();
+  }
+  if (a === 'somBusca') {
+    const q = $('#vsq');
+    if (!V.buscaSom || !q) return;
+    V.buscaSom.termo = q.value.trim();
+    if (!V.buscaSom.termo) return toast('Escreva o que procurar.');
+    paraSom();
+    return buscaSomDaCena();
+  }
+  if (a === 'somMais') return buscaSomDaCena(true);
+  if (a === 'somEscolhe' || a === 'somTira') {
+    const i = a === 'somTira' ? Number(b.dataset.i) : V.buscaSom ? V.buscaSom.i : -1,
+      cenas = [...((V.pedido && V.pedido.cenas) || [])],
+      c = cenas[i];
+    if (!c || ocupado) return;
+    paraSom();
+    if (a === 'somTira') {
+      const { som, somBusca, ...resto } = c;
+      cenas[i] = resto;
+    } else {
+      const so = (V.buscaSom.lista || [])[Number(b.dataset.k)];
+      if (!so) return;
+      cenas[i] = { ...c, somBusca: V.buscaSom.feito || V.buscaSom.termo, som: so };
+      toast('🔊 ' + so.titulo + ' · ' + so.autor, 3000);
+    }
+    V.buscaSom = null;
+    V.pedido = { ...V.pedido, cenas };
+    confere();
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'fotoAbre') {
     const i = Number(b.dataset.i),
       c = ((V.pedido && V.pedido.cenas) || [])[i];
@@ -1622,6 +1839,12 @@ async function cliqueVideo(/** @type {Event} */ e) {
     if (p.livre) p.avisoIA = o.avisoIA;
     else delete p.avisoIA;
     if (!o.post) delete p.post;
+    /* sons de ambiente desligados depois do roteiro: saem do pedido */
+    if (o.sons !== 'ia')
+      p.cenas = (p.cenas || []).map((/** @type {any} */ c) => {
+        const { som, somBusca, somArquivo, ...resto } = c;
+        return resto;
+      });
     return gerar(p, false, 'video', { modo: o.storyboard ? 'storyboard' : 'video' });
   }
   if (a === 'acompanhar') return continuar();
@@ -1959,9 +2182,11 @@ $('#vlr').onclick = desenhaListaVideos;
 /* Enter no campo da busca de fotos = buscar */
 $('#vv').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
   const alvo = /** @type {HTMLInputElement} */ (e.target);
-  if (alvo.id !== 'vfq' || e.key !== 'Enter') return;
+  if ((alvo.id !== 'vfq' && alvo.id !== 'vsq') || e.key !== 'Enter') return;
   e.preventDefault();
-  const b = /** @type {HTMLElement|null} */ ($('[data-v="fotoBusca"]'));
+  const b = /** @type {HTMLElement|null} */ (
+    $(alvo.id === 'vsq' ? '[data-v="somBusca"]' : '[data-v="fotoBusca"]')
+  );
   if (b) b.click();
 });
 $('#vv').addEventListener('input', (/** @type {Event} */ e) => {

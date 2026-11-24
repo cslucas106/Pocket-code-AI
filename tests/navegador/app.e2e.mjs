@@ -925,3 +925,78 @@ test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a f
   );
   assert.ok(pasta + '/fundos/foto-1.jpg' in arvore, 'a foto foi gravada junto com o pedido');
 });
+
+test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá para trocar e o som vai baixado com o pedido', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  const som = (id, nome) => ({
+    id,
+    name: nome,
+    username: 'joao',
+    license: 'http://creativecommons.org/publicdomain/zero/1.0/',
+    duration: 12.4,
+    url: `https://freesound.org/people/joao/sounds/${id}/`,
+    previews: { 'preview-hq-mp3': `https://cdn.freesound.org/previews/1/${id}_9-hq.mp3` }
+  });
+  const buscas = [];
+  alvo.dados = async u => {
+    if (/freesound\.org\/apiv2\/search/.test(u)) {
+      const q = new URL(u).searchParams.get('query');
+      buscas.push(q);
+      return Response.json({
+        results: /rain/.test(q) ? [som(1, 'Rain on roof')] : [som(2, 'Ocean waves')]
+      });
+    }
+    if (/^https:\/\/cdn\.freesound\.org\//.test(u))
+      return new Response(new Uint8Array([0x49, 0x44, 0x33, 3, 0]), {
+        headers: { 'Content-Type': 'audio/mpeg' }
+      });
+    return new Response('', { status: 404 });
+  };
+  alvo.ia.fila.push(
+    '```json\n' +
+      JSON.stringify({
+        titulo: 'Chuva',
+        dados: [],
+        cenas: [
+          { tipo: 'titulo', titulo: 'Chuva', narracao: 'Você gosta de chuva?', som: 'heavy rain' },
+          { tipo: 'texto', texto: 'O mar acalma.', narracao: 'O mar acalma.' }
+        ]
+      }) +
+      '\n```'
+  );
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
+  await pg.locator('#vped').fill('Sons da chuva');
+  await pg.locator('[data-v=sec][data-s=sons]').click();
+  await pg.locator('[data-v=mais][data-g=sons]').click();
+  await pg.locator('.vcard[data-g=sons][data-x=ia]').click();
+  await texto('[data-v=sec][data-s=sons]', 'IA escolhe');
+  await pg.locator('[data-v=montar]').click();
+  await texto('#vv .vsom', 'Rain on roof', 15000);
+  assert.match(JSON.stringify(alvo.ia.pedidos[0].systemInstruction), /SOM DE AMBIENTE/);
+  /* a cena 2 não tinha som: dá para pôr um */
+  await pg.locator('[data-v=somAbre]').nth(1).click();
+  await pg.locator('#vsq').fill('ocean waves');
+  await pg.locator('#vsq').press('Enter');
+  await texto('.vbusca', 'Resultados do Freesound');
+  await pg.locator('[data-v=somEscolhe]').first().click();
+  await texto('#vv', 'Ocean waves');
+  assert.deepEqual(buscas, ['heavy rain', 'ocean waves']);
+  await texto('#vv', '2 som(ns) de ambiente');
+  await pg.locator('[data-v=aprovar]').click();
+  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  const arvore = alvo.github.arvoreDe('main');
+  const nome = Object.keys(arvore).find(k => /^videos\/chuva-.*\/pedido\.json$/.test(k));
+  const pasta = nome.replace(/\/pedido\.json$/, '');
+  const pedido = JSON.parse(arvore[nome]);
+  assert.deepEqual(
+    pedido.cenas.map(c => [c.somArquivo, c.som && c.som.titulo]),
+    [
+      ['som-1.mp3', 'Rain on roof'],
+      ['som-2.mp3', 'Ocean waves']
+    ]
+  );
+  assert.ok(pasta + '/sons/som-1.mp3' in arvore && pasta + '/sons/som-2.mp3' in arvore);
+});

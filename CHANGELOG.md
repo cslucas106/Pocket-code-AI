@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.16.0 — 24/11/2026
+
+### Novidades (modo Vídeo)
+- **🔊 Sons de ambiente** (Freesound; precisa do segredo `FREESOUND_API_KEY` no Cloudflare): na gaveta, **Sons de ambiente → 🤖 IA escolhe**. A IA marca até 3 cenas que falam de algo com som (chuva, mar, multidão, trânsito…) e o app acha um som curto com licença CC0 ou CC BY. Na revisão, cada cena mostra o som com **▶** para ouvir, **🔎 Trocar som** (busca com termo editável) e **✖ Sem som**; cenas sem som ganham **🔊 Pôr som de ambiente**.
+- No vídeo, o som toca **baixinho por baixo da voz**, só durante a cena, entrando e saindo devagar. Os efeitos de transição continuam separados.
+- O crédito dos sons (autor e licença) aparece no fim do vídeo, nas notas do Release e no post.
+
 ## 1.15.0 — 24/11/2026
 
 ### Novidades (modo Vídeo)
