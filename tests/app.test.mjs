@@ -4173,3 +4173,66 @@ test('vídeo: termo de foto da IA vira fotoBusca (só no modo fotos), tema e efe
   assert.equal(p.efeitos, false);
   assert.match(run(F, 'estiloDoTema("neon")'), /neon/);
 });
+
+/* ---------- 1.10.0: storyboard e mapa de municípios ---------- */
+test('storyboard: lê os tempos do texto do Release e liga cada foto ao arquivo; o proxy deixa apagar storyboard-*', () => {
+  const url = n => 'https://github.com/eu/meus-videos/releases/download/storyboard-a-3/' + n;
+  F.__m = {
+    tag_name: 'storyboard-a-3',
+    body:
+      'Storyboard de **A**.\n\n<!-- storyboard:' +
+      JSON.stringify([
+        { n: 1, tipo: 'titulo', arquivo: 'cena-01.jpg', inicio: 0, fim: 3.2 },
+        { n: 2, tipo: 'numero', arquivo: 'cena-02.jpg', inicio: 3.2, fim: 7 },
+        { n: 3, tipo: 'fontes', arquivo: 'fontes.jpg', inicio: 7, fim: 12 }
+      ]) +
+      ' -->\n',
+    assets: ['cena-01.jpg', 'fontes.jpg', 'narracao.mp3'].map(n => ({
+      name: n,
+      browser_download_url: url(n)
+    }))
+  };
+  const l = run(F, 'storyboardDoRelease(__m)');
+  assert.deepEqual(
+    l.map(q => [q.n, q.tipo, q.inicio, q.fim, q.url]),
+    [
+      [1, 'titulo', 0, 3.2, url('cena-01.jpg')],
+      [3, 'fontes', 7, 12, url('fontes.jpg')]
+    ],
+    'a foto que não veio (cena 2) fica de fora'
+  );
+  assert.equal(run(F, 'storyboardDoRelease({body:"<!-- storyboard:[x -->",assets:[]}).length'), 0);
+  assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/storyboard-a-3'));
+});
+test('mapa de municípios: código IBGE de 7 dígitos, um estado só (mesma regra do meus-videos)', () => {
+  assert.equal(run(F, 'ufDoMunicipio(2304400)'), 'CE');
+  assert.equal(run(F, 'ufDoMunicipio("9904400")'), null);
+  const d = (id, mun) => ({
+    id,
+    rotulo: id,
+    mun,
+    valor: 1000,
+    unidade: 'habitantes',
+    fonte: 'IBGE',
+    url: 'https://servicodados.ibge.gov.br/x',
+    data: '2022'
+  });
+  F.__m = dados => ({
+    versao: 1,
+    formato: 'vertical',
+    titulo: 'T',
+    dados,
+    cenas: [{ tipo: 'mapa', titulo: 'M', dados: dados.map(x => x.id), narracao: 'As cidades.' }]
+  });
+  assert.deepEqual(
+    run(F, 'validaPedido(__m(' + JSON.stringify([d('a', 2304400), d('b', 2303709)]) + ')).erros'),
+    []
+  );
+  assert.match(
+    run(
+      F,
+      'validaPedido(__m(' + JSON.stringify([d('a', 2304400), d('b', 3550308)]) + ')).erros'
+    ).join(' '),
+    /um estado só/
+  );
+});

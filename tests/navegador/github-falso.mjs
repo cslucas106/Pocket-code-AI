@@ -241,29 +241,53 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         inputs: corpo.inputs
       };
       execucoes.push(e);
-      const tag = (x[1] === 'voz.yml' ? 'voz-' : 'video-') + corpo.inputs.pedido + '-' + n;
+      const sb = x[1] !== 'voz.yml' && corpo.inputs.modo === 'storyboard';
+      const tag =
+        (x[1] === 'voz.yml' ? 'voz-' : sb ? 'storyboard-' : 'video-') +
+        corpo.inputs.pedido +
+        '-' +
+        n;
       const arq = n2 => ({
         name: n2,
         size: 2048,
         browser_download_url: 'https://github.com/' + nome + '/releases/download/' + tag + '/' + n2
       });
       tags.add(tag);
+      /* como o workflow de verdade: quando o vídeo sai, o storyboard dele é apagado */
+      if (x[1] !== 'voz.yml' && !sb)
+        for (let i = releases.length - 1; i >= 0; i--)
+          if (releases[i].tag_name.startsWith('storyboard-' + corpo.inputs.pedido + '-')) {
+            tags.delete(releases[i].tag_name);
+            releases.splice(i, 1);
+          }
       releases.push({
         id: 5000 + n,
         tag_name: tag,
-        name: 'Vídeo de teste',
+        name: sb ? 'Storyboard: Vídeo de teste' : 'Vídeo de teste',
+        body: sb
+          ? 'Storyboard.\n\n<!-- storyboard:' +
+            JSON.stringify([
+              { n: 1, tipo: 'titulo', arquivo: 'cena-01.jpg', inicio: 0, fim: 3 },
+              { n: 2, tipo: 'numero', arquivo: 'cena-02.jpg', inicio: 3, fim: 6.5 },
+              { n: 3, tipo: 'texto', arquivo: 'cena-03.jpg', inicio: 6.5, fim: 9 },
+              { n: 4, tipo: 'fontes', arquivo: 'fontes.jpg', inicio: 9, fim: 14 }
+            ]) +
+            ' -->\n'
+          : 'Notas do vídeo.',
         created_at: new Date().toISOString(),
         html_url: 'https://github.com/' + nome + '/releases/tag/' + tag,
         assets: (x[1] === 'voz.yml'
           ? ['narracao.mp3', 'legendas.srt']
-          : [
-              'video.mp4',
-              'video-sem-audio.mp4',
-              'narracao.mp3',
-              'legendas.srt',
-              'capa.jpg',
-              'post.txt'
-            ]
+          : sb
+            ? ['cena-01.jpg', 'cena-02.jpg', 'cena-03.jpg', 'fontes.jpg', 'narracao.mp3']
+            : [
+                'video.mp4',
+                'video-sem-audio.mp4',
+                'narracao.mp3',
+                'legendas.srt',
+                'capa.jpg',
+                'post.txt'
+              ]
         ).map(arq)
       });
       return new Response(null, { status: 204 });

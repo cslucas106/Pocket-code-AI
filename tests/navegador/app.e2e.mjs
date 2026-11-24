@@ -422,8 +422,26 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('[data-v=op][data-g=musica][data-x=calma]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'trilha Calma');
+  await texto('[data-v=aprovar]', 'ver o storyboard');
   await pg.locator('[data-v=aprovar]').click();
+  /* 🎞️ storyboard primeiro: uma foto por cena com a narração dela; aprovar dispara o vídeo sem gravar o pedido de novo */
+  await texto('#vv', '🎞️ Storyboard', 20000);
+  assert.equal(await pg.locator('#vv .vsbq img').count(), 4);
+  await texto('#vv .vsbq', 'A meta está em 15%.');
+  assert.equal(await pg.locator('[data-v=sbOuve]').count(), 3, 'a tela de fontes não tem narração');
+  assert.equal(alvo.github.execucoes[0].inputs.modo, 'storyboard');
+  const commits = alvo.github.pedidos.filter(
+    c => c.metodo === 'POST' && /git\/commits$/.test(c.caminho)
+  ).length;
+  await pg.locator('[data-v=sbAprova]').click();
   await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  assert.equal(alvo.github.execucoes[1].inputs.modo, undefined, 'o vídeo inteiro');
+  assert.equal(alvo.github.execucoes[1].inputs.pedido, alvo.github.execucoes[0].inputs.pedido);
+  assert.equal(
+    alvo.github.pedidos.filter(c => c.metodo === 'POST' && /git\/commits$/.test(c.caminho)).length,
+    commits,
+    'nenhum commit novo: o pedido já estava gravado'
+  );
   /* um commit só com o pedido, que levou a trilha e a legenda escolhidas */
   const arvore = alvo.github.arvoreDe('main');
   const nome = Object.keys(arvore).find(k =>
@@ -647,6 +665,8 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
   await pg.locator('#vped').fill('O que é Thelema');
+  /* sem storyboard: o aprovar vai direto para o vídeo inteiro */
+  await pg.locator('[data-v=op][data-g=storyboard][data-x="0"]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'Que tal um roteiro livre?', 15000);
   await pg.locator('[data-v=livreAgora]').click();

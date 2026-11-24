@@ -212,7 +212,7 @@ const TIPOS_TXT = [
   '- {"tipo":"ranking","titulo","dados":[3 a 10 ids]}: quem é maior.',
   '- {"tipo":"barras","titulo","dados":[2 a 8 ids]}: poucos valores lado a lado.',
   '- {"tipo":"linha","titulo","dados":[2 a 12 ids em ordem do tempo]}: evolução de um VALOR; cada dado com "x" = rótulo do eixo, ex. "2019".',
-  '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil; cada dado com "uf" = sigla, ex. "CE".',
+  '- {"tipo":"mapa","titulo","dados":[ids]}: estados do Brasil (cada dado com "uf" = sigla, ex. "CE") OU municípios de UM estado (até 30; cada dado com "mun" = código IBGE de 7 dígitos, ex. 2304400 = Fortaleza, que vem em localidade.id na resposta do IBGE por N6). Não misture estados e municípios no mesmo mapa.',
   '- {"tipo":"icones","dado":"id","titulo"}: uma porcentagem de 0 a 100 (dado com unidade "%"), mostrada em 100 bonequinhos.',
   '- {"tipo":"linhaTempo","titulo","eventos":[{"dado":"id de um ano","texto":"o que aconteceu (até 80 letras)"}, …2 a 6]}: acontecimentos em ordem, sem gráfico.',
   '- {"tipo":"lista","titulo","itens":["…", …2 a 6 textos curtos]}: dicas, curiosidades, passos, um Top 5 em texto.',

@@ -4,6 +4,12 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.10.0 — 23/11/2026
+
+### Novidades
+- **🎞️ Storyboard antes do vídeo** (modo Vídeo > Antes do vídeo, ligado por padrão): ao aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você vê as fotos com a narração de cada uma, toca **▶ Ouvir esta cena** e só então escolhe **✅ Ficou bom: gerar o vídeo** (sem refazer nada) ou **✏️ Mudar o roteiro**. Quer pular? Escolha **Gerar direto**. Storyboards que não viraram vídeo somem sozinhos depois de 3 dias.
+- **🗺️ Mapa de municípios**: a cena de mapa agora também pinta as cidades de um estado pelo valor (até 30, ex. "as 10 cidades mais populosas do Ceará"), com o contorno das malhas do IBGE e o crédito no fim do vídeo.
+
 ## 1.9.0 — 23/11/2026
 
 ### Novidades

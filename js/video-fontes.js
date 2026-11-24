@@ -26,7 +26,7 @@ const FONTES = [
       ]
     ],
     dicas:
-      'Tabelas conhecidas (confira em /metadados antes de usar): 6579 estimativa de população (var. 9324); 4709 população no Censo 2022 (var. 93); 1737 e 7060 IPCA (var. 63 = variação no mês, 2265 = acumulado em 12 meses); 4099 PNAD Contínua, desocupação; 5932 PIB trimestral. periodos/-N = últimos N períodos. Níveis: N1 Brasil, N2 região, N3 estado, N6 município.'
+      'Tabelas conhecidas (confira em /metadados antes de usar): 6579 estimativa de população (var. 9324); 4709 população no Censo 2022 (var. 93); 1737 e 7060 IPCA (var. 63 = variação no mês, 2265 = acumulado em 12 meses); 4099 PNAD Contínua, desocupação; 5932 PIB trimestral. periodos/-N = últimos N períodos. Níveis: N1 Brasil, N2 região, N3 estado, N6 município. Todos os municípios de um estado: localidades=N6[N3[23]] (23 = código do Ceará; cada resultado traz localidade.id = código do município, que vai no campo mun do dado para o mapa de municípios).'
   },
   {
     id: 'ibge-loc',

@@ -42,11 +42,11 @@ const GH_ROTAS = Object.fromEntries(
     PUT: [GHR + '/contents/.+', GHR + '/pulls/\\d+/merge'],
     PATCH: [GHR + '/git/refs/heads/.+', GHR + '/pulls/\\d+'],
     // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada).
-    // Releases e tags: só os vídeos e narrações do app (tags video-* e voz-*) e só no repositório dos vídeos (videoApagado + repoDosVideos).
+    // Releases e tags: só os vídeos, narrações e storyboards do app (tags video-*, voz-* e storyboard-*) e só no repositório dos vídeos (videoApagado + repoDosVideos).
     DELETE: [
       GHR + '/git/refs/heads/(?!(?:main|master)$).+',
       GHR + '/releases/\\d+',
-      GHR + '/git/refs/tags/(?:video|voz)-[\\w.-]+'
+      GHR + '/git/refs/tags/(?:video|voz|storyboard)-[\\w.-]+'
     ]
   }).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))])
 );
@@ -67,7 +67,7 @@ function refApagada(sub) {
   }
 }
 // Release ou tag que o app apaga (botão 🗑 da aba Vídeos e da Galeria): {repo, release} ou {repo, tag}; null se o caminho não for desses
-const TAG_DO_APP = /^(?:video|voz)-[\w.-]+$/;
+const TAG_DO_APP = /^(?:video|voz|storyboard)-[\w.-]+$/;
 function videoApagado(sub) {
   let m = /^repos\/([\w.-]+\/[\w.-]+)\/releases\/(\d+)$/.exec(sub);
   if (m) return { repo: m[1], release: m[2] };
@@ -202,7 +202,9 @@ async function rotaGitHub(request, env, url) {
         return J(
           {
             message:
-              'O proxy só apaga Releases de vídeo e narração feitos pelo app (tag ' + tag + ').'
+              'O proxy só apaga Releases de vídeo, narração e storyboard feitos pelo app (tag ' +
+              tag +
+              ').'
           },
           403
         );

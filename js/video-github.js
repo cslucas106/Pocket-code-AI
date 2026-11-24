@@ -302,8 +302,8 @@ async function apagaImagemNoGitHub(nome) {
   return apagaCaminhos(await ramoVideos(), [pastaDoItem('imagem', nome)], '🗑 Imagem: ' + nome);
 }
 
-/** Dispara o workflow e espera a execução aparecer. Devolve a execução (id, run_number, html_url…). */
-async function dispara(nome, ramo, wf = WF_VIDEO) {
+/** Dispara o workflow e espera a execução aparecer. extra = outras entradas do workflow (ex.: { modo: 'storyboard' }). Devolve a execução (id, run_number, html_url…). */
+async function dispara(nome, ramo, wf = WF_VIDEO, extra = {}) {
   const r = await repoVideos(),
     base = `/repos/${r}/actions/workflows/${wf}`,
     lista = `${base}/runs?event=workflow_dispatch&per_page=10`;
@@ -312,7 +312,7 @@ async function dispara(nome, ramo, wf = WF_VIDEO) {
   );
   await gh(`${base}/dispatches`, {
     method: 'POST',
-    body: JSON.stringify({ ref: ramo, inputs: { pedido: nome } })
+    body: JSON.stringify({ ref: ramo, inputs: { ...extra, pedido: nome } })
   });
   const t0 = Date.now();
   for (;;) {
@@ -422,6 +422,54 @@ async function listaReleases(quantos = 40) {
 const arquivo = (/** @type {any} */ rel, /** @type {string} */ n) =>
   ((rel && rel.assets) || []).find((/** @type {any} */ a) => a.name === n) || null;
 
+/** Storyboard (Release storyboard-<nome>-<número>): [{ n, tipo, inicio, fim, url }] na ordem das cenas. Os tempos (segundos na
+    narracao.mp3) vêm do comentário <!-- storyboard:[…] --> que o workflow põe no texto do Release; foto que não veio fica de fora. */
+function storyboardDoRelease(rel) {
+  const m = /<!-- storyboard:(\[[\s\S]*?\]) -->/.exec(String((rel && rel.body) || ''));
+  let l = [];
+  try {
+    l = m ? JSON.parse(m[1]) : [];
+  } catch {}
+  return (Array.isArray(l) ? l : [])
+    .map((/** @type {any} */ q) => {
+      const a = q && typeof q.arquivo === 'string' && arquivo(rel, q.arquivo);
+      return a
+        ? {
+            n: Number(q.n) || 0,
+            tipo: String(q.tipo || ''),
+            inicio: Math.max(0, Number(q.inicio) || 0),
+            fim: Math.max(0, Number(q.fim) || 0),
+            url: String(a.browser_download_url || '')
+          }
+        : null;
+    })
+    .filter(Boolean);
+}
+
+/** Apaga um storyboard que não virou vídeo: o Release, a tag e (pasta = true) a pasta videos/<nome>/, se nenhum vídeo usa ela */
+async function apagaStoryboard(rel, nome, pasta = false) {
+  const r = await repoVideos();
+  if (rel && /^storyboard-/.test(String(rel.tag_name || ''))) {
+    try {
+      await gh(`/repos/${r}/releases/${rel.id}`, { method: 'DELETE' });
+    } catch (e) {
+      if (e.st !== 404) throw e;
+    }
+    try {
+      await gh(`/repos/${r}/git/refs/tags/${rel.tag_name}`, { method: 'DELETE' });
+    } catch (e) {
+      if (e.st !== 404 && e.st !== 422) throw e;
+    }
+  }
+  if (!pasta || !nome) return;
+  const usada = (await listaReleases(100)).some((/** @type {any} */ x) => {
+    const o = itemDoRelease(x.tag_name);
+    return o && o.tipo === 'video' && o.nome === nome;
+  });
+  if (!usada)
+    await apagaCaminhos(await ramoVideos(), [pastaDoItem('video', nome)], '🗑 Storyboard: ' + nome);
+}
+
 /** Lê o pedido gravado (para o kit de postar de um vídeo aberto pela lista) */
 async function lePedido(nome, ramo) {
   const r = await repoVideos();
@@ -450,6 +498,8 @@ export {
   listaReleases,
   arquivo,
   lePedido,
+  storyboardDoRelease,
+  apagaStoryboard,
   PASTAS,
   pastaDoItem,
   ramoVideos,

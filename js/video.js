@@ -29,7 +29,14 @@ import {
   salvaFonteExtra,
   urlBonita
 } from './video-fontes.js';
-import { bateComTabela, ehAno, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
+import {
+  bateComTabela,
+  ehAno,
+  lerNumero,
+  numerosDoTexto,
+  ufDoMunicipio,
+  VOZES
+} from './video-regras.js';
 import { buscaFotos, poeFotos } from './video-fotos.js';
 import {
   FUNDOS_MAX,
@@ -57,6 +64,8 @@ import {
   pastaDoItem,
   releaseDe,
   repoVideos,
+  storyboardDoRelease,
+  apagaStoryboard,
   trocaRepoVideos
 } from './video-github.js';
 
@@ -113,6 +122,7 @@ const opcoes = () => ({
   fundos: tipoImagens() === 'flux',
   tema: V.o.tema || 'escuro',
   efeitos: V.o.efeitos !== false,
+  storyboard: V.o.storyboard !== false,
   livre: !!V.o.livre,
   wiki: V.o.wiki !== false,
   modelo: V.o.modelo || ''
@@ -179,6 +189,8 @@ ${
 ${o.imagens === 'fotos' ? html`<div class="hint">📷 Fotos do Wikimedia Commons, só com licença livre. O crédito (autor e licença) aparece na cena e no fim do vídeo. Você vê e troca cada foto antes de aprovar.</div>` : ''}
 <label>Tema visual</label><div class="vcs">${TEMAS_VIDEO.map(t => chip('tema', t.id, t.emoji + ' ' + t.nome, o.tema === t.id))}</div>
 <label>Efeitos sonoros</label><div class="vcs">${chip('efeitos', 1, '🔊 Com efeitos', o.efeitos)}${chip('efeitos', 0, 'Sem efeitos', !o.efeitos)}</div>
+<label>Antes do vídeo</label><div class="vcs">${chip('storyboard', 1, '🎞️ Ver o storyboard', o.storyboard)}${chip('storyboard', 0, 'Gerar direto', !o.storyboard)}</div>
+${o.storyboard ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>` : ''}
 ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
 </div>
 <button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>`,
@@ -216,6 +228,12 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
       (/** @type {any} */ x) =>
         html`<li><b>${x && porId[x.dado] ? valorTxt(porId[x.dado]) : '?'}</b> ${(x && x.texto) || ''}${marcasNumeros((x && x.texto) || '', dados)}</li>`
     )}</ol>`;
+  if (c.tipo === 'mapa') {
+    const ds = (c.dados || []).map((/** @type {string} */ id) => porId[id]).filter(Boolean);
+    const uf = ds.length && ds.every(d => d.mun != null) ? ufDoMunicipio(ds[0].mun) : '';
+    if (uf)
+      return html`<div class="hint">🗺️ Mapa dos municípios de ${uf} (contorno das malhas do IBGE)</div>`;
+  }
   if (c.tipo === 'lista' && Array.isArray(c.itens))
     return html`<ol class="vev">${c.itens.map(
       (/** @type {any} */ t) => html`<li>${String(t)}${marcasNumeros(String(t), dados)}</li>`
@@ -328,7 +346,7 @@ ${detalheCena(c, dados)}${fotoDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div
       ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
 <button class="btn ai" data-v="corrigir">🔧 Corrigir com a IA</button>`
       : '',
-    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>✅ Aprovar e gerar o vídeo</button>
+    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${opcoes().storyboard ? '✅ Aprovar e ver o storyboard' : '✅ Aprovar e gerar o vídeo'}</button>
 <button class="btn gh2" data-v="mudar">✏️ Pedir uma mudança à IA</button>
 <button class="btn gh2" data-v="recomecar">Recomeçar</button>`,
     pode
@@ -341,12 +359,13 @@ function telaGerando() {
   const passos = V.passos || [];
   const seg = V.t0 ? Math.round((Date.now() - V.t0) / 1000) : 0;
   return juntaHtml(
-    html`<div class="sec"><h3>⚙️ Gerando no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns 3 a 6 minutos</div>
+    html`<div class="sec"><h3>⚙️ ${V.prefixo === 'storyboard' ? 'Fazendo o storyboard' : 'Gerando'} no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns ${V.prefixo === 'storyboard' ? '1 a 2' : '3 a 6'} minutos</div>
 <ol class="vpassos">${
       passos.length
         ? passos
             .filter(
-              (/** @type {any} */ s) => !/^(Set up|Post |Complete|Run actions\/)/.test(s.nome)
+              (/** @type {any} */ s) =>
+                !/^(Set up|Post |Complete|Run actions\/)/.test(s.nome) && s.conclusao !== 'skipped'
             )
             .map(
               (/** @type {any} */ s) =>
@@ -459,6 +478,31 @@ function telaPronto() {
   );
 }
 
+/* 🎞️ Storyboard: uma foto de cada cena + a narração (Release storyboard-*), antes de gastar o render do vídeo inteiro */
+function telaStoryboard() {
+  const r = V.rel;
+  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  const p = V.enviado || V.pedido || { cenas: [] },
+    l = storyboardDoRelease(r),
+    a = arquivo(r, 'narracao.mp3');
+  return juntaHtml(
+    html`<div class="sec"><h3>🎞️ Storyboard: ${p.titulo || V.nome}</h3><div class="hint">Uma foto de cada cena (meia resolução, sem a legenda) e a narração. Toque em ▶ para ouvir a narração de uma cena. Se estiver bom, gere o vídeo inteiro (uns 3 a 6 minutos).</div>`,
+    a
+      ? html`<audio id="vsbAudio" class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio>`
+      : '',
+    l.length
+      ? html`<div class="vsb">${l.map((/** @type {any} */ q) => {
+          const c = q.tipo === 'fontes' ? null : (p.cenas || [])[q.n - 1];
+          return html`<div class="vsbq"><img src="${q.url}" alt="Foto da cena ${q.n}" loading="lazy"><div><div class="vct">${q.tipo === 'fontes' ? 'Fim · Fontes' : q.n + ' · ' + (TIPO_NOME[q.tipo] || q.tipo)}</div>${c ? html`<div class="hint">🗣️ ${c.narracao || ''}</div>` : ''}${a && c ? html`<button class="lk" data-v="sbOuve" data-t="${q.inicio}" data-f="${q.fim}">▶ Ouvir esta cena</button>` : ''}</div></div>`;
+        })}</div>`
+      : html`<div class="warn">Não achei as fotos deste storyboard.</div>`,
+    html`<a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a></div>`,
+    html`<button class="btn gh" data-v="sbAprova">✅ Ficou bom: gerar o vídeo</button>
+<button class="btn gh2" data-v="sbMuda">✏️ Mudar o roteiro</button>
+<button class="btn gh2" data-v="recomecar">Recomeçar</button>`
+  );
+}
+
 function telaErro() {
   return juntaHtml(
     html`<div class="warn vmal"><b>Não deu certo.</b><br>${V.msg || 'Erro desconhecido.'}</div>`,
@@ -483,6 +527,7 @@ const TELAS = {
   revisao: telaRevisao,
   gerando: telaGerando,
   pronto: telaPronto,
+  storyboard: telaStoryboard,
   erro: telaErro
 };
 const avisoRepo = () =>
@@ -672,11 +717,18 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
 }
 
 /* repete = true: mesmo roteiro e mesmas imagens, só troca a voz (reaproveita o nome e a pasta das imagens) */
-async function gerar(/** @type {any} */ pedido, repete = false, prefixo = 'video') {
+/* op.modo = 'storyboard': só a foto de cada cena e a narração (o vídeo vem depois, com op.soDispara: o pedido já está gravado) */
+async function gerar(
+  /** @type {any} */ pedido,
+  repete = false,
+  prefixo = 'video',
+  /** @type {{modo?: string, soDispara?: boolean}} */ op = {}
+) {
   if (ocupado) return;
   ocupado = true;
   parar = false;
   V.fase = 'gerando';
+  V.prefixo = op.modo === 'storyboard' ? 'storyboard' : prefixo;
   V.passos = [];
   V.run = null;
   V.rel = null;
@@ -689,24 +741,34 @@ async function gerar(/** @type {any} */ pedido, repete = false, prefixo = 'video
     V.ramo = c.ramo;
     const arquivos = /** @type {{path:string, base64:string}[]} */ ([]);
     let p;
-    if (repete && V.enviado && V.nome) p = { ...V.enviado, voz: pedido.voz };
+    if (op.soDispara && V.enviado && V.nome) p = V.enviado;
     else {
-      V.nome = nomePedido(pedido.titulo);
-      p = await comFundos(pedido, arquivos);
+      if (repete && V.enviado && V.nome) p = { ...V.enviado, voz: pedido.voz };
+      else {
+        /* roteiro mudado depois do storyboard: mesma pasta (o pedido e as imagens são regravados) */
+        V.nome = V.reusaNome || nomePedido(pedido.titulo);
+        p = await comFundos(pedido, arquivos);
+      }
+      arquivos.push({
+        path: `${pastaDoItem('video', V.nome)}/pedido.json`,
+        base64: b64(JSON.stringify(p, null, 2) + '\n')
+      });
+      V.msg = 'Gravando o pedido no repositório…';
+      desenhaVideo();
+      await enviaArquivos(V.ramo, arquivos, '🎬 Vídeo: ' + String(p.titulo || V.nome).slice(0, 60));
+      V.enviado = p;
     }
-    arquivos.push({
-      path: `${pastaDoItem('video', V.nome)}/pedido.json`,
-      base64: b64(JSON.stringify(p, null, 2) + '\n')
-    });
-    V.msg = 'Gravando o pedido no repositório…';
-    desenhaVideo();
-    await enviaArquivos(V.ramo, arquivos, '🎬 Vídeo: ' + String(p.titulo || V.nome).slice(0, 60));
-    V.enviado = p;
+    V.reusaNome = '';
     V.msg = 'Pedindo ao GitHub para começar…';
     desenhaVideo();
-    const run = await dispara(V.nome, V.ramo);
+    const run = await dispara(
+      V.nome,
+      V.ramo,
+      undefined,
+      op.modo === 'storyboard' ? { modo: 'storyboard' } : {}
+    );
     V.run = { id: run.id, numero: run.run_number, url: run.html_url };
-    V.prefixo = prefixo;
+
     guarda();
     await seguir();
   } catch (e) {
@@ -750,6 +812,11 @@ async function seguir() {
     throw Error(
       'A execução terminou, mas não achei o Release. Veja a aba Releases do repositório.'
     );
+  if (V.prefixo === 'storyboard') {
+    V.fase = 'storyboard';
+    toast('Storyboard pronto! 🎞️ Confira antes de gerar o vídeo.', 6000);
+    return;
+  }
   V.relPedido = V.enviado || null;
   V.relPedidoTag = V.rel.tag_name;
   V.fase = 'pronto';
@@ -835,7 +902,12 @@ async function cliqueVideo(/** @type {Event} */ e) {
     V.o[g] =
       g === 'duracao'
         ? Number(b.dataset.x)
-        : g === 'legenda' || g === 'fundos' || g === 'livre' || g === 'wiki' || g === 'efeitos'
+        : g === 'legenda' ||
+            g === 'fundos' ||
+            g === 'livre' ||
+            g === 'wiki' ||
+            g === 'efeitos' ||
+            g === 'storyboard'
           ? b.dataset.x === '1'
           : b.dataset.x;
     guarda();
@@ -969,9 +1041,31 @@ async function cliqueVideo(/** @type {Event} */ e) {
       tema: o.tema,
       efeitos: o.efeitos
     };
-    return gerar(p);
+    return gerar(p, false, 'video', { modo: o.storyboard ? 'storyboard' : 'video' });
   }
   if (a === 'acompanhar') return continuar();
+  if (a === 'sbOuve') {
+    const au = /** @type {HTMLAudioElement|null} */ ($('#vsbAudio'));
+    if (!au) return;
+    const fim = Number(b.dataset.f) || 0;
+    au.currentTime = Number(b.dataset.t) || 0;
+    /* toca só a cena: para sozinho no fim dela */
+    au.ontimeupdate = () => {
+      if (fim && au.currentTime >= fim) {
+        au.pause();
+        au.ontimeupdate = null;
+      }
+    };
+    au.play().catch(() => toast('Toque no ▶ do player para ouvir.'));
+    return;
+  }
+  if (a === 'sbAprova') return gerar(V.enviado || V.pedido, false, 'video', { soDispara: true });
+  if (a === 'sbMuda') {
+    V.reusaNome = V.nome;
+    V.fase = 'revisao';
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'copiaPost') {
     const t = /** @type {HTMLTextAreaElement|null} */ ($('#vpost'));
     try {
@@ -1026,9 +1120,14 @@ async function cliqueVideo(/** @type {Event} */ e) {
       !(await pergunta('Apagar este roteiro e começar outro?', { sim: 'Recomeçar', nao: 'Voltar' }))
     )
       return;
+    /* storyboard que não virou vídeo: apaga o Release dele e a pasta do pedido (se nenhum vídeo usa) */
+    const sb = V.fase === 'storyboard' && V.rel,
+      nome = V.nome;
     V = { fase: 'pedido', o: { ...V.o, pedido: '' } };
     guarda();
-    return desenhaVideo();
+    desenhaVideo();
+    if (sb) apagaStoryboard(sb, nome, true).catch(err => logErr('apagar storyboard', err));
+    return;
   }
   if (a === 'vset') return abreVideoAba('vset');
 }
