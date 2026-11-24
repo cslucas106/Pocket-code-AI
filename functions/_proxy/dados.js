@@ -18,7 +18,8 @@ const FONTES_HOSTS = [
   'api.open-meteo.com',
   'archive-api.open-meteo.com',
   'geocoding-api.open-meteo.com',
-  'pt.wikipedia.org'
+  'pt.wikipedia.org',
+  'commons.wikimedia.org'
 ];
 const DADOS_MAX = 2 * 1024 * 1024, // lê até 2 MB da fonte
   DADOS_DEVOLVE = 400 * 1024, // e devolve no máximo 400 KB ao app

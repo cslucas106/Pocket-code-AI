@@ -125,7 +125,9 @@ export async function iniciaServidor(alvo) {
     /* fontes de dados públicos do modo Vídeo: alvo.dados(url) responde no lugar do IBGE, Banco Central... */
     if (
       alvo.dados &&
-      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org)\//.test(u)
+      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org|commons\.wikimedia\.org)\//.test(
+        u
+      )
     )
       return alvo.dados(u, o);
     throw new Error('Teste no navegador: o proxy tentou acessar ' + u);

@@ -276,6 +276,8 @@ body[data-modo=midia] .pill{display:none}
 .vgancho.on{border-color:#f97316;background:#f9731618}
 .vev{margin:6px 0 6px 18px;padding:0;font-size:14px}
 .vev li{margin:2px 0}
+.vfoto{margin:6px 0}
+.vfoto img{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;border:1px solid var(--b)}
 .vcapa{display:block;width:100%;max-width:260px;margin:4px auto 10px;border-radius:12px;border:1px solid var(--b)}
 .vpost{width:100%;font-size:14px;line-height:1.4;resize:vertical}
 .vlrow{display:flex;align-items:stretch;border-bottom:1px solid var(--b)}

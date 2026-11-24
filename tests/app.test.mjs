@@ -4109,3 +4109,67 @@ test('vídeo: modelos prontos entram no prompt e ano não é valor de gráfico',
   };
   assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /ano não entra em linha/);
 });
+
+/* ---------- 1.9.0: fotos do Commons, temas e efeitos ---------- */
+const COMMONS = pags => JSON.stringify({ query: { pages: pags } });
+const pagCommons = (n, o = {}) => ({
+  title: 'File:Foto' + n + '.jpg',
+  index: n,
+  imageinfo: [
+    {
+      thumburl: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/a${n}/Foto${n}.jpg/1280px-Foto${n}.jpg`,
+      descriptionurl: `https://commons.wikimedia.org/wiki/File:Foto${n}.jpg`,
+      width: 3000,
+      height: 2000,
+      mime: 'image/jpeg',
+      extmetadata: {
+        LicenseShortName: { value: 'CC BY-SA 4.0' },
+        Artist: { value: '<a href="//commons.wikimedia.org/wiki/User:Fulano">Fulano &amp; Cia</a>' }
+      },
+      ...o
+    }
+  ]
+});
+test('fotos do Commons: só licença livre, com autor, JPEG/PNG e grandes; na ordem da busca', () => {
+  F.__m = COMMONS([
+    pagCommons(3),
+    pagCommons(1),
+    pagCommons(2, {
+      extmetadata: { LicenseShortName: { value: 'Fair use' }, Artist: { value: 'X' } }
+    }),
+    pagCommons(4, { width: 400 }),
+    pagCommons(5, { mime: 'image/svg+xml' }),
+    pagCommons(6, { extmetadata: { LicenseShortName: { value: 'Public domain' } } })
+  ]);
+  const l = run(F, 'fotosDaResposta(__m)');
+  assert.deepEqual(
+    l.map(f => f.pagina.slice(-9)),
+    ['Foto1.jpg', 'Foto3.jpg']
+  );
+  assert.equal(l[0].autor, 'Fulano & Cia');
+  assert.equal(l[0].licenca, 'CC BY-SA 4.0');
+  assert.match(l[0].url, /^https:\/\/upload\.wikimedia\.org\//);
+  assert.equal(run(F, 'fotosDaResposta("não é json").length'), 0);
+  assert.match(
+    run(F, 'urlBuscaCommons("coffee beans")'),
+    /^https:\/\/commons\.wikimedia\.org\/w\/api\.php\?.*gsrsearch=coffee\+beans\+filetype%3Abitmap/
+  );
+  assert.ok(P.urlLiberada(run(F, 'urlBuscaCommons("x")')), 'o proxy deixa buscar no Commons');
+});
+test('vídeo: termo de foto da IA vira fotoBusca (só no modo fotos), tema e efeitos no pedido', () => {
+  F.__m = {
+    titulo: 'T',
+    dados: [],
+    cenas: [{ tipo: 'texto', texto: 'a', narracao: 'a', foto: ' coffee beans ' }]
+  };
+  let p = run(F, 'completa(__m,{formato:"vertical",voz:"v",imagens:"fotos",tema:"neon"})');
+  assert.equal(p.cenas[0].fotoBusca, 'coffee beans');
+  assert.equal(p.cenas[0].foto, undefined);
+  assert.equal(p.tema, 'neon');
+  assert.equal(p.efeitos, true);
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"v",imagens:"flux",tema:"rosa",efeitos:false})');
+  assert.equal(p.cenas[0].fotoBusca, undefined);
+  assert.equal(p.tema, 'escuro');
+  assert.equal(p.efeitos, false);
+  assert.match(run(F, 'estiloDoTema("neon")'), /neon/);
+});

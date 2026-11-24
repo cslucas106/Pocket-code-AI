@@ -5,7 +5,7 @@
 import { cabecalhosApp, offMsg, servidor } from './base.js';
 import { pedeIa, tiraThink } from './chamada-ia.js';
 import { fontesTxt } from './video-fontes.js';
-import { MAX_CENAS, validaPedido } from './video-regras.js';
+import { MAX_CENAS, fotoValida, validaPedido } from './video-regras.js';
 
 const BUSCAS_MAX = 6, // por rodada
   RODADAS_MAX = 3, // rodadas de busca no total (plano + até 2 pedidos de "mais_buscas")
@@ -161,6 +161,43 @@ const MODELOS = [
     dica: 'MODELO LINHA DO TEMPO: conte a história em ordem cronológica. O centro do vídeo é uma ou duas cenas linhaTempo (4 a 6 eventos cada), com os anos como dados de unidade "ano" tirados das respostas. Termine com o que isso significa hoje.'
   }
 ];
+/* Temas visuais (cores e fonte no Remotion, src/estilo.js do meus-videos) e o estilo que vai junto no pedido das imagens do FLUX,
+   para todas as imagens do vídeo combinarem */
+const TEMAS_VIDEO = [
+  {
+    id: 'escuro',
+    nome: 'Escuro',
+    emoji: '🌙',
+    estilo: 'cinematic, dramatic dark lighting, deep shadows, orange highlights'
+  },
+  {
+    id: 'neon',
+    nome: 'Neon',
+    emoji: '⚡',
+    estilo: 'neon synthwave style, purple and cyan glow, night, futuristic'
+  },
+  {
+    id: 'jornal',
+    nome: 'Jornal',
+    emoji: '📰',
+    estilo: 'vintage editorial photo, warm paper tones, soft natural light, film grain'
+  },
+  {
+    id: 'natureza',
+    nome: 'Natureza',
+    emoji: '🌿',
+    estilo: 'soft natural daylight, lush green tones, documentary photography'
+  },
+  {
+    id: 'pop',
+    nome: 'Pop',
+    emoji: '🍭',
+    estilo: 'bold colorful pop art, flat vivid shapes, yellow and pink palette'
+  }
+];
+const estiloDoTema = (/** @type {string} */ t) =>
+  (TEMAS_VIDEO.find(x => x.id === t) || TEMAS_VIDEO[0]).estilo;
+
 const dicaModelo = o => {
   const m = MODELOS.find(x => x.id === o.modelo && x.dica);
   return m ? ['', m.dica] : [];
@@ -193,9 +230,11 @@ const direcaoTxt = o => [
   '- "post": o texto para postar o vídeo nas redes, {"texto":"2 a 3 frases que dão vontade de assistir (até 500 letras, mesmas regras dos números)","hashtags":["#…", 3 a 6, sem espaço]}.',
   '- Escreva o número (ou o ano) na narração da MESMA cena que o mostra: a animação começa quando a voz fala.',
   '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
-  o.fundos
-    ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, cinematic, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem.`
-    : '- Não use "fundo" (sem imagens de fundo neste vídeo).',
+  o.imagens === 'fotos'
+    ? `- "foto" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): termo de busca EM INGLÊS para uma FOTO REAL do Wikimedia Commons, curto e concreto, ex. "Fortaleza beach skyline", "coffee beans", "Cefalu cathedral". Lugares, objetos, natureza, monumentos, obras antigas; evite pessoas vivas. Não use "fundo".`
+    : o.fundos
+      ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem. Não use "foto".`
+      : '- Não use "fundo" nem "foto" (sem imagens de fundo neste vídeo).',
   `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
   ...dicaModelo(o)
 ];
@@ -450,12 +489,28 @@ const completa = (j, o) => ({
   musica: o.musica || 'animada',
   legenda: o.legenda !== false,
   ...(o.livre ? { livre: true } : {}),
+  tema: TEMAS_VIDEO.some(t => t.id === o.tema) ? o.tema : 'escuro',
+  efeitos: o.efeitos !== false,
   ...(limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
   dados: Array.isArray(j.dados) ? j.dados : [],
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
-      const { imagem, ...resto } = c; // o nome do arquivo de imagem é o app que põe, na hora de gerar
+      const { imagem, foto, ...resto } = c; // o nome do arquivo de imagem é o app que põe, na hora de gerar
+      // "foto" da IA é só o termo de busca: vira fotoBusca, e o app troca pela foto de verdade (video-fotos.js)
+      if (
+        o.imagens === 'fotos' &&
+        typeof foto === 'string' &&
+        foto.trim() &&
+        l.slice(0, i).filter(x => x && typeof x.foto === 'string').length < FUNDOS_MAX
+      )
+        resto.fotoBusca = foto.trim().slice(0, 80);
+      // numa correção, a foto já escolhida volta da IA como objeto: continua (com o crédito) se ainda for válida
+      if (o.imagens === 'fotos' && foto && typeof foto === 'object' && fotoValida(foto))
+        resto.foto = foto;
+      if (typeof resto.fotoBusca === 'string')
+        resto.fotoBusca = resto.fotoBusca.trim().slice(0, 80);
+      if (o.imagens !== 'fotos') delete resto.fotoBusca;
       // a IA às vezes manda o dado inteiro em vez do id: fica só o id (senão aparecia "[object Object]")
       if (Array.isArray(resto.dados)) resto.dados = resto.dados.map(soId);
       if (resto.dado != null) resto.dado = soId(resto.dado);
@@ -565,6 +620,8 @@ export {
   limpaPost,
   urlWiki,
   MODELOS,
+  TEMAS_VIDEO,
+  estiloDoTema,
   completa,
   montaRoteiro,
   corrigeRoteiro,

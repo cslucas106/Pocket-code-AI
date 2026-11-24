@@ -176,7 +176,8 @@ const HOSTS_FIXOS = [
     ...FONTES.map(f => f.host),
     'apisidra.ibge.gov.br',
     'archive-api.open-meteo.com',
-    'geocoding-api.open-meteo.com'
+    'geocoding-api.open-meteo.com',
+    'commons.wikimedia.org'
   ])
 ];
 /** Fontes cadastradas pela pessoa: [{id, nome, host, oque, exemplo}] */

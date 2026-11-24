@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.9.0 — 23/11/2026
+
+### Novidades
+- **📷 Fotos reais** (modo Vídeo > Imagens de fundo, ao lado de *Sem imagens* e *🎨 Geradas (FLUX)*): a IA sugere o que procurar em cada cena e o app busca fotos com licença livre no **Wikimedia Commons** (até 6 por vídeo). Na revisão, cada cena mostra a foto com **Outra foto**, **Procurar outra coisa** e **Tirar foto**. O crédito (autor e licença) aparece embaixo da cena, na tela final de fontes, no `LEIAME.md` e no texto do post.
+- **🎨 Tema visual**: Escuro, Neon, Jornal (claro), Natureza e Pop, cada um com cores e fonte próprias. Com imagens geradas (FLUX), o estilo do tema também vai no pedido da imagem.
+- **🔊 Efeitos sonoros** (ligado por padrão): whoosh nas trocas de cena, pop a cada item da lista ou da linha do tempo, tique-taque no número subindo e um plim no fim. Ficam baixinhos, por baixo da narração e da trilha.
+
 ## 1.8.0 — 23/11/2026
 
 ### Novidades

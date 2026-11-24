@@ -30,9 +30,12 @@ import {
   urlBonita
 } from './video-fontes.js';
 import { bateComTabela, ehAno, lerNumero, numerosDoTexto, VOZES } from './video-regras.js';
+import { buscaFotos, poeFotos } from './video-fotos.js';
 import {
   FUNDOS_MAX,
   MODELOS,
+  TEMAS_VIDEO,
+  estiloDoTema,
   aplicaManuais,
   checaPedido,
   corrigeRoteiro,
@@ -90,13 +93,26 @@ let ocupado = false,
   repoAviso = '',
   repoConferido = false;
 const temImagem = () => !!(servidor.image || servidor.imageGemini);
+/** Imagens de fundo: 'nenhuma', 'flux' (geradas; precisa de gerador no Cloudflare) ou 'fotos' (Wikimedia Commons; sem chave).
+    Pedidos antigos tinham só fundos: true/false. */
+const tipoImagens = () => {
+  const t = V.o.imagens || (V.o.fundos === false ? 'nenhuma' : 'flux');
+  return t === 'flux' && !temImagem()
+    ? 'nenhuma'
+    : ['nenhuma', 'flux', 'fotos'].includes(t)
+      ? t
+      : 'nenhuma';
+};
 const opcoes = () => ({
   ...V.o,
   voz: V.o.voz || prefs.vVoz || VOZES[0],
   velocidade: prefs.vVel || '+0%',
   musica: V.o.musica || 'animada',
   legenda: V.o.legenda !== false,
-  fundos: V.o.fundos !== false && temImagem(),
+  imagens: tipoImagens(),
+  fundos: tipoImagens() === 'flux',
+  tema: V.o.tema || 'escuro',
+  efeitos: V.o.efeitos !== false,
   livre: !!V.o.livre,
   wiki: V.o.wiki !== false,
   modelo: V.o.modelo || ''
@@ -159,7 +175,10 @@ ${
 <label>Voz</label><div class="vcs">${VOZES_TELA.map(v => chip('voz', v, NOMES_VOZ[v], o.voz === v))}</div>
 <label>Trilha</label><div class="vcs">${['animada', 'calma', 'nenhuma'].map(m => chip('musica', m, MUSICA_NOME[m], o.musica === m))}</div>
 <label>Legenda animada</label><div class="vcs">${chip('legenda', 1, 'Com legenda', o.legenda)}${chip('legenda', 0, 'Sem legenda', !o.legenda)}</div>
-${temImagem() ? html`<label>Imagens de fundo (geradas pelo FLUX)</label><div class="vcs">${chip('fundos', 1, 'Com imagens', o.fundos)}${chip('fundos', 0, 'Sem imagens', !o.fundos)}</div>` : ''}
+<label>Imagens de fundo</label><div class="vcs">${chip('imagens', 'nenhuma', 'Sem imagens', o.imagens === 'nenhuma')}${temImagem() ? chip('imagens', 'flux', '🎨 Geradas (FLUX)', o.imagens === 'flux') : ''}${chip('imagens', 'fotos', '📷 Fotos reais', o.imagens === 'fotos')}</div>
+${o.imagens === 'fotos' ? html`<div class="hint">📷 Fotos do Wikimedia Commons, só com licença livre. O crédito (autor e licença) aparece na cena e no fim do vídeo. Você vê e troca cada foto antes de aprovar.</div>` : ''}
+<label>Tema visual</label><div class="vcs">${TEMAS_VIDEO.map(t => chip('tema', t.id, t.emoji + ' ' + t.nome, o.tema === t.id))}</div>
+<label>Efeitos sonoros</label><div class="vcs">${chip('efeitos', 1, '🔊 Com efeitos', o.efeitos)}${chip('efeitos', 0, 'Sem efeitos', !o.efeitos)}</div>
 ${o.livre ? '' : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`}
 </div>
 <button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>`,
@@ -202,6 +221,17 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
       (/** @type {any} */ t) => html`<li>${String(t)}${marcasNumeros(String(t), dados)}</li>`
     )}</ol>`;
   return '';
+}
+
+/* 📷 foto da cena (Commons): miniatura, crédito e trocar/tirar */
+function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
+  if (opcoes().imagens !== 'fotos' || (!c.foto && !c.fotoBusca)) return '';
+  if (!c.foto)
+    return html`<div class="hint">📷 Sem foto para "${c.fotoBusca}". <button class="lk vmini" data-v="fotoOutra" data-i="${i}">🔎 Procurar de novo</button></div>`;
+  const f = c.foto,
+    n = ((V.fotosOp || {})[i] || []).length;
+  return html`<div class="vfoto"><img src="${f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a> · ${f.licenca} · Wikimedia Commons</div>
+<div class="vcs"><button class="lk vmini" data-v="fotoOutra" data-i="${i}">🔁 Outra foto${n > 1 ? ` (${n})` : ''}</button><button class="lk vmini" data-v="fotoBusca" data-i="${i}">✏️ Buscar outra coisa</button><button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button></div></div>`;
 }
 
 function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
@@ -265,8 +295,10 @@ function telaRevisao() {
         ? ' · ' +
           (p.cenas || []).filter((/** @type {any} */ c) => c.fundo).length +
           ' imagens de fundo'
-        : ''
-    }</div></div>`,
+        : opcoes().imagens === 'fotos'
+          ? ' · ' + (p.cenas || []).filter((/** @type {any} */ c) => c.foto).length + ' fotos'
+          : ''
+    } · tema ${(TEMAS_VIDEO.find(t => t.id === opcoes().tema) || TEMAS_VIDEO[0]).nome} · ${opcoes().efeitos ? 'com' : 'sem'} efeitos</div></div>`,
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -285,7 +317,7 @@ function telaRevisao() {
         /** @type {any} */ c,
         /** @type {number} */ i
       ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-${detalheCena(c, dados)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
+${detalheCena(c, dados)}${fotoDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
         c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
       }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
@@ -521,6 +553,12 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
     V.faltando = r.faltando;
     V.faltaOk = false;
     V.ganchos = r.ganchos || [];
+    V.fotosOp = {};
+    await procuraFotos();
+    if (parar) {
+      V = antigo;
+      return;
+    }
     confere();
     V.fase = 'revisao';
   } catch (e) {
@@ -531,6 +569,14 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
     guarda();
     desenhaVideo();
   }
+}
+
+/** Fotos reais (opção 📷): procura no Commons as cenas que ainda não têm foto. Guarda as outras opções para trocar. */
+async function procuraFotos() {
+  if (opcoes().imagens !== 'fotos' || !V.pedido) return;
+  const r = await poeFotos(V.pedido, avisoMontar);
+  V.pedido = r.pedido;
+  V.fotosOp = { ...(V.fotosOp || {}), ...r.opcoes };
 }
 
 function confere() {
@@ -561,6 +607,7 @@ async function corrigir(/** @type {string} */ instrucao) {
       V.faltando = r.faltando;
       V.faltaOk = false;
     }
+    await procuraFotos();
     confere();
   } catch (e) {
     toast(String((e && e.message) || e), 8000);
@@ -593,6 +640,9 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
     desenhaVideo();
     const p =
       c.fundo +
+      ', ' +
+      estiloDoTema(opcoes().tema) +
+      ', no text' +
       (pedido.formato === 'horizontal'
         ? ', wide landscape composition'
         : ', vertical portrait composition');
@@ -785,7 +835,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
     V.o[g] =
       g === 'duracao'
         ? Number(b.dataset.x)
-        : g === 'legenda' || g === 'fundos' || g === 'livre' || g === 'wiki'
+        : g === 'legenda' || g === 'fundos' || g === 'livre' || g === 'wiki' || g === 'efeitos'
           ? b.dataset.x === '1'
           : b.dataset.x;
     guarda();
@@ -823,6 +873,46 @@ async function cliqueVideo(/** @type {Event} */ e) {
     );
   }
   if (a === 'corrigir') return corrigir('');
+  if (a === 'fotoOutra' || a === 'fotoBusca' || a === 'fotoTira') {
+    const i = Number(b.dataset.i),
+      cenas = [...((V.pedido && V.pedido.cenas) || [])],
+      c = cenas[i];
+    if (!c || ocupado) return;
+    if (a === 'fotoTira') {
+      const { foto, fotoBusca, ...resto } = c;
+      cenas[i] = resto;
+    } else {
+      let termo = c.fotoBusca || '';
+      if (a === 'fotoBusca') {
+        termo = (
+          (await pedeTexto('Buscar que foto? (em inglês costuma achar mais)', termo, {
+            sim: 'Buscar'
+          })) || ''
+        ).trim();
+        if (!termo) return;
+      }
+      let l = a === 'fotoBusca' ? null : (V.fotosOp || {})[i];
+      if (!l || !l.length || a === 'fotoBusca') {
+        toast('Procurando fotos…', 20000);
+        l = await buscaFotos(termo);
+        V.fotosOp = { ...(V.fotosOp || {}), [i]: l };
+      }
+      if (!l.length) {
+        toast('Não achei foto com licença livre para "' + termo + '".', 6000);
+        cenas[i] = { ...c, fotoBusca: termo };
+        delete cenas[i].foto;
+      } else {
+        const atual = l.findIndex(x => c.foto && x.url === c.foto.url);
+        const prox = a === 'fotoBusca' ? l[0] : l[(atual + 1) % l.length];
+        cenas[i] = { ...c, fotoBusca: termo, foto: prox };
+        toast('📷 ' + prox.autor + ' · ' + prox.licenca, 3000);
+      }
+    }
+    V.pedido = { ...V.pedido, cenas };
+    confere();
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'gancho') {
     const g = (V.ganchos || [])[Number(b.dataset.i)],
       c0 = V.pedido && (V.pedido.cenas || [])[0];
@@ -875,7 +965,9 @@ async function cliqueVideo(/** @type {Event} */ e) {
       voz: o.voz,
       velocidade: o.velocidade,
       musica: o.musica,
-      legenda: o.legenda
+      legenda: o.legenda,
+      tema: o.tema,
+      efeitos: o.efeitos
     };
     return gerar(p);
   }
