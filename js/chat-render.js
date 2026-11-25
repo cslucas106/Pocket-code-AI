@@ -6,16 +6,10 @@ import { ateBtns } from './ate-terminar.js';
 import { cardImagem } from './imagens.js';
 import { markdownParaHtml, pensou, scrollEnd } from './markdown.js';
 import { desenhaFixas } from './skills-tela.js';
-const WELCOME = [
-  'Olá! Sou o **PocketCode AI**, seu agente de código mobile-first.\n\nPara começar:\n- Toque no topo para escolher um **repositório e branch**\n',
-  '- Marque arquivos na aba **Arquivos**\n- Peça uma alteração: eu gero o código com botões de **Commit** ou **Pull Request**\n',
-  '\nAs chaves de API e a senha ficam no Cloudflare. No celular ficam só a sessão de login, o histórico do chat e suas preferências.'
-].join('');
-const WELCOME_FREE = [
-  'Olá! Este é o **Chat livre**: aqui você conversa comigo sem GitHub, sem arquivos e sem commits.\n',
-  '\nPode perguntar, pedir ideias, textos ou explicações de código. ',
-  'Se quiser que eu mexa em um repositório, toque no topo e escolha um repositório (ou troque o modo no primeiro botão do topo).'
-].join('');
+const WELCOME =
+  'Olá! Sou o **PocketCode AI**. Escolha um **repositório** no topo, marque arquivos na aba **Arquivos** e peça a mudança: eu gero o código com botões de **Commit** ou **Pull Request**.';
+const WELCOME_FREE =
+  'Olá! Este é o **Chat livre**: converse comigo sem GitHub. Para mexer num repositório, escolha um no topo.';
 const FREESYS = [
   'Você é um assistente de IA prestativo. Responda em português do Brasil, de forma clara e objetiva. ',
   'Esta é uma conversa livre: não há repositório do GitHub conectado, você não tem acesso a arquivos e não pode enviar nada ao GitHub. ',

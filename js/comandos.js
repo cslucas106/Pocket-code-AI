@@ -1,6 +1,6 @@
-/* ⚡ Comandos seus: atalhos com nome (ex.: /deploy) e o texto que vai para a IA. Ficam em prefs.cmds ([{n,t}], no aparelho).
-   Aparecem como chips (tocar põe o texto na caixa) e também funcionam digitados: "/deploy" ou "/deploy mais detalhes" no começo da
-   mensagem vira o texto do comando (+ o resto). O chip ⚡ abre a lista para criar, editar e apagar. */
+/* ⚡ Comandos seus: atalhos com nome (ex.: /deploy) e o texto que vai para a IA. Ficam em prefs.cmds ([{n,t,f?}], no aparelho; f = favorito).
+   Só há UM chip, ⚡ Comandos, que abre a lista (favoritos primeiro, cada grupo em ordem alfabética) para usar, favoritar, editar e apagar.
+   Os comandos também funcionam digitados: "/deploy" ou "/deploy mais detalhes" no começo da mensagem vira o texto do comando (+ o resto). */
 import { $, html, juntaHtml, prefs, salvar, toast } from './base.js';
 import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
@@ -35,26 +35,25 @@ function expande(v) {
   const r = (m[2] || '').trim();
   return c.t + (r ? '\n\n' + r : '');
 }
-/* chips: um por comando, depois do 🔁, e o ⚡ para gerenciar */
+/* ordem da lista: favoritos primeiro, depois os outros; cada grupo em ordem alfabética (sem diferenciar acento nem maiúscula) */
+const porNome = (a, b) => a.n.localeCompare(b.n, 'pt-BR', { sensitivity: 'base' });
+const ordenados = () => {
+  const l = cmds();
+  return [...l.filter(c => c.f === true).sort(porNome), ...l.filter(c => c.f !== true).sort(porNome)];
+};
+/* um chip só: ⚡ Comandos (ou Criar comando, se ainda não há nenhum). Os comandos ficam dentro da lista. */
 function desenhaComandos() {
   const ch = $('#chips');
   if (!ch) return;
   ch.querySelectorAll('.cmd').forEach(b => b.remove());
   const ref = document.getElementById('ateb'),
     frag = document.createElement('div');
-  frag.innerHTML = juntaHtml(
-    cmds().map(
-      (c, i) =>
-        html`<button class="cmd" data-a="cmdusar" data-i="${i}" aria-label="Comando /${c.n}">⚡ /${c.n}</button>`
-    ),
-    html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: criar, editar ou apagar">`,
-    html`⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`
-  );
+  frag.innerHTML = html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: usar, favoritar, criar, editar ou apagar">⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`;
   const after = ref && ref.nextSibling;
   [...frag.children].forEach(b => ch.insertBefore(b, after || null));
 }
 function usar(i) {
-  const c = cmds()[+i];
+  const c = typeof i === 'object' && i ? i : cmds()[+i];
   if (!c) return;
   const t = $('#ta');
   t.value = c.t + (c.t.endsWith(' ') ? '' : ' ');
@@ -91,31 +90,43 @@ async function novo(base) {
   toast('Comando /' + n + ' salvo. Toque no chip ou digite /' + n + '.');
 }
 function menu() {
-  const a = cmds();
+  const a = ordenados();
   sheet(
     '⚡ Meus comandos',
     [
       { t: '➕ Novo comando', s: 'nome + texto que vai para a IA', k: '+' },
-      ...a.map((c, i) => ({
-        t: '/' + c.n,
+      ...a.map(c => ({
+        t: (c.f === true ? '⭐ ' : '') + '/' + c.n,
         s: c.t.length > 70 ? c.t.slice(0, 70) + '…' : c.t,
-        k: i
+        k: c
       }))
     ],
     async it => {
       if (it.k === '+') return novo();
-      const c = a[it.k];
-      if (!c) return;
-      const r = await escolhe('/' + c.n + '\n\n' + c.t, ['Usar', 'Editar', 'Apagar']);
-      if (r === 0) usar(it.k);
-      else if (r === 1) novo(c);
+      const c = it.k;
+      if (!c || typeof c !== 'object') return;
+      const fav = c.f === true;
+      const r = await escolhe('/' + c.n + '\n\n' + c.t, [
+        'Usar',
+        fav ? '☆ Tirar dos favoritos' : '⭐ Favoritar',
+        'Editar',
+        'Apagar'
+      ]);
+      if (r === 0) usar(c);
+      else if (r === 1) {
+        if (fav) delete c.f;
+        else c.f = true;
+        grava(cmds());
+        menu(); // volta à lista já na nova ordem
+      } else if (r === 2) novo(c);
       else if (
-        r === 2 &&
+        r === 3 &&
         (await pergunta('Apagar o comando /' + c.n + '?', { sim: 'Apagar', perigo: true }))
       )
-        grava(a.filter(x => x !== c));
-    }
+        grava(cmds().filter(x => x !== c));
+    },
+    true
   );
 }
 
-export { CMDMAX, cmds, nomeOk, expande, desenhaComandos, usar, novo, menu };
+export { CMDMAX, cmds, nomeOk, expande, ordenados, desenhaComandos, usar, novo, menu };
