@@ -113,7 +113,7 @@ declare global {
     /** modelo de imagem do Gemini (vazio = padrão do app) */
     imgModelo?: string;
     /** comandos ⚡ /nome */
-    cmds?: { n: string; t: string }[];
+    cmds?: { n: string; t: string; f?: boolean }[];
     act?: any;
     actfix?: any;
     auto?: any;
