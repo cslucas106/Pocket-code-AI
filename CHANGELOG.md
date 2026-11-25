@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.19.0 — 25/11/2026
+
+### Novidades (modo Vídeo)
+- **🖼️ Usar minha imagem:** na revisão do roteiro, cada cena ganha o botão **Usar minha imagem** (galeria ou câmera do celular), em qualquer opção de Imagens (inclusive *Sem imagens*). Até 10 por vídeo. O app reduz a imagem no aparelho (lado maior 1600 px, JPEG) antes de enviar, então o commit e o GitHub Actions ficam leves. A sua imagem vale mais que a foto real e que a gerada da mesma cena (e a cena com imagem sua não gasta cota de imagem gerada). Ela vai para `videos/<nome>/fundos/foto-N.jpg`, o mesmo nome que o motor já aceita, então o `meus-videos` não muda.
+- Sem crédito de autor na cena para as suas imagens (são suas).
+- Limite: a imagem fica só na memória do app até gerar o vídeo; se você fechar o app antes de aprovar, escolha de novo (o app avisa).
+
 ## 1.18.1 — 24/11/2026
 
 ### Correções
