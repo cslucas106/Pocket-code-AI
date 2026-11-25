@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.20.0 — 25/11/2026
+
+### Novidades (modo Vídeo)
+- **🚀 Sem conferência:** novo **Tipo de vídeo** ao lado de *Com dados públicos* e *Roteiro livre*. A IA escreve livre, com números, datas e fatos que ela conhece, e o app não trava por falta de fonte, de data, de link nem por número fora da tabela. A tabela de dados é opcional (só para cenas de gráfico, número, ícones e mapa). A estrutura do roteiro (cenas, formato, tamanhos) continua conferida.
+- O aviso **"texto escrito com IA, sem fonte conferida"** no fim do vídeo continua ligado por padrão (desligue em *Final do vídeo*). A tela de fontes vem desligada nesse tipo.
+- O pedido ganha o campo `semConferencia: true`. **Atenção:** a regra vale nas duas cópias (`js/video-regras.js` e `motor/scripts/regras.mjs` do `meus-videos`). Atualize primeiro o `meus-videos`; senão o teste `regras-copia` fica vermelho e o GitHub Actions recusa o pedido.
+
 ## 1.19.0 — 25/11/2026
 
 ### Novidades (modo Vídeo)
