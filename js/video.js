@@ -883,7 +883,7 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">✍️ Roteiro livre${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? '🚀 Sem conferência' : '✍️ Roteiro livre'}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
       opcoes().legenda
     )
       .replace(/^\S+\s/, '')

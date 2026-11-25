@@ -721,8 +721,9 @@ function checaPedido(p, respostas) {
   const { erros } = validaPedido(p);
   const ok = /** @type {Record<string, boolean>} */ ({});
   const cache = new Map();
+  const semConf = !!(p && p.semConferencia === true); // sem conferência: não há busca de fonte para comparar
   for (const d of (p && p.dados) || []) {
-    if (!d || !d.id || d.calculo != null || d.manual) continue;
+    if (!d || !d.id || d.calculo != null || d.manual || semConf) continue;
     const r = respostas.find(x => !x.erro && (x.url === d.url || x.pedida === d.url));
     if (!r) {
       ok[d.id] = false;
