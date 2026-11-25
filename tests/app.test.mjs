@@ -3721,6 +3721,22 @@ test('comandos: /nome vira o texto do comando (+ o resto); nome é normalizado; 
   assert.equal(run(F, 'expande("/deploy")'), null);
 });
 
+test('comandos: a lista fica em ordem alfabética e os favoritos vêm na frente (também em ordem alfabética)', () => {
+  vmApp(
+    'prefs.cmds=[{n:"zeta",t:"z"},{n:"beta",t:"b",f:true},{n:"alfa",t:"a"},{n:"omega",t:"o",f:true},{n:"Árvore",t:"x"}]',
+    F
+  );
+  assert.equal(
+    run(F, 'ordenados().map(c => c.n).join(",")'),
+    'beta,omega,alfa,Árvore,zeta',
+    'favoritos (beta, omega) primeiro; depois alfa, Árvore, zeta sem tropeçar no acento'
+  );
+  vmApp('prefs.cmds=[{n:"b",t:"1"},{n:"a",t:"2"}]', F);
+  assert.equal(run(F, 'ordenados().map(c => c.n).join(",")'), 'a,b', 'sem favoritos: só alfabética');
+  vmApp('prefs.cmds=undefined', F);
+  assert.equal(run(F, 'ordenados().length'), 0);
+});
+
 /* ---------- 🧠 Resumo automático ---------- */
 test('resumo automático: passa de 20 mensagens → resume o que ficou de fora (com folga), manda no prompt e soma ao resumo seguinte', async () => {
   const pedidos = [];
