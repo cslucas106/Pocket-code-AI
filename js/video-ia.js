@@ -318,6 +318,26 @@ const SYS_LIVRE = o =>
     ...direcaoTxt(o)
   ].join('\n');
 
+/* Sem conferência: a pessoa quer liberdade. A IA escreve com o que sabe, com números e datas; o app não pede fonte nem checa. */
+const SYS_SEMCONF = o =>
+  [
+    'Você escreve roteiros de vídeos curtos (curiosidades, dicas, histórias, análises, opinião), em português do Brasil, para narração.',
+    'É um ROTEIRO SEM CONFERÊNCIA: o usuário quer liberdade. Escreva com o que você sabe, pode usar números, datas, nomes e comparações. Nada será checado em fontes' +
+      (o.avisoIA === false
+        ? '.'
+        : '; o vídeo avisa no final que o texto foi escrito com IA, sem fonte conferida.'),
+    'Mesmo assim, não invente fatos que você não conhece e evite números muito específicos de que não tem certeza (prefira \"cerca de\" e \"mais de\").',
+    '',
+    'REGRAS:',
+    '1. A tabela \"dados\" é OPCIONAL: use só se uma cena de gráfico, número, ícones ou mapa precisar de valores. Cada dado: id (letras e números), rotulo, valor (número), unidade; fonte, url e data são opcionais (pode omitir).',
+    '2. Dados com \"manual\": true foram informados pelo usuário: use como estão. Nunca marque outro dado como manual.',
+    '3. Números na narração e nos textos podem ser escritos livremente (não precisam estar na tabela).',
+    '',
+    `Resposta: SÓ um bloco \`\`\`json com {"titulo",${extrasJson(o)}"dados":[…],"cenas":[…],"ganchos":[…]${o.post === false ? '' : ',"post":{…}'}}.`,
+    ...TIPOS_TXT,
+    ...direcaoTxt(o)
+  ].join('\n');
+
 /* Roteiro livre com conferência na Wikipédia: a IA diz quais artigos ler (o app busca) */
 const SYS_WIKI = () =>
   [
@@ -434,7 +454,7 @@ async function montaRoteiro(o, aviso, anteriores = []) {
 /** Roteiro livre: (se pedido) busca os artigos da Wikipédia que a IA indicar e escreve o roteiro sem estatísticas. */
 async function montaLivre(o, aviso) {
   const respostas = [];
-  if (o.wiki) {
+  if (o.wiki && !o.semConf) {
     aviso('Escolhendo os artigos da Wikipédia…');
     let artigos = [];
     try {
@@ -480,7 +500,7 @@ async function montaLivre(o, aviso) {
             (lidos.length ? '\n\nARTIGOS DA WIKIPÉDIA:\n\n' + respostasTxt(lidos) : '')
         }
       ],
-      SYS_LIVRE({ ...o, wiki: !!lidos.length }),
+      o.semConf ? SYS_SEMCONF(o) : SYS_LIVRE({ ...o, wiki: !!lidos.length }),
       undefined,
       { k: 'video' }
     )
@@ -567,12 +587,22 @@ const completa = (j, o) => ({
     : {}),
   legenda: o.legenda === false ? false : o.legenda || 'animada',
   ...(o.livre ? { livre: true, avisoIA: o.avisoIA !== false } : {}),
+  ...(o.livre && o.semConf ? { semConferencia: true } : {}),
   falarFontes: !!o.falarFontes,
   mostrarFontes: o.mostrarFontes !== false,
   tema: temaFinal(o.tema, j.tema),
   efeitos: efeitosFinal(o.efeitos, j.efeitos),
   ...(o.post !== false && limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
-  dados: Array.isArray(j.dados) ? j.dados : [],
+  dados: Array.isArray(j.dados)
+    ? o.livre && o.semConf
+      ? // sem conferência: fonte e data são opcionais; o que faltar ganha um texto padrão (o final do vídeo e o LEIAME mostram)
+        j.dados.map((/** @type {any} */ d) =>
+          d && typeof d === 'object'
+            ? { ...d, fonte: d.fonte || 'Sem fonte conferida', data: d.data || 'sem data' }
+            : d
+        )
+      : j.dados
+    : [],
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
@@ -647,7 +677,11 @@ async function corrigeRoteiro(o, atual, respostas, problemas, instrucao, aviso) 
             'Devolva o JSON completo corrigido, seguindo as mesmas regras. Se um número não existe nas respostas, tire-o (não invente).'
         }
       ],
-      o.livre ? SYS_LIVRE({ ...o, wiki: respostas.some(r => !r.erro) }) : SYS_ROTEIRO(o, 0),
+      o.livre
+        ? o.semConf
+          ? SYS_SEMCONF(o)
+          : SYS_LIVRE({ ...o, wiki: respostas.some(r => !r.erro) })
+        : SYS_ROTEIRO(o, 0),
       undefined,
       { k: 'video' }
     )

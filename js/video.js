@@ -173,6 +173,7 @@ const opcoes = () => ({
   estilo: V.o.estilo || '',
   estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
   livre: !!V.o.livre,
+  semConf: !!V.o.livre && !!V.o.semConf,
   wiki: !!V.o.wiki,
   /* final do vídeo */
   falarFontes: !!V.o.falarFontes,
@@ -325,9 +326,11 @@ function telaPedido() {
   return juntaHtml(
     html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
-<label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, '📊 Com dados públicos', !o.livre)}${chip('livre', 1, '✍️ Roteiro livre', o.livre)}</div>
+<label>Tipo de vídeo</label><div class="vcs">${chip('tipo', 'dados', '📊 Com dados públicos', !o.livre)}${chip('tipo', 'livre', '✍️ Roteiro livre', o.livre && !o.semConf)}${chip('tipo', 'semconf', '🚀 Sem conferência', o.livre && o.semConf)}</div>
 <textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
-    o.livre
+    o.semConf
+      ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, com números e fatos que ela conhece. O app não busca fontes nem trava por falta de fonte ou de número na tabela. Confira você mesmo o que o vídeo afirma. O aviso de "texto escrito com IA" no fim continua ligado (dá para desligar em Final do vídeo).</div>`
+      : o.livre
       ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
       : '',
     html`<div class="vsecs">`,
@@ -440,7 +443,9 @@ function telaPedido() {
     ),
     html`<div id="vestilo">${estiloHtml()}</div>`,
     o.livre
-      ? secao(
+      ? o.semConf
+        ? ''
+        : secao(
           'datas',
           'Datas',
           o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
@@ -1739,6 +1744,14 @@ async function cliqueVideo(/** @type {Event} */ e) {
     lePedidoTela();
     const g = String(b.dataset.g),
       x = String(b.dataset.x);
+    if (g === 'tipo') {
+      V.o.livre = x !== 'dados';
+      V.o.semConf = x === 'semconf';
+      if (V.o.semConf) V.o.mostrarFontes = false; // sem fonte conferida, a tela de fontes no fim não faz sentido (dá para religar)
+      if (V.mais === g) V.mais = null;
+      guarda();
+      return desenhaVideo();
+    }
     V.o[g] =
       g === 'duracao'
         ? Number(x)
