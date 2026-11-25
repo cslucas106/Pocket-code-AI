@@ -205,6 +205,40 @@ test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "
   assert.equal(await pg.locator('#cl [data-a=openchat]').count(), 1, 'continua assim depois de recarregar');
 });
 
+test('comandos: um chip só (⚡ Comandos); a lista fica em ordem alfabética e favoritar põe o comando na frente', async () => {
+  await entra();
+  await pg.evaluate(() => {
+    localStorage.setItem(
+      'pf',
+      JSON.stringify({
+        ...JSON.parse(localStorage.getItem('pf') || '{}'),
+        cmds: [
+          { n: 'som', t: 'Troque o som' },
+          { n: 'dados', t: 'Mostre os dados' },
+          { n: 'erro', t: 'Explique o erro' }
+        ]
+      })
+    );
+  });
+  await pg.reload();
+  await texto('#ready', 'Agente pronto');
+  assert.equal(await pg.locator('#chips .cmd').count(), 1, 'só o chip ⚡ Comandos, sem um chip por comando');
+  assert.match(await pg.locator('#chips .cmd').textContent(), /Comandos/);
+  const nomes = async () =>
+    (await pg.locator('#sh-l .it b').allTextContents()).filter(t => t.startsWith('/') || t.startsWith('⭐'));
+  await pg.locator('#cmdsb').click();
+  assert.deepEqual(await nomes(), ['/dados', '/erro', '/som'], 'ordem alfabética');
+  await pg.locator('#sh-l .it', { hasText: '/som' }).click();
+  await janela(/Troque o som/, {}); // 1º botão: Usar
+  assert.equal(await pg.locator('#ta').inputValue(), 'Troque o som ');
+  await pg.locator('#ta').fill('');
+  await pg.locator('#cmdsb').click();
+  await pg.locator('#sh-l .it', { hasText: '/som' }).click();
+  await pg.locator('.dlg').last().getByRole('button', { name: /Favoritar/ }).click();
+  await pg.locator('#sh-l .it').first().waitFor();
+  assert.deepEqual(await nomes(), ['⭐ /som', '/dados', '/erro'], 'favorito na frente, o resto em ordem');
+});
+
 test('commit na branch e desfazer: o GitHub muda e volta', async () => {
   await entra();
   await escolheRepo();
