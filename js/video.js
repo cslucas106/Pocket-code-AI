@@ -392,7 +392,10 @@ function telaPedido() {
       'imagens',
       'Imagens',
       (imagens.find(i => i.v === o.imagens) || imagens[0]).t,
-      escolha('imagens', imagens, o.imagens, 'imagens')
+      juntaHtml(
+        escolha('imagens', imagens, o.imagens, 'imagens'),
+        html`<div class="hint">🖼️ Quer usar suas próprias imagens? Em qualquer opção acima, depois que o roteiro sair, cada cena tem o botão <b>Usar minha imagem</b> (até ${MINHAS_MAX} por vídeo). A sua vale mais que a foto ou a imagem gerada da mesma cena.</div>`
+      )
     ),
     secao('tema', 'Tema visual', nomeTema(o.tema), escolha('tema', temas, o.tema, 'tema visual')),
     secao(
@@ -589,6 +592,60 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
       (/** @type {any} */ t) => html`<li>${String(t)}${marcasNumeros(String(t), dados)}</li>`
     )}</ol>`;
   return '';
+}
+
+
+/* 🖼️ Imagens do próprio usuário: o arquivo é reduzido no aparelho (lado maior 1600 px, JPEG) e fica só na memória (MINHAS);
+   a cena guarda só { id, miniatura }. Ao gerar, vira videos/<nome>/fundos/foto-N.jpg com cena.imagem (nome que o GitHub já aceita). */
+const MINHAS = /** @type {Map<string, {base64: string, mime: string}>} */ (new Map());
+const MINHAS_MAX = 10;
+const LADO_MINHA = 1600;
+function reduzImagem(/** @type {File} */ arq) {
+  return new Promise((res, rej) => {
+    const u = URL.createObjectURL(arq),
+      im = new Image();
+    im.onload = () => {
+      const feito = (/** @type {number} */ lado, /** @type {number} */ q) => {
+        const k = Math.min(1, lado / Math.max(im.width, im.height)),
+          c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k));
+        c.height = Math.max(1, Math.round(im.height * k));
+        const x = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
+        x.fillStyle = '#000';
+        x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(im, 0, 0, c.width, c.height);
+        return c.toDataURL('image/jpeg', q);
+      };
+      const d = feito(LADO_MINHA, 0.85);
+      const m = feito(160, 0.7);
+      URL.revokeObjectURL(u);
+      res({ base64: d.split(',')[1], mime: 'image/jpeg', miniatura: m });
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(u);
+      rej(Error('Não consegui abrir a imagem ' + arq.name + ' (use JPG, PNG ou WebP).'));
+    };
+    im.src = u;
+  });
+}
+function escolheArquivoImagem() {
+  return new Promise(res => {
+    const i = document.createElement('input');
+    i.type = 'file';
+    i.accept = 'image/*';
+    i.onchange = () => res((i.files && i.files[0]) || null);
+    i.oncancel = () => res(null);
+    i.click();
+  });
+}
+const minhasEmUso = () =>
+  ((V.pedido && V.pedido.cenas) || []).filter((/** @type {any} */ c) => c && c.minhaFoto).length;
+/** 🖼️ Sua imagem na cena: miniatura + trocar/tirar. Vale em qualquer opção de Imagens (a sua ganha da foto e da gerada). */
+function minhaFotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
+  const m = c.minhaFoto;
+  return m
+    ? html`<div class="vfoto"><img src="${m.miniatura}" alt="Sua imagem na cena ${i + 1}" loading="lazy"><div class="hint">🖼️ Sua imagem${MINHAS.has(m.id) ? '' : ' (perdida: reabra o app e escolha de novo)'}</div></div><div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">🖼️ Trocar minha imagem</button><button class="lk vmini" data-v="minhaTira" data-i="${i}">✖ Tirar</button></div>`
+    : html`<div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">🖼️ Usar minha imagem</button></div>`;
 }
 
 /* 📷 foto da cena (Commons): miniatura, crédito e trocar/tirar */
@@ -862,7 +919,7 @@ function telaRevisao() {
         /** @type {any} */ c,
         /** @type {number} */ i
       ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-${detalheCena(c, dados)}${fotoDaCena(c, i)}${somDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
+${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(c, i)}${somDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
         c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
       }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
@@ -1210,15 +1267,47 @@ async function corrigir(/** @type {string} */ instrucao) {
   V.fase = 'buscando';
   desenhaVideo();
   try {
+    /* a miniatura da imagem do usuário não vai para a IA; depois volta para a mesma cena (mesmo número, ou mesma narração) */
+    const antes = (V.pedido.cenas || []).map((/** @type {any} */ c) => c);
+    const semMinhas = {
+      ...V.pedido,
+      cenas: antes.map((/** @type {any} */ c) => {
+        if (!c || !c.minhaFoto) return c;
+        const { minhaFoto, ...resto } = c;
+        return resto;
+      })
+    };
     const r = await corrigeRoteiro(
       opcoes(),
-      V.pedido,
+      semMinhas,
       V.respostas || [],
       instrucao ? [] : V.erros || [],
       instrucao,
       avisoMontar
     );
     V.pedido = r.pedido;
+    const donas = antes.filter((/** @type {any} */ c) => c && c.minhaFoto);
+    if (donas.length && Array.isArray(V.pedido.cenas)) {
+      let perdeu = 0;
+      const novas = [...V.pedido.cenas];
+      for (const d of donas) {
+        const k = antes.indexOf(d);
+        const alvo =
+          novas[k] && novas[k].narracao === d.narracao
+            ? k
+            : novas.findIndex((/** @type {any} */ c) => c && c.narracao === d.narracao);
+        if (alvo >= 0 && !novas[alvo].minhaFoto) {
+          const { foto, fotoBusca, ...resto } = novas[alvo];
+          novas[alvo] = { ...resto, minhaFoto: d.minhaFoto };
+        } else {
+          perdeu++;
+          MINHAS.delete(d.minhaFoto.id);
+        }
+      }
+      V.pedido = { ...V.pedido, cenas: novas };
+      if (perdeu)
+        toast(`${perdeu} imagem(ns) sua(s) saíram porque a IA mudou a cena. Coloque de novo.`, 8000);
+    }
     if ((r.ganchos || []).length) V.ganchos = r.ganchos;
     if (r.faltando.length) {
       V.faltando = r.faltando;
@@ -1244,7 +1333,9 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
       ...pedido,
       cenas: pedido.cenas.map((/** @type {any} */ c) => ({ ...c, fundo: undefined }))
     };
-  const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.fundo).slice(0, FUNDOS_MAX);
+  const alvo = pedido.cenas
+    .filter((/** @type {any} */ c) => c.fundo && !c.minhaFoto)
+    .slice(0, FUNDOS_MAX);
   let k = 0,
     falhas = 0;
   const cenas = [];
@@ -1326,6 +1417,46 @@ async function comFotos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos
   return { ...pedido, cenas };
 }
 
+/* Grava as imagens do próprio usuário em fundos/foto-N.jpg (número livre depois das fotos baixadas) e põe cena.imagem.
+   O objeto minhaFoto (só do app) nunca vai para o pedido.json. Imagem perdida (app reaberto) sai da cena. */
+async function comMinhas(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
+  const usados = new Set(
+    arquivos
+      .map(a => /\/fundos\/foto-(\d{1,2})\.(jpg|png)$/.exec(a.path))
+      .filter(Boolean)
+      .map(x => Number(/** @type {RegExpExecArray} */ (x)[1]))
+  );
+  let n = 0,
+    perdidas = 0;
+  const cenas = [];
+  for (const c of pedido.cenas) {
+    if (!c.minhaFoto) {
+      cenas.push(c);
+      continue;
+    }
+    const { minhaFoto, ...resto } = c;
+    const m = MINHAS.get(minhaFoto.id);
+    if (!m) {
+      perdidas++;
+      cenas.push(resto);
+      continue;
+    }
+    do n++;
+    while (usados.has(n));
+    if (n > 99) {
+      cenas.push(resto);
+      continue;
+    }
+    usados.add(n);
+    const nome = `foto-${n}.jpg`;
+    arquivos.push({ path: `${pastaDoItem('video', V.nome)}/fundos/${nome}`, base64: m.base64 });
+    cenas.push({ ...resto, imagem: nome });
+  }
+  if (perdidas)
+    toast(`${perdidas} imagem(ns) sua(s) se perderam ao reabrir o app; escolha de novo.`, 9000);
+  return { ...pedido, cenas };
+}
+
 /* Baixa os sons de ambiente das cenas (pelo /api/som) e grava em sons/som-N.mp3, com cena.somArquivo. Som que falhar sai da cena. */
 async function comSons(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
   const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.som && c.som.url);
@@ -1389,7 +1520,10 @@ async function gerar(
       else {
         /* roteiro mudado depois do storyboard: mesma pasta (o pedido e as imagens são regravados) */
         V.nome = V.reusaNome || nomePedido(pedido.titulo);
-        p = await comSons(await comFotos(await comFundos(pedido, arquivos), arquivos), arquivos);
+        p = await comSons(
+          await comMinhas(await comFotos(await comFundos(pedido, arquivos), arquivos), arquivos),
+          arquivos
+        );
       }
       arquivos.push({
         path: `${pastaDoItem('video', V.nome)}/pedido.json`,
@@ -1728,6 +1862,47 @@ async function cliqueVideo(/** @type {Event} */ e) {
     guarda();
     return desenhaVideo();
   }
+  if (a === 'minhaPoe') {
+    const i = Number(b.dataset.i),
+      cenas = [...((V.pedido && V.pedido.cenas) || [])],
+      c = cenas[i];
+    if (!c || ocupado) return;
+    if (!c.minhaFoto && minhasEmUso() >= MINHAS_MAX)
+      return toast(`Máximo de ${MINHAS_MAX} imagens suas por vídeo.`);
+    const arq = await escolheArquivoImagem();
+    if (!arq) return;
+    try {
+      toast('Preparando a imagem…', 2000);
+      const r = await reduzImagem(arq);
+      const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      if (c.minhaFoto) MINHAS.delete(c.minhaFoto.id);
+      MINHAS.set(id, { base64: r.base64, mime: r.mime });
+      const { foto, fotoBusca, ...resto } = c;
+      cenas[i] = { ...resto, minhaFoto: { id, miniatura: r.miniatura } };
+      V.busca = null;
+      V.pedido = { ...V.pedido, cenas };
+      confere();
+      guarda();
+      desenhaVideo();
+    } catch (e) {
+      logErr('imagem do usuário', e);
+      toast(String((e && e.message) || e), 6000);
+    }
+    return;
+  }
+  if (a === 'minhaTira') {
+    const i = Number(b.dataset.i),
+      cenas = [...((V.pedido && V.pedido.cenas) || [])],
+      c = cenas[i];
+    if (!c || ocupado) return;
+    if (c.minhaFoto) MINHAS.delete(c.minhaFoto.id);
+    const { minhaFoto, ...resto } = c;
+    cenas[i] = resto;
+    V.pedido = { ...V.pedido, cenas };
+    confere();
+    guarda();
+    return desenhaVideo();
+  }
   if (a === 'fotoAbre') {
     const i = Number(b.dataset.i),
       c = ((V.pedido && V.pedido.cenas) || [])[i];
@@ -1778,7 +1953,9 @@ async function cliqueVideo(/** @type {Event} */ e) {
     } else {
       const f = (V.busca.lista || [])[Number(b.dataset.k)];
       if (!f) return;
-      cenas[i] = { ...c, fotoBusca: V.busca.feito || V.busca.termo, foto: f };
+      if (c.minhaFoto) MINHAS.delete(c.minhaFoto.id);
+      const { minhaFoto, ...semMinha } = c;
+      cenas[i] = { ...semMinha, fotoBusca: V.busca.feito || V.busca.termo, foto: f };
       toast('📷 ' + f.autor + ' · ' + f.fonte, 3000);
     }
     V.busca = null;
