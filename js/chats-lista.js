@@ -135,6 +135,42 @@ async function newChat() {
   desenhaChat();
   abreAba('chat');
 }
+/** 🗑 Limpar todos: apaga todos os chats daqui (repositório ou Chat livre) e deixa só um "Chat 1" vazio, já aberto. */
+async function limpaTodosChats() {
+  if (chatEsperando()) return;
+  if (!estado.free && !estado.repo) return toast('Escolha um repositório antes.');
+  if (estado.busy) return toast('Espere a IA terminar antes de apagar os chats.');
+  estado.listaChats = indiceChats(donoDosChats());
+  const n = estado.listaChats.list.length;
+  if (
+    !(await pergunta(
+      `Apagar ${n === 1 ? 'o chat' : 'todos os ' + n + ' chats'} daqui? As mensagens serão perdidas e fica um "Chat 1" vazio.`,
+      { sim: 'Apagar tudo', perigo: true }
+    ))
+  )
+    return;
+  if (estado.busy) return toast('A IA começou a responder; espere terminar.');
+  const dono = donoDosChats();
+  for (const c of estado.listaChats.list) {
+    const k = chaveChat(dono, c.id);
+    chatApagar(k);
+    try {
+      localStorage.removeItem('sum:' + k);
+      localStorage.removeItem('res:' + k);
+    } catch {}
+  }
+  const id = 'c' + Date.now().toString(36);
+  estado.listaChats = { list: [{ id, name: 'Chat 1' }], cur: id };
+  salvar(chaveIndiceChats(dono), estado.listaChats);
+  chatGravar(chaveChat(dono, id), []);
+  estado.chatKey = chaveChat(dono, id);
+  estado.chat = [];
+  estado.statusCards = {};
+  estado.live = '';
+  desenhaListaChats();
+  desenhaChat();
+  toast('Chats apagados. Criei um Chat 1 vazio.', 4000);
+}
 function chatMenu(id) {
   if (chatEsperando()) return;
   estado.listaChats = indiceChats(donoDosChats());
@@ -209,4 +245,4 @@ function chatMenu(id) {
 
 $('#cq').oninput = () => desenhaListaChats();
 
-export { buscaNoChat, desenhaListaChats, useChat, newChat, chatMenu };
+export { buscaNoChat, desenhaListaChats, useChat, newChat, limpaTodosChats, chatMenu };

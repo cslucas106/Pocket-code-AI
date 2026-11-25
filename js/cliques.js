@@ -8,7 +8,7 @@ import { copiaMensagem, editaMensagem } from './chat-envio.js';
 import { alternaBloco } from './markdown.js';
 import { escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
 import { mkRepo, openRepo } from './cards-repo-projeto.js';
-import { chatMenu, newChat, useChat } from './chats-lista.js';
+import { chatMenu, limpaTodosChats, newChat, useChat } from './chats-lista.js';
 import { ateToggle } from './ate-terminar.js';
 import { commitDoCard } from './commit-pr.js';
 import { menu as cmdMenu, usar as cmdUsar } from './comandos.js';
@@ -110,6 +110,7 @@ document.addEventListener('click', async e => {
     e.preventDefault();
     fileMenu(ds.p);
   } else if (a === 'newchat') newChat();
+  else if (a === 'clearchats') limpaTodosChats();
   else if (a === 'bkexp') exportBackup();
   else if (a === 'telexp') telExport();
   else if (a === 'telclr') telClear();
