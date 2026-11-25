@@ -26,6 +26,7 @@ import { preview } from './previa-eventos.js';
 import { closePR, mergePR, previewPR } from './pull-requests.js';
 import { pwaAsk } from './pwa-apps.js';
 import { encerraOutras, encerraSessao, loginFlow, logout, recarregaSessoes } from './senha.js';
+import { recarregaUso } from './uso-cf.js';
 document.addEventListener('click', async e => {
   const b = /** @type {HTMLButtonElement} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-a]')
@@ -184,6 +185,7 @@ document.addEventListener('click', async e => {
   else if (a === 'sessend') encerraSessao(ds.id);
   else if (a === 'sessout') encerraOutras();
   else if (a === 'sessrel') recarregaSessoes();
+  else if (a === 'usorel') recarregaUso();
   else if (a === 'testgh') {
     try {
       const u = await (await gh('/user')).json();

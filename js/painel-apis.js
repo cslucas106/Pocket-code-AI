@@ -1,6 +1,7 @@
 /* Aba Ajustes: resumo (conexão, GitHub, IA ativa), grupos que abrem (IAs e modelos, Como o agente trabalha, Dados e backup, Avançado),
    painel de teste das IAs e botão Atualizar app. */
 import { sessoesHtml } from './senha.js';
+import { usoHtml } from './uso-cf.js';
 import {
   $,
   ERRS,
@@ -389,6 +390,7 @@ function desenhaAjustes() {
           html`.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`
         )
       ),
+      sub('usocf', '☁️ Uso da Cloudflare (neurons hoje)', servidor.uso ? 'ver' : 'precisa de 2 segredos', usoHtml(!!servidor.uso)),
       servidor.session
         ? juntaHtml(
             sub(
