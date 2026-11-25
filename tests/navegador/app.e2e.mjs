@@ -165,6 +165,46 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Primeira conversa');
+  await respostaPronta();
+  await pg.locator('nav [data-tab=chats]').click();
+  await pg.locator('[data-a=newchat]').click();
+  await janela(/Nome do novo chat/, { campo: 'Segundo' });
+  await pg.locator('nav [data-tab=chats]').click();
+  assert.equal(await pg.locator('#cl [data-a=openchat]').count(), 2, 'dois chats antes');
+  assert.ok(await pg.locator('[data-a=clearchats]').isVisible(), 'o botão aparece na aba Chats');
+  assert.ok(
+    await pg.evaluate(() => {
+      const b = /** @type {HTMLElement} */ (document.querySelector('[data-a=clearchats]'));
+      const r = b.getBoundingClientRect();
+      return r.left >= 0 && r.right <= window.innerWidth;
+    }),
+    'o botão cabe na largura do celular'
+  );
+  // cancelar: nada some
+  await pg.locator('[data-a=clearchats]').click();
+  await janela(/Apagar todos os 2 chats/, { cancelar: true });
+  assert.equal(await pg.locator('#cl [data-a=openchat]').count(), 2, 'cancelar não apaga');
+  // confirmar: sobra um Chat 1 vazio, já aberto
+  await pg.locator('[data-a=clearchats]').click();
+  await janela(/Apagar todos os 2 chats/);
+  await toast('Chats apagados');
+  const itens = pg.locator('#cl [data-a=openchat]');
+  assert.equal(await itens.count(), 1, 'sobra um chat só');
+  assert.match(await itens.first().textContent(), /Chat 1/);
+  assert.match(await itens.first().textContent(), /vazio/);
+  assert.match(await itens.first().textContent(), /aberto/);
+  await pg.locator('nav [data-tab=chat]').click();
+  assert.equal(await pg.locator('#msgs', { hasText: 'Primeira conversa' }).count(), 0, 'o chat novo está vazio');
+  await pg.reload();
+  await pg.locator('nav [data-tab=chats]').click();
+  assert.equal(await pg.locator('#cl [data-a=openchat]').count(), 1, 'continua assim depois de recarregar');
+});
+
 test('commit na branch e desfazer: o GitHub muda e volta', async () => {
   await entra();
   await escolheRepo();
