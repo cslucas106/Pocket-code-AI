@@ -450,6 +450,58 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
 }
 
 /* GET /api/models?provider=… */
+// Workers AI (Cloudflare) como IA personalizada: o endereço é .../client/v4/accounts/<id>/ai/v1. Esse endereço não tem /models, então a lista
+// vem da busca de modelos da própria Cloudflare (só os de texto) e, se ela falhar, de uma lista fixa dos que funcionam hoje.
+// Os que a Cloudflare só libera no plano pago saem marcados como pagos (g:0).
+const CF_CONTA = /^\/client\/v4\/accounts\/([0-9a-f]{32})\/ai(?:\/|$)/i;
+const CF_PAGOS = new Set([
+  '@cf/moonshotai/kimi-k2.6',
+  '@cf/moonshotai/kimi-k2.7-code',
+  '@cf/zai-org/glm-5.2',
+  '@cf/deepseek-ai/deepseek-v4-flash-0731',
+  '@cf/deepseek-ai/deepseek-v4-pro-0813'
+]);
+const CF_LISTA_FIXA = [
+  '@cf/openai/gpt-oss-20b',
+  '@cf/openai/gpt-oss-120b',
+  '@cf/qwen/qwen2.5-coder-32b-instruct',
+  '@cf/qwen/qwen3.8-27b',
+  '@cf/qwen/qwen3-30b-a3b-fp8',
+  '@cf/zai-org/glm-4.7-flash',
+  '@cf/mistralai/mistral-small-3.1-24b-instruct',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b',
+  ...CF_PAGOS
+];
+function contaCloudflare(p) {
+  try {
+    const u = new URL(p.u);
+    const m = u.hostname === 'api.cloudflare.com' && CF_CONTA.exec(u.pathname);
+    return m ? m[1] : null;
+  } catch {
+    return null;
+  }
+}
+async function modelosCloudflare(conta, key, p) {
+  let nomes = [];
+  try {
+    const r = await fetch(
+      'https://api.cloudflare.com/client/v4/accounts/' +
+        conta +
+        '/ai/models/search?task=Text%20Generation&per_page=100',
+      { redirect: 'manual', headers: hdrs(p, key), signal: AbortSignal.timeout(15000) }
+    );
+    if (r.ok) {
+      const j = await r.json();
+      nomes = (j.result || []).map(m => String(m && m.name)).filter(n => /^@(cf|hf)\//.test(n));
+    }
+  } catch {}
+  const fixa = !nomes.length;
+  if (fixa) nomes = CF_LISTA_FIXA;
+  const info = {};
+  nomes.forEach(n => (info[n] = { g: CF_PAGOS.has(n) ? 0 : 1 }));
+  return { models: [...new Set(nomes)].sort(), info, fixa };
+}
 async function rotaModelos(env, url) {
   const provider = url.searchParams.get('provider');
   const pr = pickProv(
@@ -466,6 +518,8 @@ async function rotaModelos(env, url) {
   const p = pr.p;
   const key = env[p.k];
   if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+  const contaCf = provider === 'custom' ? contaCloudflare(p) : null;
+  if (contaCf) return J(await modelosCloudflare(contaCf, key, p));
   try {
     const r = await fetch(modelsUrl(p), {
       redirect: 'manual',
