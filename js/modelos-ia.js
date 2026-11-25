@@ -60,6 +60,8 @@ $('#pill').onclick = () =>
    com limite por minuto/dia; Gemini não informa, então "Testar todos" marca em prefs.cota os que falharem por cota e em prefs.zero os
    que responderem "limit: 0" (o modelo não tem plano grátis nesta conta: fica escondido). Também ficam atrás de "Mostrar todos" as
    gerações antigas (ANTIGO) e as versões com data quando a mesma família sem data está na lista (repetidoComData). */
+/* quantos modelos o menu mostra de começo (fora o que está em uso); o resto fica em "Ver mais" */
+const POUCOS = 3;
 const INUTIL =
   /tts|embed|robotic|(^|[\/\-_.:])(image|live|audio|veo|imagen|aqa|whisper|guard|moderation|rerank|transcribe|realtime|search)([\/\-_.:\d]|$)/i;
 const naoConversa = (m, inf) => !!(inf[m] && inf[m].c === 0);
@@ -110,32 +112,67 @@ const anotaTempo = (k, m, ms) => {
   prefs.ms = prefs.ms || {};
   (prefs.ms[k] = prefs.ms[k] || {})[m] = Math.round(ms);
 };
-/* separa a lista: vis (aparece) e esc (escondidos), já ordenados (entre os que responderam, o mais rápido primeiro) */
+/* Quanto de cota um modelo costuma gastar: é uma ESTIMATIVA pelo nome (nenhum provedor informa isso). Número maior = gasta mais.
+   1) tamanho em bilhões de parâmetros: "a3b" (só os ativos, nos MoE), "17b-16e" ou "70b";
+   2) sem tamanho, palavras do nome: nano/lite/mini/small/flash = leve · pro/large/max/opus/ultra = pesado · senão médio;
+   3) modelos que "pensam" (r1, qwq, gpt-oss, thinking…) gastam mais tokens por resposta: x1,5. */
+function pesoCota(m) {
+  const n = String(m).toLowerCase().split('/').pop() || '';
+  let x;
+  const ativos = /(?:^|[-_.])a(\d+(?:\.\d+)?)b(?![a-z0-9])/.exec(n),
+    moe = /(\d+(?:\.\d+)?)b-\d+e(?![a-z0-9])/.exec(n),
+    tam = /(?:^|[-_.])(\d+(?:\.\d+)?)b(?![a-z0-9])/.exec(n);
+  if (ativos) x = +ativos[1];
+  else if (moe) x = +moe[1];
+  else if (tam) x = +tam[1];
+  else if (/nano|tiny|micro|lite|instant/.test(n)) x = 2;
+  else if (/mini|small|flash|haiku|(^|[-_.])air([-_.]|$)|turbo|fast/.test(n)) x = 8;
+  else if (/pro|large|max|opus|ultra|sonnet|plus/.test(n)) x = 100;
+  else x = 30;
+  if (/(^|[-_.])(r1|qwq|o1|o3|o4)([-_.]|$)|reason|think|gpt-oss/.test(n)) x *= 1.5;
+  return x;
+}
+/** 'leve' | 'média' | 'alta': a faixa da estimativa de cota (até 10 · até 40 · mais) */
+const classeCota = m => {
+  const x = pesoCota(m);
+  return x <= 10 ? 'leve' : x <= 40 ? 'média' : 'alta';
+};
+/* como ordenar o menu: 'menos' (gasta menos cota primeiro, o padrão), 'mais' (gasta mais primeiro) ou 'rapido' (tempo do último teste) */
+const ORDENS = {
+  menos: ['💰 Menos cota primeiro', 'toque para trocar: mais cota primeiro, mais rápido'],
+  mais: ['💰 Mais cota primeiro', 'toque para trocar: mais rápido, menos cota primeiro'],
+  rapido: ['⚡ Mais rápido primeiro', 'toque para trocar: menos cota primeiro, mais cota primeiro']
+};
+const ordemAtual = () => (ORDENS[prefs.ordemModelos] ? prefs.ordemModelos : 'menos');
+const proximaOrdem = () => ({ menos: 'mais', mais: 'rapido', rapido: 'menos' })[ordemAtual()];
+/* separa a lista: vis (aparece) e esc (escondidos), já ordenados.
+   Ordem dos grupos: em uso · testados (✅) · livres · desconhecidos · não responderam · pagos ou sem cota.
+   Dentro de cada um dos 3 primeiros grupos vale a ordem escolhida (padrão: o que gasta menos cota primeiro; empate: o mais rápido no teste). */
 function separa(k, list, inf, atual) {
   const okl = (prefs.ok || {})[k] || [];
   const peso = m =>
     m === atual
       ? 0
-      : semCota(k, m)
-        ? 6
+      : semCota(k, m) || custo(k, m, inf) === 'pago'
+        ? 5
         : falhou(k, m)
-          ? 5
+          ? 4
           : okl.includes(m)
             ? 1
             : custo(k, m, inf) === 'livre'
               ? 2
-              : custo(k, m, inf) === 'pago'
-                ? 4
-                : 3;
+              : 3;
+  const modo = ordemAtual(),
+    t = m => tempo(k, m) || 9e9,
+    cota = (a, b) => (modo === 'mais' ? pesoCota(b) - pesoCota(a) : pesoCota(a) - pesoCota(b));
   const ord = a =>
     a
       .map((m, n) => [m, n])
-      .sort(
-        (x, y) =>
-          peso(x[0]) - peso(y[0]) ||
-          (peso(x[0]) === 1 ? (tempo(k, x[0]) || 9e9) - (tempo(k, y[0]) || 9e9) : 0) ||
-          x[1] - y[1]
-      )
+      .sort((x, y) => {
+        const d = peso(x[0]) - peso(y[0]);
+        if (d || peso(x[0]) === 0 || peso(x[0]) > 3) return d || x[1] - y[1];
+        return (modo === 'rapido' ? t(x[0]) - t(y[0]) : 0) || cota(x[0], y[0]) || t(x[0]) - t(y[0]) || x[1] - y[1];
+      })
       .map(x => x[0]);
   return {
     vis: ord(list.filter(m => !motivoEscondido(k, m, inf, list) || m === atual)),
@@ -155,6 +192,10 @@ function etiquetas(k, m, inf, atual) {
     tg.push(['✅ testado', 'ok']);
     if (rapidos(k).includes(m)) tg.push(['⚡ rápido · ' + segTxt(tempo(k, m)), 'ok']);
     else if (tempo(k, m)) tg.push(['respondeu em ' + segTxt(tempo(k, m)), '']);
+  }
+  if (m !== atual && !zero(k, m) && !semCota(k, m) && !falhou(k, m)) {
+    const cl = classeCota(m);
+    tg.push(['cota ' + cl + ' (estimada)', cl === 'leve' ? 'ok' : cl === 'alta' ? 'ruim' : '']);
   }
   if (c === 'livre') tg.push(['livre', 'ok']);
   else if (c === 'pago') tg.push(['pago', 'ruim']);
@@ -304,7 +345,7 @@ async function testAll() {
     8000
   );
 }
-async function pickModel(todos) {
+async function pickModel(todos, expandido) {
   const k = prefs.prov,
     atual = model();
   let list = [],
@@ -322,7 +363,7 @@ async function pickModel(todos) {
   const items = [
     {
       t: '💡 Como ler os nomes',
-      s: 'flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste',
+      s: 'a cota é uma estimativa pelo nome/tamanho · flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste',
       nop: 1
     },
     ...(erro
@@ -345,18 +386,28 @@ async function pickModel(todos) {
           }
         ]
       : []),
-    ...usar.map(m => {
+    ...(usar.length > POUCOS
+      ? [{ t: ORDENS[ordemAtual()][0], s: ORDENS[ordemAtual()][1], k: '_ord' }]
+      : []),
+    /* mostra o modelo em uso + os 3 melhores da ordem; o resto aparece em "Ver mais" (ou ao digitar no filtro) */
+    ...usar.flatMap((m, i) => {
       const tg = etiquetas(k, m, inf, atual),
         mo = motivoEscondido(k, m, inf, list);
       if (todos && (mo === 'antigo' || mo === 'versão com data')) tg.push([mo, '']);
-      return { t: m, tg, nop: naoConversa(m, inf) };
+      const pos = i - (usar[0] === atual ? 1 : 0),
+        mais = !expandido && m !== atual && pos >= POUCOS;
+      const it = { t: m, tg, nop: naoConversa(m, inf), mais };
+      return !expandido && pos === POUCOS - 1 && usar.length - i - 1 > 0
+        ? [it, { t: 'Ver mais (+' + (usar.length - i - 1) + ')', s: 'o resto da lista, na mesma ordem', k: '_mais' }]
+        : [it];
     }),
     ...(!todos && esc.length
       ? [
           {
             t: 'Mostrar todos (+' + esc.length + ')',
             s: 'antigos, versões com data, sem plano grátis e os que não servem para o chat (voz, imagem, embeddings…)',
-            k: '_todos'
+            k: '_todos',
+            mais: !expandido && usar.length > POUCOS
           }
         ]
       : [])
@@ -366,7 +417,13 @@ async function pickModel(todos) {
     items,
     m => {
       if (m.k === '_all') return testAll();
-      if (m.k === '_todos') return pickModel(true);
+      if (m.k === '_ord') {
+        prefs.ordemModelos = proximaOrdem();
+        salvar('pf', prefs);
+        return pickModel(todos, expandido);
+      }
+      if (m.k === '_mais') return pickModel(todos, true);
+      if (m.k === '_todos') return pickModel(true, true);
       prefs.models[k] = m.t;
       salvar('pf', prefs);
       desenhaCabecalho();
@@ -390,6 +447,10 @@ export {
   falhou,
   anota,
   separa,
+  pesoCota,
+  proximaOrdem,
+  ordemAtual,
+  classeCota,
   etiquetas,
   rapidos,
   listaModelos,

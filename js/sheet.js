@@ -1,7 +1,7 @@
 /* Janela de escolha (sheet). */
 /* MÓDULO (sem dependências além do base.js). */
 import { $, html, juntaHtml } from './base.js';
-/* Sheet. Cada item: t (título), s (linha de baixo), tg (etiquetas [texto, classe]: ok, ruim, uso), nop (não dá para escolher), k (código). */
+/* Sheet. Cada item: t (título), s (linha de baixo), tg (etiquetas [texto, classe]: ok, ruim, uso), nop (não dá para escolher), k (código), mais (escondido até digitar no filtro). */
 /* um item da lista (botão) */
 const itemHtml = (i, n) =>
   juntaHtml(
@@ -23,7 +23,10 @@ function sheet(title, items, pick, filter) {
   f.value = '';
   const draw = () => {
     const q = f.value.toLowerCase();
-    const lista = items.map((i, n) => [i, n]).filter(([i]) => i.t.toLowerCase().includes(q));
+    // item com mais:true fica fora da lista até a pessoa digitar no filtro (assim o filtro acha qualquer modelo)
+    const lista = items
+      .map((i, n) => [i, n])
+      .filter(([i]) => (!i.mais || q) && i.t.toLowerCase().includes(q));
     $('#sh-l').innerHTML = lista.length
       ? html`${lista.map(([i, n]) => itemHtml(i, n))}`
       : html`<div class="em">Nada encontrado</div>`;
