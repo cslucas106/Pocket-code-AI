@@ -116,6 +116,18 @@ function hdrs(p, key) {
   if (p.f === 'anthropic') h['anthropic-version'] = '2023-06-01';
   return h;
 }
+// Mensagem de erro do provedor, nos formatos conhecidos: {error:{message}}, {message}, {error:"texto"} e o da Cloudflare ({errors:[{message}]})
+function msgErro(j, status) {
+  if (Array.isArray(j)) j = j[0] || {};
+  j = j || {};
+  const t =
+    j.error?.message ||
+    (typeof j.error === 'string' && j.error) ||
+    j.message ||
+    j.errors?.[0]?.message ||
+    '';
+  return String(t || 'Erro ' + status).slice(0, 500);
+}
 // Monta endereço e corpo do pedido de conversa em cada formato. messages = [{role, content, images?}]
 function buildReq(p, model, system, messages, stream, mt) {
   const imgs = m => m.images || [];
@@ -361,7 +373,7 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
       j = await r.json();
     } catch {}
     if (Array.isArray(j)) j = j[0] || {};
-    const em = j.error?.message || j.message || 'Erro ' + r.status;
+    const em = msgErro(j, r.status);
     if (
       (p.f === 'openai' || p.f === 'anthropic') &&
       mt > 4096 &&
@@ -461,7 +473,7 @@ async function rotaModelos(env, url) {
       signal: AbortSignal.timeout(55000)
     });
     const j = await r.json();
-    if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+    if (!r.ok) return J({ error: msgErro(j, r.status) }, r.status);
     if (p.f === 'gemini') {
       const ms = (j.models || []).filter(m => {
         const g = m.supportedGenerationMethods || [];
@@ -524,7 +536,7 @@ async function rotaChat(request, env) {
       body: JSON.stringify(q.body)
     });
     const j = await r.json();
-    if (!r.ok) return J({ error: j.error?.message || j.message || 'Erro ' + r.status }, r.status);
+    if (!r.ok) return J({ error: msgErro(j, r.status) }, r.status);
     const x = fullText(p.f, j);
     return J({ text: x.t || '(sem resposta)', cut: x.cut });
   } catch (e) {
