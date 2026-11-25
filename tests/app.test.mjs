@@ -3131,11 +3131,11 @@ test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, 
     // etiquetas
     const tg = m => run(F, `etiquetas("gemini","${m}",{},"g-atual")`).map(x => x[0]);
     assert.deepEqual(tg('g-atual'), ['em uso']);
-    assert.deepEqual(tg('g-ok'), ['✅ testado']);
+    assert.deepEqual(tg('g-ok'), ['✅ testado', 'cota média (estimada)']);
     assert.deepEqual(tg('g-sem'), ['sem cota no último teste']);
     assert.deepEqual(
       run(F, `etiquetas("groq","x",{},"")`).map(x => x[0]),
-      ['livre com limite']
+      ['cota média (estimada)', 'livre com limite']
     );
     // falhou por outro motivo: etiqueta com o motivo e vai para o fim (antes dos sem cota)
     vmApp('prefs.falha={gemini:{"g-a":"servidor"}}', F);
@@ -3146,7 +3146,7 @@ test('menu de modelos: esconde os que não conversam, ordena (em uso, testados, 
       'g-sem'
     ]);
     vmApp('anota("gemini","g-a","")', F);
-    assert.deepEqual(tg('g-a'), [], 'respondeu depois: o motivo some');
+    assert.deepEqual(tg('g-a'), ['cota média (estimada)'], 'respondeu depois: o motivo some');
     // Testar todos: onde há preço, só os livres; senão, todos os visíveis
     assert.deepEqual(
       run(F, `paraTestar("openrouter",["a/pago","b/c","a/gratis","x/embed-1"],${ori})`),
@@ -4728,4 +4728,45 @@ test('skills: consertaCabecalho põe aspas só onde precisa e não mexe no resto
   // as skills que vêm com o app já estão certas
   for (const [p, t] of Object.entries(run(F, 'SKILLS_INICIAIS')))
     assert.equal(run(F, `consertaCabecalho(${JSON.stringify(t)})`), t, p);
+});
+
+test('modelos: estimativa de cota pelo nome e ordem (menos cota primeiro, depois não responderam, por último pago/sem cota)', () => {
+  const pf0 = run(F, 'JSON.stringify(prefs)');
+  try {
+    vmApp('prefs.ok={zz:["@cf/openai/gpt-oss-120b","@cf/qwen/qwen3-30b-a3b-fp8","x/modelo-mini","@cf/meta/llama-3.3-70b-instruct-fp8-fast"]};prefs.ms={};prefs.cota={zz:["x/sem-cota"]};prefs.falha={zz:{"x/quebrado":"servidor"}};prefs.zero={};delete prefs.ordemModelos', F);
+    const peso = m => run(F, `pesoCota(${JSON.stringify(m)})`);
+    assert.equal(peso('@cf/meta/llama-3.1-8b-instruct'), 8);
+    assert.equal(peso('@cf/qwen/qwen3-30b-a3b-fp8'), 3, 'MoE: conta só os parâmetros ativos (a3b)');
+    assert.equal(peso('@cf/meta/llama-4-scout-17b-16e-instruct'), 17);
+    assert.equal(peso('@cf/openai/gpt-oss-120b'), 180, 'modelo que pensa: x1,5');
+    assert.equal(peso('gemini-2.5-flash-lite'), 2);
+    assert.equal(peso('gemini-2.5-flash'), 8);
+    assert.equal(peso('claude-opus'), 100);
+    assert.equal(peso('qualquer-coisa'), 30);
+    assert.equal(run(F, 'classeCota("x/modelo-mini")'), 'leve');
+    assert.equal(run(F, 'classeCota("@cf/qwen/qwen2.5-coder-32b-instruct")'), 'média');
+    assert.equal(run(F, 'classeCota("@cf/meta/llama-3.3-70b-instruct-fp8-fast")'), 'alta');
+    const L = JSON.stringify(['x/sem-cota', '@cf/openai/gpt-oss-120b', 'x/quebrado', 'x/novo-70b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'x/modelo-mini', '@cf/qwen/qwen3-30b-a3b-fp8', 'x/pago-8b']);
+    const inf = JSON.stringify({ 'x/pago-8b': { g: 0 } });
+    assert.deepEqual(run(F, `separa("zz",${L},${inf},"").vis`), [
+      '@cf/qwen/qwen3-30b-a3b-fp8',
+      'x/modelo-mini',
+      '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      '@cf/openai/gpt-oss-120b',
+      'x/novo-70b',
+      'x/quebrado',
+      'x/sem-cota',
+      'x/pago-8b'
+    ]);
+    vmApp('prefs.ordemModelos="mais"', F);
+    assert.deepEqual(run(F, `separa("zz",${L},${inf},"").vis`).slice(0, 4), [
+      '@cf/openai/gpt-oss-120b',
+      '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+      'x/modelo-mini',
+      '@cf/qwen/qwen3-30b-a3b-fp8'
+    ]);
+    assert.equal(run(F, 'proximaOrdem()'), 'rapido');
+  } finally {
+    vmApp('Object.keys(prefs).forEach(k=>delete prefs[k]);Object.assign(prefs,' + pf0 + ')', F);
+  }
 });
