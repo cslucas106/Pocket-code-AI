@@ -16,7 +16,7 @@ descricao: quando usar, numa frase
 \`\`\`
 
 - No app: o botão **📚 Skill** (em cima da caixa de mensagem) fixa uma skill no chat; sem fixar, a IA vê a lista e lê a que precisar.
-- No modo Vídeo, as skills de \`videos/\` aparecem em **Estilo de direção**.
+- No modo Vídeo, as skills de \`videos/\` aparecem em **Direção** e as de \`remotion/\` em **Cenas animadas pela IA** (a IA as segue ao escrever o código da animação).
 - Para criar: peça no chat "crie uma skill de…" e toque em **💾 Salvar** no card.
 `;
 
@@ -135,6 +135,23 @@ descricao: Escolher cores e fontes que combinam para sites, apps e jogos
 7. Mostre a paleta escolhida num comentário no topo do CSS, com o nome de cada cor e onde ela é usada.
 `;
 
+const REMOTION = `---
+nome: animacoes-remotion
+descricao: "Como escrever cenas animadas fluidas: tempo, mola, escala e cores do tema"
+---
+
+# Animações no Remotion (cenas animadas pela IA)
+
+1. Tudo se move em função do quadro: use p (progresso de 0 a 1) ou f; nada de valores fixos que não mudam.
+2. Entrada com mola(atraso): comece cada peça com um atraso diferente (0, 6, 12…) para elas não aparecerem juntas.
+3. Use entre(a, b, ini, fim) para mover, crescer ou mudar a opacidade; termine a animação antes de p = 0,8 para o resultado ficar parado na tela.
+4. Um elemento principal por cena, grande e centralizado; no máximo 3 elementos secundários.
+5. Cores só de cor (destaque, brilho, texto, fundo): assim a animação combina com o tema do vídeo.
+6. Números na tela sempre com texto(id) ou conta(id, k); o número deve terminar de contar junto com a fala.
+7. Margens de 8% nos lados e texto com fontSize de pelo menos 60 no viewBox de 1000.
+8. Repetição (várias moedas, barras, pontos): faixa(n).map, com n pequeno (até 30).
+`;
+
 const SKILLS_INICIAIS = {
   'README.md': LEIAME,
   'jogos/threejs-3d.md': THREEJS,
@@ -142,6 +159,7 @@ const SKILLS_INICIAIS = {
   'jogos/controles-touch.md': TOUCH,
   'videos/diretor-documentario.md': DOCUMENTARIO,
   'videos/diretor-tiktok.md': TIKTOK,
+  'remotion/animacoes-remotion.md': REMOTION,
   'sites/landing-page.md': LANDING,
   'design/paleta-e-tipografia.md': PALETA
 };

@@ -42,6 +42,7 @@ import {
 import { baixaFoto, buscaFotos, fontesFotoLiberadas, poeFotos } from './video-fotos.js';
 import { baixaSom, buscaSons, poeSons } from './video-sons.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
+import { adicionaSkill, apagaSkillTela } from './skills-tela.js';
 import {
   FUNDOS_MAX,
   MODELOS,
@@ -172,6 +173,9 @@ const opcoes = () => ({
   animacoes: !!V.o.animacoes,
   estilo: V.o.estilo || '',
   estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
+  /* skill do Remotion: só vale com as cenas animadas ligadas */
+  remotion: V.o.remotion || '',
+  remotionTxt: V.o.remotion && V.o.animacoes ? V.remotionTxt || '' : '',
   livre: !!V.o.livre,
   semConf: !!V.o.livre && !!V.o.semConf,
   wiki: !!V.o.wiki,
@@ -507,6 +511,7 @@ function telaPedido() {
       o.animacoes ? '🧪 Pode criar' : 'Só cenas do app',
       juntaHtml(
         html`<div class="vcs">${chip('animacoes', 0, 'Só cenas do app', !o.animacoes)}${chip('animacoes', 1, '🧪 Pode criar', o.animacoes)}</div>`,
+        o.animacoes ? html`<div id="vremotion">${remotionHtml()}</div>` : '',
         o.animacoes
           ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>`
           : html`<div class="hint">Só as cenas que o app já sabe desenhar: título, número, gráficos, ranking, comparação, mapa, bonequinhos, linha do tempo, lista e texto.</div>`
@@ -551,9 +556,39 @@ function estiloHtml() {
       escolha('estilo', itens, o.estilo, 'direção'),
       l.length
         ? html`<div class="hint">As skills de direção mudam o jeito de escrever (gancho, ritmo, cortes); o tema muda o visual.</div>`
-        : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`
+        : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`,
+      botoesSkill('videos')
     )
   );
+}
+
+/* ➕ Nova e 🗑 Excluir skill de uma pasta do minhas-skills (videos = direção, remotion = cenas animadas) */
+const botoesSkill = (/** @type {string} */ area) =>
+  html`<div class="vcs"><button class="vc" data-v="skadd" data-area="${area}">➕ Nova skill</button><button class="vc" data-v="skdel" data-area="${area}">🗑 Excluir skill</button></div>`;
+
+/* 🎞️ Remotion: as skills da pasta remotion/ do minhas-skills. A escolhida vai junto quando a IA escreve o código de uma cena animada. */
+function remotionHtml() {
+  const o = opcoes(),
+    l = listaGuardada().filter(s => s.area === 'remotion');
+  const itens = [
+    { v: '', t: '🎞️ Sem skill', s: 'a IA usa só as regras do app para as animações' },
+    ...l.map(s => ({ v: s.path, t: '📚 ' + s.nome, s: s.descricao || '' }))
+  ];
+  return juntaHtml(
+    html`<div class="hint">🎞️ <b>Skill do Remotion</b>: um manual seu que a IA segue ao escrever o código das animações (tempo, mola, composição). Fica na pasta remotion/ das suas skills.</div>`,
+    escolha('remotion', itens, o.remotion, 'skill do Remotion'),
+    l.length
+      ? ''
+      : html`<div class="hint">Nenhuma skill do Remotion ainda: toque em ➕ Nova skill.</div>`,
+    botoesSkill('remotion')
+  );
+}
+/** redesenha as duas listas de skills da tela do pedido (depois de criar ou excluir) */
+function atualizaSkillsTela() {
+  const e = $('#vestilo'),
+    r = $('#vremotion');
+  if (e) e.innerHTML = estiloHtml();
+  if (r) r.innerHTML = remotionHtml();
 }
 
 function telaBuscando() {
@@ -1153,10 +1188,7 @@ function desenhaVideo() {
   if (V.fase === 'gerando' && V.run && !ocupado && servidor.github) setTimeout(continuar, 0);
   if (V.fase === 'pedido' && servidor.github)
     carregaCentral()
-      .then(() => {
-        const e = $('#vestilo');
-        if (e) e.innerHTML = estiloHtml();
-      })
+      .then(atualizaSkillsTela)
       .catch(() => {});
   if (!repoConferido && V.fase === 'pedido' && servidor.github) {
     repoConferido = true;
@@ -1202,6 +1234,16 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
       } catch (e) {
         toast('Não consegui ler o estilo de direção; sigo no padrão.', 6000);
         logErr('estilo de direção', e);
+      }
+    }
+    V.remotionTxt = '';
+    if (V.o.remotion && V.o.animacoes) {
+      avisoMontar('Lendo a skill do Remotion…');
+      try {
+        V.remotionTxt = await textoSkill(V.o.remotion);
+      } catch (e) {
+        toast('Não consegui ler a skill do Remotion; sigo sem ela.', 6000);
+        logErr('skill do Remotion', e);
       }
     }
     const o = { ...opcoes(), nota };
@@ -1766,6 +1808,20 @@ async function cliqueVideo(/** @type {Event} */ e) {
     if (g === 'musica') paraTeste();
     guarda();
     return desenhaVideo();
+  }
+  if (a === 'skadd' || a === 'skdel') {
+    lePedidoTela();
+    const area = String(b.dataset.area || 'videos');
+    const fim = () => {
+      /* a skill escolhida pode ter sido excluída */
+      const vivas = new Set(listaGuardada().map(s => s.path));
+      for (const g of ['estilo', 'remotion']) if (V.o[g] && !vivas.has(V.o[g])) V.o[g] = '';
+      guarda();
+      desenhaVideo();
+    };
+    if (a === 'skdel') return apagaSkillTela(area, fim);
+    await adicionaSkill(area);
+    return fim();
   }
   if (a === 'sec') {
     lePedidoTela();

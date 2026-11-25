@@ -25,7 +25,8 @@ import {
   fixas,
   gravaFixas,
   repoSkills,
-  salvaSkill
+  salvaSkill,
+  apagaSkill
 } from './minhas-skills.js';
 
 const nomeCurto = (/** @type {string} */ p) => p.split('/')[1].replace(/\.md$/, '');
@@ -101,6 +102,9 @@ async function escolheSkill(ver = false) {
         k: '_pasta'
       },
       { t: '🤖 Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
+      ...(c.lista.length
+        ? [{ t: '🗑 Excluir skill', s: 'apaga do ' + NOME_REPO + ' (no GitHub)', k: '_del' }]
+        : []),
       {
         t: '↻ Atualizar a lista',
         s: (c.erro ? '⚠ ' + c.erro + ' · ' : '') + 'relê o ' + NOME_REPO,
@@ -111,6 +115,7 @@ async function escolheSkill(ver = false) {
       if (i.k === '_nova') return pedidoNova();
       if (i.k === '_add') return adicionaSkill('', ver);
       if (i.k === '_pasta') return criaPasta(ver);
+      if (i.k === '_del') return apagaSkillTela('', () => escolheSkill(ver));
       if (i.k === '_rel') return carregaCentral(true).then(() => escolheSkill(ver));
       if (i.k === '_ini') {
         toast('Pondo as skills iniciais…', 20000);
@@ -138,10 +143,14 @@ function abreArea(/** @type {string} */ id, ver = false) {
           s: s.descricao || s.path,
           k: s.path
         })),
-        { t: '➕ Adicionar skill aqui', s: 'na pasta ' + id + '/', k: '_add' }
+        { t: '➕ Adicionar skill aqui', s: 'na pasta ' + id + '/', k: '_add' },
+        ...(l.length
+          ? [{ t: '🗑 Excluir skill desta pasta', s: 'apaga do ' + NOME_REPO, k: '_del' }]
+          : [])
       ],
       (/** @type {any} */ i) => {
         if (i.k === '_add') return adicionaSkill(id, ver);
+        if (i.k === '_del') return apagaSkillTela(id, () => abreArea(id, ver));
         if (ver) {
           window.open(
             'https://github.com/' + c.repo + '/blob/' + c.ramo + '/' + i.k,
@@ -325,6 +334,36 @@ async function adicionaSkill(/** @type {string} */ pasta, ver = false) {
   }
 }
 
+/** 🗑 Escolhe uma skill (da pasta, ou de todas) e apaga do minhas-skills depois de confirmar. depois = o que fazer ao terminar. */
+async function apagaSkillTela(area = '', depois = () => {}) {
+  const c = await carregaCentral();
+  if (!temRepo(c)) return semRepo(c);
+  const l = area ? c.lista.filter(s => s.area === area) : c.lista;
+  if (!l.length) return toast('Não há skills para excluir.');
+  const i = await escolhe(
+    'Qual skill excluir?',
+    l.map(s => '📚 ' + s.nome + (area ? '' : ' · ' + s.area + '/'))
+  );
+  if (i == null || !l[i]) return;
+  const s = l[i];
+  if (
+    !(await pergunta(
+      'Excluir a skill ' + s.path + '? Ela some do ' + NOME_REPO + ' em todos os modos.',
+      { sim: '🗑 Excluir', perigo: true }
+    ))
+  )
+    return;
+  toast('Excluindo ' + s.path + '…', 20000);
+  try {
+    await apagaSkill(s.path);
+    if (fixas().includes(s.path)) mudaFixas(fixas().filter(x => x !== s.path));
+    toast('🗑 Skill excluída: ' + s.path, 6000);
+  } catch (e) {
+    return toast('Não deu para excluir: ' + String((e && e.message) || e), 9000);
+  }
+  depois();
+}
+
 function pedidoNova() {
   const ta = /** @type {HTMLTextAreaElement} */ ($('#ta'));
   if (!ta) return;
@@ -395,4 +434,13 @@ async function abreTodasSkills() {
   );
 }
 
-export { desenhaFixas, escolheSkill, tiraFixa, salvaDoCard, abreTodasSkills, slug as slugSkill };
+export {
+  desenhaFixas,
+  escolheSkill,
+  tiraFixa,
+  salvaDoCard,
+  abreTodasSkills,
+  adicionaSkill,
+  apagaSkillTela,
+  slug as slugSkill
+};

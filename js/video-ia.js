@@ -272,6 +272,13 @@ const direcaoTxt = o => [
   `- Faça ${cenasPara(o.duracao)} cenas (vídeo de uns ${o.duracao || 60} segundos). A primeira é titulo; a última, texto.`,
   ...dicaModelo(o),
   ...(o.animacoes ? ANIMACAO_TXT : []),
+  ...(o.animacoes && o.remotionTxt
+    ? [
+        '',
+        'SKILL DE REMOTION escolhida pelo usuário (como ele quer as cenas animadas): siga ao escrever o "codigo" das cenas de animação, mas NUNCA quebre as regras do código acima (o que é proibido continua proibido, e todo número na tela vem da tabela):',
+        String(o.remotionTxt).slice(0, 6000)
+      ]
+    : []),
   ...(o.estiloTxt
     ? [
         '',

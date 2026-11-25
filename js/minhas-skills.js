@@ -5,7 +5,8 @@
    - A IA recebe só a LISTA; quando precisa, pede o arquivo com um bloco ```skill (o app busca e continua sozinho, leitura-auto.js).
    - O botão 📚 Skill (em cima da caixa de mensagem) FIXA skills no chat: o texto inteiro delas vai em todo pedido daquele chat.
    - "Crie uma skill de…": a IA entrega um bloco ```skill-nova:area/nome.md e o card salva direto no minhas-skills.
-   - No modo Vídeo, as skills da pasta videos/ viram o "Estilo de direção". */
+   - No modo Vídeo, as skills da pasta videos/ viram o "Estilo de direção" e as da pasta remotion/ são as que a IA segue quando
+     escreve o código de uma cena animada (Remotion). */
 import { b64, estado, gh, html, juntaHtml, prefs, salvar, carregar, toast } from './base.js';
 import { PASTA_SKILLS, cabecalhoSkill, consertaCabecalho } from './skills.js';
 import { SKILLS_INICIAIS } from './skills-iniciais.js';
@@ -20,6 +21,7 @@ const NOME_REPO = 'minhas-skills',
 const AREAS = [
   { id: 'jogos', nome: 'Jogos', emoji: '🎮' },
   { id: 'videos', nome: 'Vídeos', emoji: '🎬' },
+  { id: 'remotion', nome: 'Remotion', emoji: '🎞️' },
   { id: 'sites', nome: 'Sites', emoji: '🌐' },
   { id: 'design', nome: 'Design', emoji: '🎨' }
 ];
@@ -314,6 +316,21 @@ async function salvaSkill(/** @type {string} */ path, /** @type {string} */ text
   await carregaCentral(true);
   return { novo: !sha, url: (j.content && j.content.html_url) || '' };
 }
+/** Apaga uma skill do repositório central (commit de exclusão no GitHub) */
+async function apagaSkill(/** @type {string} */ path) {
+  if (!caminhoValido(path)) throw Error('Caminho de skill inválido.');
+  const c = await carregaCentral(true);
+  if (!c.existe) throw Error('O repositório ' + NOME_REPO + ' não existe.');
+  const j = await (
+    await gh(`/repos/${c.repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(c.ramo)}`)
+  ).json();
+  await gh(`/repos/${c.repo}/contents/${encodeURI(path)}`, {
+    method: 'DELETE',
+    body: JSON.stringify({ message: '🗑 Skill apagada: ' + path, sha: j.sha, branch: c.ramo })
+  });
+  textos.delete(j.sha);
+  await carregaCentral(true);
+}
 /** Cria o repositório (privado) com as skills iniciais (jogos, vídeos, sites, design) e o LEIAME */
 async function criaRepoSkills() {
   await (
@@ -406,6 +423,7 @@ export {
   lerSkills,
   infoSkills,
   salvaSkill,
+  apagaSkill,
   criaRepoSkills,
   poeIniciais,
   skillNovaCard,
