@@ -4,6 +4,11 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.20.1 — 25/11/2026
+
+### Novidades
+- **🗑 Limpar todos** na aba **Chats** (ao lado de *+ Novo chat*): apaga todos os chats do repositório (ou do Chat livre) e já cria um **Chat 1** vazio, aberto. Pede confirmação; não funciona com a IA respondendo.
+
 ## 1.20.0 — 25/11/2026
 
 ### Novidades (modo Vídeo)
