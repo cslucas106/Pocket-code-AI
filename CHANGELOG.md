@@ -4,6 +4,13 @@ A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
 
+## 1.21.0 — 25/11/2026
+
+### Novidades
+- **⚡ Comandos num chip só:** acabaram os chips ao lado (um por comando). Fica só **⚡ Comandos**, que abre a lista com filtro. A lista vem em **ordem alfabética** (sem diferenciar acento nem maiúscula).
+- **⭐ Favoritos:** toque num comando e escolha **⭐ Favoritar** (ou **☆ Tirar dos favoritos**). Os favoritos aparecem **na frente**, também em ordem alfabética, e a lista reabre já na nova ordem. Os comandos que você já tinha continuam como estavam. Digitar `/nome` na caixa funciona como antes.
+- **Boas-vindas mais curtas** no chat (com repositório e no Chat livre).
+
 ## 1.20.1 — 25/11/2026
 
 ### Novidades
