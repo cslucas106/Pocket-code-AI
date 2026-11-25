@@ -7,6 +7,7 @@
 //              /api/foto: baixa a foto (Commons, Pixabay ou NASA) que vai no vídeo
 //   fotos.js   /api/fotos: busca fotos no Pixabay (segredo PIXABAY_API_KEY) e na NASA
 //   sons.js    /api/sons e /api/som: sons de ambiente do Freesound (segredo FREESOUND_API_KEY)
+//   uso.js     /api/uso: neurons do Workers AI gastos hoje (segredos CF_ACCOUNT_ID e CF_ANALYTICS_TOKEN)
 //   resposta.js  a resposta JSON (J)
 import { J } from '../_proxy/resposta.js';
 import {
@@ -24,6 +25,7 @@ import { AI, CK, hostsLiberados, rotaChat, rotaImagem, rotaModelos } from '../_p
 import { dadosExtras, rotaDados, rotaFoto } from '../_proxy/dados.js';
 import { rotaFotos } from '../_proxy/fotos.js';
 import { rotaSom, rotaSons } from '../_proxy/sons.js';
+import { rotaUso } from '../_proxy/uso.js';
 
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
@@ -72,6 +74,7 @@ export async function onRequest({ request, env, params }) {
         imageGemini: !!env.GEMINI_API_KEY,
         pixabay: !!env.PIXABAY_API_KEY,
         freesound: !!env.FREESOUND_API_KEY,
+        uso: !!(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN),
         ai: Object.fromEntries(Object.entries(AI).map(([n, p]) => [n, !!env[p.k]])),
         custom: Object.keys(env).filter(k => CK.test(k) && env[k]),
         hosts: hostsLiberados(env),
@@ -95,5 +98,6 @@ export async function onRequest({ request, env, params }) {
   if (path === 'fotos') return rotaFotos(request, env, url);
   if (path === 'sons') return rotaSons(request, env, url);
   if (path === 'som') return rotaSom(request, url);
+  if (path === 'uso') return rotaUso(request, env);
   return J({ error: 'Rota não encontrada' }, 404);
 }
