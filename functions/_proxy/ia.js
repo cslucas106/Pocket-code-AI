@@ -342,16 +342,17 @@ function infoDe(id, m) {
 // {t:"texto"} várias vezes, e no fim {done:true,cut:bool} (ou {error:"..."} se algo falhar).
 // mt = limite de tamanho da resposta (max_tokens) para os formatos OpenAI e Anthropic. Sem ele, alguns (como a NVIDIA) usam um padrão
 // pequeno, e modelos que "raciocinam" gastam tudo pensando e cortam a resposta. Se o modelo recusar o valor, tenta de novo com 4096.
+const SILENCIO_MAX = 10 * 60000;
 async function streamChat(p, key, model, system, messages, mt = 16384) {
   const ac = new AbortController();
   let idle;
-  // até 125 s para chegar o 1º dado (modelos que pensam demoram; o app espera 120 s) e 55 s sem dados depois disso
-  const arm = (ms = 55000) => {
+  // sem limite de tempo para pensar: só cancela se o provedor ficar 10 minutos sem mandar nenhum dado (nem keep-alive)
+  const arm = (ms = SILENCIO_MAX) => {
     clearTimeout(idle);
     idle = setTimeout(() => ac.abort(), ms);
   };
-  const TMO = 'O modelo demorou demais para responder e foi cancelado. Tente outro modelo.';
-  arm(125000);
+  const TMO = 'O modelo demorou: o provedor ficou 10 minutos sem mandar nenhum dado. Tente de novo.';
+  arm();
   let r;
   try {
     const q = buildReq(p, model, system, messages, true, mt);
@@ -392,6 +393,10 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
       await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n'));
     } catch {}
   };
+  /* ping a cada 15 s: mantém a conexão aberta (Cloudflare, operadora, navegador) enquanto o modelo pensa sem mandar nada */
+  const ping = setInterval(() => {
+    w.write(enc.encode(': ping\n\n')).catch(() => {});
+  }, 15000);
   (async () => {
     let buf = '',
       cut = false,
@@ -434,6 +439,7 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
     } catch (e) {
       await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
     } finally {
+      clearInterval(ping);
       clearTimeout(idle);
       ac.abort();
       try {
