@@ -229,7 +229,7 @@ Cada item traz o **sintoma** (o que você vê), a **causa provável** e a **solu
 | *sem cota no último teste* em vários modelos | A conta não tem plano grátis para eles. | Use os que têm ✅. A OpenAI não tem plano grátis: precisa de crédito pago. |
 | "A IA terminou sem escrever nada…" | Bloqueio de conteúdo, limite ou modelo sobrecarregado. | Reformule o pedido ou troque de modelo. O motivo dado pelo provedor aparece na mensagem. |
 | Resposta parou no meio (✂️ incompleto) | Limite de tamanho da resposta ou queda de conexão. | Toque em **▶ Continuar resposta**. Para arquivos grandes, peça em partes. |
-| Demora muito para começar | Modelo que "raciocina" antes de responder. | Normal até ~2 minutos. Para pedidos simples, use um modelo mais rápido (⚡ no menu). |
+| Demora muito para começar | Modelo que "raciocina" antes de responder. | Normal: o app espera o tempo que for preciso. Para pedidos simples, use um modelo mais rápido (⚡ no menu). |
 | "Domínio … não liberado" (IA personalizada) | Endereço errado (do site, não da API) ou domínio fora da lista. | Use o endereço da API (ex.: `https://api.openai.com/v1`). Se o domínio for mesmo outro, crie `CUSTOM_HOSTS` com ele. |
 | "Falta o segredo CUSTOM_…_KEY" | A chave da IA personalizada não foi cadastrada. | Crie o segredo com o nome exato mostrado no card e faça Retry deployment. |
 
