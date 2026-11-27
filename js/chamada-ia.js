@@ -62,7 +62,9 @@ function tiraThink(s) {
   pensamentoIa += (pensamentoIa ? '\n' : '') + m[1].trim();
   return String(s).slice(m[0].length);
 }
-async function pedeIaNaRede(prov, msgs, sys, mdl, onT) {
+async function pedeIaNaRede(prov, msgs, sys, mdl, onT0) {
+  /* sempre em streaming: uma resposta inteira (sem stream) cairia no limite de 55 s do proxy e nos 100 s da Cloudflare em modelos que pensam */
+  const onT = onT0 || (() => {});
   primeiroTextoEm = 0;
   pensamentoIa = '';
   const ac = new AbortController();
@@ -70,10 +72,11 @@ async function pedeIaNaRede(prov, msgs, sys, mdl, onT) {
     acc = '';
   aiAbort = ac;
   if (estado.stopReq) ac.abort();
-  /* streaming: espera até 120 s pelo 1º texto (modelos que "pensam" demoram) e 45 s entre pedaços depois disso; sem streaming: 60 s */
+  /* Sem limite de tempo para pensar: o pedido só é cancelado se ficar SILÊNCIO TOTAL (nenhum byte, nem o "ping" que o proxy manda
+     a cada 15 s) por SILENCIO_MAX. Texto, raciocínio e ping reiniciam o relógio; só uma conexão morta de verdade chega a esse ponto. */
   const arm = () => {
     clearTimeout(tm);
-    tm = setTimeout(() => ac.abort(), onT ? (acc ? 45000 : 120000) : 60000);
+    tm = setTimeout(() => ac.abort(), SILENCIO_MAX);
   };
   arm();
   if (onT) {
@@ -128,14 +131,13 @@ async function pedeIaNaRede(prov, msgs, sys, mdl, onT) {
       for (;;) {
         const { done, value } = await rd.read();
         if (done) break;
-        const n0 = acc.length;
+        arm();
         buf += dc.decode(value, { stream: true });
         let i;
         while ((i = buf.indexOf('\n')) >= 0) {
           ev(buf.slice(0, i).replace(/\r$/, ''));
           buf = buf.slice(i + 1);
         }
-        if (acc.length > n0) arm();
       }
       ev(buf);
       acc = tiraThink(acc);
@@ -163,18 +165,14 @@ async function pedeIaNaRede(prov, msgs, sys, mdl, onT) {
     if (e.name === 'AbortError' && estado.stopReq)
       throw Object.assign(Error('Parado por você.'), { stopped: 1 });
     if (e.name === 'AbortError')
-      throw Error(
-        acc
-          ? 'A resposta parou de chegar (45s sem texto novo).'
-          : onT
-            ? 'O modelo demorou mais de 2 minutos para começar a responder e foi cancelado. Tente outro modelo.'
-            : 'O modelo demorou mais de 60s e foi cancelado. Tente outro modelo.'
-      );
+      throw Error('O modelo demorou: a conexão ficou 10 minutos sem nenhum sinal e foi encerrada. Tente de novo.');
     throw e;
   } finally {
     clearTimeout(tm);
   }
 }
+/** tempo máximo SEM NENHUM byte vindo do proxy (o proxy manda um ping a cada 15 s, então só conexão morta chega a isso) */
+const SILENCIO_MAX = 10 * 60000;
 let pensamentoIa = '',
   lastCut = false,
   inicioTentativa = 0,
