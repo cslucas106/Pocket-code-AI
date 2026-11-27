@@ -343,7 +343,20 @@ function infoDe(id, m) {
 // mt = limite de tamanho da resposta (max_tokens) para os formatos OpenAI e Anthropic. Sem ele, alguns (como a NVIDIA) usam um padrão
 // pequeno, e modelos que "raciocinam" gastam tudo pensando e cortam a resposta. Se o modelo recusar o valor, tenta de novo com 4096.
 const SILENCIO_MAX = 10 * 60000;
-async function streamChat(p, key, model, system, messages, mt = 16384) {
+/* Limite de tamanho da resposta (max_tokens) pedido de início, para TODAS as IAs. Em modelo que raciocina (DeepSeek, Qwen, R1…) o raciocínio
+   entra na conta: com 16384 ele gasta tudo pensando e a resposta vem vazia (finish_reason: length). Se o provedor recusar o valor,
+   streamChat tenta de novo com o teto que ele informa (mtMenor) ou com a metade, até 4096. */
+const MT_INICIAL = 65536;
+const MT_RECUSA = /max_tokens|max_completion|too large|exceed|afford|credits|context length|maximum context/i;
+function mtMenor(em, mt) {
+  const m =
+    /afford\D{0,10}(\d{3,7})/i.exec(em) ||
+    /\[\s*1\s*,\s*(\d{3,7})\s*\]/.exec(em) ||
+    /(?:maximum|max|at most|less than or equal to|limit(?: is)?)\D{0,40}?(\d{3,7})/i.exec(em);
+  const n = m ? Number(m[1]) : 0;
+  return n >= 1024 && n < mt ? n : Math.max(4096, Math.floor(mt / 2));
+}
+async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
   const ac = new AbortController();
   let idle;
   // sem limite de tempo para pensar: só cancela se o provedor ficar 10 minutos sem mandar nenhum dado (nem keep-alive)
@@ -378,10 +391,10 @@ async function streamChat(p, key, model, system, messages, mt = 16384) {
     if (
       (p.f === 'openai' || p.f === 'anthropic') &&
       mt > 4096 &&
-      r.status === 400 &&
-      /max_tokens|max_completion|too large|exceed/i.test(em)
+      (r.status === 400 || r.status === 402) &&
+      MT_RECUSA.test(em)
     )
-      return streamChat(p, key, model, system, messages, 4096);
+      return streamChat(p, key, model, system, messages, mtMenor(em, mt));
     return J({ error: em }, r.status);
   }
   const enc = new TextEncoder(),
