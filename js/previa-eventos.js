@@ -57,6 +57,12 @@ $('#pvfs').onclick = async () => {
 };
 $('#pvsair').onclick = sairTelaCheia;
 $('#pvx').onclick = () => {
+  inspetorAtivo = false;
+  $('#pvi').setAttribute('aria-pressed', 'false');
+  $('#pvi').textContent = '🔍 Inspecionar';
+  $('#pvw').classList.remove('inspecting');
+  $('#pviw').classList.remove('on');
+  $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
   sairTelaCheia();
   $('#pvw').classList.remove('on');
   $('#pvf').onload = null;
@@ -185,10 +191,6 @@ $('#pvix').onclick = () => {
 for (const id of Object.keys(camposInspetor)) $('#' + id).addEventListener('input', aplicaInspetor);
 $('#pvireset').onclick = () => {
   $('#pvf').contentWindow?.postMessage({ pciReset: true }, '*');
-  if (elementoInspecionado) {
-    elementoInspecionado = { ...elementoInspecionado, cor: '#000000', fundo: '#ffffff', fonte: 16, padding: 0, raio: 0, width: 100 };
-    mostraElementoInspecionado(elementoInspecionado);
-  }
 };
 $('#pvitoai').onclick = () => {
   if (!elementoInspecionado) return toast('Selecione um elemento primeiro.');
@@ -206,8 +208,9 @@ $('#pvitoai').onclick = () => {
   send(msg, '🔍 Alterações visuais solicitadas para <' + d.tag + '>.');
 };
 window.addEventListener('message', e => {
-  if (e.source !== $('#pvf').contentWindow || !e.data || !e.data.pciSelected) return;
-  mostraElementoInspecionado(e.data.pciSelected);
+  if (e.source !== $('#pvf').contentWindow || !e.data) return;
+  if (e.data.pciSelected || e.data.pciResetDone)
+    mostraElementoInspecionado(e.data.pciSelected || e.data.pciResetDone);
 });
 
 export { preview };
