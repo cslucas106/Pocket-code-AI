@@ -169,9 +169,11 @@ A sequência definida pelo usuário é esta. Não altere a ordem nem invente eta
 
 Este plano é uma direção aprovada, não autorização para implementar todas as etapas de uma vez. Trabalhe somente na etapa atual ou na tarefa que o usuário pedir explicitamente. Antes de começar a próxima etapa, confira o estado de integração da anterior e confirme o escopo se houver ambiguidade.
 
-**Estado conhecido em 03/12/2026 (revalidar no GitHub antes de usar):**
+**Estado revalidado em 03/12/2026:**
 - Etapa 1 integrada à `main` pelo PR #20.
-- Etapa 2 em PR #21, na branch `etapa-2-testes-funcionais`; o PR estava em rascunho. Os jobs de sintaxe, testes unitários e tipos haviam passado; o job de instalação do Playwright/Chromium ainda não tinha resultado final confirmado. Portanto, não declarar a etapa 2 concluída até conferir o PR e o CI atuais.
+- Etapa 2 integrada à `main` pelo PR #21.
+- Etapa 3 integrada à `main` pelo PR #23.
+- Etapa 4 iniciada na branch `etapa-4-modo-missao`; primeiro incremento: plano estruturado com aprovação/cancelamento e execução aprovada conectada ao ciclo existente. Ainda depende de testes completos e revisão por Pull Request.
 
 ## 9. Como conversar com o usuário
 
