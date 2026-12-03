@@ -30,7 +30,7 @@ Manual de operação para quem usa o app no celular. Ele explica, passo a passo,
 | **Repositório e branch** | botão grande do cabeçalho | No modo Código: toque no nome para trocar de repositório; toque na branch para trocar de branch, ver Pull Requests, desfazer commit ou apagar branches. |
 | **IA e modelo** | botão à direita do cabeçalho | Escolhe o provedor (Gemini, Groq, OpenRouter, outras) e o modelo. A bolinha verde indica que há chave configurada. |
 | **Menu de baixo** | rodapé | Muda com o modo. Código: Agente, Chats, Arquivos, Ajustes. Vídeo: Criar, Vídeos, Fontes, Ajustes. Mídia: Criar, Galeria, Ajustes. |
-| **Fileira de botões** | acima da caixa de mensagem | 📐 Tamanho dos apps, 📚 Skill, 🔁 Até terminar, ⚡ comandos e atalhos (🐛 Revisar bugs, 🧹 Organizar, 🚀 Adicionar função, 📖 Explicar). |
+| **Fileira de botões** | acima da caixa de mensagem | 📐 Tamanho dos apps, 📚 Skill, 🎯 Missão, 🔁 Até terminar, ⚡ comandos e atalhos (🐛 Revisar bugs, 🧹 Organizar, 🚀 Adicionar função, 📖 Explicar). |
 | **＋** | à esquerda da caixa de mensagem | Imagem para a IA ver, arquivos do repositório, enviar arquivo e 🎨 gerar imagem. |
 
 Avisos rápidos aparecem no rodapé e somem sozinhos (toque no **✕** para fechar antes).
@@ -90,7 +90,8 @@ Em arquivos já existentes, a IA costuma mandar só os trechos que mudam. Toque 
 
 ### 3.5 Recursos de produtividade
 
-- **🔁 Até terminar**: ligue o chip e peça uma tarefa maior. A IA trabalha sozinha em rodadas, numa branch própria, e no fim entrega um Pull Request com **Aceitar** e **Fechar**.
+- **🎯 Modo Missão**: ligue o chip e envie um objetivo complexo. A IA primeiro apresenta um plano de 2 a 8 etapas, sem alterar arquivos. Leia o objetivo, as premissas e como cada etapa será conferida. Toque em **Aprovar e executar** para iniciar; o app usa uma branch própria e o fluxo autônomo, e no fim apresenta um Pull Request para revisar. Toque em **Cancelar missão** para encerrar sem executar nada.
+- **🔁 Até terminar**: ligue o chip e peça uma tarefa maior. A IA trabalha sozinha em rodadas, numa branch própria, e no fim entrega um Pull Request com **Aceitar** e **Fechar**. Os modos 🎯 Missão e 🔁 Até terminar não ficam ligados ao mesmo tempo.
 - **Autoverificação**: depois de cada entrega de HTML, CSS ou JavaScript, o app roda o código escondido e pede correção se houver erro (até 2 vezes).
 - **Verificação por GitHub Actions**: nos Pull Requests, **▶ Rodar verificação** roda a checagem de sintaxe e os testes no GitHub.
 - **Memória do projeto**: um `PROJETO.md` na raiz é lido a cada pedido. No **⋯** de um chat, **📝 Resumir no PROJETO.md** propõe a atualização dele.
