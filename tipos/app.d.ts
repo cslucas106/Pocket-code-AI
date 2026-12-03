@@ -21,6 +21,8 @@ declare global {
     /** mensagem automática (leitura de arquivos, Até terminar, correção pedida pelo app...) */
     auto?: boolean | number | string;
     ate?: any;
+    /** estado do cartão de plano de missão: aprovado ou cancelado */
+    missaoStatus?: 'aprovada' | 'cancelada';
     via?: string;
     tid?: any;
     gimg?: string;
