@@ -152,6 +152,7 @@ async function send(v0, show, extra) {
     const txt = await pedeIa(hist, sys, undefined, meta, onLive);
     const am = mensagemIa(txt, meta);
     if (ate) am.ate = 1;
+    if (missaoPlanejar) am.missaoPlano = 1;
     estado.chat.push(am);
     estado.live = '';
     await lerLoop(txt, sys);
