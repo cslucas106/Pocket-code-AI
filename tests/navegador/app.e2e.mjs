@@ -373,10 +373,16 @@ test('inspetor visual: seleciona elemento e aplica estilos temporários na prév
   await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).click();
   await pg.locator('#pvitag').getByText('<h1>').waitFor();
   await pg.locator('#pvicolor').fill('#ff0000');
-  await pg.waitForFunction(() => {
-    const f = document.querySelector('#pvf');
-    return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('h1')).color === 'rgb(255, 0, 0)';
-  });
+  const corAplicada = await pg.frameLocator('#pvf').locator('h1').evaluate(el => new Promise(resolve => {
+    const inicio = Date.now();
+    const verificar = () => {
+      if (getComputedStyle(el).color === 'rgb(255, 0, 0)') return resolve(true);
+      if (Date.now() - inicio > 2500) return resolve(false);
+      setTimeout(verificar, 25);
+    };
+    verificar();
+  }));
+  assert.equal(corAplicada, true, 'a cor deve mudar na prévia isolada');
   await pg.locator('#pvireset').click();
   await pg.locator('#pvix').click();
   await pg.locator('#pvx').click();
