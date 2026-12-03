@@ -1270,6 +1270,9 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   for await (const parte of stream) partes.push(parte);
   const backup = JSON.parse(Buffer.concat(partes).toString('utf8'));
   assert.equal(backup.app, 'pocketcode-chats');
+  // O backup reúne chats de todos os repositórios; não presumir que só existe o chat atual.
+  const nChats = Object.keys(backup.data).filter(k => k.startsWith('chat:')).length;
+  assert.ok(nChats >= 1, 'o backup contém ao menos um chat');
   assert.ok(Object.keys(backup.data).some(k => k.startsWith('chat:eu/app')));
   assert.ok(JSON.stringify(backup.data).includes('Conversa que precisa de backup'));
 
@@ -1293,8 +1296,8 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup))
   });
-  await janela(/Importar 1 chat/);
-  await toast('1 chat(s) importado(s).');
+  await janela(new RegExp('Importar ' + nChats + ' chat'));
+  await toast(nChats + ' chat(s) importado(s).');
 
   await pg.locator('nav [data-tab=chats]').click();
   await pg.locator('#cl [data-a=openchat]', { hasText: 'Conversa que precisa de backup' }).click();
