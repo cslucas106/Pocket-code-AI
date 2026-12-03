@@ -13,7 +13,7 @@ const MISSAO_PLAN_TXT = [
   'Não entregue blocos file ou patch nesta fase. O usuário verá o plano e decidirá se aprova ou cancela.'
 ].join('');
 function parseMissao(texto) {
-  const re = new RegExp('(?:^|\\\\n)' + FENCE + 'missao[ \\\\t]*\\\\n([\\\\s\\\\S]*?)\\\\n' + FENCE, 'i');
+  const re = new RegExp('(?:^|\\n)' + FENCE + 'missao[ \\t]*\\n([\\s\\S]*?)\\n' + FENCE, 'i');
   const m = re.exec(String(texto || ''));
   if (!m || m[1].length > 16000) return null;
   let x;
