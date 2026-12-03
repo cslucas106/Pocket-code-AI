@@ -152,14 +152,22 @@ async function send(v0, show, extra) {
     const txt = await pedeIa(hist, sys, undefined, meta, onLive);
     const am = mensagemIa(txt, meta);
     if (ate) am.ate = 1;
-    if (missaoPlanejar) am.missaoPlano = 1;
+    if (missaoPlanejar) {
+      am.missaoPlano = 1;
+      am.missaoRepo = estado.repo;
+      am.missaoBranch = estado.branch;
+    }
     estado.chat.push(am);
     estado.live = '';
     await lerLoop(txt, sys);
     if (missaoPlanejar) {
       /* Também marca respostas adicionais geradas por lerLoop: nenhuma pode liberar cards executáveis. */
       for (let i = i0; i < estado.chat.length; i++)
-        if (estado.chat[i].role === 'assistant') estado.chat[i].missaoPlano = 1;
+        if (estado.chat[i].role === 'assistant') {
+          estado.chat[i].missaoPlano = 1;
+          estado.chat[i].missaoRepo = estado.repo;
+          estado.chat[i].missaoBranch = estado.branch;
+        }
     } else if (ate) await ateLoop(v, i0, missaoExec);
     else await checkLoop(sys);
   } catch (e) {
