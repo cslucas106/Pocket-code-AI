@@ -50,10 +50,10 @@ const planoMissaoTeste = {
   ]
 };
 test('modo missão: valida plano estruturado, aceita JSON isolado e rejeita planos incompletos', () => {
-  const bloco = 'Plano proposto.\n```missao\\n' + JSON.stringify(planoMissaoTeste) + '\n```';
+  const bloco = 'Plano proposto.\n```missao\n' + JSON.stringify(planoMissaoTeste) + '\n```';
   assert.deepEqual(parseMissao(bloco), planoMissaoTeste);
   assert.deepEqual(parseMissao(JSON.stringify(planoMissaoTeste)), planoMissaoTeste);
-  assert.equal(parseMissao('\n```missao\n{"versao":1,"objetivo":"x","etapas":[]}\\n```'), null);
+  assert.equal(parseMissao('\n```missao\n{"versao":1,"objetivo":"x","etapas":[]}\n```'), null);
   assert.match(MISSAO_PLAN_TXT, /NÃO altere arquivos/);
   assert.match(missaoExecTxt(planoMissaoTeste), /EXECUÇÃO AUTORIZADA/);
 });
