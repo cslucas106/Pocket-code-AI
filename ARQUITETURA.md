@@ -137,7 +137,7 @@ As regras do pedido existem em dois lugares idênticos: `js/video-regras.js` (no
 - **Sem build**: cada arquivo de `js/` é um módulo carregado pelo `index.html`, na ordem; `js/iniciar.js` é sempre o último.
 - **Estado compartilhado** num único objeto `estado` (`js/base.js`); a base nunca importa das telas, que se registram em `ganchos`.
 - **HTML seguro**: todo HTML é montado com a tag `html```, que escapa cada valor; um teste bloqueia HTML montado à mão.
-- **Prévia isolada**: o app gerado roda em `previa-quadro.html`, num `iframe` com `sandbox` e sem acesso ao PocketCode, recebendo o código por `postMessage`.
+- **Prévia isolada**: o app gerado roda em `previa-quadro.html`, num `iframe` com `sandbox` e sem acesso ao PocketCode, recebendo o código por `postMessage`. O inspetor visual troca mensagens com o quadro, destaca um elemento e aplica estilos temporários por uma lista permitida; não recebe acesso ao DOM da página isolada.
 - **PWA**: `manifest.webmanifest` e `sw.js` com estratégia *rede primeiro* (sempre a versão nova quando há internet; cópia só para abrir offline).
 
 Grupos de módulos (lista completa em [docs/codigo.md](docs/codigo.md)):

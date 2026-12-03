@@ -57,6 +57,12 @@ $('#pvfs').onclick = async () => {
 };
 $('#pvsair').onclick = sairTelaCheia;
 $('#pvx').onclick = () => {
+  inspetorAtivo = false;
+  $('#pvi').setAttribute('aria-pressed', 'false');
+  $('#pvi').textContent = '🔍 Inspecionar';
+  $('#pvw').classList.remove('inspecting');
+  $('#pviw').classList.remove('on');
+  $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
   sairTelaCheia();
   $('#pvw').classList.remove('on');
   $('#pvf').onload = null;
@@ -132,5 +138,79 @@ $('#pvfix').onclick = () => {
   abreAba('chat');
   send(full, show);
 };
+
+
+/* 🔍 Inspetor visual: seleção e ajustes temporários no documento isolado da prévia. */
+let inspetorAtivo = false, elementoInspecionado = null;
+/** @type {Record<string, [string, (v: string) => string]>} */
+const camposInspetor = {
+  pvicolor: ['color', v => v],
+  pvibg: ['backgroundColor', v => v],
+  pvifont: ['fontSize', v => Math.max(8, Math.min(96, Number(v) || 16)) + 'px'],
+  pvipad: ['padding', v => Math.max(0, Math.min(100, Number(v) || 0)) + 'px'],
+  pvirad: ['borderRadius', v => Math.max(0, Math.min(60, Number(v) || 0)) + 'px'],
+  pviwidth: ['width', v => Math.max(10, Math.min(100, Number(v) || 100)) + '%']
+};
+function aplicaInspetor(id) {
+  const [prop, converte] = camposInspetor[id];
+  $('#pvf').contentWindow?.postMessage({ pciApply: { [prop]: converte($('#' + id).value) } }, '*');
+}
+function mostraElementoInspecionado(d) {
+  elementoInspecionado = d;
+  $('#pviempty').hidden = true;
+  $('#pvidata').hidden = false;
+  $('#pvitag').textContent = '<' + d.tag + '>' + (d.id ? ' #' + d.id : '');
+  $('#pvimeta').textContent =
+    (d.classes ? '.' + d.classes.trim().replace(/\s+/g, '.') + ' · ' : '') +
+    d.largura + ' × ' + d.altura + ' px' + (d.texto ? ' · ' + d.texto : '');
+  $('#pvicolor').value = d.cor;
+  $('#pvibg').value = d.fundo;
+  $('#pvifont').value = d.fonte;
+  $('#pvipad').value = d.padding;
+  $('#pvirad').value = d.raio;
+  $('#pviwidth').value = d.width;
+}
+$('#pvi').onclick = () => {
+  inspetorAtivo = !inspetorAtivo;
+  $('#pvi').setAttribute('aria-pressed', String(inspetorAtivo));
+  $('#pvi').textContent = inspetorAtivo ? '✓ Toque em um elemento' : '🔍 Inspecionar';
+  $('#pvw').classList.toggle('inspecting', inspetorAtivo);
+  $('#pviw').classList.add('on');
+  $('#pvf').contentWindow?.postMessage({ pciMode: inspetorAtivo }, '*');
+  if (inspetorAtivo) toast('Toque em um elemento da prévia para selecioná-lo.', 3500);
+};
+$('#pvix').onclick = () => {
+  inspetorAtivo = false;
+  $('#pvi').setAttribute('aria-pressed', 'false');
+  $('#pvi').textContent = '🔍 Inspecionar';
+  $('#pvw').classList.remove('inspecting');
+  $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
+  $('#pviw').classList.remove('on');
+};
+for (const id of Object.keys(camposInspetor))
+  $('#' + id).addEventListener('input', () => aplicaInspetor(id));
+$('#pvireset').onclick = () => {
+  $('#pvf').contentWindow?.postMessage({ pciReset: true }, '*');
+};
+$('#pvitoai').onclick = () => {
+  if (!elementoInspecionado) return toast('Selecione um elemento primeiro.');
+  const ajustes = Object.entries(camposInspetor)
+    .map(([id, [prop]]) => prop + ': ' + $('#' + id).value + (id === 'pvifont' || id === 'pvipad' || id === 'pvirad' ? 'px' : id === 'pviwidth' ? '%' : ''))
+    .join('; ');
+  const d = elementoInspecionado;
+  const msg = 'Quero alterar o elemento selecionado na prévia do meu projeto.\n' +
+    'Elemento: <' + d.tag + '>; id: ' + (d.id || '(sem id)') + '; classes: ' + (d.classes || '(sem classes)') +
+    '; texto: ' + (d.texto || '(sem texto)') + '; dimensões atuais: ' + d.largura + '×' + d.altura + ' px.\n' +
+    'Ajustes visuais experimentados na prévia: ' + ajustes + '.\n' +
+    'Aplique esses ajustes no arquivo de origem correto, preserve o restante do projeto e entregue os arquivos completos alterados.';
+  $('#pvx').click();
+  abreAba('chat');
+  send(msg, '🔍 Alterações visuais solicitadas para <' + d.tag + '>.');
+};
+window.addEventListener('message', e => {
+  if (e.source !== $('#pvf').contentWindow || !e.data) return;
+  if (e.data.pciSelected || e.data.pciResetDone)
+    mostraElementoInspecionado(e.data.pciSelected || e.data.pciResetDone);
+});
 
 export { preview };

@@ -379,3 +379,20 @@ body[data-modo=video] .rb .ic,body[data-modo=midia] .rb .ic{display:none}
 .vsbq img{width:38%;max-width:180px;flex:none;border-radius:8px;border:1px solid var(--b)}
 .vanim summary{cursor:pointer;color:var(--i);margin:4px 0}
 .vanim pre{max-height:220px;overflow:auto;font:12px var(--mono);white-space:pre-wrap;word-break:break-word}
+
+/* 🔍 Inspetor visual da prévia */
+#pviw{display:none;flex:none;max-height:48%;overflow:auto;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:var(--c);border-top:1px solid var(--b)}
+#pviw.on{display:block}
+.pvihead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+#pviempty,.pvimeta{font-size:12px;color:var(--m);margin:4px 0 8px;overflow-wrap:anywhere}
+.pvitag{font:600 13px var(--mono);color:var(--g2);overflow-wrap:anywhere}
+.pvigrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pvigrid label{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--m)}
+.pvigrid input{width:100%;min-width:0;min-height:38px;padding:5px 7px;border:1px solid var(--b);border-radius:7px;background:var(--bg);color:var(--t)}
+.pvigrid input[type=color]{padding:3px}
+.pvibtns{display:flex;gap:8px;margin-top:9px;align-items:center}
+.pvibtns>*{flex:1;min-width:0}
+.pvibtns .btn{width:auto;margin:0;padding:9px 6px;font-size:12px}
+#pvi[aria-pressed=true]{border-color:var(--g2);color:var(--g2);background:#10b98118}
+#pvw.inspecting #pvf{cursor:crosshair}
+@media(min-width:760px){#pviw{max-height:38%;padding-left:18px;padding-right:18px}.pvigrid{grid-template-columns:repeat(3,minmax(0,1fr))}}

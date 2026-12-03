@@ -1,5 +1,11 @@
 # O que mudou
 
+## 1.24.0 — 03/12/2026
+
+### Novidades
+- **Inspetor visual na prévia:** selecione elementos com toque, consulte identificação, classes e dimensões e experimente cor do texto/fundo, fonte, espaçamento, arredondamento e largura em tempo real. Os ajustes são temporários na prévia; o botão Pedir alteração à IA envia o contexto e os valores para gerar o código definitivo.
+
+
 ## 1.23.0 — 03/12/2026
 
 ### Novidades

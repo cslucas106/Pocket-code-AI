@@ -703,6 +703,19 @@ test('🔍 busca nos chats: acha sem ligar para acento e maiúscula, conta as me
   assert.equal(run(F, 'buscaNoChat(__m, "nada disso")'), null);
   assert.equal(run(F, 'buscaNoChat(__m, "  ")'), null);
 });
+test('🔍 inspetor visual: controles, painel e ponte isolada estão presentes', () => {
+  const h = ler('index.html');
+  const p = ler('js/previa.js');
+  const e = ler('js/previa-eventos.js');
+  const c = ler('css/style.css');
+  for (const id of ['pvi', 'pviw', 'pvicolor', 'pvibg', 'pvifont', 'pvipad', 'pvirad', 'pviwidth', 'pvitoai'])
+    assert.match(h, new RegExp('id="' + id + '"'), 'controle ' + id);
+  assert.match(p, /pciApply/);
+  assert.match(p, /pciResetDone/);
+  assert.match(e, /mostraElementoInspecionado/);
+  assert.match(e, /send\(msg/);
+  assert.match(c, /#pviw\.on/);
+});
 test('🧾 console da prévia: o quadro da prévia repassa console.log/warn/error ao app', () => {
   const doc = run(
     F,
