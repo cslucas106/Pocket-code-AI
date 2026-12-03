@@ -234,16 +234,16 @@ function markdownParaHtml(t, mi) {
       out.push(skillLerCard(code));
       continue;
     }
+    const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
+    if (somentePlano && /^(file:|patch:|repo:|skill-nova:|projeto$)/i.test(info)) {
+      out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
+      continue;
+    }
     if (/^skill-nova:/i.test(info)) {
       const key = mi + '_' + n++,
         path = info.slice(11).trim().replace(/^\/+/, '');
       estado.cards[key] = { skill: path, code };
       out.push(skillNovaCard(key, path, !!hold));
-      continue;
-    }
-    const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
-    if (somentePlano && /^(file:|patch:|repo:|skill-nova:|projeto$)/i.test(info)) {
-      out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
       continue;
     }
     if (!estado.free && /^missao$/i.test(info)) {
