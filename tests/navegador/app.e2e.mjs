@@ -372,7 +372,7 @@ test('inspetor visual: seleciona elemento e aplica estilos temporários na prév
   await pg.locator('#pvi').click();
   await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).click();
   await pg.locator('#pvitag').getByText('<h1>').waitFor();
-  await pg.locator('#pvicolor').fill('#ff0000');
+  await pg.locator('#pvicolor').evaluate(el => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
   const corAplicada = await pg.frameLocator('#pvf').locator('h1').evaluate(el => new Promise(resolve => {
     const inicio = Date.now();
     const verificar = () => {
