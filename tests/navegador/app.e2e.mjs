@@ -179,6 +179,32 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('modo missão: apresenta um plano para aprovação e cancelar não executa alterações', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('#missaob').click();
+  await texto('#missaob', 'ligada');
+  const plano = {
+    versao: 1,
+    objetivo: 'Organizar o painel do aplicativo',
+    premissas: ['Preservar os dados existentes'],
+    etapas: [
+      { titulo: 'Inspecionar', descricao: 'Ler os módulos envolvidos', criterio: 'Dependências identificadas' },
+      { titulo: 'Implementar', descricao: 'Fazer a mudança em partes pequenas', criterio: 'Testes existentes e novos aprovados' }
+    ]
+  };
+  const fence = String.fromCharCode(96).repeat(3);
+  alvo.ia.fila.push('Plano preparado.\\n' + fence + 'missao\\n' + JSON.stringify(plano) + '\\n' + fence);
+  await envia('Organize o painel do aplicativo');
+  await pg.locator('[data-a=missao-cancelar]').waitFor({ timeout: 8000 });
+  await texto('#msgs', 'Aguardando sua aprovação');
+  assert.match(JSON.stringify(alvo.ia.pedidos[0]), /FASE DE PLANEJAMENTO/);
+  assert.doesNotMatch(JSON.stringify(alvo.ia.pedidos[0]), /EXECUÇÃO AUTORIZADA/);
+  assert.equal(alvo.ia.pedidos.length, 1, 'a fase de planejamento faz apenas uma chamada');
+  await pg.locator('[data-a=missao-cancelar]').click();
+  await texto('#msgs', 'Missão cancelada');
+  assert.equal(alvo.ia.pedidos.length, 1, 'cancelar não chama a IA para executar');
+});
 test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
   await entra();
   await escolheRepo();
