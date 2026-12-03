@@ -157,7 +157,9 @@ async function send(v0, show, extra) {
     estado.live = '';
     await lerLoop(txt, sys);
     if (missaoPlanejar) {
-      /* O plano é exibido para aprovação; nenhuma alteração é executada nesta fase. */
+      /* Também marca respostas adicionais geradas por lerLoop: nenhuma pode liberar cards executáveis. */
+      for (let i = i0; i < estado.chat.length; i++)
+        if (estado.chat[i].role === 'assistant') estado.chat[i].missaoPlano = 1;
     } else if (ate) await ateLoop(v, i0, missaoExec);
     else await checkLoop(sys);
   } catch (e) {
