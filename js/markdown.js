@@ -241,6 +241,11 @@ function markdownParaHtml(t, mi) {
       out.push(skillNovaCard(key, path, !!hold));
       continue;
     }
+    const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
+    if (somentePlano && /^(file:|patch:|repo:|projeto$)/i.test(info)) {
+      out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
+      continue;
+    }
     if (!estado.free && /^missao$/i.test(info)) {
       out.push(missaoCard(code, mi));
       continue;
