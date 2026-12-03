@@ -38,23 +38,23 @@ function missaoCard(code, mi) {
   const msg = Number.isInteger(mi) ? estado.chat[mi] : null;
   const status = msg && msg.missaoStatus;
   if (!plano)
-    return html\`<div class="card missao"><div class="cp">🎯 Plano de missão</div><div class="hint">Não consegui validar o plano recebido. Peça à IA para gerar o plano novamente.</div></div>\`;
+    return html`<div class="card missao"><div class="cp">🎯 Plano de missão</div><div class="hint">Não consegui validar o plano recebido. Peça à IA para gerar o plano novamente.</div></div>`;
   const rotulo = status === 'aprovada'
     ? 'Plano aprovado · execução iniciada'
     : status === 'cancelada'
       ? 'Missão cancelada'
       : 'Aguardando sua aprovação';
   const acoes = msg && !status && !estado.busy
-    ? html\`<div class="missao-acoes"><button class="btn gh" data-a="missao-aprovar" data-i="\${mi}">Aprovar e executar</button><button class="btn gh2" data-a="missao-cancelar" data-i="\${mi}">Cancelar missão</button></div>\`
+    ? html`<div class="missao-acoes"><button class="btn gh" data-a="missao-aprovar" data-i="${mi}">Aprovar e executar</button><button class="btn gh2" data-a="missao-cancelar" data-i="${mi}">Cancelar missão</button></div>`
     : '';
   return juntaHtml(
-    html\`<div class="card missao"><div class="cp">🎯 Plano de missão</div><div class="missao-status">\${rotulo}</div><div class="missao-corpo"><b>Objetivo</b><p>\${plano.objetivo}</p>\`,
+    html`<div class="card missao"><div class="cp">🎯 Plano de missão</div><div class="missao-status">${rotulo}</div><div class="missao-corpo"><b>Objetivo</b><p>${plano.objetivo}</p>`,
     plano.premissas.length
-      ? html\`<b>Premissas</b><ul>\${plano.premissas.map(p => html\`<li>\${p}</li>\`)}</ul>\`
+      ? html`<b>Premissas</b><ul>${plano.premissas.map(p => html`<li>${p}</li>`)}</ul>`
       : '',
-    html\`<b>Etapas</b><ol>\${plano.etapas.map(e => html\`<li><b>\${e.titulo}</b><p>\${e.descricao}</p><small>Conferência: \${e.criterio}</small></li>\`)}</ol></div>\`,
+    html`<b>Etapas</b><ol>${plano.etapas.map(e => html`<li><b>${e.titulo}</b><p>${e.descricao}</p><small>Conferência: ${e.criterio}</small></li>`)}</ol></div>`,
     acoes,
-    html\`</div>\`
+    html`</div>`
   );
 }
 function cancelarMissao(i) {
