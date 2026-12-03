@@ -72,7 +72,7 @@ async function checkLoop(sys) {
       return;
     }
     if (!errs.length) {
-      telMark(tid0, { ver: 'ok', cor: k });
+      telMark(tid0, { ver: testesContrato.length ? 'ok' : 'nao', cor: k });
       st.content =
         '✅ Autoverificação: a prévia de ' +
         set.main +
