@@ -157,7 +157,7 @@ async function send(v0, show, extra) {
     await lerLoop(txt, sys);
     if (missaoPlanejar) {
       /* O plano é exibido para aprovação; nenhuma alteração é executada nesta fase. */
-    } else if (ate) await ateLoop(v, i0);
+    } else if (ate) await ateLoop(v, i0, missaoExec);
     else await checkLoop(sys);
   } catch (e) {
     if (estado.live) estado.chat.push({ role: 'assistant', content: estado.live, cut: 1 });
