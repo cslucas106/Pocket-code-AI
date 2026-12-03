@@ -1,7 +1,6 @@
 /* Interface do Modo Missão: alternância, cartão de plano e cancelamento. */
 import { estado, html, juntaHtml, prefs, salvar, toast } from './base.js';
 import { saveChat } from './armazem-chats.js';
-import { rAte } from './ate-terminar.js';
 import { parseMissao } from './missao-plano.js';
 
 const missaoOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.missao === true;
@@ -25,7 +24,12 @@ function missaoToggle() {
   prefs.missao = prefs.missao !== true;
   if (prefs.missao) {
     prefs.ate = false;
-    rAte();
+    const ate = document.getElementById('ateb');
+    if (ate) {
+      ate.textContent = '🔁 Até terminar';
+      ate.classList.remove('on');
+      ate.setAttribute('aria-pressed', 'false');
+    }
   }
   salvar('pf', prefs);
   rMissao();
