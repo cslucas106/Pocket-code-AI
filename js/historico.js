@@ -230,7 +230,7 @@ async function restaurarCommit(c, repo, branch) {
       }
     }
     toast(
-      'Versão restaurada em ' + repo + ' · ' + branch + '. Novo commit criado; o histórico anterior foi preservado.',
+      'Branch restaurada em ' + repo + ' · ' + branch + '. Novo commit criado; o histórico anterior foi preservado.',
       8000
     );
   } catch (e) {
