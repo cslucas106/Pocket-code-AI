@@ -238,6 +238,7 @@ test('modo missão: aprovação executa o plano em branch própria e abre Pull R
   assert.notEqual(br, 'main', 'a execução usa uma branch separada');
   assert.match(alvo.github.arvoreDe(br)['index.html'], /Missão concluída/);
   assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /EXECUÇÃO AUTORIZADA/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[2].systemInstruction), /EXECUÇÃO AUTORIZADA/, 'o plano continua no contexto das rodadas seguintes');
   assert.equal(alvo.github.pulls[0].state, 'open');
 });
 test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
