@@ -194,10 +194,16 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
     ]
   };
   const fence = String.fromCharCode(96).repeat(3);
-  alvo.ia.fila.push('Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence);
+  alvo.ia.fila.push(
+    'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence + '\n' +
+      fence + 'file:index.html\n<h1>Não deve ser enviado</h1>\n' + fence
+  );
   await envia('Organize o painel do aplicativo');
   await pg.locator('[data-a=missao-cancelar]').waitFor({ timeout: 8000 });
   await texto('#msgs', 'Aguardando sua aprovação');
+  await texto('#msgs', 'A fase de planejamento não aceita alterações.');
+  assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'arquivo entregue fora do plano não ganha botão de commit');
+  assert.equal(await pg.locator('button[data-a=pr]').count(), 0, 'arquivo entregue fora do plano não ganha botão de PR');
   assert.match(JSON.stringify(alvo.ia.pedidos[0]), /FASE DE PLANEJAMENTO/);
   assert.doesNotMatch(JSON.stringify(alvo.ia.pedidos[0]), /EXECUÇÃO AUTORIZADA/);
   assert.equal(alvo.ia.pedidos.length, 1, 'a fase de planejamento faz apenas uma chamada');
