@@ -15,7 +15,8 @@ async function checkLoop(sys) {
   if (!chkOn()) return;
   let k = 0,
     tid0 = null,
-    testesContrato = [];
+    testesContrato = [],
+    contratoErro = '';
   for (;;) {
     const la = lastAsst();
     if (!la || la.cut) return;
@@ -24,12 +25,12 @@ async function checkLoop(sys) {
     const contrato = extraiTestes(la.content);
     if (contrato.presente) {
       if (!contrato.ok) {
-        telMark(la.tid || null, { ver: 'nao', cor: k });
-        estado.chat.push({ role: 'info', content: 'ℹ️ Testes funcionais não executados: contrato inválido — ' + contrato.erros.join('; ') + '.' });
-        desenhaChat();
-        return;
+        contratoErro = contrato.erros.join('; ');
+        testesContrato = [];
+      } else {
+        contratoErro = '';
+        testesContrato = contrato.testes;
       }
-      testesContrato = contrato.testes;
     }
     if (!k)
       tid0 =
@@ -78,7 +79,7 @@ async function checkLoop(sys) {
         set.main +
         ' abriu sem erros de JavaScript' +
         (k ? ' (depois de ' + k + ' correção(ões))' : '') +
-        (testesContrato.length ? '; ' + testesContrato.length + ' teste(s) funcional(is) aprovado(s).' : '. Não verificado: a resposta não incluiu contrato de testes funcionais.') +
+        (testesContrato.length ? '; ' + testesContrato.length + ' teste(s) funcional(is) aprovado(s).' : '. Não verificado: ' + (contratoErro ? 'contrato inválido — ' + contratoErro : 'a resposta não incluiu contrato de testes funcionais') + '.') +
         nt;
       desenhaChat();
       return;
