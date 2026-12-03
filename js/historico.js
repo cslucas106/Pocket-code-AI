@@ -152,6 +152,7 @@ async function restaurarCommit(c, repo, branch) {
   if (!shaValido(sha)) return toast('O GitHub devolveu um commit inválido.');
   if (estado.repo !== repo || estado.branch !== branch)
     return toast('O repositório ou a branch mudou. Abra o histórico novamente.');
+  if (estado.busy) return toast('Espere a IA terminar antes de restaurar uma versão.');
   try {
     toast('Conferindo a versão para restaurar…', 60000);
     const [info, ref] = await Promise.all([
@@ -193,6 +194,7 @@ async function restaurarCommit(c, repo, branch) {
       return;
     if (estado.repo !== repo || estado.branch !== branch)
       return toast('O repositório ou a branch mudou. Nada foi restaurado.');
+    if (estado.busy) return toast('A IA começou a trabalhar. Nada foi restaurado.');
     /* Confere a ponta de novo imediatamente antes da gravação. O commit novo tem esse SHA como pai.
        O PATCH sem force é recusado pelo GitHub se outra pessoa avançar a branch durante a operação. */
     const atual = await (await gh('/repos/' + repo + '/git/ref/heads/' + encodeURI(branch))).json();

@@ -86,6 +86,7 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
           ? [...refs.keys()].map(name => ({ name, commit: { sha: refs.get(name) } }))
           : []
       );
+    let x;
     if (r === 'commits' && m === 'GET') {
       const alvo = u.searchParams.get('sha') || 'main',
         inicio = refs.get(alvo) || (commits.has(alvo) ? alvo : null),
@@ -124,7 +125,6 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         }))
       });
     }
-    let x;
     if ((x = /^git\/trees\/(.+)$/.exec(r)) && m === 'GET') {
       const t = refs.has(x[1]) ? arvoreDe(x[1]) : arvores.get(x[1]);
       if (!t) return nao();
