@@ -142,6 +142,7 @@ $('#pvfix').onclick = () => {
 
 /* 🔍 Inspetor visual: seleção e ajustes temporários no documento isolado da prévia. */
 let inspetorAtivo = false, elementoInspecionado = null;
+/** @type {Record<string, [string, (v: string) => string]>} */
 const camposInspetor = {
   pvicolor: ['color', v => v],
   pvibg: ['backgroundColor', v => v],
