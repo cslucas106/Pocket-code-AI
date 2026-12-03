@@ -26,7 +26,7 @@ function validaTestes(dados) {
     for (const [k,v] of (Array.isArray(t.verificar) ? t.verificar : []).entries()) {
       if (!v || !TIPOS.has(v.tipo) || typeof v.seletor !== 'string' || !v.seletor.trim() || v.seletor.length > 200) { erros.push(p+' verificação '+(k+1)+': tipo ou seletor inválido'); continue; }
       if (v.tipo === 'texto' && !['contem','igual'].some(x => typeof v[x] === 'string' && v[x].length <= 500)) erros.push(p+' verificação '+(k+1)+': informe contem ou igual');
-      if (v.tipo === 'valor' && typeof v.igual !== 'string') erros.push(p+' verificação '+(k+1)+': informe igual');
+      if (v.tipo === 'valor' && (typeof v.igual !== 'string' || v.igual.length > 500)) erros.push(p+' verificação '+(k+1)+': informe igual');
       if (v.tipo === 'quantidade' && (!Number.isInteger(v.igual) || v.igual < 0 || v.igual > 100)) erros.push(p+' verificação '+(k+1)+': quantidade igual deve ser de 0 a 100');
       if (v.tipo === 'marcado' && typeof v.igual !== 'boolean') erros.push(p+' verificação '+(k+1)+': igual deve ser true ou false');
       verificar.push({tipo:v.tipo,seletor:v.seletor,...(v.contem !== undefined ? {contem:v.contem} : {}),...(v.igual !== undefined ? {igual:v.igual} : {})});
@@ -38,6 +38,7 @@ function validaTestes(dados) {
 function extraiTestes(texto) {
   const m = /\`\`\`testes[ \t]*\n([\s\S]*?)\n?\`\`\`/i.exec(String(texto || ''));
   if (!m) return {presente:false,ok:false,testes:[],erros:[]};
+  if (m[1].length > 12000) return {presente:true,ok:false,testes:[],erros:['contrato maior que 12.000 caracteres']};
   try { return {presente:true,...validaTestes(JSON.parse(m[1]))}; }
   catch { return {presente:true,ok:false,testes:[],erros:['JSON inválido no bloco testes']}; }
 }
