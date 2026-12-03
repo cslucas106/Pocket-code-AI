@@ -1281,10 +1281,11 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
 
   await pg.locator('nav [data-tab=set]').click();
   await pg.locator('details[data-g="dados"] > summary').click();
-  const chooserPromise = pg.waitForEvent('filechooser');
   await pg.locator('[data-a=bkimp]').click();
-  const chooser = await chooserPromise;
-  await chooser.setFiles({
+  // O seletor é criado fora do DOM pelo app; o beforeEach o anexa para permitir setInputFiles.
+  const seletor = pg.locator('input[type=file]').last();
+  await seletor.waitFor({ state: 'attached' });
+  await seletor.setInputFiles({
     name: 'pocketcode-backup.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(backup))
