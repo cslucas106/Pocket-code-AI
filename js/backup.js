@@ -133,7 +133,7 @@ const cleanMsgs = a =>
       ...(x.cut ? { cut: 1 } : {}),
       ...(x.auto ? { auto: 1 } : {}),
       ...(x.ate ? { ate: 1 } : {}),
-      ...(x.missaoPlano ? { missaoPlano: 1 } : {}),
+      ...(x.missaoPlano ? { missaoPlano: true } : {}),
       ...(typeof x.missaoRepo === 'string' ? { missaoRepo: x.missaoRepo } : {}),
       ...(typeof x.missaoBranch === 'string' ? { missaoBranch: x.missaoBranch } : {}),
       ...(x.missaoStatus === 'aprovada' || x.missaoStatus === 'cancelada'
