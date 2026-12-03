@@ -145,6 +145,7 @@ Lista completa: [GUIA-COMPLETO.md → Limitações conhecidas](GUIA-COMPLETO.md#
 
 | Documento | Conteúdo |
 |---|---|
+| [CHATGPT-LEIAME.md](CHATGPT-LEIAME.md) | **Leitura obrigatória para sessões do ChatGPT**: regras de continuidade, proteção do que já funciona, GitHub, testes e etapas do projeto. |
 | [Guia de uso](docs/guia-de-uso.md) | Passo a passo de cada parte do app, solução de problemas e como pedir ajuda a outra IA. |
 | [GUIA-COMPLETO.md](GUIA-COMPLETO.md) | Instalação detalhada, permissões, segurança e limitações. |
 | [ARQUITETURA.md](ARQUITETURA.md) | Componentes, fluxos, módulos e decisões de projeto. |
@@ -161,7 +162,7 @@ O projeto não tem etapa de build. A cada commit, o GitHub Actions (`.github/wor
 4. os testes de ponta a ponta num Chrome com tela de celular (`tests/navegador/`, Playwright), com o proxy de verdade e GitHub/IA simulados;
 5. o deploy no Cloudflare, **só se tudo passar**.
 
-Regras de contribuição, glossário e mapa do código: [docs/continuar.md](docs/continuar.md).
+Regras de continuidade do ChatGPT: [CHATGPT-LEIAME.md](CHATGPT-LEIAME.md). Regras técnicas, glossário e mapa do código: [docs/continuar.md](docs/continuar.md).
 
 ## Licença
 
