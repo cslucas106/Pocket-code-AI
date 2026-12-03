@@ -205,6 +205,38 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
   await texto('#msgs', 'Missão cancelada');
   assert.equal(alvo.ia.pedidos.length, 1, 'cancelar não chama a IA para executar');
 });
+test('modo missão: aprovação executa o plano em branch própria e abre Pull Request', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('#missaob').click();
+  const plano = {
+    versao: 1,
+    objetivo: 'Atualizar a página inicial',
+    premissas: [],
+    etapas: [
+      { titulo: 'Criar atualização', descricao: 'Atualizar o título da página inicial', criterio: 'O novo título aparece no HTML' },
+      { titulo: 'Conferir entrega', descricao: 'Revisar a alteração enviada', criterio: 'A branch contém a página atualizada' }
+    ]
+  };
+  const fence = String.fromCharCode(96).repeat(3);
+  const planoIa = 'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence;
+  const primeira =
+    fence + 'tarefas\n[>] Atualizar a página inicial\n[ ] Conferir entrega\n' + fence + '\n' +
+    fence + 'file:index.html\n<!doctype html>\n<html><body><h1>Missão concluída</h1></body></html>\n' + fence;
+  const final =
+    fence + 'tarefas\n[x] Atualizar a página inicial\n[x] Conferir entrega\n' + fence +
+    '\nTudo conferido.\n✅ TAREFA CONCLUÍDA';
+  alvo.ia.fila.push(planoIa, primeira, final);
+  await envia('Atualize a página inicial');
+  await pg.locator('[data-a=missao-aprovar]').waitFor({ timeout: 8000 });
+  await pg.locator('[data-a=missao-aprovar]').click();
+  await ate(() => alvo.github.pulls.length === 1, 'Pull Request da missão');
+  const br = alvo.github.pulls[0].head;
+  assert.notEqual(br, 'main', 'a execução usa uma branch separada');
+  assert.match(alvo.github.arvoreDe(br)['index.html'], /Missão concluída/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /EXECUÇÃO AUTORIZADA/);
+  assert.equal(alvo.github.pulls[0].state, 'open');
+});
 test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
   await entra();
   await escolheRepo();
