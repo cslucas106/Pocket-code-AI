@@ -4,6 +4,7 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 
 | Arquivo | Leia quando quiser saber… |
 |---|---|
+| [CHATGPT-LEIAME.md](../CHATGPT-LEIAME.md) | **leitura obrigatória no início de cada sessão do ChatGPT**: continuidade, regras de segurança, fluxo GitHub, testes e plano de evolução |
 | [continuar.md](continuar.md) | **por onde começar** a mexer no projeto (pessoa ou IA): regras de trabalho, glossário e o **mapa rápido** de assunto → arquivo |
 | [agente.md](agente.md) | como funciona a conversa com a IA: cards, commit e PR, patch, leitura automática, busca, 🔁 Até terminar, autoverificação, limite de contexto |
 | [telas.md](telas.md) | Chat livre, gerar imagem, repositórios e branches, aba Arquivos, site (GitHub Pages), IA e modelos, aba Ajustes |
