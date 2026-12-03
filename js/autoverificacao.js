@@ -7,18 +7,30 @@ import { mensagemIa, stopped } from './leitura-auto.js';
 import { checkSet, hiddenRun, webBlocks } from './previa.js';
 import { desenhaChat } from './chat-render.js';
 import { onLive } from './chat-envio.js';
+import { extraiTestes } from './testes-funcionais.js';
 const CHKMAX = 2;
 const chkOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.chk !== false;
 const lastAsst = () => [...estado.chat].reverse().find(m => m.role === 'assistant');
 async function checkLoop(sys) {
   if (!chkOn()) return;
   let k = 0,
-    tid0 = null;
+    tid0 = null,
+    testesContrato = [];
   for (;;) {
     const la = lastAsst();
     if (!la || la.cut) return;
     const bl = webBlocks(la.content);
     if (!bl.length) return;
+    const contrato = extraiTestes(la.content);
+    if (contrato.presente) {
+      if (!contrato.ok) {
+        telMark(la.tid || null, { ver: 'nao', cor: k });
+        estado.chat.push({ role: 'info', content: 'ℹ️ Testes funcionais não executados: contrato inválido — ' + contrato.erros.join('; ') + '.' });
+        desenhaChat();
+        return;
+      }
+      testesContrato = contrato.testes;
+    }
     if (!k)
       tid0 =
         la.tid ||
@@ -36,7 +48,13 @@ async function checkLoop(sys) {
     try {
       set = await checkSet(bl);
       if (estado.stopReq) throw stopped();
-      if (set.files) errs = await hiddenRun(set.files, set.main);
+      if (set.files) {
+        errs = await hiddenRun(set.files, set.main, 3500, testesContrato);
+        if (testesContrato.length) {
+          if (!Array.isArray(errs.testes)) errs.push({ m: 'Tempo esgotado ou não foi possível receber o resultado dos testes funcionais.', l: 0 });
+          else for (const r of errs.testes.filter(x => !x.ok)) errs.push({ m: 'Teste funcional "' + r.nome + '": ' + (r.erro || 'resultado diferente do esperado'), l: 0 });
+        }
+      }
     } catch (e) {
       if (e.stopped) throw e;
       telMark(tid0, { ver: 'nao', cor: k });
@@ -59,7 +77,7 @@ async function checkLoop(sys) {
         set.main +
         ' abriu sem erros de JavaScript' +
         (k ? ' (depois de ' + k + ' correção(ões))' : '') +
-        '.' +
+        (testesContrato.length ? '; ' + testesContrato.length + ' teste(s) funcional(is) aprovado(s).' : '. Não verificado: a resposta não incluiu contrato de testes funcionais.') +
         nt;
       desenhaChat();
       return;
