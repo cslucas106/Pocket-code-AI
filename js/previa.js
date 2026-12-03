@@ -5,11 +5,24 @@ import { applyPairs, parsePatch } from './patch.js';
 import { siteUrl } from './entrega-projeto.js';
 const PVSHIM =
   '<script>try{addEventListener("load",()=>{try{parent.postMessage({pcload:1},"*")}catch(x){}})}catch(e){}try{const mk=()=>{const d={};return{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v)},removeItem:k=>{delete d[k]},clear:()=>{for(const k in d)delete d[k]},key:i=>Object.keys(d)[i]||null,get length(){return Object.keys(d).length}}};for(const n of["localStorage","sessionStorage"])Object.defineProperty(window,n,{value:mk(),configurable:true})}catch(e){}try{addEventListener("error",e=>{try{parent.postMessage({pc:1,m:String(e.message||"Erro"),l:e.lineno||0},"*")}catch(x){}});addEventListener("unhandledrejection",e=>{try{const r=e.reason;parent.postMessage({pc:1,m:"Promessa rejeitada: "+String(r&&r.message||r),l:0},"*")}catch(x){}})}catch(e){}try{const fm=x=>{try{return x instanceof Error?x.name+": "+x.message:typeof x=="string"?x:x===undefined?"undefined":JSON.stringify(x)}catch(e){return String(x)}};for(const n of["log","info","warn","error","debug"]){const o=console[n];console[n]=(...a)=>{try{parent.postMessage({pclog:1,n:n,m:a.map(fm).join(" ").slice(0,500)},"*")}catch(e){}try{o.apply(console,a)}catch(e){}}}}catch(e){}<\/script>';
+function caminhoLocal(base, url) {
+  const u = String(url || '').split(/[?#]/, 1)[0];
+  if (!u || /^(https?:)?\/\//i.test(u) || /^(\/|data:|blob:|#)/i.test(u)) return null;
+  let partes = pastaDe(base).split('/').filter(Boolean);
+  for (const p of u.split('/')) {
+    let s = p;
+    try { s = decodeURIComponent(p); } catch {}
+    if (!s || s === '.') continue;
+    if (s === '..') partes.pop();
+    else partes.push(s);
+  }
+  return partes.join('/');
+}
 function previewDoc(files, main) {
-  const dir = main.includes('/') ? main.slice(0, main.lastIndexOf('/') + 1) : '';
   const get = u => {
-    if (/^(https?:)?\/\/|^\//.test(u)) return null;
-    const f = files.find(x => x.path === dir + u.replace(/^\.\//, ''));
+    const path = caminhoLocal(main, u);
+    if (!path) return null;
+    const f = files.find(x => x.path === path);
     return f ? f.code.replace(/<\/script/gi, '<\\/script') : null;
   };
   let h = files.find(x => x.path === main).code;
@@ -82,12 +95,12 @@ function refsDe(html, htmlPath) {
     out = [];
   let m;
   for (const re of [
-    /<link[^>]*href=["']([^"']+\.css)["'][^>]*>/gi,
-    /<script[^>]*?\ssrc=["']([^"']+\.js)["'][^>]*><\/script>/gi
+    /<link[^>]*href=["']([^"']+\.css(?:[?#][^"']*)?)["'][^>]*>/gi,
+    /<script[^>]*?\ssrc=["']([^"']+\.js(?:[?#][^"']*)?)["'][^>]*><\/script>/gi
   ])
     while ((m = re.exec(html))) {
-      const u = m[1];
-      if (!/^(https?:)?\/\/|^\/|^data:/i.test(u)) out.push(dir + u.replace(/^\.\//, ''));
+      const p = caminhoLocal(htmlPath, m[1]);
+      if (p) out.push(p);
     }
   return out;
 }
