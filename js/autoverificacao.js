@@ -7,18 +7,31 @@ import { mensagemIa, stopped } from './leitura-auto.js';
 import { checkSet, hiddenRun, webBlocks } from './previa.js';
 import { desenhaChat } from './chat-render.js';
 import { onLive } from './chat-envio.js';
+import { extraiTestes } from './testes-funcionais.js';
 const CHKMAX = 2;
 const chkOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.chk !== false;
 const lastAsst = () => [...estado.chat].reverse().find(m => m.role === 'assistant');
 async function checkLoop(sys) {
   if (!chkOn()) return;
   let k = 0,
-    tid0 = null;
+    tid0 = null,
+    testesContrato = [],
+    contratoErro = '';
   for (;;) {
     const la = lastAsst();
     if (!la || la.cut) return;
     const bl = webBlocks(la.content);
     if (!bl.length) return;
+    const contrato = extraiTestes(la.content);
+    if (contrato.presente) {
+      if (!contrato.ok) {
+        contratoErro = contrato.erros.join('; ');
+        testesContrato = [];
+      } else {
+        contratoErro = '';
+        testesContrato = contrato.testes;
+      }
+    }
     if (!k)
       tid0 =
         la.tid ||
@@ -36,7 +49,14 @@ async function checkLoop(sys) {
     try {
       set = await checkSet(bl);
       if (estado.stopReq) throw stopped();
-      if (set.files) errs = await hiddenRun(set.files, set.main);
+      if (set.files) {
+        errs = await hiddenRun(set.files, set.main, 3500, testesContrato);
+        if (testesContrato.length) {
+          if (!Array.isArray(errs.testes)) errs.push({ m: 'Tempo esgotado ou não foi possível receber o resultado dos testes funcionais.', l: 0 });
+          else if (errs.testes.length !== testesContrato.length) errs.push({ m: 'A quantidade de resultados dos testes não corresponde à quantidade de cenários enviados.', l: 0 });
+          else for (const r of errs.testes.filter(x => !x.ok)) errs.push({ m: 'Teste funcional "' + r.nome + '": ' + (r.erro || 'resultado diferente do esperado'), l: 0 });
+        }
+      }
     } catch (e) {
       if (e.stopped) throw e;
       telMark(tid0, { ver: 'nao', cor: k });
@@ -53,13 +73,13 @@ async function checkLoop(sys) {
       return;
     }
     if (!errs.length) {
-      telMark(tid0, { ver: 'ok', cor: k });
+      telMark(tid0, { ver: testesContrato.length ? 'ok' : 'nao', cor: k });
       st.content =
         '✅ Autoverificação: a prévia de ' +
         set.main +
         ' abriu sem erros de JavaScript' +
         (k ? ' (depois de ' + k + ' correção(ões))' : '') +
-        '.' +
+        (testesContrato.length ? '; ' + testesContrato.length + ' teste(s) funcional(is) aprovado(s).' : '. Não verificado: ' + (contratoErro ? 'contrato inválido — ' + contratoErro : 'a resposta não incluiu contrato de testes funcionais') + '.') +
         nt;
       desenhaChat();
       return;
@@ -79,7 +99,7 @@ async function checkLoop(sys) {
     }
     k++;
     st.content =
-      '⚠️ Autoverificação: erro ao abrir ' +
+      '⚠️ Autoverificação: falha na verificação de ' +
       set.main +
       ':\n' +
       er +
@@ -101,11 +121,11 @@ async function checkLoop(sys) {
       n += c.length;
     }
     const body =
-      'A autoverificação rodou o app numa prévia escondida (tentativa ' +
+      'A autoverificação rodou o app numa prévia escondida e/ou executou testes funcionais (tentativa ' +
       k +
       ' de ' +
       CHKMAX +
-      ') e encontrou erro(s) de JavaScript:\n' +
+      ') e encontrou erro(s):\n' +
       er +
       [
         '\n\nCorrija e entregue de novo os arquivos COMPLETOS e corrigidos, cada um em um bloco ```file:caminho. ',

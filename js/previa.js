@@ -210,11 +210,21 @@ const WEB = /\.(html?|js|css)$/i,
   NOISEERR = /^Script error\.?$|ResizeObserver loop/i,
   CKMAX = 40,
   CKCHARS = 400000;
-function hiddenRun(files, main, ms = 3500) {
+function scriptTestes() {
+  return '<script>(function(){' +
+    'const espera=(f,ms=3000)=>new Promise((ok,no)=>{const fim=Date.now()+ms;(function tenta(){try{const v=f();if(v)return ok(v)}catch(e){return no(e)}if(Date.now()>fim)return no(new Error("elemento ou condição não apareceu"));setTimeout(tenta,50)})()});' +
+    'const vis=e=>!!(e&&e.isConnected&&e.getClientRects().length&&getComputedStyle(e).visibility!=="hidden"&&getComputedStyle(e).display!=="none");' +
+    'const acao=async s=>{const e=await espera(()=>document.querySelector(s.seletor));if(!e)throw Error("não encontrou "+s.seletor);if(s.acao==="clicar"){e.click();return}if(s.acao==="preencher"){if(!("value" in e))throw Error("não é campo preenchível: "+s.seletor);e.focus();e.value=s.valor;e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return}if(s.acao==="marcar"||s.acao==="desmarcar"){if(!("checked" in e))throw Error("não é caixa de seleção: "+s.seletor);e.checked=s.acao==="marcar";e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));return}if(s.acao==="selecionar"){if(e.tagName!=="SELECT")throw Error("não é uma lista SELECT: "+s.seletor);e.value=s.valor;e.dispatchEvent(new Event("change",{bubbles:true}));return}if(s.acao==="pressionar"){e.dispatchEvent(new KeyboardEvent("keydown",{key:s.valor,bubbles:true}));e.dispatchEvent(new KeyboardEvent("keyup",{key:s.valor,bubbles:true}));return}};' +
+    'const confere=async v=>espera(()=>{const es=[...document.querySelectorAll(v.seletor)];if(v.tipo==="quantidade")return es.length===v.igual?true:null;const e=es[0];if(!e)return null;if(v.tipo==="visivel")return vis(e)?true:null;if(v.tipo==="texto"){const t=e.textContent||"";return (v.contem!==undefined?t.includes(v.contem):t===v.igual)?true:null}if(v.tipo==="valor")return e.value===v.igual?true:null;if(v.tipo==="marcado")return !!e.checked===v.igual?true:null;return null});' +
+    'addEventListener("message",async ev=>{if(ev.source!==parent||!ev.data||!Array.isArray(ev.data.pctests))return;const resultados=[];for(const t of ev.data.pctests){try{for(const p of t.passos)await acao(p);for(const v of t.verificar)await confere(v);resultados.push({nome:t.nome,ok:true})}catch(e){resultados.push({nome:t.nome,ok:false,erro:String(e&&e.message||e).slice(0,220)})}}parent.postMessage({pctestresult:resultados},"*")},{once:true});' +
+    '})();<\/script>';
+}
+function hiddenRun(files, main, ms = 3500, testes = []) {
   return new Promise(res => {
     const fr = document.createElement('iframe'),
       errs = [];
-    let done = false,
+    let resultados = null,
+      done = false,
       t1 = 0,
       t2 = 0;
     const fin = () => {
@@ -225,13 +235,22 @@ function hiddenRun(files, main, ms = 3500) {
       removeEventListener('message', on);
       hiddenRun.stop = null;
       fr.remove();
+      /** @type {any} */ (errs).testes = resultados;
       res(errs);
     };
     const on = e => {
       const d = e.data;
       if (e.source === fr.contentWindow && d && d.pcload) {
         clearTimeout(t2);
-        t2 = setTimeout(fin, ms);
+        if (testes.length) {
+          fr.contentWindow?.postMessage({ pctests: testes }, '*');
+          t2 = setTimeout(fin, 25000);
+        } else t2 = setTimeout(fin, ms);
+        return;
+      }
+      if (e.source === fr.contentWindow && d && Array.isArray(d.pctestresult)) {
+        resultados = d.pctestresult;
+        fin();
         return;
       }
       if (e.source !== fr.contentWindow || !d || !d.pc) return;
@@ -246,10 +265,15 @@ function hiddenRun(files, main, ms = 3500) {
     fr.tabIndex = -1;
     fr.style.cssText =
       'position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
-    t1 = setTimeout(fin, ms + 9000);
+    t1 = setTimeout(fin, testes.length ? 30000 : ms + 9000);
     let doc;
     try {
       doc = previewDoc(files, main);
+      if (testes.length) {
+        if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
+        else if (/<html[^>]*>/i.test(doc)) doc = doc.replace(/<html[^>]*>/i, m => m + '<head>' + scriptTestes() + '</head>');
+        else doc = scriptTestes() + doc;
+      }
     } catch (e) {
       errs.push({ m: 'Erro ao montar a prévia: ' + e.message, l: 0 });
       return fin();

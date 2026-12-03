@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { literais } from './literais.mjs';
+import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
@@ -22,6 +23,21 @@ const P = {
   ...(await doProxy('functions/_proxy/sons.js')),
   ...(await doProxy('functions/api/[[path]].js'))
 };
+
+test('testes funcionais: aceita contrato declarativo válido e extrai bloco', () => {
+  const bloco = '```testes\n{"versao":1,"testes":[{"nome":"Adicionar","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Oi"},{"acao":"clicar","seletor":"[data-testid=botao]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Oi"}]}]}\n```';
+  const r = extraiTestes(bloco);
+  assert.equal(r.presente, true);
+  assert.equal(r.ok, true);
+  assert.equal(r.testes.length, 1);
+  assert.equal(r.testes[0].passos.length, 2);
+});
+test('testes funcionais: rejeita JavaScript e ações não permitidas', () => {
+  assert.equal(extraiTestes('```testes\nalert(1)\n```').ok, false);
+  const r = validaTestes({versao:1,testes:[{nome:'x',passos:[{acao:'executar',seletor:'body'}],verificar:[{tipo:'texto',seletor:'body',contem:'x'}]}]});
+  assert.equal(r.ok, false);
+  assert.ok(r.erros.some(x => /ação ou seletor inválido/.test(x)));
+});
 
 test('proxy: as partes de functions/_proxy/ não exportam onRequest (não viram rota do site)', () => {
   for (const f of fs.readdirSync(path.join(RAIZ, 'functions/_proxy')))
@@ -599,7 +615,7 @@ const HTML_A_MAO = {
   'diff.js': 4, // moldura fixa da página do diff
   'markdown.js': 6, // <code>/<b>/<a> do Markdown (já escapado antes) e <think>
   'pagina-inicial.js': 6, // a página inicial que vira arquivo no repositório
-  'previa.js': 3, // documento da prévia isolada
+  'previa.js': 8, // documento da prévia isolada e executor funcional da prévia
   'skills-iniciais.js': 3, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado

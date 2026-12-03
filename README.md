@@ -3,7 +3,7 @@
 **Um agente de código, chat e estúdio de vídeos que cabem no navegador do celular.**
 Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria imagens e narrações e monta vídeos. No modo Código, as alterações são revisadas e entregues por commit ou Pull Request; no modo Vídeo, você escolhe entre dados públicos conferidos, roteiro livre e roteiro sem conferência. O app é instalável e pode ser usado pelo celular, sem computador.
 
-<sub>Documentação revisada para a versão 1.21.0.</sub>
+<sub>Documentação revisada para a versão 1.22.0.</sub>
 
 <p align="center">
   <img src="docs/img/chat.png" width="230" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
@@ -49,7 +49,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Alterações em trechos (patch)** com diagnóstico do motivo quando o trecho não encaixa e novas tentativas guiadas.
 - **Leitura e busca automáticas**: a IA recebe a lista de arquivos e pede os que precisa, ou busca um texto no código.
 - **🔁 Até terminar**: a IA trabalha sozinha em rodadas numa branch própria e entrega um Pull Request no fim.
-- **Autoverificação** do app gerado (roda escondido e pede correção se der erro) e **verificação por GitHub Actions**.
+- **Autoverificação:** confere a inicialização da prévia e executa testes funcionais declarativos (ações e resultados esperados) na própria prévia isolada. Falhas podem voltar à IA para correção; o GitHub Actions complementa com sintaxe, tipos e testes de ponta a ponta do PocketCode.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
 - **📚 Skills**: manuais que ensinam a IA a trabalhar do seu jeito, num repositório central (`minhas-skills`) que vale em todos os modos.
 - **Site**: GitHub Pages com página inicial dos apps e apps instaláveis (PWA com modo offline).
@@ -135,7 +135,7 @@ Detalhes e ameaças consideradas: [GUIA-COMPLETO.md → Segurança](GUIA-COMPLET
 ## Limitações
 
 - Depende das cotas gratuitas de cada provedor; quando acabam, a IA responde com erro de cota até o dia virar ou até você trocar de modelo.
-- A autoverificação automática detecta erros de inicialização de JavaScript na prévia escondida e pode pedir correções à IA. Ela não simula todos os toques, cliques, fluxos de usuário nem avalia se o visual corresponde ao pedido; testes funcionais específicos do projeto são necessários para isso.
+- Os testes funcionais dependem de a IA fornecer um contrato válido e de seletores CSS que identifiquem os controles. Eles cobrem somente os cenários declarados; não provam que todos os fluxos funcionam, não avaliam se o visual corresponde ao pedido e não substituem testes manuais ou testes específicos mais completos. Sem contrato, o app informa que o comportamento não foi verificado.
 - O render de vídeo leva de 3 a 6 minutos no GitHub Actions e exige o repositório `meus-videos` público.
 - Imagens geradas, chats e preferências ficam no navegador: limpar os dados do site apaga tudo que não estiver no backup.
 
