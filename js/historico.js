@@ -1,5 +1,5 @@
 /* Histórico de versões da branch: listar, comparar e restaurar commits do GitHub. */
-import { estado, gh, loadTree, toast } from './base.js';
+import { estado, ganchos, gh, loadTree, salvar, toast } from './base.js';
 import { avisoTxt } from './avisos-sensiveis.js';
 import { pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
@@ -215,8 +215,24 @@ async function restaurarCommit(c, repo, branch) {
       method: 'PATCH',
       body: JSON.stringify({ sha: novo.sha })
     });
-    await loadTree();
-    toast('Branch restaurada. Novo commit criado; o histórico anterior foi preservado.', 8000);
+    if (estado.repo === repo && estado.branch === branch) {
+      await loadTree();
+      /* Se a árvore veio completa, remove do contexto arquivos que deixaram de existir na versão restaurada.
+         Com árvore truncada, não descarta caminhos que podem existir fora da lista parcial. */
+      if (!estado.treeCut) {
+        const n = estado.ctx.length;
+        estado.ctx = estado.ctx.filter(p => estado.tree.some(f => f.path === p));
+        if (estado.ctx.length !== n) {
+          salvar('ctx', estado.ctx);
+          ganchos.desenhaArquivos();
+          ganchos.desenhaCabecalho();
+        }
+      }
+    }
+    toast(
+      'Versão restaurada em ' + repo + ' · ' + branch + '. Novo commit criado; o histórico anterior foi preservado.',
+      8000
+    );
   } catch (e) {
     toast(
       e && e.st === 422
