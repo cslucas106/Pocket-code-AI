@@ -115,5 +115,5 @@ O repositório dos vídeos é `<sua conta>/meus-videos` (troque em **Ajustes** d
 ## 🔍 Inspetor visual da prévia (Etapa 3)
 - Na barra da prévia, toque em **🔍 Inspecionar** e depois em qualquer elemento da página. A seleção destaca o elemento e mostra tag, id, classes, texto e dimensões.
 - Experimente cor do texto, cor de fundo, tamanho da fonte, espaçamento interno, arredondamento e largura. As alterações são aplicadas imediatamente apenas ao documento temporário da prévia.
-- **↶ Restaurar estilos** limpa o atributo de estilo do elemento selecionado. Fechar o inspetor desativa a seleção.
+- **↶ Restaurar estilos** devolve o elemento aos estilos inline que tinha antes da edição. Fechar o inspetor desativa a seleção.
 - **Pedir alteração à IA** envia a identificação do elemento e os valores ajustados ao chat, para a IA alterar os arquivos de origem. Nenhum commit é feito automaticamente.
