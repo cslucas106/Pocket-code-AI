@@ -615,7 +615,7 @@ const HTML_A_MAO = {
   'diff.js': 4, // moldura fixa da página do diff
   'markdown.js': 6, // <code>/<b>/<a> do Markdown (já escapado antes) e <think>
   'pagina-inicial.js': 6, // a página inicial que vira arquivo no repositório
-  'previa.js': 3, // documento da prévia isolada
+  'previa.js': 8, // documento da prévia isolada e executor funcional da prévia
   'skills-iniciais.js': 3, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
