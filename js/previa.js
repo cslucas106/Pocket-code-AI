@@ -269,7 +269,11 @@ function hiddenRun(files, main, ms = 3500, testes = []) {
     let doc;
     try {
       doc = previewDoc(files, main);
-      if (testes.length) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
+      if (testes.length) {
+        if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
+        else if (/<html[^>]*>/i.test(doc)) doc = doc.replace(/<html[^>]*>/i, m => m + '<head>' + scriptTestes() + '</head>');
+        else doc = scriptTestes() + doc;
+      }
     } catch (e) {
       errs.push({ m: 'Erro ao montar a prévia: ' + e.message, l: 0 });
       return fin();
