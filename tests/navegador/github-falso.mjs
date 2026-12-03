@@ -130,12 +130,11 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       if (!t) return nao();
       return J({
         truncated: false,
-        tree: Object.entries(t).map(([path, txt]) => ({
-          path,
-          type: 'blob',
-          size: Buffer.byteLength(txt),
-          sha: sha('b', path, txt)
-        }))
+        tree: Object.entries(t).map(([path, txt]) => {
+          const blob = sha('b', path, txt);
+          blobs.set(blob, txt);
+          return { path, type: 'blob', size: Buffer.byteLength(txt), sha: blob };
+        })
       });
     }
     if (r === 'git/trees' && m === 'POST') {
@@ -188,10 +187,13 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       if (m === 'GET') {
         const commitRef = commits.get(br),
           t = arvoreDe(br) || (commitRef ? arvores.get(commitRef.tree) : null) || {};
-        if (p in t)
+        if (p in t) {
+          const blob = sha('b', p, t[p]);
+          blobs.set(blob, t[p]);
           return /raw/.test(h.get('Accept') || '')
             ? new Response(t[p], { headers: { 'Content-Type': 'text/plain' } })
-            : J({ path: p, type: 'file', sha: sha('b', p, t[p]), content: b64(t[p]) });
+            : J({ path: p, type: 'file', sha: blob, content: b64(t[p]) });
+        }
         const dentro = Object.keys(t).filter(k => k.startsWith(p + '/'));
         if (!dentro.length) return nao();
         return J(
