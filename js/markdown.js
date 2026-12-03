@@ -242,7 +242,7 @@ function markdownParaHtml(t, mi) {
       continue;
     }
     const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
-    if (somentePlano && /^(file:|patch:|repo:|projeto$)/i.test(info)) {
+    if (somentePlano && /^(file:|patch:|repo:|skill-nova:|projeto$)/i.test(info)) {
       out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
       continue;
     }
