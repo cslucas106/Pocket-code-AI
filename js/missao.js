@@ -54,10 +54,12 @@ function missaoCard(code, mi) {
           : 'Plano de ' + (msg.missaoRepo || 'outro repositório') + ' · ' + (msg.missaoBranch || 'outra branch') + '. Selecione a origem para aprovar';
   const acoes = msg && !status && !estado.busy
     ? juntaHtml(
+        html`<div class="missao-acoes">`,
         mesmaOrigem
           ? html`<button class="btn gh" data-a="missao-aprovar" data-i="${mi}">Aprovar e executar</button>`
           : '',
-        html`<button class="btn gh2" data-a="missao-cancelar" data-i="${mi}">Cancelar missão</button>`
+        html`<button class="btn gh2" data-a="missao-cancelar" data-i="${mi}">Cancelar missão</button>`,
+        html`</div>`
       )
     : '';
   return juntaHtml(
