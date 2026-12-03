@@ -2,6 +2,7 @@
 const MAX_TESTES = 8, MAX_PASSOS = 10, MAX_VERIFICACOES = 10;
 const ACOES = new Set(['clicar','preencher','marcar','desmarcar','selecionar','pressionar']);
 const TIPOS = new Set(['visivel','texto','valor','quantidade','marcado']);
+const FENCE = String.fromCharCode(96).repeat(3);
 const TECLAS = new Set(['Enter','Escape','Tab','Backspace','Delete','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']);
 function validaTestes(dados) {
   const erros = [];
@@ -36,7 +37,7 @@ function validaTestes(dados) {
   return {ok:erros.length===0,testes,erros};
 }
 function extraiTestes(texto) {
-  const m = /```testes[ \t]*\n([\s\S]*?)\n?```/i.exec(String(texto || ''));
+  const m = new RegExp(FENCE + 'testes[ \\t]*\\n([\\s\\S]*?)\\n?' + FENCE, 'i').exec(String(texto || ''));
   if (!m) return {presente:false,ok:false,testes:[],erros:[]};
   if (m[1].length > 12000) return {presente:true,ok:false,testes:[],erros:['contrato maior que 12.000 caracteres']};
   try { return {presente:true,...validaTestes(JSON.parse(m[1]))}; }
@@ -44,7 +45,7 @@ function extraiTestes(texto) {
 }
 const TESTES_TXT = [
   ' Quando criar ou alterar uma interface com comportamento interativo (formulários, botões, navegação, filtros ou dados), ',
-  'inclua ao final da resposta um bloco opcional ```testes com JSON declarativo (não JavaScript) para validar os principais fluxos que você implementou. ',
+  'inclua ao final da resposta um bloco opcional ' + FENCE + 'testes com JSON declarativo (não JavaScript) para validar os principais fluxos que você implementou. ',
   'Formato: {"versao":1,"testes":[{"nome":"Adicionar item","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Exemplo"},{"acao":"clicar","seletor":"[data-testid=adicionar]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Exemplo"}]}]}. ',
   'Ações permitidas: clicar, preencher, marcar, desmarcar, selecionar, pressionar (teclas Enter, Escape, Tab, Backspace, Delete e setas). ',
   'Verificações permitidas: visivel, texto (contem ou igual), valor (igual), quantidade (igual numérico) e marcado (igual booleano). ',
