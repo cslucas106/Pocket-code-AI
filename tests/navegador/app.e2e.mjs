@@ -361,6 +361,27 @@ test('prévia: abre o app gerado num quadro isolado (sandbox, sem acesso ao Pock
   await pg.locator('#pvw.on').waitFor({ state: 'detached' });
 });
 
+test('inspetor visual: seleciona elemento e aplica estilos temporários na prévia', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Crie a página');
+  await respostaPronta();
+  await pg.locator('button[data-a=prev]').last().click();
+  await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).waitFor();
+  await pg.locator('#pvi').click();
+  await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).click();
+  await pg.locator('#pvitag').getByText('<h1>').waitFor();
+  await pg.locator('#pvicolor').fill('#ff0000');
+  await pg.waitForFunction(() => {
+    const f = document.querySelector('#pvf');
+    return f.contentWindow.getComputedStyle(f.contentDocument.querySelector('h1')).color === 'rgb(255, 0, 0)';
+  });
+  await pg.locator('#pvireset').click();
+  await pg.locator('#pvix').click();
+  await pg.locator('#pvx').click();
+});
+
 test('autoverificação funcional: executa ações declarativas na prévia isolada', async () => {
   await entra();
   await escolheRepo();
