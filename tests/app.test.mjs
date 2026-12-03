@@ -25,17 +25,15 @@ const P = {
 };
 
 test('testes funcionais: aceita contrato declarativo válido e extrai bloco', () => {
-  const bloco = ```testes
-{"versao":1,"testes":[{"nome":"Adicionar","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Oi"},{"acao":"clicar","seletor":"[data-testid=botao]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Oi"}]}]}
-```;
+  const bloco = '\`\`\`testes\n{"versao":1,"testes":[{"nome":"Adicionar","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Oi"},{"acao":"clicar","seletor":"[data-testid=botao]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Oi"}]}]}\n\`\`\`';
   const r = extraiTestes(bloco);
   assert.equal(r.presente, true);
   assert.equal(r.ok, true);
   assert.equal(r.testes.length, 1);
   assert.equal(r.testes[0].passos.length, 2);
 });
-test('testes funcionais: rejeita JavaScript, ações não permitidas e limites excedidos', () => {
-  assert.equal(extraiTestes('```testes\nalert(1)\n```').ok, false);
+test('testes funcionais: rejeita JavaScript e ações não permitidas', () => {
+  assert.equal(extraiTestes('\`\`\`testes\\nalert(1)\\n\`\`\`').ok, false);
   const r = validaTestes({versao:1,testes:[{nome:'x',passos:[{acao:'executar',seletor:'body'}],verificar:[{tipo:'texto',seletor:'body',contem:'x'}]}]});
   assert.equal(r.ok, false);
   assert.ok(r.erros.some(x => /ação ou seletor inválido/.test(x)));
