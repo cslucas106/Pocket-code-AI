@@ -201,8 +201,9 @@ test('fullText: resposta inteira em cada formato', () => {
   );
   assert.equal(P.fullText('cohere', { message: { content: [{ text: 'z' }] } }).t, 'z');
   assert.equal(
-    P.fullText('gemini', { candidates: [{ content: { parts: [{ text: 'g' }] } }] }).t,
-    'g'
+    P.fullText('gemini', { candidates: [{ content: { parts: [{ text: 'g' }, { text: 'pensamento', thought: true }, { text: ' fim' }] } }] }).t,
+    'g fim',
+    'partes thought não entram na resposta final, como no streaming'
   );
 });
 
@@ -4682,6 +4683,13 @@ test('GitHub: os erros mais comuns ganham uma explicação em português (token 
   assert.match(run(F, 'dicaGitHub(403,"API rate limit exceeded for user")'), /limite de pedidos/);
   assert.equal(run(F, 'dicaGitHub(404,"Not Found")'), '');
   assert.equal(run(F, 'dicaGitHub(422,"Reference already exists")'), '');
+});
+
+test('refsDe: resolve dependências relativas, ../, query strings e ignora endereços externos', () => {
+  assert.deepEqual(
+    run(F, `refsDe('<link href="./css/app.css?v=2"><script src="../shared/game.js"></script><script src="https://cdn.test/x.js"></script><script src="/root.js"></script>', 'jogos/space/index.html')`),
+    ['jogos/space/css/app.css', 'jogos/shared/game.js']
+  );
 });
 
 /* ---------- Jogo Phaser: a prévia avisa e o teste de verdade é no GitHub Pages (previa.js, entrega-projeto.js) ---------- */

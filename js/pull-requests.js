@@ -4,23 +4,37 @@ import { avisoTxt } from './avisos-sensiveis.js';
 import { pergunta } from './dialogos.js';
 import { actStartPR } from './github-actions.js';
 import { closeSh, sheet } from './sheet.js';
-import { showPreview } from './previa.js';
+import { refsDe, showPreview } from './previa.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 async function previewPR(p) {
   try {
     toast('Carregando prévia…', 60000);
     const fl = await ghAll(`/repos/${estado.repo}/pulls/${p.number}/files`, 3000),
-      files = [];
+      files = [],
+      vistos = new Set(),
+      ref = p.head.sha || p.head.ref;
+    const le = async path => {
+      if (vistos.has(path) || files.length >= 40) return;
+      vistos.add(path);
+      const r = await gh(
+        `/repos/${estado.repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref)}`,
+        { headers: { Accept: 'application/vnd.github.raw+json' } }
+      );
+      if (!r.ok) throw new Error('Não consegui ler ' + path + ' na versão do Pull Request.');
+      files.push({ path, code: await r.text() });
+    };
     for (const f of fl.filter(x => x.status !== 'removed' && /\.(html?|css|js)$/i.test(x.filename)))
-      files.push({
-        path: f.filename,
-        code: await (
-          await gh(
-            `/repos/${estado.repo}/contents/${encodeURI(f.filename)}?ref=${encodeURIComponent(p.head.ref)}`,
-            { headers: { Accept: 'application/vnd.github.raw+json' } }
-          )
-        ).text()
-      });
+      await le(f.filename);
+    // A prévia precisa da versão do PR, não da branch que está selecionada no PocketCode.
+    const html = files.find(x => /(^|\/)index\.html?$/i.test(x.path)) || files.find(x => /\.html?$/i.test(x.path));
+    if (html) {
+      const fila = refsDe(html.code, html.path);
+      for (let i = 0; i < fila.length && files.length < 40; i++) {
+        const path = fila[i];
+        if (vistos.has(path)) continue;
+        await le(path);
+      }
+    }
     $('#toast').style.display = 'none';
     showPreview(files, p);
   } catch (e) {
