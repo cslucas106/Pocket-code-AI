@@ -153,7 +153,7 @@ async function send(v0, show, extra) {
     const am = mensagemIa(txt, meta);
     if (ate) am.ate = 1;
     if (missaoPlanejar) {
-      am.missaoPlano = 1;
+      am.missaoPlano = true;
       am.missaoRepo = estado.repo;
       am.missaoBranch = estado.branch;
     }
@@ -164,7 +164,7 @@ async function send(v0, show, extra) {
       /* Também marca respostas adicionais geradas por lerLoop: nenhuma pode liberar cards executáveis. */
       for (let i = i0; i < estado.chat.length; i++)
         if (estado.chat[i].role === 'assistant') {
-          estado.chat[i].missaoPlano = 1;
+          estado.chat[i].missaoPlano = true;
           estado.chat[i].missaoRepo = estado.repo;
           estado.chat[i].missaoBranch = estado.branch;
         }
