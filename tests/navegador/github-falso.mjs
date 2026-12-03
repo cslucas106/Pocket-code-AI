@@ -186,7 +186,8 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       const br = u.searchParams.get('ref') || corpo.branch || 'main',
         p = x[1];
       if (m === 'GET') {
-        const t = arvoreDe(br) || {};
+        const commitRef = commits.get(br),
+          t = arvoreDe(br) || (commitRef ? arvores.get(commitRef.tree) : null) || {};
         if (p in t)
           return /raw/.test(h.get('Accept') || '')
             ? new Response(t[p], { headers: { 'Content-Type': 'text/plain' } })

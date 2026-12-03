@@ -278,8 +278,8 @@ test('histórico: compara commits e restaura uma versão antiga sem apagar o his
   };
 
   await abrirHistorico();
-  await pg.locator('#sh-l .it', { hasText: 'Página histórica' }).click();
-  await texto('#sh-t', 'Commit ' + novoSha.slice(0, 7));
+  await pg.locator('#sh-l .it', { hasText: 'Primeiro commit' }).click();
+  await texto('#sh-t', 'Commit ' + antigoSha.slice(0, 7));
   await pg.locator('#sh-l .it', { hasText: 'Comparar com a versão atual' }).click();
   await pg.locator('#pvw.on').waitFor();
   await pg.frameLocator('#pvf').getByText('Oi').waitFor();
