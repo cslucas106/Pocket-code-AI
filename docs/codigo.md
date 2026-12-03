@@ -58,7 +58,7 @@ js/resumo-chat.js           resumo do chat para o PROJETO.md, pedido pelo ⋯ do
 js/cards-repo-projeto.js    card da memória do projeto (memCard) e criar repositório pela IA (repoCard, mkRepo, openRepo)
 js/patch.js                 alterações em trechos (parsePatch, findFuzzy, applyPairs, patchCard)
 js/patch-diagnostico.js     patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
-js/backup.js                backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
+js/backup.js                backup dos chats (cleanMsgs preserva estados de missão) e exportar/limpar o painel de teste das IAs (telExport, telClear)
 js/editor-manual.js         editar arquivo na mão
 js/pwa-apps.js              app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)
