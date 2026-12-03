@@ -629,12 +629,12 @@ test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora 
     const amao = literais(src).filter(x => !x.html && tag.test(x.texto));
     assert.ok(
       amao.length <= (HTML_A_MAO[f] || 0),
-      `${f}: HTML montado sem html`` → ${amao.map(x => JSON.stringify(x.texto.slice(0, 60))).join(', ')}`
+      `${f}: HTML montado sem html\`\` → ${amao.map(x => JSON.stringify(x.texto.slice(0, 60))).join(', ')}`
     );
     const escs = (src.replace(/\/\*[\s\S]*?\*\//g, '').match(/(^|[^\w.$])esc\(/g) || []).length;
     assert.ok(
       escs <= (ESC_PERMITIDO[f] || 0),
-      `${f}: usa esc(); dentro de html`` o valor já é escapado`
+      `${f}: usa esc(); dentro de html\`\` o valor já é escapado`
     );
   }
 });
