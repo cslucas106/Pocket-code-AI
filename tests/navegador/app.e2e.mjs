@@ -192,7 +192,7 @@ test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "
   // confirmar: sobra um Chat 1 vazio, já aberto
   await pg.locator('[data-a=clearchats]').click();
   await janela(/Apagar todos os 2 chats/);
-  await toast('Chats apagados');
+  await toast('Chats apagados. Criei um Chat 1 vazio.');
   const itens = pg.locator('#cl [data-a=openchat]');
   assert.equal(await itens.count(), 1, 'sobra um chat só');
   assert.match(await itens.first().textContent(), /Chat 1/);
@@ -1259,7 +1259,7 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   // Limpa as conversas pelo próprio app antes de testar a restauração.
   await pg.locator('nav [data-tab=chats]').click();
   await pg.locator('[data-a=clearchats]').click();
-  await janela(/Apagar todos os 1 chats/);
+  await janela(/Apagar o chat/);
   await toast('Chats apagados');
 
   await pg.locator('nav [data-tab=set]').click();
