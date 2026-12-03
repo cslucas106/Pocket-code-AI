@@ -243,7 +243,7 @@ function hiddenRun(files, main, ms = 3500, testes = []) {
       if (e.source === fr.contentWindow && d && d.pcload) {
         clearTimeout(t2);
         if (testes.length) {
-          fr.contentWindow.postMessage({ pctests: testes }, '*');
+          fr.contentWindow?.postMessage({ pctests: testes }, '*');
           t2 = setTimeout(fin, 25000);
         } else t2 = setTimeout(fin, ms);
         return;
