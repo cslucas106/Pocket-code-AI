@@ -5,7 +5,7 @@ import { parseMissao } from './missao-plano.js';
 
 const missaoOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.missao === true;
 function rMissao() {
-  const b = document.getElementById('missaob');
+  const b = /** @type {HTMLButtonElement | null} */ (document.getElementById('missaob'));
   if (!b) return;
   const disponivel = !estado.free && !!estado.repo && !!estado.branch;
   b.disabled = !disponivel;
