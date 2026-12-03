@@ -231,6 +231,7 @@ test('modo missão: aprovação executa o plano em branch própria e abre Pull R
   await pg.locator('[data-a=missao-aprovar]').waitFor({ timeout: 8000 });
   await pg.locator('[data-a=missao-aprovar]').click();
   await ate(() => alvo.github.pulls.length === 1, 'Pull Request da missão');
+  await texto('#msgs', 'Até terminar: a IA concluiu');
   const br = alvo.github.pulls[0].head;
   assert.notEqual(br, 'main', 'a execução usa uma branch separada');
   assert.match(alvo.github.arvoreDe(br)['index.html'], /Missão concluída/);
