@@ -134,6 +134,8 @@ const cleanMsgs = a =>
       ...(x.auto ? { auto: 1 } : {}),
       ...(x.ate ? { ate: 1 } : {}),
       ...(x.missaoPlano ? { missaoPlano: 1 } : {}),
+      ...(typeof x.missaoRepo === 'string' ? { missaoRepo: x.missaoRepo } : {}),
+      ...(typeof x.missaoBranch === 'string' ? { missaoBranch: x.missaoBranch } : {}),
       ...(x.missaoStatus === 'aprovada' || x.missaoStatus === 'cancelada'
         ? { missaoStatus: x.missaoStatus }
         : {}),
