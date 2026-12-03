@@ -195,6 +195,10 @@ async function executaMissao(i) {
     toast('Este plano não está mais disponível para aprovação.');
     return;
   }
+  if (m.missaoRepo !== estado.repo || m.missaoBranch !== estado.branch) {
+    toast('Este plano pertence a ' + m.missaoRepo + ' · ' + m.missaoBranch + '. Selecione o mesmo repositório e branch para aprovar.');
+    return;
+  }
   m.missaoStatus = 'aprovada';
   saveChat();
   prefs.missao = false;
