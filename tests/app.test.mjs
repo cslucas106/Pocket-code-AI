@@ -25,7 +25,7 @@ const P = {
 };
 
 test('testes funcionais: aceita contrato declarativo válido e extrai bloco', () => {
-  const bloco = '\`\`\`testes\n{"versao":1,"testes":[{"nome":"Adicionar","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Oi"},{"acao":"clicar","seletor":"[data-testid=botao]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Oi"}]}]}\n\`\`\`';
+  const bloco = '```testes\n{"versao":1,"testes":[{"nome":"Adicionar","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Oi"},{"acao":"clicar","seletor":"[data-testid=botao]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Oi"}]}]}\n```';
   const r = extraiTestes(bloco);
   assert.equal(r.presente, true);
   assert.equal(r.ok, true);
@@ -33,7 +33,7 @@ test('testes funcionais: aceita contrato declarativo válido e extrai bloco', ()
   assert.equal(r.testes[0].passos.length, 2);
 });
 test('testes funcionais: rejeita JavaScript e ações não permitidas', () => {
-  assert.equal(extraiTestes('\`\`\`testes\nalert(1)\n\`\`\`').ok, false);
+  assert.equal(extraiTestes('```testes\nalert(1)\n```').ok, false);
   const r = validaTestes({versao:1,testes:[{nome:'x',passos:[{acao:'executar',seletor:'body'}],verificar:[{tipo:'texto',seletor:'body',contem:'x'}]}]});
   assert.equal(r.ok, false);
   assert.ok(r.erros.some(x => /ação ou seletor inválido/.test(x)));
@@ -629,12 +629,12 @@ test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora 
     const amao = literais(src).filter(x => !x.html && tag.test(x.texto));
     assert.ok(
       amao.length <= (HTML_A_MAO[f] || 0),
-      `${f}: HTML montado sem html\`\` → ${amao.map(x => JSON.stringify(x.texto.slice(0, 60))).join(', ')}`
+      `${f}: HTML montado sem html`` → ${amao.map(x => JSON.stringify(x.texto.slice(0, 60))).join(', ')}`
     );
     const escs = (src.replace(/\/\*[\s\S]*?\*\//g, '').match(/(^|[^\w.$])esc\(/g) || []).length;
     assert.ok(
       escs <= (ESC_PERMITIDO[f] || 0),
-      `${f}: usa esc(); dentro de html\`\` o valor já é escapado`
+      `${f}: usa esc(); dentro de html`` o valor já é escapado`
     );
   }
 });
