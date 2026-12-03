@@ -1275,7 +1275,8 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   await janela(/Importar 1 chat/);
   await toast('1 chat(s) importado(s).');
 
-  await pg.locator('nav [data-tab=chat]').click();
+  await pg.locator('nav [data-tab=chats]').click();
+  await pg.locator('#cl [data-a=openchat]', { hasText: 'Conversa que precisa de backup' }).click();
   await texto('#msgs', 'Conversa que precisa de backup');
   await texto('#msgs', 'Pronto, criei a página.');
 });
