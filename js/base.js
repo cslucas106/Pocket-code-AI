@@ -258,7 +258,7 @@ estado.busy = false;
    - num arquivo .md, uma linha ```bash (palavra) abre um bloco INTERNO (exemplo de código do README), fechado por uma linha ```;
    - fora disso, ``` seguido de texto na mesma linha fecha o bloco (o resto da linha volta a ser texto).
    Devolve [{info, code, a, b, ok}]: a = início da linha de abertura, b = fim do bloco no texto, ok = fechado (false = a resposta acabou dentro dele). */
-const ENTREGA = /^(file|patch|repo|skill-nova):|^(ler|buscar|projeto|tarefas|skill)\s*$/i;
+const ENTREGA = /^(file|patch|repo|skill-nova):|^(ler|buscar|projeto|tarefas|missao|skill)\s*$/i;
 /** blocos de código cercados (```) de um texto @param {string} t */
 function blocos(t) {
   t = String(t || '');
