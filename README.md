@@ -1,7 +1,9 @@
 # PocketCode AI 
 
-**Um agente de código e um estúdio de vídeos que cabem no navegador do celular.**
-Você descreve o que quer; a IA escreve o código e o app o entrega ao GitHub, por commit ou Pull Request, sempre com a sua aprovação. No modo Vídeo, a IA busca dados públicos, escreve o roteiro e o GitHub Actions monta o vídeo com narração, trilha e legendas. Tudo se instala e se usa pelo celular, sem computador.
+**Um agente de código, chat e estúdio de vídeos que cabem no navegador do celular.**
+Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria imagens e narrações e monta vídeos. No modo Código, as alterações são revisadas e entregues por commit ou Pull Request; no modo Vídeo, você escolhe entre dados públicos conferidos, roteiro livre e roteiro sem conferência. O app é instalável e pode ser usado pelo celular, sem computador.
+
+<sub>Documentação revisada para a versão 1.21.0.</sub>
 
 <p align="center">
   <img src="docs/img/chat.png" width="230" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
@@ -48,17 +50,18 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Leitura e busca automáticas**: a IA recebe a lista de arquivos e pede os que precisa, ou busca um texto no código.
 - **🔁 Até terminar**: a IA trabalha sozinha em rodadas numa branch própria e entrega um Pull Request no fim.
 - **Autoverificação** do app gerado (roda escondido e pede correção se der erro) e **verificação por GitHub Actions**.
-- **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`), ditado por voz e compartilhar para o app.
+- **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
 - **📚 Skills**: manuais que ensinam a IA a trabalhar do seu jeito, num repositório central (`minhas-skills`) que vale em todos os modos.
 - **Site**: GitHub Pages com página inicial dos apps e apps instaláveis (PWA com modo offline).
 
 ### Estúdio de vídeo
-- **Dados públicos conferidos**: a IA busca só em fontes liberadas (IBGE, Banco Central, Banco Mundial, Câmara, Senado, Open-Meteo, Wikipédia…); todo número do vídeo precisa estar na tabela, com fonte e data, ou o vídeo não sai.
-- **Roteiro livre** para curiosidades e histórias, com anos conferidos na Wikipédia e aviso de texto escrito com IA (opcional).
+- **Com dados públicos**: a IA busca somente em fontes liberadas (IBGE, Banco Central, Banco Mundial, Câmara, Senado, Open-Meteo, Wikipédia…); os números precisam aparecer nas respostas das fontes e na tabela, com origem e data.
+- **Roteiro livre**: para curiosidades e histórias; pode usar dados informados pela pessoa e datas verificadas na Wikipédia, com aviso de texto escrito com IA (opcional).
+- **Sem conferência**: roteiro livre com números e fatos sem validação de fontes. A estrutura do pedido, os formatos e os limites das cenas continuam sendo verificados. O aviso de conteúdo não conferido aparece por padrão.
 - **Cenas prontas**: título, número, barras, linha, ranking, comparação, mapa do Brasil e de municípios, bonequinhos (%), linha do tempo, lista e texto; e, opcionalmente, cenas animadas escritas pela IA com regras de segurança.
-- **Imagens**: fotos reais do **Wikimedia Commons**, **Pixabay** e **NASA** (busca dentro de cada cena), ou imagens geradas (FLUX).
+- **Imagens**: fotos do **Wikimedia Commons**, **Pixabay** e **NASA**, imagens geradas (FLUX) e imagens escolhidas pela própria pessoa na galeria ou câmera do celular.
 - **Som**: vozes neurais grátis (Edge TTS), 7 trilhas geradas na hora (sem direito autoral) com controle de volume, efeitos sonoros em 4 estilos e **sons de ambiente do Freesound** (CC0 e CC BY) por cena.
-- **Legendas** em 4 estilos, 5 temas visuais (ou escolha da IA), storyboard antes do vídeo, kit para postar (capa, texto e hashtags) e créditos automáticos.
+- **Legendas** em 4 estilos, 5 temas visuais (ou escolha da IA), storyboard antes do vídeo, kit para postar (capa, texto e hashtags), créditos automáticos e sons de ambiente por cena.
 
 ## Arquitetura
 
@@ -132,7 +135,7 @@ Detalhes e ameaças consideradas: [GUIA-COMPLETO.md → Segurança](GUIA-COMPLET
 ## Limitações
 
 - Depende das cotas gratuitas de cada provedor; quando acabam, a IA responde com erro de cota até o dia virar ou até você trocar de modelo.
-- A autoverificação só detecta erros de JavaScript ao abrir o app (não clica em botões nem avalia a aparência).
+- A autoverificação automática detecta erros de inicialização de JavaScript na prévia escondida e pode pedir correções à IA. Ela não simula todos os toques, cliques, fluxos de usuário nem avalia se o visual corresponde ao pedido; testes funcionais específicos do projeto são necessários para isso.
 - O render de vídeo leva de 3 a 6 minutos no GitHub Actions e exige o repositório `meus-videos` público.
 - Imagens geradas, chats e preferências ficam no navegador: limpar os dados do site apaga tudo que não estiver no backup.
 
