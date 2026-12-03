@@ -194,7 +194,7 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
     ]
   };
   const fence = String.fromCharCode(96).repeat(3);
-  alvo.ia.fila.push('Plano preparado.\\n' + fence + 'missao\\n' + JSON.stringify(plano) + '\\n' + fence);
+  alvo.ia.fila.push('Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence);
   await envia('Organize o painel do aplicativo');
   await pg.locator('[data-a=missao-cancelar]').waitFor({ timeout: 8000 });
   await texto('#msgs', 'Aguardando sua aprovação');
