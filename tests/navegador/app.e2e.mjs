@@ -303,6 +303,19 @@ test('prévia: abre o app gerado num quadro isolado (sandbox, sem acesso ao Pock
   await pg.locator('#pvw.on').waitFor({ state: 'detached' });
 });
 
+test('autoverificação funcional: executa ações declarativas na prévia isolada', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(
+    'Pronto.\\n```file:index.html\\n<!doctype html><html><head><title>Teste</title></head><body>\\n<button data-testid="adicionar">Adicionar</button><p data-testid="total">0</p>\\n<script>document.querySelector("[data-testid=adicionar]").addEventListener("click",()=>document.querySelector("[data-testid=total]").textContent="1")</script>\\n</body></html>\\n```\\n' +
+    '```testes\\n' +
+    JSON.stringify({versao:1,testes:[{nome:'Adicionar item',passos:[{acao:'clicar',seletor:'[data-testid=adicionar]'}],verificar:[{tipo:'texto',seletor:'[data-testid=total]',igual:'1'}]}]}) +
+    '\\n```\\nPronto para testar.'
+  );
+  await envia('Crie um contador simples com botão');
+  await respostaPronta();
+  await texto('#msgs', '1 teste(s) funcional(is) aprovado(s)', 12000);
+});
 test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit oferece ativar o Pages', async () => {
   await entra();
   await escolheRepo();
