@@ -110,3 +110,10 @@ O repositório dos vídeos é `<sua conta>/meus-videos` (troque em **Ajustes** d
 - **Imagem**: o mesmo gerador do chat (Cloudflare FLUX ou Gemini; **Trocar**). A imagem fica guardada no aparelho (as 30 mais novas).
 - **Voz**: até 3000 letras viram `narracao.mp3` + `legendas.srt` pelo workflow **Gerar narração** do repositório dos vídeos.
 - **Galeria**: imagens do aparelho (toque numa para **⬇️ Baixar**, **☁️ Salvar no GitHub** em `imagens/<nome>/` do repositório dos vídeos, ou **🗑 Excluir**, do aparelho e, se ela estiver no GitHub, também de lá; ☁️ marca as já salvas), a lista **Só no GitHub** (imagens salvas que não estão mais no aparelho, com 🗑) e as narrações do GitHub, cada uma com 🗑.
+
+
+## 🔍 Inspetor visual da prévia (Etapa 3)
+- Na barra da prévia, toque em **🔍 Inspecionar** e depois em qualquer elemento da página. A seleção destaca o elemento e mostra tag, id, classes, texto e dimensões.
+- Experimente cor do texto, cor de fundo, tamanho da fonte, espaçamento interno, arredondamento e largura. As alterações são aplicadas imediatamente apenas ao documento temporário da prévia.
+- **↶ Restaurar estilos** limpa o atributo de estilo do elemento selecionado. Fechar o inspetor desativa a seleção.
+- **Pedir alteração à IA** envia a identificação do elemento e os valores ajustados ao chat, para a IA alterar os arquivos de origem. Nenhum commit é feito automaticamente.
