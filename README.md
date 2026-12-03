@@ -48,6 +48,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Entrega revisável**: cards de arquivo com 👁 prévia isolada, 🔍 ver mudanças (diff), commit direto, Pull Request, aceitar (merge) e ↩ desfazer.
 - **Alterações em trechos (patch)** com diagnóstico do motivo quando o trecho não encaixa e novas tentativas guiadas.
 - **Leitura e busca automáticas**: a IA recebe a lista de arquivos e pede os que precisa, ou busca um texto no código.
+- **🎯 Modo Missão**: a IA planeja em etapas, aguarda aprovação e só então executa numa branch própria, com revisão e Pull Request.
 - **🔁 Até terminar**: a IA trabalha sozinha em rodadas numa branch própria e entrega um Pull Request no fim.
 - **Autoverificação:** confere a inicialização da prévia e executa testes funcionais declarativos (ações e resultados esperados) na própria prévia isolada. Falhas podem voltar à IA para correção; o GitHub Actions complementa com sintaxe, tipos e testes de ponta a ponta do PocketCode.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
