@@ -192,9 +192,9 @@ async function executaMissao(i) {
   desenhaChat();
   const etapas = plano.etapas
     .map((e, n) => (n + 1) + '. ' + e.titulo + ': ' + e.descricao + ' — Conferência: ' + e.criterio)
-    .join('\\n');
+    .join('\n');
   const pedido =
-    'Objetivo original: ' + plano.objetivo + '\\n\\nPlano aprovado pelo usuário:\\n' + etapas;
+    'Objetivo original: ' + plano.objetivo + '\n\nPlano aprovado pelo usuário:\n' + etapas;
   await send(pedido, '🎯 Iniciar missão: ' + plano.objetivo, { missaoExec: plano });
 }
 $('#snd').onclick = () => ($('#snd').dataset.stop ? stopAi() : send());
