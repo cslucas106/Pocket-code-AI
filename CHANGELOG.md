@@ -1,5 +1,11 @@
 # O que mudou
 
+## 1.22.0 — 03/12/2026
+
+### Novidades
+- **Testes funcionais na autoverificação:** a IA pode entregar um contrato declarativo com cenários, ações e resultados esperados. O PocketCode executa esses cenários na prévia isolada, registra aprovação/falha e pode pedir correção à IA quando um teste falha. O contrato aceita apenas operações e verificações predefinidas; não executa JavaScript de teste fornecido pela IA.
+- Se uma resposta não trouxer cenários funcionais, a verificação informa explicitamente que o comportamento não foi verificado; a abertura sem erros de JavaScript não é apresentada como prova de que os controles funcionam.
+
 A versão em uso aparece em **Ajustes**, ao lado do título (ex.: `v1.0.0 · a1b2c3d`, com o commit publicado).
 Regra para quem mexer no app: ao publicar uma mudança que a pessoa vá notar, suba a versão em `js/base.js` (`VERSAO`) e escreva aqui.
 Número `maior.menor.correção`: correção = conserto sem novidade; menor = recurso novo; maior = algo que muda o jeito de usar.
