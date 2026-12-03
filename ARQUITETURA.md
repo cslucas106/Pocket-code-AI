@@ -146,7 +146,7 @@ Grupos de módulos (lista completa em [docs/codigo.md](docs/codigo.md)):
 |---|---|
 | Base e utilidades | `base.js`, `dialogos.js`, `sheet.js`, `acessibilidade.js`, `iniciar.js` |
 | Conversa com a IA | `chamada-ia.js`, `prompts.js`, `chat-envio.js`, `chat-render.js`, `markdown.js`, `leitura-auto.js`, `resumo-auto.js` |
-| Entrega de código | `commit-pr.js`, `entrega-projeto.js`, `patch.js`, `patch-diagnostico.js`, `pull-requests.js`, `continuar-desfazer.js`, `ate-*.js` |
+| Entrega de código | `commit-pr.js`, `entrega-projeto.js`, `patch.js`, `patch-diagnostico.js`, `pull-requests.js`, `continuar-desfazer.js`, `historico.js`, `ate-*.js` |
 | Qualidade | `previa.js`, `previa-eventos.js`, `autoverificacao.js`, `github-actions.js`, `avisos-sensiveis.js`, `diff.js` |
 | Configuração | `painel-apis.js`, `modelos-ia.js`, `ias-personalizadas.js`, `senha.js`, `backup.js` |
 | Skills | `skills.js`, `minhas-skills.js`, `skills-tela.js`, `skills-iniciais.js` |

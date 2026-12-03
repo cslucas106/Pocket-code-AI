@@ -16,6 +16,8 @@ const GH_ROTAS = Object.fromEntries(
       GHR + '/contents/.+',
       GHR + '/git/ref/heads/.+',
       GHR + '/git/commits/[0-9a-f]{7,40}',
+      GHR + '/commits',
+      GHR + '/compare/[0-9a-f]{7,40}\\.\\.\\.[0-9a-f]{7,40}',
       GHR + '/pulls',
       GHR + '/pulls/\\d+',
       GHR + '/pulls/\\d+/files',

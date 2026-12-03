@@ -58,6 +58,8 @@ Avisos rápidos aparecem no rodapé e somem sozinhos (toque no **✕** para fech
 
 > Use um repositório separado para os seus apps (ex.: `meus-apps`). Nunca use o repositório do próprio PocketCode como destino: cada commit nele publica o app de novo.
 
+No menu da branch também há **🕘 Histórico de commits**. Ele lista as 40 versões mais recentes; toque em uma para comparar com a atual ou restaurar seu estado completo. A restauração pede confirmação e cria um novo commit, sem apagar o histórico. A comparação exibe arquivos de texto; arquivos binários também entram na restauração.
+
 ### 3.2 Fazer um pedido
 
 1. (Opcional) Na aba **Arquivos**, marque os arquivos que a IA deve ler. Sem marcar, ela recebe a lista e pede os que precisa (leitura automática).

@@ -1,5 +1,11 @@
 # O que mudou
 
+## 1.23.0 — 03/12/2026
+
+### Novidades
+- **Histórico de commits no PocketCode:** no menu da branch, consulte os 40 commits mais recentes, compare uma versão com a atual e restaure o estado completo de um commit antigo. A restauração cria um novo commit (sem apagar ou reescrever o histórico), confirma o impacto em todos os arquivos e destaca arquivos sensíveis.
+- A comparação reutiliza o diff existente e mostra arquivos de texto; arquivos binários também são restaurados, mas não aparecem na comparação textual.
+
 ## 1.22.0 — 03/12/2026
 
 ### Novidades
