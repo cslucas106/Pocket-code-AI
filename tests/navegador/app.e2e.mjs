@@ -1198,3 +1198,84 @@ test('📚 skills: criar pasta nova e adicionar uma skill escrita à mão (vai p
     /^Crie uma skill na pasta musica-ambiente chamada piano que ensine a: $/
   );
 });
+
+
+test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar respeita o cancelamento', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('nav [data-tab=files]').click();
+
+  // Editar manualmente não precisa chamar a IA e grava o conteúdo na branch.
+  await pg.locator('[data-a=fmenu][data-p="README.md"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Editar na mão' }).click();
+  await pg.locator('#edw.on').waitFor();
+  await pg.locator('#edta').fill('# Editado pelo editor manual\n\nConteúdo preservado.');
+  await pg.locator('#edsv').click();
+  await janela(/Mensagem do commit/, { campo: 'Editar README manualmente' });
+  await texto('#s-ed', 'Commit feito em');
+  assert.match(alvo.github.arvoreDe('main')['README.md'], /Editado pelo editor manual/);
+
+  // Renomear/mover é um commit de árvore: o arquivo antigo some e o novo mantém o conteúdo.
+  await pg.locator('[data-a=fmenu][data-p="js/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Renomear / mover' }).click();
+  await janela(/Novo nome ou caminho/, { campo: 'src/app.js' });
+  await toast('Renomeado para src/app.js');
+  assert.equal(alvo.github.arvoreDe('main')['js/app.js'], undefined);
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], 'let pontos = 0;');
+
+  // Cancelar a confirmação não altera o repositório; confirmar cria a exclusão recuperável no Git.
+  await pg.locator('[data-a=fmenu][data-p="src/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Apagar este arquivo' }).click();
+  await janela(/Apagar src\/app.js da branch main/, { cancelar: true });
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], 'let pontos = 0;');
+  await pg.locator('[data-a=fmenu][data-p="src/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Apagar este arquivo' }).click();
+  await janela(/Apagar src\/app.js da branch main/);
+  await toast('Apagado: src/app.js');
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], undefined);
+});
+
+test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conversas recuperadas', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Conversa que precisa de backup');
+  await respostaPronta();
+
+  await pg.locator('nav [data-tab=set]').click();
+  await pg.locator('details[data-g="dados"] > summary').click();
+  const downloadPromise = pg.waitForEvent('download');
+  await pg.locator('[data-a=bkexp]').click();
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /^pocketcode-backup-.*\.json$/);
+  const stream = await download.createReadStream();
+  const partes = [];
+  for await (const parte of stream) partes.push(parte);
+  const backup = JSON.parse(Buffer.concat(partes).toString('utf8'));
+  assert.equal(backup.app, 'pocketcode-chats');
+  assert.ok(Object.keys(backup.data).some(k => k.startsWith('chat:eu/app')));
+  assert.ok(JSON.stringify(backup.data).includes('Conversa que precisa de backup'));
+
+  // Limpa as conversas pelo próprio app antes de testar a restauração.
+  await pg.locator('nav [data-tab=chats]').click();
+  await pg.locator('[data-a=clearchats]').click();
+  await janela(/Apagar todos os 1 chats/);
+  await toast('Chats apagados');
+
+  await pg.locator('nav [data-tab=set]').click();
+  await pg.locator('details[data-g="dados"] > summary').click();
+  const chooserPromise = pg.waitForEvent('filechooser');
+  await pg.locator('[data-a=bkimp]').click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: 'pocketcode-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await janela(/Importar 1 chat/);
+  await toast('1 chat(s) importado(s).');
+
+  await pg.locator('nav [data-tab=chat]').click();
+  await texto('#msgs', 'Conversa que precisa de backup');
+  await texto('#msgs', 'Pronto, criei a página.');
+});
