@@ -445,6 +445,15 @@ function rAte() {
 }
 function ateToggle() {
   prefs.ate = prefs.ate !== true;
+  if (prefs.ate) {
+    prefs.missao = false;
+    const b = document.getElementById('missaob');
+    if (b) {
+      b.textContent = '🎯 Missão';
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+    }
+  }
   salvar('pf', prefs);
   rAte();
   toast(
