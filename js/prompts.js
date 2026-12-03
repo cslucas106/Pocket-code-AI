@@ -6,6 +6,7 @@ import { tamTxt } from './tamanhos.js';
 import { listaSkills, skillsTxt } from './skills.js';
 import { centralTxt } from './minhas-skills.js';
 import { resumoTxt } from './resumo-auto.js';
+import { TESTES_TXT } from './testes-funcionais.js';
 const PATCHTXT = [
   ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. ',
   'Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n',
@@ -94,6 +95,7 @@ async function buildSys(u) {
       'não os copie nem os imite. '
     ].join('') +
     PATCHTXT +
+    (prefs.chk !== false ? TESTES_TXT : '') +
     (/reposit[óo]ri|\brepo\b/i.test(u || '') ? REPOTXT : '') +
     projTxt(pj) +
     lerTxt() +
