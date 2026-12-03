@@ -235,7 +235,7 @@ function hiddenRun(files, main, ms = 3500, testes = []) {
       removeEventListener('message', on);
       hiddenRun.stop = null;
       fr.remove();
-      errs.testes = resultados;
+      /** @type {any} */ (errs).testes = resultados;
       res(errs);
     };
     const on = e => {
