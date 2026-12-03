@@ -87,6 +87,20 @@ beforeEach(async () => {
     locale: 'pt-BR'
   });
   pg = await ctx.newPage();
+  // O app cria o input de arquivo dinamicamente e o mantém fora do DOM.
+  // Anexá-lo no teste permite ao Playwright interceptar o seletor nativo sem mudar o app.
+  await pg.addInitScript(() => {
+    const click = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type === 'file' && !this.isConnected) {
+        document.body.appendChild(this);
+        this.addEventListener('change', () => queueMicrotask(() => this.remove()), {
+          once: true
+        });
+      }
+      return click.call(this);
+    };
+  });
   erros = [];
   pg.on('pageerror', e => erros.push('erro de JavaScript: ' + e.message));
   /* "Failed to load resource" = resposta de erro esperada no teste (senha errada, 404...); o resto é erro de verdade */
@@ -1214,6 +1228,9 @@ test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar
   await janela(/Mensagem do commit/, { campo: 'Editar README manualmente' });
   await texto('#s-ed', 'Commit feito em');
   assert.match(alvo.github.arvoreDe('main')['README.md'], /Editado pelo editor manual/);
+  // O editor permanece aberto após salvar; feche-o antes de continuar a jornada.
+  await pg.locator('#edx').click();
+  await pg.locator('#edw.on').waitFor({ state: 'hidden' });
 
   // Renomear/mover é um commit de árvore: o arquivo antigo some e o novo mantém o conteúdo.
   await pg.locator('[data-a=fmenu][data-p="js/app.js"]').click();
