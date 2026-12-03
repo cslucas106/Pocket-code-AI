@@ -1,7 +1,7 @@
 /* Tratamento central dos cliques (data-a) de todo o app. */
 import { ERRS, estado, gh, html, loadCfg, prefs, salvar, toast } from './base.js';
 import { desenhaAnexos } from './anexos.js';
-import { chatProteger } from './armazem-chats.js';
+import { chatProteger, saveChat } from './armazem-chats.js';
 import { fileMenu } from './arquivos.js';
 import { baixaArquivo, exportBackup, importBackup, telClear, telExport } from './backup.js';
 import { copiaMensagem, editaMensagem, executaMissao } from './chat-envio.js';
@@ -144,7 +144,10 @@ document.addEventListener('click', async e => {
   else if (a === 'missao') missaoToggle();
   else if (a === 'missao-aprovar') executaMissao(+ds.i);
   else if (a === 'missao-cancelar') {
-    if (cancelarMissao(+ds.i)) desenhaChat();
+    if (cancelarMissao(+ds.i)) {
+      saveChat();
+      desenhaChat();
+    }
   }
   else if (a === 'cmds') cmdMenu();
   else if (a === 'ateprev') previewPR({ number: +ds.n, head: { ref: ds.br } });
