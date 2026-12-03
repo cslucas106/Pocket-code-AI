@@ -257,6 +257,50 @@ test('commit na branch e desfazer: o GitHub muda e volta', async () => {
   assert.equal(alvo.github.arvoreDe('main')['index.html'], '<h1>Oi</h1>');
 });
 
+test('histórico: compara commits e restaura uma versão antiga sem apagar o histórico', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Crie a página');
+  await respostaPronta();
+  await pg.locator('button[data-a=commit]').last().click();
+  await janela(/Mensagem do commit/, { campo: 'Página histórica' });
+  await texto('.st', 'Commit feito em');
+
+  const novoSha = alvo.github.refs.get('main'),
+    antigoSha = alvo.github.commits.get(novoSha).parents[0];
+  const abrirHistorico = async () => {
+    await pg.locator('#repoBtn').click();
+    await pg.locator('#sh-l .it', { hasText: 'eu/app' }).click();
+    await texto('#sh-t', 'Branches de eu/app');
+    await pg.locator('#sh-l .it', { hasText: 'Histórico de commits' }).click();
+    await texto('#sh-t', 'Histórico de main');
+  };
+
+  await abrirHistorico();
+  await pg.locator('#sh-l .it', { hasText: 'Página histórica' }).click();
+  await texto('#sh-t', 'Commit ' + novoSha.slice(0, 7));
+  await pg.locator('#sh-l .it', { hasText: 'Comparar com a versão atual' }).click();
+  await pg.locator('#pvw.on').waitFor();
+  await pg.frameLocator('#pvf').getByText('Oi').waitFor();
+  await pg.frameLocator('#pvf').getByText('Olá mundo').waitFor();
+  await pg.locator('#pvx').click();
+  await pg.locator('#pvw.on').waitFor({ state: 'detached' });
+
+  await abrirHistorico();
+  await pg.locator('#sh-l .it', { hasText: 'Primeiro commit' }).click();
+  await texto('#sh-t', 'Commit ' + antigoSha.slice(0, 7));
+  await pg.locator('#sh-l .it', { hasText: 'Restaurar esta versão' }).click();
+  await janela(/Restaurar a branch main para o estado do commit/);
+  await toast('Branch restaurada');
+  assert.equal(alvo.github.arvoreDe('main')['index.html'], '<h1>Oi</h1>');
+  assert.equal(
+    alvo.github.commits.get(alvo.github.refs.get('main')).parents[0],
+    novoSha,
+    'a restauração cria um novo commit filho e preserva o histórico'
+  );
+});
+
 test('PR: cria a branch e o PR, e o merge leva a mudança para a main e apaga a branch', async () => {
   await entra();
   await escolheRepo();

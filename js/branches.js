@@ -6,6 +6,7 @@ import { openPRs } from './pull-requests.js';
 import { openRepos } from './repos-menu.js';
 import { closeSh, sheet, sheetVarios } from './sheet.js';
 import { undoLast } from './continuar-desfazer.js';
+import { openHistory } from './historico.js';
 import { swChat } from './chat-envio.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 async function newRepo() {
@@ -57,12 +58,14 @@ async function openBranches() {
     sheet(
       'Branches de ' + estado.repo,
       [
+        { t: '🕘 Histórico de commits', s: 'comparar versões e restaurar uma antiga', hist: 1 },
         { t: '🔀 Pull requests abertos', s: 'ver prévia, aceitar ou fechar', pr: 1 },
         { t: '↩ Desfazer último commit', s: 'da branch ativa, sem apagar o histórico', un: 1 },
         { t: '🗑 Apagar branches…', s: 'escolha uma ou várias que você não usa mais', del: 1 },
         ...a.map(b => ({ t: b.name, s: b.name === estado.branch ? 'ativa' : '' }))
       ],
       b => {
+        if (b.hist) return openHistory();
         if (b.un) return undoLast();
         if (b.pr) return openPRs();
         if (b.del) return delBranches();

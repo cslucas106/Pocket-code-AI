@@ -29,7 +29,7 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
   };
   const novoCommit = (tree, parents, message) => {
     const s = sha('c', tree, message);
-    commits.set(s, { tree, parents, message });
+    commits.set(s, { tree, parents, message, date: new Date().toISOString() });
     return s;
   };
   refs.set('main', novoCommit(novaArvore(arquivos), [], 'Primeiro commit'));
@@ -86,6 +86,44 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
           ? [...refs.keys()].map(name => ({ name, commit: { sha: refs.get(name) } }))
           : []
       );
+    if (r === 'commits' && m === 'GET') {
+      const alvo = u.searchParams.get('sha') || 'main',
+        inicio = refs.get(alvo) || (commits.has(alvo) ? alvo : null),
+        pg = Math.max(1, +(u.searchParams.get('page') || 1)),
+        por = Math.max(1, Math.min(100, +(u.searchParams.get('per_page') || 30))),
+        lista = [];
+      let atual = inicio,
+        passos = 0;
+      while (atual && commits.has(atual) && passos++ < 500) {
+        const c = commits.get(atual);
+        lista.push({
+          sha: atual,
+          html_url: 'https://github.com/' + nome + '/commit/' + atual,
+          commit: { message: c.message, author: { name: dono, date: c.date } },
+          author: { login: dono },
+          parents: c.parents.map(sha => ({ sha }))
+        });
+        atual = c.parents[0];
+      }
+      return J(lista.slice((pg - 1) * por, pg * por));
+    }
+    if ((x = /^compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(r)) && m === 'GET') {
+      const a = commits.get(x[1]),
+        b = commits.get(x[2]);
+      if (!a || !b) return nao();
+      const ta = arvores.get(a.tree) || {},
+        tb = arvores.get(b.tree) || {},
+        nomes = [...new Set([...Object.keys(ta), ...Object.keys(tb)])].filter(k => ta[k] !== tb[k]);
+      return J({
+        status: nomes.length ? 'ahead' : 'identical',
+        ahead_by: 1,
+        total_commits: 1,
+        files: nomes.map(filename => ({
+          filename,
+          status: !(filename in tb) ? 'removed' : !(filename in ta) ? 'added' : 'modified'
+        }))
+      });
+    }
     let x;
     if ((x = /^git\/trees\/(.+)$/.exec(r)) && m === 'GET') {
       const t = refs.has(x[1]) ? arvoreDe(x[1]) : arvores.get(x[1]);

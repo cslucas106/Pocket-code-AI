@@ -16,7 +16,8 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 ## Repositórios e branches
 - Listar e escolher repositórios (ou digitar `dono/nome`); **criar novo repositório** (público ou privado, com README); trocar de branch com filtro.
 - **🔀 Pull requests abertos** (em *branch*): **ver prévia**, **aceitar (merge)**, **abrir no GitHub**, **fechar sem aceitar**.
-- **↩ Desfazer último commit** da branch ativa, com confirmação.
+- **🕘 Histórico de commits**: lista os 40 commits mais recentes da branch ativa. Em cada versão, você pode abrir o commit no GitHub, comparar com a branch atual usando o diff do PocketCode ou restaurar o estado completo daquele commit. A restauração cria um novo commit filho do estado atual, não apaga nem reescreve commits e destaca arquivos sensíveis na confirmação. Arquivos binários são restaurados, mas não aparecem na comparação textual.
+- **↩ Desfazer último commit** da branch ativa, com confirmação (atalho rápido; o histórico permite voltar a commits mais antigos).
 - **🗑 Apagar branch**: a principal e a ativa não aparecem; se a branch tiver PR aberto, o PR é fechado.
 
 ## Arquivos
