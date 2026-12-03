@@ -87,6 +87,20 @@ beforeEach(async () => {
     locale: 'pt-BR'
   });
   pg = await ctx.newPage();
+  // O app cria o input de arquivo dinamicamente e o mantém fora do DOM.
+  // Anexá-lo no teste permite ao Playwright interceptar o seletor nativo sem mudar o app.
+  await pg.addInitScript(() => {
+    const click = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function () {
+      if (this.type === 'file' && !this.isConnected) {
+        document.body.appendChild(this);
+        this.addEventListener('change', () => queueMicrotask(() => this.remove()), {
+          once: true
+        });
+      }
+      return click.call(this);
+    };
+  });
   erros = [];
   pg.on('pageerror', e => erros.push('erro de JavaScript: ' + e.message));
   /* "Failed to load resource" = resposta de erro esperada no teste (senha errada, 404...); o resto é erro de verdade */
@@ -192,7 +206,7 @@ test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "
   // confirmar: sobra um Chat 1 vazio, já aberto
   await pg.locator('[data-a=clearchats]').click();
   await janela(/Apagar todos os 2 chats/);
-  await toast('Chats apagados');
+  await toast('Chats apagados. Criei um Chat 1 vazio.');
   const itens = pg.locator('#cl [data-a=openchat]');
   assert.equal(await itens.count(), 1, 'sobra um chat só');
   assert.match(await itens.first().textContent(), /Chat 1/);
@@ -1197,4 +1211,96 @@ test('📚 skills: criar pasta nova e adicionar uma skill escrita à mão (vai p
     await pg.locator('#ta').inputValue(),
     /^Crie uma skill na pasta musica-ambiente chamada piano que ensine a: $/
   );
+});
+
+
+test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar respeita o cancelamento', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('nav [data-tab=files]').click();
+
+  // Editar manualmente não precisa chamar a IA e grava o conteúdo na branch.
+  await pg.locator('[data-a=fmenu][data-p="README.md"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Editar na mão' }).click();
+  await pg.locator('#edw.on').waitFor();
+  await pg.locator('#edta').fill('# Editado pelo editor manual\n\nConteúdo preservado.');
+  await pg.locator('#edsv').click();
+  await janela(/Mensagem do commit/, { campo: 'Editar README manualmente' });
+  await texto('#s-ed', 'Commit feito em');
+  assert.match(alvo.github.arvoreDe('main')['README.md'], /Editado pelo editor manual/);
+  // O editor permanece aberto após salvar; feche-o antes de continuar a jornada.
+  await pg.locator('#edx').click();
+  await pg.locator('#edw.on').waitFor({ state: 'hidden' });
+
+  // Renomear/mover é um commit de árvore: o arquivo antigo some e o novo mantém o conteúdo.
+  await pg.locator('[data-a=fmenu][data-p="js/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Renomear / mover' }).click();
+  await janela(/Novo nome ou caminho/, { campo: 'src/app.js' });
+  await toast('Renomeado para src/app.js');
+  assert.equal(alvo.github.arvoreDe('main')['js/app.js'], undefined);
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], 'let pontos = 0;');
+
+  // Cancelar a confirmação não altera o repositório; confirmar cria a exclusão recuperável no Git.
+  await pg.locator('[data-a=fmenu][data-p="src/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Apagar este arquivo' }).click();
+  await janela(/Apagar src\/app.js da branch main/, { cancelar: true });
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], 'let pontos = 0;');
+  await pg.locator('[data-a=fmenu][data-p="src/app.js"]').click();
+  await pg.locator('#sh-l .it', { hasText: 'Apagar este arquivo' }).click();
+  await janela(/Apagar src\/app.js da branch main/);
+  await toast('Apagado: src/app.js');
+  assert.equal(alvo.github.arvoreDe('main')['src/app.js'], undefined);
+});
+
+test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conversas recuperadas', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push(RESP);
+  await envia('Conversa que precisa de backup');
+  await respostaPronta();
+
+  await pg.locator('nav [data-tab=set]').click();
+  await pg.locator('details[data-g="dados"] > summary').click();
+  const downloadPromise = pg.waitForEvent('download');
+  await pg.locator('[data-a=bkexp]').click();
+  const download = await downloadPromise;
+  assert.match(download.suggestedFilename(), /^pocketcode-backup-.*\.json$/);
+  const stream = await download.createReadStream();
+  const partes = [];
+  for await (const parte of stream) partes.push(parte);
+  const backup = JSON.parse(Buffer.concat(partes).toString('utf8'));
+  assert.equal(backup.app, 'pocketcode-chats');
+  // O backup reúne chats de todos os repositórios; não presumir que só existe o chat atual.
+  const nChats = Object.keys(backup.data).filter(k => k.startsWith('chat:')).length;
+  assert.ok(nChats >= 1, 'o backup contém ao menos um chat');
+  assert.ok(Object.keys(backup.data).some(k => k.startsWith('chat:eu/app')));
+  assert.ok(JSON.stringify(backup.data).includes('Conversa que precisa de backup'));
+
+  // Limpa as conversas pelo próprio app antes de testar a restauração.
+  await pg.locator('nav [data-tab=chats]').click();
+  await pg.locator('[data-a=clearchats]').click();
+  await janela(/Apagar o chat/);
+  await toast('Chats apagados');
+
+  await pg.locator('nav [data-tab=set]').click();
+  // A seção pode continuar aberta ao voltar para Ajustes; não clique no summary às cegas,
+  // pois o segundo clique fecha o details e deixa o botão Importar invisível.
+  const dados = pg.locator('details[data-g="dados"]');
+  if (!(await dados.evaluate(el => el.open))) await dados.locator('summary').click();
+  await pg.locator('[data-a=bkimp]').click();
+  // O seletor é criado fora do DOM pelo app; o beforeEach o anexa para permitir setInputFiles.
+  const seletor = pg.locator('input[type=file]').last();
+  await seletor.waitFor({ state: 'attached' });
+  await seletor.setInputFiles({
+    name: 'pocketcode-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup))
+  });
+  await janela(new RegExp('Importar ' + nChats + ' chat'));
+  await toast(nChats + ' chat(s) importado(s).');
+
+  await pg.locator('nav [data-tab=chats]').click();
+  await pg.locator('#cl [data-a=openchat]', { hasText: 'Conversa que precisa de backup' }).click();
+  await texto('#msgs', 'Conversa que precisa de backup');
+  await texto('#msgs', 'Pronto, criei a página.');
 });
