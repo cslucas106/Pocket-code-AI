@@ -33,7 +33,7 @@ test('testes funcionais: aceita contrato declarativo válido e extrai bloco', ()
   assert.equal(r.testes[0].passos.length, 2);
 });
 test('testes funcionais: rejeita JavaScript e ações não permitidas', () => {
-  assert.equal(extraiTestes('\`\`\`testes\\nalert(1)\\n\`\`\`').ok, false);
+  assert.equal(extraiTestes('\`\`\`testes\nalert(1)\n\`\`\`').ok, false);
   const r = validaTestes({versao:1,testes:[{nome:'x',passos:[{acao:'executar',seletor:'body'}],verificar:[{tipo:'texto',seletor:'body',contem:'x'}]}]});
   assert.equal(r.ok, false);
   assert.ok(r.erros.some(x => /ação ou seletor inválido/.test(x)));
