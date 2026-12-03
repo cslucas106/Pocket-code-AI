@@ -52,6 +52,7 @@ async function checkLoop(sys) {
         errs = await hiddenRun(set.files, set.main, 3500, testesContrato);
         if (testesContrato.length) {
           if (!Array.isArray(errs.testes)) errs.push({ m: 'Tempo esgotado ou não foi possível receber o resultado dos testes funcionais.', l: 0 });
+          else if (errs.testes.length !== testesContrato.length) errs.push({ m: 'A quantidade de resultados dos testes não corresponde à quantidade de cenários enviados.', l: 0 });
           else for (const r of errs.testes.filter(x => !x.ok)) errs.push({ m: 'Teste funcional "' + r.nome + '": ' + (r.erro || 'resultado diferente do esperado'), l: 0 });
         }
       }
@@ -97,7 +98,7 @@ async function checkLoop(sys) {
     }
     k++;
     st.content =
-      '⚠️ Autoverificação: erro ao abrir ' +
+      '⚠️ Autoverificação: falha na verificação de ' +
       set.main +
       ':\n' +
       er +
@@ -119,11 +120,11 @@ async function checkLoop(sys) {
       n += c.length;
     }
     const body =
-      'A autoverificação rodou o app numa prévia escondida (tentativa ' +
+      'A autoverificação rodou o app numa prévia escondida e/ou executou testes funcionais (tentativa ' +
       k +
       ' de ' +
       CHKMAX +
-      ') e encontrou erro(s) de JavaScript:\n' +
+      ') e encontrou erro(s):\n' +
       er +
       [
         '\n\nCorrija e entregue de novo os arquivos COMPLETOS e corrigidos, cada um em um bloco ```file:caminho. ',
