@@ -49,7 +49,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Alterações em trechos (patch)** com diagnóstico do motivo quando o trecho não encaixa e novas tentativas guiadas.
 - **Leitura e busca automáticas**: a IA recebe a lista de arquivos e pede os que precisa, ou busca um texto no código.
 - **🔁 Até terminar**: a IA trabalha sozinha em rodadas numa branch própria e entrega um Pull Request no fim.
-- **Autoverificação em três frentes:** integridade da prévia, análise do código e testes funcionais declarativos (ações e resultados esperados) na prévia isolada. Falhas podem voltar à IA para correção; o GitHub Actions também executa testes de ponta a ponta do próprio PocketCode.
+- **Autoverificação:** confere a inicialização da prévia e executa testes funcionais declarativos (ações e resultados esperados) na própria prévia isolada. Falhas podem voltar à IA para correção; o GitHub Actions complementa com sintaxe, tipos e testes de ponta a ponta do PocketCode.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
 - **📚 Skills**: manuais que ensinam a IA a trabalhar do seu jeito, num repositório central (`minhas-skills`) que vale em todos os modos.
 - **Site**: GitHub Pages com página inicial dos apps e apps instaláveis (PWA com modo offline).
