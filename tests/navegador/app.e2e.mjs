@@ -1280,7 +1280,10 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   await toast('Chats apagados');
 
   await pg.locator('nav [data-tab=set]').click();
-  await pg.locator('details[data-g="dados"] > summary').click();
+  // A seção pode continuar aberta ao voltar para Ajustes; não clique no summary às cegas,
+  // pois o segundo clique fecha o details e deixa o botão Importar invisível.
+  const dados = pg.locator('details[data-g="dados"]');
+  if (!(await dados.evaluate(el => el.open))) await dados.locator('summary').click();
   await pg.locator('[data-a=bkimp]').click();
   // O seletor é criado fora do DOM pelo app; o beforeEach o anexa para permitir setInputFiles.
   const seletor = pg.locator('input[type=file]').last();
