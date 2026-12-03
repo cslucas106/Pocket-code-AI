@@ -250,7 +250,7 @@ function fullText(f, j) {
   if (f === 'gemini') {
     const c = j.candidates?.[0];
     return {
-      t: c?.content?.parts?.map(x => x.text || '').join('') || '',
+      t: c?.content?.parts?.filter(x => !x.thought).map(x => x.text || '').join('') || '',
       cut: c?.finishReason === 'MAX_TOKENS'
     };
   }
