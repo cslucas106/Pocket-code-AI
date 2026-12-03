@@ -307,10 +307,10 @@ test('autoverificação funcional: executa ações declarativas na prévia isola
   await entra();
   await escolheRepo();
   alvo.ia.fila.push(
-    'Pronto.\\n```file:index.html\\n<!doctype html><html><head><title>Teste</title></head><body>\\n<button data-testid="adicionar">Adicionar</button><p data-testid="total">0</p>\\n<script>document.querySelector("[data-testid=adicionar]").addEventListener("click",()=>document.querySelector("[data-testid=total]").textContent="1")</script>\\n</body></html>\\n```\\n' +
-    '```testes\\n' +
+    'Pronto.\n\`\`\`file:index.html\n<!doctype html><html><head><title>Teste</title></head><body>\n<button data-testid="adicionar">Adicionar</button><p data-testid="total">0</p>\n<script>document.querySelector("[data-testid=adicionar]").addEventListener("click",()=>document.querySelector("[data-testid=total]").textContent="1")</script>\n</body></html>\n\`\`\`\n' +
+    '\`\`\`testes\n' +
     JSON.stringify({versao:1,testes:[{nome:'Adicionar item',passos:[{acao:'clicar',seletor:'[data-testid=adicionar]'}],verificar:[{tipo:'texto',seletor:'[data-testid=total]',igual:'1'}]}]}) +
-    '\\n```\\nPronto para testar.'
+    '\n\`\`\`\nPronto para testar.'
   );
   await envia('Crie um contador simples com botão');
   await respostaPronta();
