@@ -180,7 +180,7 @@ async function executaMissao(i) {
   if (estado.busy || chatEsperando()) return;
   const m = estado.chat[+i],
     plano = m && parseMissao(m.content);
-  if (!plano || m.missaoStatus) {
+  if (!m || !plano || m.missaoStatus) {
     toast('Este plano não está mais disponível para aprovação.');
     return;
   }
