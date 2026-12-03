@@ -151,11 +151,9 @@ const camposInspetor = {
   pvirad: ['borderRadius', v => Math.max(0, Math.min(60, Number(v) || 0)) + 'px'],
   pviwidth: ['width', v => Math.max(10, Math.min(100, Number(v) || 100)) + '%']
 };
-function aplicaInspetor() {
-  const estilos = {};
-  for (const [id, [prop, converte]] of Object.entries(camposInspetor))
-    estilos[prop] = converte($('#' + id).value);
-  $('#pvf').contentWindow?.postMessage({ pciApply: estilos }, '*');
+function aplicaInspetor(id) {
+  const [prop, converte] = camposInspetor[id];
+  $('#pvf').contentWindow?.postMessage({ pciApply: { [prop]: converte($('#' + id).value) } }, '*');
 }
 function mostraElementoInspecionado(d) {
   elementoInspecionado = d;
@@ -189,7 +187,8 @@ $('#pvix').onclick = () => {
   $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
   $('#pviw').classList.remove('on');
 };
-for (const id of Object.keys(camposInspetor)) $('#' + id).addEventListener('input', aplicaInspetor);
+for (const id of Object.keys(camposInspetor))
+  $('#' + id).addEventListener('input', () => aplicaInspetor(id));
 $('#pvireset').onclick = () => {
   $('#pvf').contentWindow?.postMessage({ pciReset: true }, '*');
 };
