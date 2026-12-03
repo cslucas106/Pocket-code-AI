@@ -1,6 +1,5 @@
 /* Interface do Modo Missão: alternância, cartão de plano e cancelamento. */
 import { estado, html, juntaHtml, prefs, salvar, toast } from './base.js';
-import { saveChat } from './armazem-chats.js';
 import { parseMissao } from './missao-plano.js';
 
 const missaoOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.missao === true;
@@ -76,7 +75,6 @@ function cancelarMissao(i) {
   const m = estado.chat[+i];
   if (!m || m.role !== 'assistant' || !parseMissao(m.content) || m.missaoStatus) return false;
   m.missaoStatus = 'cancelada';
-  saveChat();
   toast('Missão cancelada. Nenhuma etapa foi executada.');
   return true;
 }
