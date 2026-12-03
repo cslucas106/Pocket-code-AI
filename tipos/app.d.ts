@@ -23,6 +23,8 @@ declare global {
     ate?: any;
     /** estado do cartão de plano de missão: aprovado ou cancelado */
     missaoStatus?: 'aprovada' | 'cancelada';
+    /** resposta recebida na fase de planejamento: bloqueia cards que executariam alterações */
+    missaoPlano?: boolean;
     via?: string;
     tid?: any;
     gimg?: string;
