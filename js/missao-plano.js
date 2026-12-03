@@ -14,11 +14,13 @@ const MISSAO_PLAN_TXT = [
 ].join('');
 function parseMissao(texto) {
   const re = new RegExp('(?:^|\\n)' + FENCE + 'missao[ \\t]*\\n([\\s\\S]*?)\\n' + FENCE, 'i');
-  const m = re.exec(String(texto || ''));
-  if (!m || m[1].length > 16000) return null;
+  const raw = String(texto || '');
+  const m = re.exec(raw);
+  const body = m ? m[1] : /^\\s*\\{/.test(raw) ? raw.trim() : '';
+  if (!body || body.length > 16000) return null;
   let x;
   try {
-    x = JSON.parse(m[1]);
+    x = JSON.parse(body);
   } catch {
     return null;
   }
