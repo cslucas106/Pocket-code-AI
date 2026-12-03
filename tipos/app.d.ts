@@ -106,6 +106,8 @@ declare global {
     res?: boolean;
     /** modo 🔁 Até terminar */
     ate?: boolean;
+    /** modo 🎯 Missão: planejar antes de executar */
+    missao?: boolean;
     /** tamanho dos apps gerados (📐) */
     tam?: string;
     /** gerador de imagens: gemini (Nano Banana) ou cloudflare (FLUX) */
