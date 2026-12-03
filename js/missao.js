@@ -48,9 +48,11 @@ function missaoCard(code, mi) {
     ? 'Plano aprovado · execução iniciada'
     : status === 'cancelada'
       ? 'Missão cancelada'
-      : mesmaOrigem
-        ? 'Aguardando sua aprovação'
-        : 'Plano de ' + (msg && msg.missaoRepo || 'outro repositório') + ' · ' + (msg && msg.missaoBranch || 'outra branch') + '. Selecione a origem para aprovar';
+      : !msg
+        ? 'Plano em preparação'
+        : mesmaOrigem
+          ? 'Aguardando sua aprovação'
+          : 'Plano de ' + (msg.missaoRepo || 'outro repositório') + ' · ' + (msg.missaoBranch || 'outra branch') + '. Selecione a origem para aprovar';
   const acoes = msg && mesmaOrigem && !status && !estado.busy
     ? html`<div class="missao-acoes"><button class="btn gh" data-a="missao-aprovar" data-i="${mi}">Aprovar e executar</button><button class="btn gh2" data-a="missao-cancelar" data-i="${mi}">Cancelar missão</button></div>`
     : '';
