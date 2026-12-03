@@ -204,6 +204,8 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
   await pg.locator('[data-a=missao-cancelar]').click();
   await texto('#msgs', 'Missão cancelada');
   assert.equal(alvo.ia.pedidos.length, 1, 'cancelar não chama a IA para executar');
+  assert.equal(alvo.github.pulls.length, 0, 'planejar e cancelar não abrem PR');
+  assert.equal(alvo.github.refs.size, 1, 'planejar e cancelar não criam branch nem commit');
 });
 test('modo missão: aprovação executa o plano em branch própria e abre Pull Request', async () => {
   await entra();
