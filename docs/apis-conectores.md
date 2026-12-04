@@ -272,7 +272,7 @@ A expansão para outros adaptadores e a configuração segura de credenciais nã
 
 ## 13. Testes e validação — Parte 4 (concluída)
 
-A Parte 4 amplia a validação automatizada do gateway sem usar chaves ou serviços reais. Os testes usam KV e respostas HTTP simulados e exercitam o roteador real do Pages Functions quando a fronteira de autenticação é relevante.
+A Parte 4 ampliou a validação automatizada do gateway sem usar chaves ou serviços reais. Os testes usam KV e respostas HTTP simulados e exercitam o roteador real do Pages Functions quando a fronteira de autenticação é relevante.
 
 Cobertura adicionada nesta etapa:
 
@@ -297,7 +297,7 @@ A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em ve
 2. Abra **Ajustes → Central de APIs → Gerenciar aprovações → Aprovar conector**.
 3. Informe um identificador estável do projeto (*slug*): somente letras minúsculas, números e hífens, começando e terminando com letra ou número (3 a 50 caracteres). Use exatamente o mesmo identificador nas chamadas.
 4. Escolha um conector do catálogo e marque somente as operações necessárias.
-5. Escolha **privado** ou **público**. O modo privado exige uma sessão autenticada do PocketCode. O modo público exige pelo menos uma origem HTTPS exata do site publicado (por exemplo, \`https://usuario.github.io\`), sem caminho, barra final, curingas ou porta personalizada.
+5. Escolha **privado** ou **público**. O modo privado exige uma sessão autenticada do PocketCode. O modo público exige pelo menos uma origem HTTPS exata do site publicado (por exemplo, `https://usuario.github.io`), sem caminho, barra final, curingas ou porta personalizada.
 6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas.
 7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV.
 
@@ -307,7 +307,7 @@ O catálogo executável atual apresenta somente **Open-Meteo → previsão**. N�
 
 A rota privada é destinada a chamadas feitas no contexto autenticado do PocketCode. Além do cookie de sessão, pedidos POST precisam do cabeçalho anti-CSRF usado pelo app:
 
-\`\`\`js
+```js
 const resposta = await fetch('/api/conectores/executar', {
   method: 'POST',
   headers: {
@@ -324,17 +324,17 @@ const resposta = await fetch('/api/conectores/executar', {
 const resultado = await resposta.json();
 if (!resposta.ok) throw new Error(resultado.error || 'Falha na consulta');
 console.log(resultado.dados);
-\`\`\`
+```
 
 Não copie essa chamada para um site público: o cookie do PocketCode não é uma credencial de visitante e a rota privada não é um endpoint CORS público.
 
 ### Chamada de projeto publicado
 
-O projeto publicado usa \`POST /api/publico/conectores/executar\` no domínio do PocketCode. O exemplo completo da seção 12 usa os mesmos identificadores da concessão. O navegador envia a origem automaticamente; o preflight \`OPTIONS\` consulta \`?projeto=<slug>&conector=<id>\`. A origem precisa coincidir caractere por caractere com uma das origens aprovadas.
+O projeto publicado usa `POST /api/publico/conectores/executar` no domínio do PocketCode. O exemplo completo da seção 12 usa os mesmos identificadores da concessão. O navegador envia a origem automaticamente; o preflight `OPTIONS` consulta `?projeto=<slug>&conector=<id>`. A origem precisa coincidir caractere por caractere com uma das origens aprovadas.
 
 Resposta de sucesso (formato resumido):
 
-\`\`\`json
+```json
 {
   "ok": true,
   "dados": {
@@ -351,9 +351,9 @@ Resposta de sucesso (formato resumido):
     "operacao": "previsao"
   }
 }
-\`\`\`
+```
 
-Os objetos \`current\` e \`daily\` contêm somente os campos normalizados pelo adaptador. Não dependa de campos extras enviados pelo serviço externo.
+Os objetos `current` e `daily` contêm somente os campos normalizados pelo adaptador. Não dependa de campos extras enviados pelo serviço externo.
 
 ### Erros e limites
 
@@ -364,7 +364,7 @@ Os objetos \`current\` e \`daily\` contêm somente os campos normalizados pelo a
 | 403 | Conector/operação não aprovada ou origem não autorizada | Concessão, modo público e origem HTTPS exata |
 | 429 | Cota de melhor esforço atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
 | 502 | Serviço externo indisponível ou resposta recusada | Tentar novamente mais tarde; não repetir em laço |
-| 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding \`CONNECTORS\` no Cloudflare |
+| 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare |
 
 Os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a autenticação de visitantes nem a uma proteção forte contra abuso concorrente. Para tráfego público relevante, será necessária uma camada de limitação atômica e identidade de visitante antes de ampliar o acesso.
 
