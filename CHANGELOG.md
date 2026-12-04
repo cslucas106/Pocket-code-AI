@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.30.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 3 — capacidade de criação da IA:** a Skill Phaser agora orienta a criação de jogos de plataforma, RPG/exploração, corrida, estratégia/defesa, ação/sobrevivência e puzzles.
+- A orientação cobre ciclo principal, menus, fases, personagens, física, colisões, animações, controles, HUD e progressão conforme o gênero, priorizando uma primeira versão pequena e jogável.
+- A mesma Skill continua sendo usada no Chat livre e no Modo Código; páginas e experiências que não são jogos permanecem fora do fluxo Phaser.
+
+### Qualidade
+- Teste unitário para garantir que a Skill mantenha a cobertura dos gêneros e sistemas definidos para esta parte.
+- A Parte 3 não declara jogabilidade validada; a verificação funcional específica permanece na Parte 4.
+
 ## 1.29.0 — 04/12/2026
 
 ### Novidades
