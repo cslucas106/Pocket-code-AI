@@ -562,7 +562,7 @@ test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho',
   await entra();
   await escolheRepo();
   alvo.ia.fila.push(
-    'Pronto.\\n```file:index.html\\n<!DOCTYPE html>\\n<html><head><title>Jogo Phaser</title></head><body>\\n<h1>Jogo</h1>\\n<script>\\nif (window.Phaser) new Phaser.Game({});\\n</script>\\n</body></html>\\n```\\nPode testar.'
+    'Pronto.\n```file:index.html\n<!DOCTYPE html>\n<html><head><title>Jogo Phaser</title></head><body>\n<h1>Jogo</h1>\n<script>\nif (window.Phaser) new Phaser.Game({});\n</script>\n</body></html>\n```\nPode testar.'
   );
   await envia('Crie um jogo em Phaser');
   await respostaPronta();
