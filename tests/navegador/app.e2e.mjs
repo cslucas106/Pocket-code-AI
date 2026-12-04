@@ -558,11 +558,11 @@ test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, col
   await respostaPronta();
   await texto('#msgs','2 teste(s) funcional(is) aprovado(s)',12000);
 });
-test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit oferece ativar o Pages', async () => {
+test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho', async () => {
   await entra();
   await escolheRepo();
   alvo.ia.fila.push(
-    'Pronto.\n```file:index.html\n<!DOCTYPE html>\n<html><body>\n<h1>Jogo</h1>\n<script>\nif (window.Phaser) new Phaser.Game({});\n</script>\n</body></html>\n```\nPode testar.'
+    'Pronto.\\n```file:index.html\\n<!DOCTYPE html>\\n<html><head><title>Jogo Phaser</title></head><body>\\n<h1>Jogo</h1>\\n<script>\\nif (window.Phaser) new Phaser.Game({});\\n</script>\\n</body></html>\\n```\\nPode testar.'
   );
   await envia('Crie um jogo em Phaser');
   await respostaPronta();
@@ -572,12 +572,16 @@ test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit ofe
   assert.equal(await pg.locator('#pvphu').getAttribute('href'), 'https://eu.github.io/app/');
   await pg.locator('#pvx').click();
   await pg.locator('button[data-a=commit]').last().click();
-  await janela(/Mensagem do commit/, { campo: 'Jogo' });
-  await texto('.st', 'Commit feito em');
-  await janela(/Este jogo usa Phaser/, { cancelar: true }); // o Pages falso está desligado
-  await texto('.st', 'ative o GitHub Pages');
+  await janela(/Mensagem do commit/, { campo: 'Jogo Phaser' });
+  await texto('.st', 'Jogo publicado em meus-apps');
+  await texto('.st', 'jogo-phaser');
+  assert.ok('jogo-phaser/index.html' in alvo.github.meusApps.arvoreDe('main'));
+  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')).sort(), ['README.md', 'index.html', 'js/app.js']);
+  assert.ok(
+    alvo.github.pedidos.every(p => !p.caminho.startsWith('repos/cslucas106/meus-apps')),
+    'o repositório de trabalho não deve receber operações de escrita no destino'
+  );
 });
-
 test('arquivo sensível: o card avisa e o commit direto pede confirmação (cancelar não envia nada)', async () => {
   await entra();
   await escolheRepo();
