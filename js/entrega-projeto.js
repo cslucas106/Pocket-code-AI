@@ -5,7 +5,8 @@ import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { actBtn } from './github-actions.js';
 import { enablePages, homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
-import { usaPhaser } from './previa.js';
+import { previaCompleta, refsAssetsDe, refsDe, usaPhaser } from './previa.js';
+import { arquivosAusentes } from './motores-jogos.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 const pagesBase = () => {
   const [o, n] = estado.repo.split('/'),
@@ -23,9 +24,31 @@ function siteUrl(paths) {
 }
 const siteLink = p =>
   estado.repo ? html` · <a href="${siteUrl(p)}" target="_blank" rel="noopener">Abrir site</a>` : '';
-/* Jogo Phaser: o teste de verdade é no GitHub Pages (a prévia não carrega as imagens e os sons do repositório). Depois do envio, junta
-   ao status do card uma dica e confere o Pages: se não estiver ativo, oferece ativar (uma vez por repositório; nunca no envio automático);
-   se publicar outra branch, avisa. Erro aqui nunca atrapalha o envio, que já terminou. */
+/* Reúne HTML, CSS e JS do jogo e confere referências estáticas antes de orientar o teste publicado.
+   Os recursos binários continuam no repositório: basta constarem na árvore ou entre os arquivos enviados. */
+async function verificaDependenciasPublicacao(files) {
+  const completa = await previaCompleta(files),
+    html =
+      completa.files.find(f => /(^|\\/)index\\.html?$/i.test(f.path)) ||
+      completa.files.find(f => /\\.html?$/i.test(f.path));
+  if (!html) return { html: null, faltantes: [], notas: completa.notas || [], semHtml: true };
+  const referencias = [
+      ...refsDe(html.code, html.path),
+      ...refsAssetsDe(completa.files, html.path)
+    ],
+    existentes = new Set([
+      ...completa.files.map(f => f.path),
+      ...estado.tree.map(f => f.path)
+    ]);
+  return {
+    html: html.path,
+    faltantes: arquivosAusentes(referencias, existentes),
+    notas: completa.notas || [],
+    parcial: !!estado.treeCut
+  };
+}
+/* Jogo Phaser: o teste de verdade é no GitHub Pages (a prévia não carrega as imagens e os sons do repositório).
+   Depois do envio, confere referências estáticas e o estado do Pages. Erros nesta conferência nunca desfazem o commit/PR. */
 const phaserPerguntou = new Set();
 /**
  * @param {{path: string, code?: string}[]} files
@@ -36,7 +59,21 @@ async function phaserNoSite(files, k, op = {}) {
   if (!estado.repo || !usaPhaser(files)) return;
   const repo = estado.repo,
     branch = estado.branch;
-  let dica = '';
+  let dica = '',
+    dependencias = { faltantes: [], semHtml: false, parcial: false };
+  try {
+    dependencias = await verificaDependenciasPublicacao(files);
+  } catch (e) {
+    logErr('Phaser: conferir dependências de publicação', e);
+    dependencias.semHtml = true;
+  }
+  const avisoDependencias = dependencias.semHtml
+    ? 'Não consegui localizar o HTML principal para conferir as dependências.'
+    : dependencias.faltantes.length
+      ? 'Não localizei: ' + dependencias.faltantes.slice(0, 8).join(', ') +
+        (dependencias.faltantes.length > 8 ? ' e outros arquivos' : '') +
+        (dependencias.parcial ? '. A lista da branch está incompleta; confirme esses caminhos no GitHub.' : '.')
+      : 'As referências estáticas locais foram localizadas no projeto.';
   if (op.pr) dica = 'Aceite o PR e teste pelo site (GitHub Pages).';
   else {
     /** @type {any} */
@@ -67,7 +104,7 @@ async function phaserNoSite(files, k, op = {}) {
   if (estado.repo !== repo || !estado.statusCards[k]) return;
   mostraStatusCard(
     k,
-    html`${estado.statusCards[k]}<div class="hint">🎮 Jogo Phaser: a prévia não carrega imagens e sons do repositório. ${dica}</div>`
+    html`${estado.statusCards[k]}<div class="hint">🎮 Jogo Phaser: a prévia não carrega imagens e sons do repositório. ${dica}</div><div class="hint">📦 Dependências: ${avisoDependencias} Depois de publicar, abra o site e confira o início do jogo, imagens, áudio e controles. Caminhos montados dinamicamente precisam de conferência manual.</div>`
   );
 }
 /* aviso no lugar dos botões enquanto a IA ainda está escrevendo (usado também no app5) */
@@ -209,4 +246,4 @@ async function applyProject(k, mode, auto) {
   btns.forEach(b => (b.disabled = false));
 }
 
-export { phaserNoSite, pagesBase, siteUrl, siteLink, HOLD, ATEHOLD, projCard, applyProject };
+export { verificaDependenciasPublicacao, phaserNoSite, pagesBase, siteUrl, siteLink, HOLD, ATEHOLD, projCard, applyProject };
