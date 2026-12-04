@@ -5,7 +5,7 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 ## Chat livre (sem GitHub)
 - Entre pelo botão de modos (primeiro do cabeçalho) → **💬 Chat livre** (`trocaModo('livre')`, modos.js, que chama `setFree`). Funciona sem `GITHUB_TOKEN`. O app lembra o modo ao reabrir. Para sair: troque o modo para **🧑‍💻 Código**, ou toque no topo e escolha um repositório (o menu de repositórios não tem mais o item do Chat livre; escolher um repositório estando no livre volta ao modo Código pelo `ganchos.trocaModo`).
 - No modo livre o topo mostra **💬 Chat livre** e **sem GitHub**; a aba **Arquivos** e os atalhos ficam escondidos (da fileira de botões só aparece o **📐 Tamanho**). A IA recebe um prompt de assistente comum (`FREESYS`) e não gera cards de commit/PR: um bloco ```` ```file: ```` aparece como código comum com **Copiar**. O clipe vai direto para imagem para a IA ver.
-- `FREESYS` pede, para páginas, jogos, animações e cenas 3D, um único arquivo HTML com bibliotecas por CDN (three.js com importmap e versão fixa) e controles por toque, para o **👁 Ver prévia** funcionar.
+- `FREESYS` pede, para páginas, jogos, animações e cenas 3D, um único arquivo HTML com bibliotecas por CDN (three.js com importmap e versão fixa) e controles por toque, para o **👁 Ver prévia** funcionar.\n- Para pedidos de jogo sem motor especificado, o Chat livre seleciona Phaser 3.90.0; Canvas 2D e Three.js continuam como tecnologias explícitas já documentadas. Motores sem adaptador não são simulados. Veja [motores de jogos](motores-jogos.md).
 - Os chats livres têm histórico próprio (vários, com **Chats**, renomear e apagar), separado dos de repositório, e entram no **backup**.
 
 ## Gerar imagem
