@@ -1,7 +1,8 @@
 /* Textos de instrução enviados à IA (prompts) e montagem do pedido (buildSys). */
 import { PROV, estado, ctxLim, loadProjeto, prefs, readFile } from './base.js';
 import { lerTxt } from './leitura-auto.js';
-import { FREESYS } from './chat-render.js';\nimport { motorJogoTxt } from './motores-jogos.js';
+import { FREESYS } from './chat-render.js';
+import { motorJogoTxt } from './motores-jogos.js';
 import { tamTxt } from './tamanhos.js';
 import { listaSkills, skillsTxt } from './skills.js';
 import { centralTxt } from './minhas-skills.js';
