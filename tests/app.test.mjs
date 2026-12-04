@@ -10,7 +10,7 @@ import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
 import { candidatosReserva } from '../js/central-ia.js';
-import { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
+import { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
 
 
@@ -39,6 +39,20 @@ test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () =>
   assert.match(jogo, /cdn\.jsdelivr\.net\/npm\/phaser@3\.90\.0/);
   assert.match(jogo, /por toque/i);
   assert.equal(motorJogoTxt('Crie uma landing page de portfólio'), '');
+});
+test('GitHub Pages: identifica dependências locais ausentes sem duplicar referências', () => {
+  assert.deepEqual(
+    arquivosAusentes(
+      ['jogo/css/app.css', 'jogo/assets/hero.png', 'jogo/assets/hero.png'],
+      ['jogo/index.html', 'jogo/css/app.css', 'jogo/assets/hero.png']
+    ),
+    []
+  );
+  assert.deepEqual(
+    arquivosAusentes(['jogo/assets/fundo.png', 'jogo/assets/hero.png'], ['jogo/index.html']),
+    ['jogo/assets/fundo.png', 'jogo/assets/hero.png']
+  );
+  assert.deepEqual(arquivosAusentes([], []), []);
 });
 test('motores de jogos: respeita tecnologias explicitamente pedidas e não simula motores ausentes', () => {
   const canvas = motorJogoTxt('Crie um jogo 2D usando Canvas 2D');
@@ -4950,6 +4964,10 @@ test('Phaser: a prévia tem o aviso com o link do GitHub Pages e o envio chama p
   assert.equal((ep.match(/phaserNoSite\(files, k, \{/g) || []).length, 2);
   // a pergunta de ativar o Pages nunca aparece no envio automático (modo Até terminar)
   assert.match(ep, /!op\.auto &&\s*!phaserPerguntou\.has\(repo\)/);
+  assert.match(ep, /verificaDependenciasPublicacao/);
+  assert.match(ep, /refsAssetsDe/);
+  assert.match(ep, /refsDe/);
+  assert.match(ep, /Caminhos montados dinamicamente precisam de conferência manual/);
 });
 
 /* ---------- Cabeçalho das skills em YAML válido (o GitHub mostra "Error in user YAML" com ": " sem aspas) ---------- */
