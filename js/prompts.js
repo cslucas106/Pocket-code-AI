@@ -1,7 +1,7 @@
 /* Textos de instrução enviados à IA (prompts) e montagem do pedido (buildSys). */
 import { PROV, estado, ctxLim, loadProjeto, prefs, readFile } from './base.js';
 import { lerTxt } from './leitura-auto.js';
-import { FREESYS } from './chat-render.js';
+import { FREESYS } from './chat-render.js';\nimport { motorJogoTxt } from './motores-jogos.js';
 import { tamTxt } from './tamanhos.js';
 import { listaSkills, skillsTxt } from './skills.js';
 import { centralTxt } from './minhas-skills.js';
@@ -54,7 +54,7 @@ let cutFiles =
 async function buildSys(u) {
   cutFiles = [];
   const central = await centralTxt().catch(() => '');
-  if (estado.free) return FREESYS + central + tamTxt() + resumoTxt();
+  if (estado.free) return FREESYS + motorJogoTxt(u) + central + tamTxt() + resumoTxt();
   let files = '';
   const lim = ctxLim();
   /* lê os arquivos marcados ao mesmo tempo (mais rápido que um por vez) */
