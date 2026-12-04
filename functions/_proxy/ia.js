@@ -89,7 +89,14 @@ function pickProv(provider, c, env) {
   } catch {
     return { error: 'Endereço da API inválido.' };
   }
-  if (u.protocol !== 'https:' || !u.hostname.includes('.') || /^[\d.]+$/.test(u.hostname))
+  if (
+    u.protocol !== 'https:' ||
+    u.username ||
+    u.password ||
+    (u.port && u.port !== '443') ||
+    !u.hostname.includes('.') ||
+    /^[\d.]+$/.test(u.hostname)
+  )
     return { error: 'Endereço da API inválido (use https://dominio).' };
   if (!hostOk(u.hostname, env))
     return {
@@ -463,7 +470,7 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
   return new Response(readable, {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform'
+      'Cache-Control': 'no-store, no-transform'
     }
   });
 }

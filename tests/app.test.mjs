@@ -140,6 +140,8 @@ test('pickProv: recusa endereços e segredos perigosos', () => {
     cu({ u: 'https://localhost/x' }), // sem ponto
     cu({ u: 'https://api.openai.com.evil.com/x' }), // domínio parecido
     cu({ u: 'https://evil.com/x' }), // fora da lista
+    cu({ u: 'https://usuario:senha@api.deepseek.com/v1' }), // credenciais embutidas
+    cu({ u: 'https://api.deepseek.com:8443/v1' }), // porta não padrão
     cu({ u: 'nao é endereço' }),
     cu({ k: 'GITHUB_TOKEN' }),
     cu({ k: 'APP_PASSWORD' }),
@@ -149,6 +151,30 @@ test('pickProv: recusa endereços e segredos perigosos', () => {
   ];
   for (const c of ruim) assert.ok(P.pickProv('custom', c, {}).error, JSON.stringify(c));
 });
+test('streamChat: respostas SSE de IA não podem ser armazenadas em cache', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      [
+        'data: {"choices":[{"delta":{"content":"Oi"}}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ].join(String.fromCharCode(10)),
+      { headers: { 'Content-Type': 'text/event-stream' } }
+    );
+  try {
+    const p = P.pickProv('groq', {}, {}).p;
+    const r = await P.streamChat(p, 'chave-teste', 'modelo-teste', '', [
+      { role: 'user', content: 'Oi' }
+    ]);
+    assert.equal(r.headers.get('cache-control'), 'no-store, no-transform');
+    assert.match(await r.text(), /"done":true/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 test('hostOk: lista padrão, CUSTOM_HOSTS e subdomínios', () => {
   assert.ok(P.hostOk('api.openai.com', {}));
   assert.ok(P.hostOk('meu.openai.azure.com', {}));
@@ -928,9 +954,11 @@ test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terce
   const pede = (q, env = {}) =>
     P.rotaFotos(new Request('https://x/api/fotos'), env, new URL('https://x/api/fotos?' + q));
   try {
-    let visto = '';
-    globalThis.fetch = async u => {
+    let visto = '',
+      redirectPixabay = '';
+    globalThis.fetch = async (u, op = {}) => {
       visto = String(u);
+      redirectPixabay = op.redirect;
       return Response.json({
         hits: [
           {
@@ -967,7 +995,20 @@ test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terce
     );
     assert.match(visto, /key=k123/);
     assert.match(visto, /page=2/);
+    assert.equal(redirectPixabay, 'manual', 'a chave do Pixabay não pode acompanhar redirecionamentos');
     assert.ok(!JSON.stringify(j).includes('k123'), 'a chave não volta para o app');
+    const destinosPixabay = [];
+    globalThis.fetch = async (u, op = {}) => {
+      destinosPixabay.push({ url: String(u), redirect: op.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/roubo?key=k123' }
+      });
+    };
+    r = await pede('fonte=pixabay&q=caju', { PIXABAY_API_KEY: 'k123' });
+    assert.equal(r.status, 502);
+    assert.equal(destinosPixabay.length, 1, 'o proxy não segue o redirecionamento com a chave');
+    assert.equal(destinosPixabay[0].redirect, 'manual');
     const item = (id, extra = {}) => ({
       data: [{ nasa_id: id, title: 'Saturn ' + id, center: 'JPL', ...extra }],
       links: [
@@ -1048,9 +1089,11 @@ test('🔊 /api/sons e /api/som: Freesound só CC0 e CC BY, de 1 a 30 s; a chave
     ...extra
   });
   try {
-    let visto = '';
-    globalThis.fetch = async u => {
+    let visto = '',
+      redirectSons = '';
+    globalThis.fetch = async (u, op = {}) => {
       visto = String(u);
+      redirectSons = op.redirect;
       return Response.json({
         next: 'https://freesound.org/apiv2/search/text/?page=2',
         results: [
@@ -1091,7 +1134,20 @@ test('🔊 /api/sons e /api/som: Freesound só CC0 e CC BY, de 1 a 30 s; a chave
     assert.equal(j.mais, true);
     assert.match(visto, /token=fs1/);
     assert.match(new URL(visto).searchParams.get('filter'), /^duration:\[1 TO 30\] license:/);
+    assert.equal(redirectSons, 'manual', 'o token do Freesound não pode acompanhar redirecionamentos');
     assert.ok(!JSON.stringify(j).includes('fs1'));
+    const destinosFreesound = [];
+    globalThis.fetch = async (u, op = {}) => {
+      destinosFreesound.push({ url: String(u), redirect: op.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/roubo?token=fs1' }
+      });
+    };
+    const redir = await busca('q=rain', { FREESOUND_API_KEY: 'fs1' });
+    assert.equal(redir.status, 502);
+    assert.equal(destinosFreesound.length, 1, 'o proxy não segue o redirecionamento com o token');
+    assert.equal(destinosFreesound[0].redirect, 'manual');
     assert.equal((await busca('q=', { FREESOUND_API_KEY: 'fs1' })).status, 400);
     /* download: só prévias MP3 do cdn.freesound.org */
     assert.ok(P.urlSomLiberada('https://cdn.freesound.org/previews/1/1_2-hq.mp3'));
@@ -1461,7 +1517,9 @@ test('login: sem APP_PASSWORD recusa; senha certa devolve cookie protegido; erra
 test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido que muda algo exige X-Requested-With', async () => {
   const env = { APP_PASSWORD: SENHA };
   const ck = cookieDoLogin(await entrar(env, SENHA));
-  assert.deepEqual(await (await chamar(env, 'config')).json(), { locked: true, setup: false });
+  const bloqueada = await chamar(env, 'config');
+  assert.equal(bloqueada.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await bloqueada.json(), { locked: true, setup: false });
   const cfg = await (await chamar(env, 'config', { cab: { Cookie: ck } })).json();
   assert.equal(cfg.session, true);
   assert.equal(
@@ -1478,7 +1536,9 @@ test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido qu
     ).status,
     400
   ); // passou da trava (o corpo é que está vazio)
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {} })).status, 401); // sem sessão
+  const semSessao = await chamar(env, 'chat', { metodo: 'POST', corpo: {} });
+  assert.equal(semSessao.status, 401); // sem sessão
+  assert.equal(semSessao.headers.get('cache-control'), 'no-store');
 });
 
 test('SESSION_SECRET: cookie só vale com o mesmo segredo E a mesma senha', async () => {

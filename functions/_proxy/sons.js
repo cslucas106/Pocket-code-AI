@@ -77,6 +77,7 @@ async function rotaSons(request, env, url) {
   try {
     const r = await fetch('https://freesound.org/apiv2/search/text/?' + p.toString(), {
       headers: { Accept: 'application/json', 'User-Agent': 'pocketcode-ai/1.0 (sons para video)' },
+      redirect: 'manual',
       signal: ac.signal
     });
     if (r.status === 404) return J({ sons: [], pagina, mais: false }); // página depois da última

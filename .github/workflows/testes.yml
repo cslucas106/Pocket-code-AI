@@ -20,6 +20,11 @@ on:
       - main
   workflow_dispatch:
 
+# Um commit novo na mesma PR invalida a validação anterior; pushes na main nunca são cancelados por este grupo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
