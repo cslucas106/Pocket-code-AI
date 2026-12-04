@@ -110,9 +110,11 @@ Pontos de projeto:
 
 No modo Código, o chip **🤝 Equipe** pede ao modelo ativo uma sugestão de especialistas. A pessoa pode alterar os papéis marcados antes de salvar a seleção local. Cada especialista selecionado recebe uma chamada independente com o mesmo contexto de trabalho e instruções de função específicas; os relatórios são reunidos no prompt do agente principal como dados de apoio. Falhas individuais não impedem a resposta principal, e o botão de parar interrompe a sequência. Os papéis não executam operações GitHub: arquivos, commits, branches e Pull Requests continuam sob os fluxos existentes e suas confirmações. A mesma equipe pode ser consultada nas rodadas seguintes do Até terminar e da execução de uma missão aprovada.
 
-## 3.2. Motores de jogos no Chat livre
+## 3.2. Motores de jogos no PocketCode
 
-O Chat livre mantém o fluxo de HTML único e prévia isolada. Quando o pedido é um jogo, `js/motores-jogos.js` consulta o registro `ADAPTADORES_JOGOS`: Phaser 3.90.0 é o motor padrão; tecnologias alternativas explicitamente solicitadas seguem suas skills existentes; motores sem adaptador são recusados como integração, sem substituição silenciosa. `js/prompts.js` injeta a orientação e a skill de Phaser somente no ramo do Chat livre e somente quando o pedido é reconhecido como jogo. A arquitetura e as limitações da primeira fundação estão em [docs/motores-jogos.md](docs/motores-jogos.md).
+A seleção de motor é compartilhada entre Chat livre e Modo Código. Quando o pedido é um jogo, `js/motores-jogos.js` consulta `ADAPTADORES_JOGOS`: Phaser 3.90.0 é o padrão; tecnologias alternativas explicitamente solicitadas seguem suas skills existentes; motores sem adaptador são recusados como integração, sem substituição silenciosa. `js/prompts.js` injeta a mesma orientação nos dois modos. O Chat livre mantém o HTML único; o Modo Código organiza os arquivos na pasta do projeto.
+
+A prévia de `js/previa.js` continua usando `previa-quadro.html` em iframe sandbox. Para jogos Phaser no Modo Código, ela identifica recursos estáticos da branch, busca os dados pelo proxy autenticado e os envia ao quadro por `postMessage`; os endereços blob são criados dentro do iframe, sem expor o token do GitHub. A prévia visível e a autoverificação escondida reutilizam esse carregamento. Os limites, formatos reconhecidos e casos não cobertos estão em [docs/motores-jogos.md](docs/motores-jogos.md).
 
 ## 4. Fluxo do modo Vídeo
 
