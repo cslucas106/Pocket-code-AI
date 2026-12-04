@@ -3,7 +3,7 @@
 **Um agente de código, chat e estúdio de vídeos que cabem no navegador do celular.**
 Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria imagens e narrações e monta vídeos. No modo Código, as alterações são revisadas e entregues por commit ou Pull Request; no modo Vídeo, você escolhe entre dados públicos conferidos, roteiro livre e roteiro sem conferência. O app é instalável e pode ser usado pelo celular, sem computador.
 
-<sub>Documentação revisada para a versão 1.35.0.</sub>
+<sub>Documentação revisada para a versão 1.37.0.</sub>
 
 <p align="center">
   <img src="docs/img/chat.png" width="230" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
