@@ -73,7 +73,8 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
 
 5. **Recursos e prévia atual**
    - Para a primeira prévia, prefira gráficos procedurais com \`this.add.graphics()\`, formas, texto e partículas simples. Assim o jogo não depende de arquivos externos.
-   - Use caminhos relativos à pasta do \`index.html\` para imagens, áudio, spritesheets e mapas. A prévia do PocketCode resolve recursos locais disponíveis na branch do projeto; recursos ausentes, acima do limite ou carregados por caminhos calculados dinamicamente podem não estar disponíveis. Não afirme que foram testados quando não foram.
+   - **Modo Código:** use caminhos relativos à pasta do \`index.html\` para imagens, áudio, spritesheets e mapas. A prévia resolve recursos estáticos presentes na branch ativa, dentro dos limites documentados; caminhos calculados dinamicamente podem não ser detectados.
+   - **Chat livre:** sem repositório de arquivos, prefira recursos externos confiáveis ou gráficos procedurais; não invente caminhos locais. Não afirme que um recurso foi testado quando não foi.
    - Não invente arquivos, caminhos ou recursos que não foram entregues.
    - Evite áudio automático antes de uma interação do usuário; respeite as políticas de reprodução do navegador.
 
