@@ -25,6 +25,7 @@ js/pagina-inicial.js        página inicial (genHome), GitHub Pages (enablePages
 js/branches.js              novo repositório e branches (newRepo, openBranches, delBranches)
 js/modelos-ia.js            escolha e teste de provedor/modelo (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll; tempo da resposta em prefs.ms e ⚡ rápidos)
 js/central-ia.js             seleção inteligente de reservas por sucesso, latência, testes e contexto (candidatosReserva); módulo puro, sem rede
+js/apis-descoberta.js        instruções da Central de APIs (API_DESC_TXT) e validação do contrato de proposta (parseApiProposal); módulo puro, sem rede
 js/cabecalho-abas.js        cabeçalho (desenhaCabecalho), abas (abreAba), botão 📐 Tamanho (desenhaBotaoTamanho, escolherTamanho)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (desenhaArquivos)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit recente (undoCommit)
@@ -40,9 +41,9 @@ js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, re
 js/painel-apis.js           aba Ajustes (desenhaAjustes, grupos que abrem, ABERTOS), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    IAs personalizadas (FORMATOS_IA, AUTENTICACOES_IA, fixAddr, adicionaIaPersonalizada/addAI2/addAI3, removeIaPersonalizada) e cliques da aba Ajustes
 js/chamada-ia.js            chamada à IA (pedeIaMedindo = medição, pedeIaNaRede = rede, pedeIa = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
-js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml), bloco de código comum recolhido (blocoCodigo, alternaBloco, nomeDoBloco) e scrollEnd
+js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml), card somente de leitura para propostas de API (apiProposalCard), bloco de código comum recolhido (blocoCodigo, alternaBloco, nomeDoBloco) e scrollEnd
 js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, desenhaChat)
-js/prompts.js               instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
+js/prompts.js               instruções enviadas à IA (inclui API_DESC_TXT no Modo Código), buildSys e cutWarn
 js/motores-jogos.js       registro dos adaptadores de jogos e seleção de motor no Chat livre
 js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat), botão ⏹ (setStop, stopAi) e 📋/✏️ das mensagens (copiaMensagem, editaMensagem)
 js/armazem-chats.js         mensagens dos chats no IndexedDB (cacheChats em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
