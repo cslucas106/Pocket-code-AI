@@ -14,7 +14,8 @@ export const SENHA = 'senha-de-teste-bem-longa';
 /* Gemini de mentira. ia.fila recebe as próximas respostas: texto (vai em pedaços de PEDACO caracteres) ou {erro, status}.
    ia.pedidos guarda o corpo de cada pedido (system, mensagens). ia.espera = ms entre um pedaço e outro (para ver a resposta chegando). */
 export function iaFalsa() {
-  const ia = { fila: [], pedidos: [], espera: 30, PEDACO: 12 };
+  // Respostas rápidas por padrão; o teste que verifica streaming define atraso explícito.
+  const ia = { fila: [], pedidos: [], espera: 0, PEDACO: 12 };
   ia.responder = async (url, o = {}) => {
     const u = new URL(url);
     if (/\/models$/.test(u.pathname))
