@@ -112,7 +112,7 @@ No modo Código, o chip **🤝 Equipe** pede ao modelo ativo uma sugestão de es
 
 ## 3.2. Motores de jogos no Chat livre
 
-O Chat livre mantém o fluxo de HTML único e prévia isolada. Quando o pedido é um jogo, \`js/motores-jogos.js\` consulta o registro \`ADAPTADORES_JOGOS\`: Phaser 3.90.0 é o motor padrão; tecnologias alternativas explicitamente solicitadas seguem suas skills existentes; motores sem adaptador são recusados como integração, sem substituição silenciosa. \`js/prompts.js\` injeta a orientação e a skill de Phaser somente no ramo do Chat livre e somente quando o pedido é reconhecido como jogo. A arquitetura e as limitações da primeira fundação estão em [docs/motores-jogos.md](docs/motores-jogos.md).
+O Chat livre mantém o fluxo de HTML único e prévia isolada. Quando o pedido é um jogo, `js/motores-jogos.js` consulta o registro `ADAPTADORES_JOGOS`: Phaser 3.90.0 é o motor padrão; tecnologias alternativas explicitamente solicitadas seguem suas skills existentes; motores sem adaptador são recusados como integração, sem substituição silenciosa. `js/prompts.js` injeta a orientação e a skill de Phaser somente no ramo do Chat livre e somente quando o pedido é reconhecido como jogo. A arquitetura e as limitações da primeira fundação estão em [docs/motores-jogos.md](docs/motores-jogos.md).
 
 ## 4. Fluxo do modo Vídeo
 
