@@ -532,6 +532,32 @@ test('autoverificação funcional: executa ações declarativas na prévia isola
   await respostaPronta();
   await texto('#msgs', '1 teste(s) funcional(is) aprovado(s)', 12000);
 });
+test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, colisão e corpos na prévia isolada', async () => {
+  await entra();
+  await escolheRepo();
+  const contrato = {versao:1,testes:[
+    {nome:'Jogo Arena: controles, recurso e colisão',passos:[
+      {acao:'toque',x:0.5,y:0.5},{acao:'aguardar',ms:30},{acao:'pressionar',seletor:'@jogo',valor:'ArrowRight'},{acao:'aguardar',ms:30}
+    ],verificar:[
+      {tipo:'phaser'},{tipo:'cena',igual:'Arena'},{tipo:'recurso',categoria:'textura',chave:'player'},
+      {tipo:'dado',chave:'colisoes',igual:1},{tipo:'objetos',nome:'player',igual:1},
+      {tipo:'corpos',igual:1},{tipo:'posicao',nome:'player',eixo:'x',minimo:39,maximo:41}
+    ]},
+    {nome:'Transição para a cena de vitória',passos:[{acao:'toque',x:0.95,y:0.5}],verificar:[{tipo:'cena',igual:'Victory'}]}
+  ]};
+  const jogo = '<!doctype html><html><head></head><body><script>' +
+    'const canvas=document.createElement("canvas");canvas.width=320;canvas.height=240;document.body.appendChild(canvas);' +
+    'const dados=new Map([["colisoes",0]]),player={name:"player",x:0,y:20};' +
+    'const cena={sys:{settings:{key:"Arena"}},data:{get:k=>dados.get(k),set:(k,v)=>dados.set(k,v)},children:{list:[player]},physics:{world:{bodies:{entries:[{enable:true}]}}}};' +
+    'const game={isBooted:true,canvas,scene:{getScenes:()=>activeScenes},textures:{exists:k=>k==="player"}};const vitoria={sys:{settings:{key:"Victory"}}};let activeScenes=[cena];window.Phaser={GAMES:[game]};' +
+    'canvas.addEventListener("pointerdown",ev=>{if(ev.clientX-canvas.getBoundingClientRect().left>canvas.width*0.8){activeScenes=[vitoria];return}player.x=20;dados.set("colisoes",1)});' +
+    'window.addEventListener("keydown",e=>{if(e.key==="ArrowRight")player.x=40});' +
+    '</script></body></html>';
+  alvo.ia.fila.push('Pronto.\n```file:index.html\n'+jogo+'\n```\n```testes\n'+JSON.stringify(contrato)+'\n```');
+  await envia('Crie um jogo Phaser com movimento e colisão');
+  await respostaPronta();
+  await texto('#msgs','2 teste(s) funcional(is) aprovado(s)',12000);
+});
 test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit oferece ativar o Pages', async () => {
   await entra();
   await escolheRepo();
