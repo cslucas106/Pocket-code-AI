@@ -406,10 +406,11 @@ function hiddenRun(files, main, ms = 3500, testes = []) {
     fr.tabIndex = -1;
     fr.style.cssText =
       'position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
-    t1 = setTimeout(fin, testes.length ? 30000 : ms + 9000);
+    t1 = setTimeout(fin, testes.length ? 60000 : ms + 30000);
     (async () => {
       try {
         const recursos = await carregaAssetsPrevia(files, main);
+        if (done) return;
         let doc = previewDoc(files, main);
         if (testes.length) {
           if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
