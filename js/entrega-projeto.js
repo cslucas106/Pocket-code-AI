@@ -51,7 +51,8 @@ async function verificaDependenciasPublicacao(files) {
     html: html.path,
     faltantes: arquivosAusentes(referencias, existentes),
     notas: completa.notas || [],
-    parcial: !!estado.treeCut
+    parcial: !!estado.treeCut,
+    semHtml: false
   };
 }
 /* Jogo Phaser: o teste de verdade é no GitHub Pages (a prévia não carrega as imagens e os sons do repositório).
