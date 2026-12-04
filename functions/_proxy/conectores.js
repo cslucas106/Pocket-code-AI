@@ -18,7 +18,7 @@ const CATALOGO = Object.freeze({
     documentacao: 'https://open-meteo.com/en/docs',
     estado: 'disponivel',
     operacoes: Object.freeze({
-      previsao: Object.freeze({ escopo: 'ler', descricao: 'Consultar previsão para latitude e longitude' })
+      previsao: Object.freeze({ escopo: 'ler', publico: true, descricao: 'Consultar previsão para latitude e longitude' })
     })
   })
 });
@@ -163,6 +163,7 @@ async function rotaConectores(path, request, env) {
     if (!b || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector) || !Array.isArray(b.operacoes) || !b.operacoes.length || b.operacoes.some(x => !Object.hasOwn(CATALOGO[b.conector].operacoes, x)))
       return J({ error: 'Projeto, conector ou operações inválidas.' }, 400);
     if (b.publico !== true && b.publico !== false) return J({ error: 'Informe explicitamente se o projeto terá acesso público.' }, 400);
+    if (b.publico && b.operacoes.some(x => CATALOGO[b.conector].operacoes[x].publico !== true)) return J({ error: 'Uma ou mais operações não permitem uso público.' }, 403);
     if (!Array.isArray(b.origens) || b.origens.length > 5 || b.origens.some(x => !origemOk(x)) || (b.publico && !b.origens.length))
       return J({ error: 'Informe até 5 origens HTTPS exatas; acesso público exige ao menos uma origem.' }, 400);
     const g = {
