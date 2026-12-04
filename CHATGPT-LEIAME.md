@@ -201,36 +201,39 @@ Etapas:
 
 ### Projeto 2 — Central inteligente de APIs
 
-**Prioridade: desenvolver depois da conclusão do Projeto 1.**
+<escape>**Status: concluído no escopo incremental abaixo (04/12/2026).**</escape>
 
 Objetivo: permitir que a IA identifique APIs úteis para os projetos, avalie como integrá-las e ajude a conectar os serviços de forma organizada e segura, respeitando os limites do PocketCode e mantendo segredos no servidor.
 
 Etapas:
 
-1. **Catálogo e arquitetura de conectores**
+1. **Catálogo e arquitetura de conectores — concluída**
    - Definir como APIs e seus conectores serão descritos, organizados e reutilizados.
    - Estabelecer contratos, permissões, limites e requisitos de segurança.
 
-2. **Descoberta de APIs pela IA**
+2. **Descoberta de APIs pela IA — concluída**
    - Permitir que a IA identifique quando um projeto precisa de uma API.
    - Avaliar opções, documentação, capacidades, limitações, autenticação e eventuais custos.
    - Apresentar a proposta para revisão antes de conectar serviços.
 
-3. **Integração nos projetos**
+3. **Integração nos projetos — primeira entrega concluída**
    - Criar um fluxo para configurar e utilizar conectores aprovados, com permissões específicas por projeto e operação.
    - Manter chaves e credenciais protegidas no servidor, sem expô-las ao navegador ou ao código público.
    - Permitir, quando o proprietário autorizar explicitamente, que projetos publicados usem o gateway do PocketCode por uma lista exata de origens HTTPS.
    - Reutilizar integrações quando fizer sentido, sem duplicar conexões.
    - Separar acesso privado (sessão do PocketCode) de acesso público (concessão explícita, somente operações declaradas seguras, limites e revogação).
 
-4. **Testes e validação**
+4. **Testes e validação — concluída**
    - Verificar autenticação, formatos de dados, limites, falhas, indisponibilidade e respostas inesperadas.
    - Testar os projetos que utilizam os conectores e preservar os fluxos já existentes.
 
-5. **Documentação e acabamento**
+5. **Documentação e acabamento — concluída**
    - Documentar catálogo, configuração, permissões, segurança, uso e limitações.
    - Atualizar arquitetura, testes e changelog.
 
+**Resultado entregue e limites atuais:** a interface de aprovação/revogação está em Ajustes → Central de APIs; o KV `CONNECTORS` é separado de `LOCK`; o único adaptador executável é Open-Meteo (`previsao`), sem chave e somente leitura. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem confirmação humana. O gateway público usa origens HTTPS exatas e cotas KV de melhor esforço (20 chamadas por projeto/hora e 10 por IP/hora); `Origin`/CORS não são autenticação. Outros conectores, armazenamento de credenciais de terceiros, autenticação de visitantes e limites atômicos não foram entregues e exigem projeto e revisão de segurança próprios.
+
+**Validação final:** PR #44 integrada à `main`; workflow #417 aprovado com 204 testes automatizados, sintaxe, TypeScript, formatação e Playwright no navegador. A documentação operacional está em `docs/apis-conectores.md`, `docs/proxy.md` e `docs/guia-de-uso.md`.
 ### Projeto 3 — Rebranding visual do aplicativo
 
 **Prioridade: desenvolver depois da conclusão do Projeto 2.**
