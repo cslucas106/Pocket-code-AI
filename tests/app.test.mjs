@@ -582,6 +582,16 @@ const run = (ctx, code) => {
 };
 const F = novoFront();
 const falhas = await carregarApp(F);
+for (const p of ['js/base.js', 'js/armazem-chats.js', 'js/previa.js']) {
+  for (const [nome, contexto] of [['sem-contexto', undefined], ['com-contexto', F]]) {
+    try {
+      new vm.SourceTextModule(ler(p), contexto ? { context: contexto, identifier: p } : { identifier: p });
+      console.log('DEBUG SourceTextModule OK', p, nome);
+    } catch (e) {
+      console.log('DEBUG SourceTextModule FALHOU', p, nome, e.message, e.lineNumber, e.columnNumber);
+    }
+  }
+}
 
 test('front: todos os scripts do index.html existem e carregam na ordem, sem erro', () => {
   assert.ok(scripts.length > 30);
