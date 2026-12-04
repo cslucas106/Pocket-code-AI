@@ -79,7 +79,7 @@ Esta parte amplia as instruções de geração; não representa, por si só, uma
 
 ## Próximas partes
 
-A Parte 2 cobre a execução isolada e a resolução de recursos estáticos. Ainda ficam para as próximas partes:
+As Partes 1 e 2 cobrem a seleção do motor e sua execução na prévia isolada; a Parte 3 amplia as instruções de criação da IA. Ainda ficam para as próximas partes:
 
 - testes específicos de jogabilidade (controles, movimentação, colisões, cenas e progressão), sem confundir a abertura da prévia com um jogo funcional;
 - exportação e publicação no GitHub Pages;
