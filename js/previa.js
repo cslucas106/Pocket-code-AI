@@ -54,8 +54,7 @@ function pvLoad(fr, doc, after, assets = [], base = '') {
   };
   fr.src = 'previa-quadro.html?' + Date.now();
 }
-/* Jogo Phaser: a prévia só embute os .js e .css; as imagens e os sons que o Phaser carrega do repositório (load.image, load.audio…) não
-   aparecem. Nesses projetos a prévia avisa e aponta o GitHub Pages, e depois do envio o app oferece ativar o Pages (phaserNoSite). */
+/* Jogo Phaser: a prévia resolve recursos estáticos que existem na branch ativa, dentro dos limites de tamanho e quantidade. O link do GitHub Pages continua disponível para conferência publicada. */
 const PHASER =
   /(cdn\.jsdelivr\.net\/npm|unpkg\.com|cdnjs\.cloudflare\.com\/ajax\/libs)\/phaser|from\s*["']phaser["']|\bnew\s+Phaser\.Game\b|\bextends\s+Phaser\.Scene\b/;
 /** @param {{code?: string}[]} files */
