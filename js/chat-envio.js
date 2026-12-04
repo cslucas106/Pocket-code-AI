@@ -8,6 +8,7 @@ import {
   estado,
   historicoParaIa,
   indiceChats,
+  prefs,
   juntaHtml,
   salvar,
   toast
@@ -27,6 +28,8 @@ import {
 import { desenhaChat } from './chat-render.js';
 import { pergunta } from './dialogos.js';
 import { ATETXT, ateLoop, ateOn } from './ate-terminar.js';
+import { missaoOn, rMissao } from './missao.js';
+import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from './missao-plano.js';
 import { expande } from './comandos.js';
 import { resApagar, resumoAuto } from './resumo-auto.js';
 import { mensagemIa, lerLoop, packAuto } from './leitura-auto.js';
@@ -130,9 +133,15 @@ async function send(v0, show, extra) {
   desenhaChat();
   try {
     if (!(extra && extra.auto)) await resumoAuto();
-    const ate = ateOn() && !(extra && extra.auto),
-      i0 = estado.chat.length - 1; /* 🔁 Até terminar: só em mensagem escrita pelo usuário */
-    const sys = (await buildSys(v)) + (ate ? ATETXT : '');
+    const missaoExec = extra && extra.missaoExec,
+      missaoPlanejar = missaoOn() && !(extra && extra.auto) && !missaoExec,
+      ate = !!missaoExec || (ateOn() && !(extra && extra.auto) && !missaoPlanejar),
+      i0 = estado.chat.length - 1; /* modos autônomos só entram em mensagens escritas pelo usuário */
+    const sys =
+      (await buildSys(v)) +
+      (missaoPlanejar ? MISSAO_PLAN_TXT : '') +
+      (ate ? ATETXT : '') +
+      (missaoExec ? missaoExecTxt(missaoExec) : '');
     if (cutFiles.length) {
       estado.chat.push({ role: 'err', content: cutWarn() });
       desenhaChat();
@@ -143,10 +152,23 @@ async function send(v0, show, extra) {
     const txt = await pedeIa(hist, sys, undefined, meta, onLive);
     const am = mensagemIa(txt, meta);
     if (ate) am.ate = 1;
+    if (missaoPlanejar) {
+      am.missaoPlano = true;
+      am.missaoRepo = estado.repo;
+      am.missaoBranch = estado.branch;
+    }
     estado.chat.push(am);
     estado.live = '';
     await lerLoop(txt, sys);
-    if (ate) await ateLoop(v, i0);
+    if (missaoPlanejar) {
+      /* Também marca respostas adicionais geradas por lerLoop: nenhuma pode liberar cards executáveis. */
+      for (let i = i0; i < estado.chat.length; i++)
+        if (estado.chat[i].role === 'assistant') {
+          estado.chat[i].missaoPlano = true;
+          estado.chat[i].missaoRepo = estado.repo;
+          estado.chat[i].missaoBranch = estado.branch;
+        }
+    } else if (ate) await ateLoop(v, i0, missaoExec);
     else await checkLoop(sys);
   } catch (e) {
     if (estado.live) estado.chat.push({ role: 'assistant', content: estado.live, cut: 1 });
@@ -164,6 +186,31 @@ async function send(v0, show, extra) {
   packAuto();
   saveChat();
   desenhaChat();
+}
+async function executaMissao(i) {
+  if (estado.busy || chatEsperando()) return;
+  const m = estado.chat[+i],
+    plano = m && parseMissao(m.content);
+  if (!m || !plano || m.missaoStatus) {
+    toast('Este plano não está mais disponível para aprovação.');
+    return;
+  }
+  if (m.missaoRepo !== estado.repo || m.missaoBranch !== estado.branch) {
+    toast('Este plano pertence a ' + m.missaoRepo + ' · ' + m.missaoBranch + '. Selecione o mesmo repositório e branch para aprovar.');
+    return;
+  }
+  m.missaoStatus = 'aprovada';
+  saveChat();
+  prefs.missao = false;
+  salvar('pf', prefs);
+  rMissao();
+  desenhaChat();
+  const etapas = plano.etapas
+    .map((e, n) => (n + 1) + '. ' + e.titulo + ': ' + e.descricao + ' — Conferência: ' + e.criterio)
+    .join('\n');
+  const pedido =
+    'Objetivo original: ' + plano.objetivo + '\n\nPlano aprovado pelo usuário:\n' + etapas;
+  await send(pedido, '🎯 Iniciar missão: ' + plano.objetivo, { missaoExec: plano });
 }
 $('#snd').onclick = () => ($('#snd').dataset.stop ? stopAi() : send());
 function grow() {
@@ -276,6 +323,7 @@ export {
   paintLive,
   onLive,
   send,
+  executaMissao,
   grow,
   swChat,
   botaoEnviarOriginal,

@@ -130,6 +130,15 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 .card.tarefas .tl{padding:6px 10px 8px;font-size:14px;line-height:1.5}
 .card.tarefas .tl .ok{color:var(--g2)}
 .card.tarefas .tl .faz{font-weight:600}
+.card.missao{border-color:var(--b)}
+.card.missao .missao-status{padding:6px 10px;color:var(--m);font-size:12px;border-bottom:1px solid var(--b)}
+.card.missao .missao-corpo{padding:10px 12px;font-size:14px;line-height:1.45}
+.card.missao .missao-corpo p{margin:4px 0 8px}
+.card.missao .missao-corpo ol,.card.missao .missao-corpo ul{padding-left:22px}
+.card.missao .missao-corpo li{padding:4px 0}
+.card.missao .missao-corpo small{color:var(--m)}
+.card.missao .missao-acoes{display:flex;flex-wrap:wrap;gap:8px;padding:0 10px 10px}
+.card.missao .missao-acoes .btn{flex:1;min-width:130px}
 #cx{display:none;padding:8px 12px;border-bottom:1px solid var(--b);font-size:12px;line-height:1.4}
 #edw{display:none;position:fixed;inset:0;z-index:15;background:var(--bg);flex-direction:column}
 #edw.on{display:flex}

@@ -179,6 +179,74 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('modo missão: apresenta um plano para aprovação e cancelar não executa alterações', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('#missaob').click();
+  await texto('#missaob', 'ligada');
+  const plano = {
+    versao: 1,
+    objetivo: 'Organizar o painel do aplicativo',
+    premissas: ['Preservar os dados existentes'],
+    etapas: [
+      { titulo: 'Inspecionar', descricao: 'Ler os módulos envolvidos', criterio: 'Dependências identificadas' },
+      { titulo: 'Implementar', descricao: 'Fazer a mudança em partes pequenas', criterio: 'Testes existentes e novos aprovados' }
+    ]
+  };
+  const fence = String.fromCharCode(96).repeat(3);
+  alvo.ia.fila.push(
+    'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence + '\n' +
+      fence + 'file:index.html\n<h1>Não deve ser enviado</h1>\n' + fence
+  );
+  await envia('Organize o painel do aplicativo');
+  await pg.locator('[data-a=missao-cancelar]').waitFor({ timeout: 8000 });
+  await texto('#msgs', 'Aguardando sua aprovação');
+  await texto('#msgs', 'A fase de planejamento não aceita alterações.');
+  assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'arquivo entregue fora do plano não ganha botão de commit');
+  assert.equal(await pg.locator('button[data-a=pr]').count(), 0, 'arquivo entregue fora do plano não ganha botão de PR');
+  assert.match(JSON.stringify(alvo.ia.pedidos[0]), /FASE DE PLANEJAMENTO/);
+  assert.doesNotMatch(JSON.stringify(alvo.ia.pedidos[0]), /EXECUÇÃO AUTORIZADA/);
+  assert.equal(alvo.ia.pedidos.length, 1, 'a fase de planejamento faz apenas uma chamada');
+  await pg.locator('[data-a=missao-cancelar]').click();
+  await texto('#msgs', 'Missão cancelada');
+  assert.equal(alvo.ia.pedidos.length, 1, 'cancelar não chama a IA para executar');
+  assert.equal(alvo.github.pulls.length, 0, 'planejar e cancelar não abrem PR');
+  assert.equal(alvo.github.refs.size, 1, 'planejar e cancelar não criam branch nem commit');
+});
+test('modo missão: aprovação executa o plano em branch própria e abre Pull Request', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('#missaob').click();
+  const plano = {
+    versao: 1,
+    objetivo: 'Atualizar a página inicial',
+    premissas: [],
+    etapas: [
+      { titulo: 'Criar atualização', descricao: 'Atualizar o título da página inicial', criterio: 'O novo título aparece no HTML' },
+      { titulo: 'Conferir entrega', descricao: 'Revisar a alteração enviada', criterio: 'A branch contém a página atualizada' }
+    ]
+  };
+  const fence = String.fromCharCode(96).repeat(3);
+  const planoIa = 'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence;
+  const primeira =
+    fence + 'tarefas\n[>] Atualizar a página inicial\n[ ] Conferir entrega\n' + fence + '\n' +
+    fence + 'file:index.html\n<!doctype html>\n<html><body><h1>Missão concluída</h1></body></html>\n' + fence;
+  const final =
+    fence + 'tarefas\n[x] Atualizar a página inicial\n[x] Conferir entrega\n' + fence +
+    '\nTudo conferido.\n✅ TAREFA CONCLUÍDA';
+  alvo.ia.fila.push(planoIa, primeira, final);
+  await envia('Atualize a página inicial');
+  await pg.locator('[data-a=missao-aprovar]').waitFor({ timeout: 8000 });
+  await pg.locator('[data-a=missao-aprovar]').click();
+  await ate(() => alvo.github.pulls.length === 1, 'Pull Request da missão');
+  await texto('#msgs', 'Até terminar: a IA concluiu');
+  const br = alvo.github.pulls[0].head;
+  assert.notEqual(br, 'main', 'a execução usa uma branch separada');
+  assert.match(alvo.github.arvoreDe(br)['index.html'], /Missão concluída/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /EXECUÇÃO AUTORIZADA/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[2].systemInstruction), /EXECUÇÃO AUTORIZADA/, 'o plano continua no contexto das rodadas seguintes');
+  assert.equal(alvo.github.pulls[0].state, 'open');
+});
 test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
   await entra();
   await escolheRepo();

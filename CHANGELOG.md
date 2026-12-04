@@ -1,5 +1,14 @@
 # O que mudou
 
+## 1.25.0 — 03/12/2026
+
+### Novidades
+- **🎯 Modo Missão (primeiro incremento):** a IA prepara um plano estruturado de 2 a 8 etapas sem alterar arquivos. O cartão permite aprovar e iniciar a execução autônoma usando o fluxo existente de branch, commits, revisão e Pull Request, ou cancelar sem executar.
+- Os modos 🎯 Missão e 🔁 Até terminar são mutuamente exclusivos; a missão só executa depois da aprovação explícita.
+
+### Qualidade
+- Testes unitários do contrato de plano e jornada E2E móvel de planejamento/cancelamento.
+
 ## 1.24.0 — 03/12/2026
 
 ### Novidades

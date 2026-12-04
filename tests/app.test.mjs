@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
+import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
@@ -39,6 +40,23 @@ test('testes funcionais: rejeita JavaScript e ações não permitidas', () => {
   assert.ok(r.erros.some(x => /ação ou seletor inválido/.test(x)));
 });
 
+const planoMissaoTeste = {
+  versao: 1,
+  objetivo: 'Organizar o painel de projetos',
+  premissas: ['Manter os dados atuais'],
+  etapas: [
+    { titulo: 'Inspecionar', descricao: 'Ler os módulos e localizar o fluxo atual', criterio: 'Mapa de arquivos e dependências' },
+    { titulo: 'Implementar', descricao: 'Adicionar a melhoria sem alterar os fluxos existentes', criterio: 'Testes novos e antigos aprovados' }
+  ]
+};
+test('modo missão: valida plano estruturado, aceita JSON isolado e rejeita planos incompletos', () => {
+  const bloco = 'Plano proposto.\n```missao\n' + JSON.stringify(planoMissaoTeste) + '\n```';
+  assert.deepEqual(parseMissao(bloco), planoMissaoTeste);
+  assert.deepEqual(parseMissao(JSON.stringify(planoMissaoTeste)), planoMissaoTeste);
+  assert.equal(parseMissao('\n```missao\n{"versao":1,"objetivo":"x","etapas":[]}\n```'), null);
+  assert.match(MISSAO_PLAN_TXT, /NÃO altere arquivos/);
+  assert.match(missaoExecTxt(planoMissaoTeste), /EXECUÇÃO AUTORIZADA/);
+});
 test('proxy: as partes de functions/_proxy/ não exportam onRequest (não viram rota do site)', () => {
   for (const f of fs.readdirSync(path.join(RAIZ, 'functions/_proxy')))
     assert.ok(!/export[^;]*\bonRequest/.test(ler('functions/_proxy/' + f)), f);

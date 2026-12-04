@@ -21,6 +21,12 @@ declare global {
     /** mensagem automática (leitura de arquivos, Até terminar, correção pedida pelo app...) */
     auto?: boolean | number | string;
     ate?: any;
+    /** estado do cartão de plano de missão: aprovado ou cancelado */
+    missaoStatus?: 'aprovada' | 'cancelada';
+    /** resposta recebida na fase de planejamento: bloqueia cards que executariam alterações */
+    missaoPlano?: boolean;
+    missaoRepo?: string;
+    missaoBranch?: string;
     via?: string;
     tid?: any;
     gimg?: string;
@@ -106,6 +112,8 @@ declare global {
     res?: boolean;
     /** modo 🔁 Até terminar */
     ate?: boolean;
+    /** modo 🎯 Missão: planejar antes de executar */
+    missao?: boolean;
     /** tamanho dos apps gerados (📐) */
     tam?: string;
     /** gerador de imagens: gemini (Nano Banana) ou cloudflare (FLUX) */

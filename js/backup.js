@@ -133,6 +133,12 @@ const cleanMsgs = a =>
       ...(x.cut ? { cut: 1 } : {}),
       ...(x.auto ? { auto: 1 } : {}),
       ...(x.ate ? { ate: 1 } : {}),
+      ...(x.missaoPlano ? { missaoPlano: true } : {}),
+      ...(typeof x.missaoRepo === 'string' ? { missaoRepo: x.missaoRepo } : {}),
+      ...(typeof x.missaoBranch === 'string' ? { missaoBranch: x.missaoBranch } : {}),
+      ...(x.missaoStatus === 'aprovada' || x.missaoStatus === 'cancelada'
+        ? { missaoStatus: x.missaoStatus }
+        : {}),
       ...(x.role === 'info' && cleanPr(x.pr) ? { pr: cleanPr(x.pr) } : {}),
       ...(x.role === 'info' && x.act && typeof x.act === 'object' ? { act: cleanAct(x.act) } : {})
     }));

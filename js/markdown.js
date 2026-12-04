@@ -9,6 +9,7 @@ import { ATEHOLD, HOLD, projCard } from './entrega-projeto.js';
 import { tarefasCard } from './ate-terminar.js';
 import { buscarCard, lerCard } from './leitura-auto.js';
 import { skillLerCard, skillNovaCard } from './minhas-skills.js';
+import { missaoCard } from './missao.js';
 import { parsePatch, patchCard } from './patch.js';
 /* o texto é escapado ANTES (esc) e só depois ganha <code>, <b> e links de https: por isso o bruto() é seguro aqui */
 const formataTrecho = s =>
@@ -220,7 +221,7 @@ function markdownParaHtml(t, mi) {
         nome = info.replace(/^(file|patch|repo):/i, '').trim() || 'código';
       /* recolhe: o bloco ainda sendo escrito, código solto e arquivos de projeto (vários file:); arquivo único já terminado mostra o card normal com ⏳ */
       if (
-        !/^(ler|buscar|projeto|tarefas|skill)$/i.test(info) &&
+        !/^(ler|buscar|projeto|tarefas|missao|skill)$/i.test(info) &&
         (ult || !tipo || (tipo === 'file' && grp))
       ) {
         out.push(escrevendo(nome, code, ult, 'live-' + n));
@@ -233,11 +234,20 @@ function markdownParaHtml(t, mi) {
       out.push(skillLerCard(code));
       continue;
     }
+    const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
+    if (somentePlano && /^(file:|patch:|repo:|skill-nova:|projeto$)/i.test(info)) {
+      out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
+      continue;
+    }
     if (/^skill-nova:/i.test(info)) {
       const key = mi + '_' + n++,
         path = info.slice(11).trim().replace(/^\/+/, '');
       estado.cards[key] = { skill: path, code };
       out.push(skillNovaCard(key, path, !!hold));
+      continue;
+    }
+    if (!estado.free && /^missao$/i.test(info)) {
+      out.push(missaoCard(code, mi));
       continue;
     }
     if (!estado.free && /^tarefas$/i.test(info)) {

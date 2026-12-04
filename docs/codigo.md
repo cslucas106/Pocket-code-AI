@@ -48,6 +48,8 @@ js/chats-lista.js           aba Chats: vários chats por repositório (desenhaLi
 js/ate-tarefas.js           🔁 Até terminar, parte 1: limites (ATEMAX, CORTEMAX, PEDMAX), texto para a IA (ATETXT), fim da tarefa (FIMRE) e lista de tarefas (parseTarefas, tarefasCard, tarefasTxt)
 js/ate-entregas.js          🔁 Até terminar, parte 2: o que a IA entregou (entregas, resolver, norm), raiz de repositórios de vários apps (RAIZAPP, raizRecusada), commit na branch de trabalho (slug, commitar) e verificação (verificar)
 js/ate-terminar.js          🔁 Até terminar, o ciclo: ateOn, ateLoop, finalizar, cleanPr, ateBtns, rAte, ateToggle (reexporta o que vem das partes 1 e 2)
+js/missao-plano.js          contrato puro, prompt e validação do plano de missão (parseMissao, missaoExecTxt)
+js/missao.js               chip 🎯, cartão de plano, estado de aprovação/cancelamento (missaoToggle, missaoCard)
 js/comandos.js              ⚡ comandos seus (cmds, expande, desenhaComandos, usar, novo, menu)
 js/resumo-auto.js           🧠 resumo automático de conversa longa (resumoAuto, resumoTxt, resLer, resApagar)
 js/leitura-auto.js          leitura automática de arquivos e busca no código (lerTxt, parseLer, lerCard, lerFetch, parseBuscar, buscaCodigo, buscarCard, lerLoop, packAuto, mensagemIa)
@@ -56,7 +58,7 @@ js/resumo-chat.js           resumo do chat para o PROJETO.md, pedido pelo ⋯ do
 js/cards-repo-projeto.js    card da memória do projeto (memCard) e criar repositório pela IA (repoCard, mkRepo, openRepo)
 js/patch.js                 alterações em trechos (parsePatch, findFuzzy, applyPairs, patchCard)
 js/patch-diagnostico.js     patch que não bate: diagnóstico e novo pedido (diagPatch, pairStat, anchorOf, motivoTxt, winRanges, fixMsg, failHtml, preparePatch)
-js/backup.js                backup dos chats e exportar/limpar o painel de teste das IAs (telExport, telClear)
+js/backup.js                backup dos chats (cleanMsgs preserva estados de missão) e exportar/limpar o painel de teste das IAs (telExport, telClear)
 js/editor-manual.js         editar arquivo na mão
 js/pwa-apps.js              app instalável (PWA) dos apps gerados
 js/aviso-contexto.js        aviso de tamanho do contexto (ctxInfo)

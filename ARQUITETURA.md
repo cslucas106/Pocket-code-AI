@@ -104,6 +104,7 @@ Pontos de projeto:
 - **Streaming** com limites de tempo no app e no proxy; se o provedor falha antes do primeiro texto, o app tenta **um** provedor reserva.
 - **Contexto controlado**: só as últimas 20 mensagens vão à IA; as anteriores viram um resumo; blocos de código antigos são encurtados; o limite por arquivo segue a janela do modelo.
 - **Modo 🔁 Até terminar**: cada rodada vira um commit numa branch `ai/tarefa-…`; o resultado volta como Pull Request.
+- **Modo 🎯 Missão**: primeiro a IA propõe um plano estruturado, sem escrever arquivos. O usuário aprova ou cancela no cartão. A execução aprovada reutiliza o ciclo de rodadas do Até terminar, com branch própria, revisão e Pull Request; não duplica o mecanismo de commits.
 
 ## 4. Fluxo do modo Vídeo
 

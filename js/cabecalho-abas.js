@@ -14,6 +14,7 @@ import {
   toast
 } from './base.js';
 import { rAte } from './ate-terminar.js';
+import { rMissao } from './missao.js';
 import { desenhaComandos } from './comandos.js';
 import { desenhaFixas } from './skills-tela.js';
 import { sheet } from './sheet.js';
@@ -81,6 +82,7 @@ function desenhaCabecalho() {
     ? 'Converse com a IA…'
     : 'Peça uma alteração, novo arquivo ou revisão';
   ctxInfo();
+  rMissao();
   ganchos.cabecalhoModo();
 }
 $('#brT').onclick = e => {
@@ -109,7 +111,7 @@ function abreAba(n) {
   b => (b.onclick = () => abreAba(b.dataset.tab))
 );
 $('#chips').innerHTML = juntaHtml(
-  html`<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button>`,
+  html`<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button><button id="missaob" data-a="missao" aria-pressed="false"></button>`,
   CHIPS.map((c, i) => html`<button data-c="${i}">${c.split('|')[0]}</button>`)
 );
 $('#chips').onclick = e => {
@@ -147,6 +149,7 @@ function escolherTamanho() {
 }
 desenhaBotaoTamanho();
 rAte();
+rMissao();
 desenhaComandos();
 
 export { desenhaCabecalho, abreAba, desenhaBotaoTamanho, escolherTamanho };

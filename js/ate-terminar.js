@@ -26,6 +26,7 @@ import { actBtn } from './github-actions.js';
 import { mensagemIa, lerLoop, stopped } from './leitura-auto.js';
 import { arquivoParaPrevia, soNoChat } from './previa.js';
 import { buildSys } from './prompts.js';
+import { missaoExecTxt } from './missao-plano.js';
 import {
   ATEMAX,
   CORTEMAX,
@@ -56,9 +57,10 @@ const marcar = i0 => {
 };
 const ultimaIA = () => [...estado.chat].reverse().find(m => m.role === 'assistant');
 /* roda depois da 1ª resposta (e do lerLoop dela). i0 = índice da mensagem do usuário que começou */
-async function ateLoop(pedido, i0) {
+async function ateLoop(pedido, i0, missao) {
   const st = {
     pedido,
+    missao: missao || null,
     base: estado.branch,
     work: '',
     head: '',
@@ -279,7 +281,7 @@ async function ateLoop(pedido, i0) {
           ' e pediu para continuar.]'
       });
       linha('a IA está trabalhando…');
-      const sys = (await buildSys(pedido)) + ATETXT;
+      const sys = (await buildSys(pedido)) + ATETXT + (st.missao ? missaoExecTxt(st.missao) : '');
       if (estado.stopReq) throw stopped();
       estado.live = '';
       const meta = { k: 'ate' };
@@ -445,6 +447,15 @@ function rAte() {
 }
 function ateToggle() {
   prefs.ate = prefs.ate !== true;
+  if (prefs.ate) {
+    prefs.missao = false;
+    const b = document.getElementById('missaob');
+    if (b) {
+      b.textContent = '🎯 Missão';
+      b.classList.remove('on');
+      b.setAttribute('aria-pressed', 'false');
+    }
+  }
   salvar('pf', prefs);
   rAte();
   toast(
