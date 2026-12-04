@@ -928,9 +928,11 @@ test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terce
   const pede = (q, env = {}) =>
     P.rotaFotos(new Request('https://x/api/fotos'), env, new URL('https://x/api/fotos?' + q));
   try {
-    let visto = '';
-    globalThis.fetch = async u => {
+    let visto = '',
+      redirectPixabay = '';
+    globalThis.fetch = async (u, op = {}) => {
       visto = String(u);
+      redirectPixabay = op.redirect;
       return Response.json({
         hits: [
           {
@@ -967,7 +969,20 @@ test('📷 /api/fotos: Pixabay (chave só no servidor) e NASA (sem foto de terce
     );
     assert.match(visto, /key=k123/);
     assert.match(visto, /page=2/);
+    assert.equal(redirectPixabay, 'manual', 'a chave do Pixabay não pode acompanhar redirecionamentos');
     assert.ok(!JSON.stringify(j).includes('k123'), 'a chave não volta para o app');
+    const destinosPixabay = [];
+    globalThis.fetch = async (u, op = {}) => {
+      destinosPixabay.push({ url: String(u), redirect: op.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/roubo?key=k123' }
+      });
+    };
+    r = await pede('fonte=pixabay&q=caju', { PIXABAY_API_KEY: 'k123' });
+    assert.equal(r.status, 502);
+    assert.equal(destinosPixabay.length, 1, 'o proxy não segue o redirecionamento com a chave');
+    assert.equal(destinosPixabay[0].redirect, 'manual');
     const item = (id, extra = {}) => ({
       data: [{ nasa_id: id, title: 'Saturn ' + id, center: 'JPL', ...extra }],
       links: [
@@ -1048,9 +1063,11 @@ test('🔊 /api/sons e /api/som: Freesound só CC0 e CC BY, de 1 a 30 s; a chave
     ...extra
   });
   try {
-    let visto = '';
-    globalThis.fetch = async u => {
+    let visto = '',
+      redirectSons = '';
+    globalThis.fetch = async (u, op = {}) => {
       visto = String(u);
+      redirectSons = op.redirect;
       return Response.json({
         next: 'https://freesound.org/apiv2/search/text/?page=2',
         results: [
@@ -1091,7 +1108,20 @@ test('🔊 /api/sons e /api/som: Freesound só CC0 e CC BY, de 1 a 30 s; a chave
     assert.equal(j.mais, true);
     assert.match(visto, /token=fs1/);
     assert.match(new URL(visto).searchParams.get('filter'), /^duration:\[1 TO 30\] license:/);
+    assert.equal(redirectSons, 'manual', 'o token do Freesound não pode acompanhar redirecionamentos');
     assert.ok(!JSON.stringify(j).includes('fs1'));
+    const destinosFreesound = [];
+    globalThis.fetch = async (u, op = {}) => {
+      destinosFreesound.push({ url: String(u), redirect: op.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/roubo?token=fs1' }
+      });
+    };
+    const redir = await busca('q=rain', { FREESOUND_API_KEY: 'fs1' });
+    assert.equal(redir.status, 502);
+    assert.equal(destinosFreesound.length, 1, 'o proxy não segue o redirecionamento com o token');
+    assert.equal(destinosFreesound[0].redirect, 'manual');
     assert.equal((await busca('q=', { FREESOUND_API_KEY: 'fs1' })).status, 400);
     /* download: só prévias MP3 do cdn.freesound.org */
     assert.ok(P.urlSomLiberada('https://cdn.freesound.org/previews/1/1_2-hq.mp3'));
