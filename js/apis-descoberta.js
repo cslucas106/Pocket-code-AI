@@ -37,6 +37,7 @@ function parseApiProposal(raw) {
       }
     }
     if (!["verificada", "nao_verificada"].includes(op.documentacaoStatus)) return null;
+    if (op.documentacaoStatus === "verificada" && !documentacao) return null;
     if (!lista(op.capacidades, 6, 180)) return null;
     if (!texto(op.autenticacao, 300) || !texto(op.custos, 300) || !texto(op.limites, 300) || !texto(op.dados, 300)) return null;
     opcoes.push({
