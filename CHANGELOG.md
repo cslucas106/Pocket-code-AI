@@ -1,3 +1,11 @@
+# 1.34.0 — Publicação automática de jogos em meus-apps
+
+- Jogos reconhecidos no Modo Código passam a ser publicados em pastas exclusivas de `cslucas106/meus-apps`, sem gravar seus arquivos no repositório do PocketCode AI.
+- A publicação copia os arquivos gerados e os recursos binários encontrados na pasta do jogo na origem.
+- A opção Branch + PR cria uma PR no repositório de destino; o commit direto atualiza a branch principal de `meus-apps`.
+- A operação é interrompida se as árvores estiverem incompletas ou os recursos excederem os limites, sem fallback para o repositório principal.
+- O token do GitHub precisa de acesso de escrita no repositório de destino.
+
 # O que mudou
 
 ## 1.33.0 — 04/12/2026
