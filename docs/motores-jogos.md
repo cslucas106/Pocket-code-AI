@@ -95,10 +95,9 @@ O contrato é JSON declarativo, limitado a 8 cenários, 10 ações e 10 verifica
 
 ## Próximas partes
 
-As Partes 1 e 2 cobrem a seleção do motor e sua execução na prévia isolada; a Parte 3 amplia as instruções de criação da IA. Ainda ficam para as próximas partes:
+As Partes 1 a 4 cobrem seleção do motor, prévia isolada, capacidade de criação e autoverificação de jogabilidade. Ainda ficam para as próximas partes:
 
-- testes específicos de jogabilidade (controles, movimentação, colisões, cenas e progressão), sem confundir a abertura da prévia com um jogo funcional;
-- exportação e publicação no GitHub Pages;
+- exportação e publicação no GitHub Pages, com conferência dos recursos e caminhos após a publicação;
 - acabamento, exemplos e documentação final.
 
 Não declarar o Projeto 1 concluído antes dessas etapas e de seus testes.
