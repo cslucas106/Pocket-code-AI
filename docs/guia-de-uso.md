@@ -68,6 +68,18 @@ No menu da branch também há **🕘 Histórico de commits**. Ele lista as 40 ve
    - "No arquivo `jogo.js`, faça o personagem pular mais alto."
 3. Toque em **➤**. A resposta aparece aos poucos; o botão vira **⏹** para interromper.
 
+#### Criar um jogo com Phaser
+
+O PocketCode escolhe **Phaser 3.90.0 automaticamente** quando o pedido é criar um jogo e você não indica outro motor. Não é preciso instalar nada.
+
+- **Exemplo de pedido:** "Crie um jogo de plataforma chamado Ilha das Nuvens, para celular, com uma fase curta, botão de pulo por toque, moedas, tela de vitória e reinício. Use Phaser e coloque tudo dentro da pasta ilha-das-nuvens."
+- **Para evoluir um jogo existente:** "Leia os arquivos da pasta ilha-das-nuvens. Adicione uma segunda fase com dificuldade maior, mantendo os controles por toque e os testes que já existem."
+- **Para testar:** abra **👁 Ver prévia**. A autoverificação pode executar os cenários declarados pela IA (início, controles, movimento, colisões e troca de cena); isso não substitui testar o jogo com as mãos.
+- **Para publicar:** escolha o repositório público de destino (por exemplo, `meus-apps`) antes de enviar os arquivos. Mantenha cada jogo numa pasta própria e não substitua o `index.html` da página inicial. Use **Branch + PR** para revisar as mudanças; depois do merge na branch publicada, confira o site real.
+- **Recursos:** no Modo Código, a prévia busca recursos estáticos que já existem na branch ativa, dentro dos limites de tamanho e quantidade. Se ainda não enviou imagens ou sons, a prévia pode mostrar avisos; faça o commit/PR desses arquivos e teste novamente.
+
+Se quiser Canvas 2D ou Three.js, diga o nome explicitamente. Motores ainda não integrados (como Godot ou Unity) não são simulados nem substituídos silenciosamente por Phaser. Mais pedidos prontos: [Exemplos de jogos Phaser](exemplos-phaser.md).
+
 ### 3.3 Revisar e enviar o código
 
 Cada arquivo entregue aparece num **card**:
@@ -107,9 +119,11 @@ Na aba **Arquivos**, toque em **Site**:
 
 O site atualiza cerca de 1 minuto depois de cada commit.
 
+Para jogos Phaser, o card de envio também confere referências locais conhecidas e avisa quando algum arquivo não foi localizado. Essa checagem é estática: caminhos montados em tempo de execução e recursos externos precisam ser conferidos manualmente. Depois do deploy, abra o link do site e teste início, controles, imagens, áudio e reinício no navegador. A prévia não é prova de que a publicação está funcionando.
+
 ## 4. Chat livre
 
-Conversa com a IA sem GitHub: perguntas, textos, ideias e páginas em HTML com **👁 Ver prévia** e **⬇️ Baixar**. Entre pelo **botão de modos → 💬 Chat livre**. Para voltar a um repositório, troque o modo para **🧑‍💻 Código** ou escolha um repositório no topo.
+Conversa com a IA sem GitHub: perguntas, textos, ideias e páginas em HTML com **👁 Ver prévia** e **⬇️ Baixar**. Jogos sem motor especificado também usam Phaser 3.90.0, mas o Chat livre entrega um HTML completo e não grava arquivos no GitHub por conta própria. Para publicar, baixe o HTML e leve-o ao repositório de apps pelo Modo Código, ou gere o projeto diretamente nesse modo. Entre pelo **botão de modos → 💬 Chat livre**. Para voltar a um repositório, troque o modo para **🧑‍💻 Código** ou escolha um repositório no topo.
 
 ## 5. Modo Vídeo
 
