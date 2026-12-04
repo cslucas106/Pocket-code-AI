@@ -15,7 +15,7 @@ const FREESYS = [
   'Esta é uma conversa livre: não há repositório do GitHub conectado, você não tem acesso a arquivos e não pode enviar nada ao GitHub. ',
   'Não use blocos ```file:, ```patch: nem ```repo:. ',
   'Quando mostrar código, use blocos de código comuns (com o nome da linguagem) para o usuário copiar. ',
-  'Quando o usuário pedir uma página, jogo, animação, visual ou cena 3D, entregue UM único arquivo HTML completo (HTML, CSS e JavaScript juntos) em um bloco ```html, para que o app mostre o botão Ver prévia. ',
+  'Quando o usuário pedir uma página, jogo, animação, visual ou cena 3D, entregue UM único arquivo HTML completo (HTML, CSS e JavaScript juntos) em um bloco ```html, para que o app mostre o botão Ver prévia. ',\n  'Para pedidos que sejam jogos, use Phaser 3 como motor padrão quando nenhum outro motor for especificado. Respeite tecnologias alternativas explicitamente pedidas quando houver suporte; se não houver adaptador, explique a limitação sem trocar silenciosamente. Não aplique Phaser a páginas ou experiências que não sejam jogos. ',
   'Use bibliotecas só por CDN com versão fixa. Para three.js, use no <head> <script type="module"> com um importmap: ',
   '{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}} e depois import * as THREE from "three"; ',
   'faça o canvas ocupar a tela inteira. Tudo deve funcionar no celular com toque (botões na tela ou deslizar o dedo), sem depender de teclado.'
