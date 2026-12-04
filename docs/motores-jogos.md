@@ -62,6 +62,16 @@ A skill `jogos/phaser.md` é mantida em `js/skills-iniciais.js`, junto às skill
 
 A skill orienta a versão fixa, estrutura de cenas, escala responsiva, controles por toque, ciclo de atualização, colisões, recursos e organização adequada a cada modo.
 
+## Capacidade de criação da IA — Parte 3
+
+A Skill embutida em `js/skills-iniciais.js` orienta a IA a planejar uma primeira versão jogável e adaptar os sistemas ao gênero pedido, em vez de aplicar uma receita única. Ela inclui referências para plataforma, RPG/exploração, corrida, estratégia/defesa, ação/sobrevivência e puzzles.
+
+O planejamento cobre ciclo principal, objetivo, estados de jogo, menus, fases, personagens, física, colisões, animações, controles, HUD e progressão conforme a necessidade do gênero. A instrução prioriza uma fatia pequena e completa (início, partida, resultado e reinício), com controles essenciais por toque e teclado como complemento.
+
+A orientação é compartilhada porque `motorJogoTxt(texto)` injeta a Skill tanto no Chat livre quanto no Modo Código. Páginas e experiências que não sejam jogos continuam fora dessa seleção.
+
+Esta parte amplia as instruções de geração; não representa, por si só, uma validação automatizada de jogabilidade. A verificação de funcionamento real continua sendo o objetivo da Parte 4.
+
 ## Tecnologias alternativas
 
 - **Canvas 2D** e **Three.js** continuam disponíveis quando pedidos explicitamente, conforme suas skills existentes. Não são apresentados como adaptadores Phaser.
@@ -69,10 +79,9 @@ A skill orienta a versão fixa, estrutura de cenas, escala responsiva, controles
 
 ## Próximas partes
 
-A Parte 2 cobre a execução isolada e a resolução de recursos estáticos. Ainda ficam para as próximas partes:
+As Partes 1 e 2 cobrem a seleção do motor e sua execução na prévia isolada; a Parte 3 amplia as instruções de criação da IA. Ainda ficam para as próximas partes:
 
-- ampliação da capacidade de criação para diferentes gêneros e sistemas de jogo;
-- verificações específicas de jogabilidade (controles, movimentação, colisões, cenas e progressão), sem confundir a abertura da prévia com um jogo funcional;
+- testes específicos de jogabilidade (controles, movimentação, colisões, cenas e progressão), sem confundir a abertura da prévia com um jogo funcional;
 - exportação e publicação no GitHub Pages;
 - acabamento, exemplos e documentação final.
 

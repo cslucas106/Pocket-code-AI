@@ -71,14 +71,27 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
    - Separe estado de jogo (início, jogando, pausa e fim), pontuação, vidas e progressão.
    - Inclua instruções visíveis, feedback de ações e uma forma clara de reiniciar.
 
-5. **Recursos e prévia atual**
+5. **Modelos de gênero e sistemas de jogo**
+   - Antes de codificar, transforme o pedido em um escopo jogável: fantasia/tema, objetivo, ciclo principal (o que o jogador faz repetidamente), condição de vitória/encerramento, controles, duração aproximada e recursos necessários. Se faltar uma decisão que mude muito o jogo, faça uma pergunta curta; caso contrário, escolha uma solução simples e informe a suposição.
+   - **Plataforma:** planeje mundos e plataformas, gravidade, aceleração, salto, câmera, pontos de controle e obstáculos; ajuste a física para o tamanho da tela e para controles de toque.
+   - **RPG e exploração:** organize áreas/mapas, pontos de interesse, personagens/NPCs, diálogos, missões, inventário e evolução. Comece com uma área pequena e uma missão completa, em vez de prometer um mundo enorme.
+   - **Corrida:** defina pista, direção/curvas, aceleração e frenagem, limites da pista, voltas, checkpoints, cronômetro e adversários simples quando pedidos.
+   - **Estratégia e defesa:** represente tabuleiro/grade, recursos, unidades ou estruturas, custos, alcance, tempo de recarga, objetivos e condições de vitória/derrota; mantenha regras e balanceamento em dados fáceis de ajustar.
+   - **Ação e sobrevivência:** implemente movimentação, ameaças abstratas, padrões previsíveis, tempo de recarga, itens, saúde/vidas, dificuldade gradual e condições claras de fim; priorize legibilidade e resposta dos controles.
+   - **Puzzle e quebra-cabeça:** defina regras verificáveis, estado do tabuleiro, ações permitidas, detecção de solução, feedback, reinício e, quando fizer sentido, desfazer.
+   - Não force um gênero em outro: adapte câmera, física, interface, ritmo e progressão ao tipo de jogo solicitado. Se o pedido combinar gêneros, identifique qual é o ciclo principal e trate os demais como sistemas secundários.
+   - Construa uma primeira versão pequena, mas completa e jogável, antes de adicionar conteúdo: início → partida → resultado → reinício. Use dados/configurações para fases, inimigos, itens e dificuldade, evitando duplicar lógica.
+   - Menus, HUD, personagens, animações, colisões, áudio, salvamento e progressão entram conforme o escopo. Não adicione sistemas só para preencher uma lista; cada sistema precisa apoiar o objetivo do jogo.
+   - Explique no próprio jogo como começar, quais são os controles e como vencer. Garanta que ações essenciais possam ser feitas por toque; teclado é complementar.
+   
+6. **Recursos e prévia atual**
    - Para a primeira prévia, prefira gráficos procedurais com \`this.add.graphics()\`, formas, texto e partículas simples. Assim o jogo não depende de arquivos externos.
    - **Modo Código:** use caminhos relativos à pasta do \`index.html\` para imagens, áudio, spritesheets e mapas. A prévia resolve recursos estáticos presentes na branch ativa, dentro dos limites documentados; caminhos calculados dinamicamente podem não ser detectados.
    - **Chat livre:** sem repositório de arquivos, prefira recursos externos confiáveis ou gráficos procedurais; não invente caminhos locais. Não afirme que um recurso foi testado quando não foi.
    - Não invente arquivos, caminhos ou recursos que não foram entregues.
    - Evite áudio automático antes de uma interação do usuário; respeite as políticas de reprodução do navegador.
 
-6. **Qualidade**
+7. **Qualidade**
    - Mantenha cenas, controles e HUD legíveis em telas estreitas.
    - Evite loops próprios concorrentes com o loop do Phaser, timers desnecessários e recriação de objetos a cada quadro.
    - Trate estados vazios e erros de carregamento com uma mensagem útil.
