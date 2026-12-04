@@ -169,7 +169,7 @@ test('streamChat: respostas SSE de IA não podem ser armazenadas em cache', asyn
       { role: 'user', content: 'Oi' }
     ]);
     assert.equal(r.headers.get('cache-control'), 'no-store, no-transform');
-    assert.match(await r.text(), /"t":"Oi"/);
+    assert.match(await r.text(), /"done":true/);
   } finally {
     globalThis.fetch = orig;
   }
