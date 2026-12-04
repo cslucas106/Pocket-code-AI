@@ -9,9 +9,58 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
+import { candidatosReserva } from '../js/central-ia.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
+
+test('central inteligente: prioriza histórico de sucesso e latência sem tirar a escolha manual', () => {
+  const provedores = {
+    gemini: { n: 'Gemini', m: 'flash' }, groq: { n: 'Groq', m: 'llama-default' },
+    router: { n: 'OpenRouter', m: 'mix' }, custom: { n: 'Personalizada', m: 'custom-model' }
+  };
+  const telemetria = [
+    ...Array.from({ length: 4 }, () => ({ k: 'chat', p: 'Groq', m: 'llama-fast', t1: 900, tt: 2100 })),
+    { k: 'chat', p: 'Groq', m: 'llama-default', e: 'servidor', t1: null, tt: 4000 },
+    { k: 'chat', p: 'Gemini', m: 'flash', e: 'servidor', t1: null, tt: 5000 },
+    { k: 'chat', p: 'OpenRouter', m: 'mix', e: 'cota', t1: null, tt: 2000 }
+  ];
+  const prefs = {
+    models: { gemini: 'flash', groq: 'llama-default', router: 'mix', custom: 'custom-model' },
+    ok: { groq: ['llama-fast'], router: ['mix'] }, cota: { router: ['mix'] },
+    ctx: { groq: { 'llama-fast': 128000 } }
+  };
+  const r = candidatosReserva({
+    provedores, disponiveis: { gemini: true, groq: true, router: true, custom: false },
+    atual: 'gemini', prefs, telemetria
+  });
+  assert.equal(r[0].k, 'groq');
+  assert.equal(r[0].modelo, 'llama-fast');
+  assert.ok(!r.some(x => x.k === 'router'), 'modelo sem cota não deve ser reserva');
+  const porTelemetria = candidatosReserva({
+    provedores: { groq: { n: 'Groq', m: 'llama' } },
+    disponiveis: { groq: true }, atual: 'gemini', prefs: { models: {}, ok: {}, ctx: {} },
+    telemetria: [{ k: 'chat', p: 'Groq', m: 'llama', e: 'cota', ts: 10 }]
+  });
+  assert.deepEqual(porTelemetria, [], 'falha recente por cota também tira o modelo da reserva');
+  assert.ok(!r.some(x => x.k === 'custom'), 'provedor sem chave não entra');
+  assert.equal(r.some(x => x.k === 'gemini'), false, 'provedor principal não se repete');
+});
+test('central inteligente: respeita modo sem imagem e ignora registros de teste/parados', () => {
+  const provedores = { groq: { n: 'Groq', m: 'llama' } }, prefs = { models: {}, ok: {}, ctx: {} };
+  assert.deepEqual(candidatosReserva({
+    provedores, disponiveis: { groq: true }, atual: 'gemini', prefs,
+    telemetria: [{ k: 'teste', p: 'Groq', m: 'llama', t1: 1 }, { k: 'chat', p: 'Groq', m: 'llama', e: 'parado' }],
+    imagem: true
+  }), []);
+  const r = candidatosReserva({
+    provedores, disponiveis: { groq: true }, atual: 'gemini', prefs,
+    telemetria: [{ k: 'teste', p: 'Groq', m: 'llama', t1: 1 }, { k: 'chat', p: 'Groq', m: 'llama', e: 'parado' }]
+  });
+  assert.equal(r[0].n, 0);
+  assert.equal(r[0].base, 'modelo configurado');
+});
+
 
 /* ---------- Proxy: os módulos de functions/_proxy/ (e o roteador em functions/api/[[path]].js) carregados de verdade ---------- */
 const doProxy = async p => import(pathToFileURL(path.join(RAIZ, p)).href);

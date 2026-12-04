@@ -17,6 +17,7 @@ import {
   toast
 } from './base.js';
 import { somaGasto, tamanhoPedido } from './gasto.js';
+import { candidatosReserva } from './central-ia.js';
 async function pedeIaMedindo(prov, msgs, sys, mdl, onT, meta) {
   const t0 = Date.now();
   const rec = er => {
@@ -239,20 +240,28 @@ async function pedeIa(msgs, sys, mdl, meta, onT) {
     return await pedeIaMedindo(prov, msgs, sys, m0, onT2, meta);
   } catch (e) {
     if (got || !meta || prefs.auto === false || mdl || img || !transient(e)) throw e;
-    for (const k of Object.keys(PROV)) {
-      if (k === prov || !servidor.ai[k]) continue;
-      const m2 = ((prefs.ok || {})[k] || [])[0] || prefs.models[k] || PROV[k].m;
-      toast((PROV[prov] || { n: 'O provedor' }).n + ' falhou. Tentando ' + PROV[k].n + '…', 60000);
+    const reservas = candidatosReserva({
+      provedores: PROV, disponiveis: servidor.ai, atual: prov,
+      prefs, telemetria: estado.telemetria, imagem: img
+    });
+    for (const reserva of reservas) {
+      toast(
+        (PROV[prov] || { n: 'O provedor' }).n + ' falhou. Tentando ' +
+          reserva.nome + ' · ' + reserva.modelo + '…',
+        60000
+      );
       try {
-        const t = await pedeIaMedindo(k, msgs, sys, m2, onT2, meta);
-        meta.via = PROV[k].n + ' · ' + m2;
+        const t = await pedeIaMedindo(reserva.k, msgs, sys, reserva.modelo, onT2, meta);
+        meta.via = reserva.nome + ' · ' + reserva.modelo;
         $('#toast').style.display = 'none';
         return t;
       } catch (e2) {
-        if (got) throw e2;
+        if (got || e2.stopped || estado.stopReq) throw e2;
+        /* Uma alternativa pode estar sem cota, com modelo removido ou chave inválida.
+           Continua para a próxima opção sem reiniciar se qualquer texto já tiver chegado. */
       }
-      break;
     }
+    if (reservas.length) toast('As alternativas também falharam. Confira Ajustes → Teste das IAs.', 6500);
     throw e;
   }
 }
