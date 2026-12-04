@@ -195,12 +195,25 @@ Uma API descontinuada não deve ser apagada do histórico de imediato: marcar co
 
 A CI deve usar serviços simulados, como os testes atuais do proxy. Testes com API real ou chave real não podem ser requisito obrigatório da CI.
 
-## 11. Fora do escopo desta Parte 1
+## 11. Descoberta assistida — Parte 2
 
-- Descoberta automática de APIs pela IA (Parte 2).
-- Tela para aprovar, conectar, configurar ou revogar serviços.
+- Tela para aprovar, conectar, configurar ou revogar serviços (Parte 3).
+- Busca web e verificação automática de documentação externa: esta etapa não dispõe dessa capacidade; a IA deve marcar fontes e detalhes não conferidos como pendentes.
+- Tela para aprovar, conectar, configurar ou revogar serviços (Parte 3).
 - Armazenamento de credenciais ou OAuth.
 - Execução de chamadas de conectores por projetos (Parte 3).
 - Alterações nas rotas existentes de dados, fotos, sons, GitHub ou provedores de IA.
 
 **Resultado esperado desta etapa:** uma arquitetura de referência clara para que as próximas partes adicionem descoberta e integração sem colocar credenciais no navegador, abrir chamadas arbitrárias ou duplicar as integrações que o PocketCode já possui.
+
+### Comportamento implementado
+
+- No Modo Código, o prompt de sistema orienta a IA a reconhecer necessidade real de integração, conferir primeiro o inventário existente e comparar de 1 a 3 opções.
+- A proposta usa o bloco JSON `api-proposta`, validado pelo app antes de virar cartão. O contrato exige HTTPS nos links, campos limitados, recomendação que corresponda a uma opção e listas de permissões, riscos e pendências.
+- O cartão é somente informativo. A pessoa revisa a recomendação no chat; nenhum botão ou ação conecta serviços, executa chamadas ou concede permissões.
+- A IA não dispõe de busca web em tempo real neste fluxo. Portanto, não pode alegar que verificou documentação externa; `documentacaoStatus` diferencia `verificada` de `nao_verificada`, e links desconhecidos devem ficar vazios.
+- A Parte 2 não cria endpoints, segredos, credenciais, hosts permitidos ou chamadas de rede. A Parte 3 continuará responsável por conexão e execução aprovadas.
+
+### Contrato do bloco `api-proposta`
+
+O objeto tem `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `recomendacao`, `justificativa`, `permissoes`, `riscos`, `pendencias` e `confianca`. Cada opção descreve `nome`, `documentacao`, `documentacaoStatus`, `capacidades`, `autenticacao`, `custos`, `limites` e `dados`. O parser rejeita JSON inválido, campos obrigatórios ausentes, recomendação sem correspondência e documentação que não use HTTPS.
