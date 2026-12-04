@@ -19,7 +19,7 @@ test('testes funcionais: contrato Phaser valida toque, espera, cena, dados, enti
     {acao:'toque',x:0.5,y:0.5},{acao:'pressionar',seletor:'@jogo',valor:'ArrowRight'},{acao:'aguardar',ms:250}
   ], verificar:[
     {tipo:'phaser'},{tipo:'cena',igual:'Arena'},{tipo:'dado',chave:'colisoes',igual:1},
-    {tipo:'objetos',nome:'player',igual:1},{tipo:'corpos',igual:1},{tipo:'posicao',nome:'player',eixo:'x',minimo:10,maximo:80}
+    {tipo:'objetos',nome:'player',igual:1},{tipo:'corpos',igual:1},{tipo:'posicao',nome:'player',eixo:'x',minimo:10,maximo:80},{tipo:'recurso',categoria:'textura',chave:'player'}
   ]}]};
   const v = validaTestes(contrato);
   assert.equal(v.ok,true, v.erros.join('; '));
