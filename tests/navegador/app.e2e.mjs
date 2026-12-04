@@ -179,6 +179,31 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('prévia isolada: transfere um recurso binário e cria o blob dentro do iframe', async () => {
+  await entra();
+  await pg.evaluate(() => {
+    window.__assetTestResult = undefined;
+    window.addEventListener('message', ev => {
+      if (ev.data && typeof ev.data.assetTestResult === 'boolean') window.__assetTestResult = ev.data.assetTestResult;
+    });
+    const frame = document.createElement('iframe');
+    frame.id = 'teste-asset-iframe';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.addEventListener('load', () => {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"></svg>';
+      const html = '<!doctype html><html><head><!--PC_ASSETS--></head><body><img id="local" src="assets/test.svg"><script>addEventListener("load",()=>parent.postMessage({assetTestResult:!!document.querySelector("#local").naturalWidth},"*"));</script></body></html>';
+      frame.contentWindow.postMessage({
+        pcdoc: html,
+        pcassets: [{ path: 'game/assets/test.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }],
+        pcbase: 'https://pocketcode.invalid/game/'
+      }, '*');
+    }, { once: true });
+    frame.src = '/previa-quadro.html';
+    document.body.appendChild(frame);
+  });
+  await pg.waitForFunction(() => typeof window.__assetTestResult === 'boolean');
+  assert.equal(await pg.evaluate(() => window.__assetTestResult), true);
+});
 test('Phaser: Modo Código recebe a mesma seleção de motor e skill do Chat livre', async () => {
   await entra();
   await escolheRepo();
