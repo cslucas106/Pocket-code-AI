@@ -93,6 +93,7 @@ function validaEntrada(id, op, entrada) {
     return null;
   const latitude = Number(entrada.latitude), longitude = Number(entrada.longitude);
   const dias = entrada.dias == null ? 3 : Number(entrada.dias);
+  if (Object.keys(entrada).some(k => !['latitude', 'longitude', 'dias'].includes(k))) return null;
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
   if (!Number.isInteger(dias) || dias < 1 || dias > 7) return null;
@@ -118,19 +119,20 @@ async function executarOpenMeteo(entrada) {
   const tipo = r.headers.get('Content-Type') || '';
   if (!/application\/json/i.test(tipo)) return { erro: 'resposta_invalida', status: 502 };
   const texto = await r.text();
-  if (texto.length > MAX_RESPOSTA) return { erro: 'resposta_muito_grande', status: 502 };
+  if (new TextEncoder().encode(texto).byteLength > MAX_RESPOSTA) return { erro: 'resposta_muito_grande', status: 502 };
   let j;
   try { j = JSON.parse(texto); } catch { return { erro: 'resposta_invalida', status: 502 }; }
   if (!j || typeof j !== 'object' || !j.current || !j.daily) return { erro: 'resposta_invalida', status: 502 };
+  const pega = (obj, campos) => Object.fromEntries(campos.filter(k => Object.hasOwn(obj, k)).map(k => [k, obj[k]]));
   return {
     dados: {
       latitude: j.latitude,
       longitude: j.longitude,
-      timezone: j.timezone,
-      current: j.current,
-      current_units: j.current_units,
-      daily: j.daily,
-      daily_units: j.daily_units
+      timezone: String(j.timezone || ''),
+      current: pega(j.current, ['time', 'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day', 'precipitation', 'weather_code', 'wind_speed_10m']),
+      current_units: pega(j.current_units || {}, ['time', 'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day', 'precipitation', 'weather_code', 'wind_speed_10m']),
+      daily: pega(j.daily, ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max']),
+      daily_units: pega(j.daily_units || {}, ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max'])
     }
   };
 }
