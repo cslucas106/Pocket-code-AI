@@ -48,30 +48,30 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
 
 1. **Motor e carregamento**
    - Para jogos sem outro motor explicitamente solicitado, use Phaser 3.
-   - No Chat livre, entregue um único HTML completo. Carregue a versão fixa com \\`<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>\\` antes do código do jogo.
-   - Não use \\`latest\\`, URLs sem versão, importações de pacote que exigem build ou dependências instaladas.
+   - No Chat livre, entregue um único HTML completo. Carregue a versão fixa com \`<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>\` antes do código do jogo.
+   - Não use \`latest\`, URLs sem versão, importações de pacote que exigem build ou dependências instaladas.
    - Não aplique Phaser a páginas, formulários, animações ou cenas 3D que não sejam jogos.
 
 2. **Estrutura**
    - Separe conceitualmente configuração, cenas, estado, regras, controles e interface, mesmo quando tudo estiver no mesmo HTML.
    - Use cenas distintas para início/menu, jogo e fim quando isso fizer sentido.
-   - Crie o jogo com \\`new Phaser.Game(config)\\`; mantenha o código organizado e evite variáveis globais desnecessárias.
-   - Use \\`Phaser.AUTO\\` para permitir WebGL com fallback para Canvas.
+   - Crie o jogo com \`new Phaser.Game(config)\`; mantenha o código organizado e evite variáveis globais desnecessárias.
+   - Use \`Phaser.AUTO\` para permitir WebGL com fallback para Canvas.
 
 3. **Celular e redimensionamento**
    - Faça o contêiner e o canvas ocuparem a área disponível sem causar rolagem da página.
-   - Configure \\`scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH }\\` e trate mudanças de tamanho quando necessário.
-   - Use \\`touch-action: none\\` somente na área de jogo e não bloqueie controles ou acessibilidade fora dela.
+   - Configure \`scale: { mode: Phaser.Scale.RESIZE, autoCenter: Phaser.Scale.CENTER_BOTH }\` e trate mudanças de tamanho quando necessário.
+   - Use \`touch-action: none\` somente na área de jogo e não bloqueie controles ou acessibilidade fora dela.
    - Os controles principais precisam funcionar por toque, sem depender de teclado ou hover. Teclado pode ser um complemento.
 
 4. **Jogabilidade**
-   - Use o ciclo \\`update(time, delta)\\` do Phaser; converta delta para segundos quando calcular movimento e limite saltos grandes de tempo.
+   - Use o ciclo \`update(time, delta)\` do Phaser; converta delta para segundos quando calcular movimento e limite saltos grandes de tempo.
    - Prefira Arcade Physics para colisões 2D simples. Configure gravidade, corpos e colisões explicitamente.
    - Separe estado de jogo (início, jogando, pausa e fim), pontuação, vidas e progressão.
    - Inclua instruções visíveis, feedback de ações e uma forma clara de reiniciar.
 
 5. **Recursos e prévia atual**
-   - Para a primeira prévia, prefira gráficos procedurais com \\`this.add.graphics()\\`, formas, texto e partículas simples. Assim o jogo não depende de arquivos externos.
+   - Para a primeira prévia, prefira gráficos procedurais com \`this.add.graphics()\`, formas, texto e partículas simples. Assim o jogo não depende de arquivos externos.
    - A prévia atual reconhece Phaser, mas recursos de imagem e áudio carregados de caminhos do repositório ainda podem não aparecer nela. Não afirme que esses recursos foram testados quando não foram.
    - Não invente arquivos, caminhos ou recursos que não foram entregues.
    - Evite áudio automático antes de uma interação do usuário; respeite as políticas de reprodução do navegador.
@@ -81,7 +81,9 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
    - Evite loops próprios concorrentes com o loop do Phaser, timers desnecessários e recriação de objetos a cada quadro.
    - Trate estados vazios e erros de carregamento com uma mensagem útil.
    - Antes de concluir, confira inicialização, redimensionamento, controles por toque, colisões, reinício e console da prévia.
-`;\n\nconst CANVAS2D = `---
+`;
+
+const CANVAS2D = `---
 nome: jogo-2d-canvas
 descricao: Jogos 2D simples (plataforma, nave, cobrinha, quebra-cabeça) com canvas, sem biblioteca
 ---
