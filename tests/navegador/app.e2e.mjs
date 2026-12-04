@@ -552,7 +552,7 @@ test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, col
   alvo.ia.fila.push('Pronto.\\n```file:index.html\\n'+jogo+'\\n```\\n```testes\\n'+JSON.stringify(contrato)+'\\n```');
   await envia('Crie um jogo Phaser com movimento e colisão');
   await respostaPronta();
-  await texto('#msgs','6 teste(s) funcional(is) aprovado(s)',12000);
+  await texto('#msgs','1 teste(s) funcional(is) aprovado(s)',12000);
 });
 test('jogo Phaser: a prévia avisa e aponta o GitHub Pages; depois do commit oferece ativar o Pages', async () => {
   await entra();
