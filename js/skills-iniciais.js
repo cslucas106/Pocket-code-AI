@@ -198,7 +198,8 @@ descricao: "Como escrever cenas animadas fluidas: tempo, mola, escala e cores do
 
 const SKILLS_INICIAIS = {
   'README.md': LEIAME,
-  'jogos/phaser.md': PHASER_SKILL,\n  'jogos/threejs-3d.md': THREEJS,
+  'jogos/phaser.md': PHASER_SKILL,
+  'jogos/threejs-3d.md': THREEJS,
   'jogos/jogo-2d-canvas.md': CANVAS2D,
   'jogos/controles-touch.md': TOUCH,
   'videos/diretor-documentario.md': DOCUMENTARIO,
