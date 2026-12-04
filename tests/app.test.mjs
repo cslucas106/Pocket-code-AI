@@ -9,7 +9,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
-import { candidatosReserva } from '../js/central-ia.js';\nimport { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
+import { candidatosReserva } from '../js/central-ia.js';
+import { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
 
 
 test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () => {
@@ -33,7 +34,8 @@ test('motores de jogos: respeita tecnologias explicitamente pedidas e não simul
   assert.match(godot, /não consta no registro/i);
   assert.doesNotMatch(godot, /como padrão/);
 });
-\nconst RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
 
 test('central inteligente: prioriza histórico de sucesso e latência sem tirar a escolha manual', () => {
