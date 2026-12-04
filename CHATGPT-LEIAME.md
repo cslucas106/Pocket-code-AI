@@ -165,7 +165,7 @@ A sequência definida pelo usuário é esta. Não altere a ordem nem invente eta
 4. **Planejamento autônomo (Modo missão)**.
 5. **Equipe de agentes especializados**.
 6. **Central inteligente de APIs e modelos**.
-7. **Auditoria de segurança e desempenho**.
+7. **Auditoria de segurança e desempenho** — analisar o desempenho do aplicativo e do fluxo de CI, identificar gargalos e otimizar o tempo de execução dos testes (especialmente E2E no navegador), incluindo preparação/cache do Playwright e Chromium, esperas e simulações de rede, além de evitar execuções duplicadas. Preservar a cobertura e a confiabilidade dos testes; não acelerar o pipeline removendo verificações importantes.
 
 Este plano é uma direção aprovada, não autorização para implementar todas as etapas de uma vez. Trabalhe somente na etapa atual ou na tarefa que o usuário pedir explicitamente. Antes de começar a próxima etapa, confira o estado de integração da anterior e confirme o escopo se houver ambiguidade.
 
