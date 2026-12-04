@@ -60,13 +60,14 @@ jobs:
   navegador:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Imagem oficial da Microsoft, já com Chromium e dependências do sistema (sem apt-get, sem baixar navegador).
+    # A tag da imagem precisa ser igual a PLAYWRIGHT_VERSAO; ao atualizar o Playwright, troque os dois juntos.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
     env:
       PLAYWRIGHT_VERSAO: 1.63.0
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Restaurar cache do pacote Playwright
         id: cache-pw
         uses: actions/cache@v4
@@ -76,17 +77,6 @@ jobs:
       - name: Instalar o Playwright
         if: steps.cache-pw.outputs.cache-hit != 'true'
         run: npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSAO"
-      - name: Restaurar cache do Chromium
-        id: cache-chromium
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ env.PLAYWRIGHT_VERSAO }}
-      - name: Instalar dependências do sistema do Chromium
-        run: node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install-deps chromium
-      - name: Instalar Chromium quando não houver cache
-        if: steps.cache-chromium.outputs.cache-hit != 'true'
-        run: node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install chromium
       - name: Rodar os testes no navegador
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node --test tests/navegador/app.e2e.mjs
 
