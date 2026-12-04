@@ -12,6 +12,9 @@ name: Testes e deploy
 # Sem os segredos o deploy é pulado com um aviso, e o deploy automático do Cloudflare continua como antes.
 on:
   push:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
