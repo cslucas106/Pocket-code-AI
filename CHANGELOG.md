@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.31.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 4 — testes e autoverificação Phaser:** o contrato declarativo agora simula toque no canvas e teclado e verifica inicialização, cena ativa, dados de jogo, entidades, corpos Arcade Physics e posição de objetos.
+- Falhas nesses cenários retornam ao fluxo existente de correção automática da IA, sem executar JavaScript arbitrário do contrato.
+
+### Qualidade
+- Testes unitários para validar limites e formatos do novo contrato.
+- Teste E2E do runner Phaser dentro do iframe isolado.
+- Os sinais observados não substituem revisão humana nem validam critérios subjetivos de qualidade do jogo.
+
 ## 1.30.0 — 04/12/2026
 
 ### Novidades
