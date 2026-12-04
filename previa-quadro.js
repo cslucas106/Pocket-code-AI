@@ -22,10 +22,27 @@ addEventListener('message', e => {
     const u = new URL(String(e.data.pcbase || base));
     if (u.protocol === 'https:' && u.hostname === 'pocketcode.invalid') base = u.href;
   } catch {}
+  const resolver = value => {
+    try {
+      const u = new URL(value, base);
+      if (u.hostname !== 'pocketcode.invalid') return value;
+      return mapa[decodeURIComponent(u.pathname.replace(/^\\/+/, ''))] || value;
+    } catch {
+      return value;
+    }
+  };
+  let doc = e.data.pcdoc.replace(
+    /\\b(src|href|poster)\\s*=\\s*(['"])([^'"]+)\\2/gi,
+    (m, attr, q, value) => attr + '=' + q + resolver(value) + q
+  );
+  doc = doc.replace(
+    /url\\(\\s*(['"]?)([^'")]+)\\1\\s*\\)/gi,
+    (m, q, value) => 'url(' + q + resolver(value) + q + ')'
+  );
   const setup =
     '<base href="' + base.replace(/"/g, '%22') + '">' +
     '<script>window.__PC_ASSETS__=' + JSON.stringify(mapa) + ';<\\/script>';
   document.open();
-  document.write(e.data.pcdoc.replace('<!--PC_ASSETS-->', setup));
+  document.write(doc.replace('<!--PC_ASSETS-->', setup));
   document.close();
 });
