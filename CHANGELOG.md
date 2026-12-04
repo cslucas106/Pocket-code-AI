@@ -1,3 +1,10 @@
+## Projeto 2, Parte 1 — Catálogo e arquitetura de conectores
+
+- Define o modelo declarativo do catálogo de APIs e a separação entre catálogo, adaptadores e registro/roteador.
+- Estabelece contratos de entrada/saída, permissões mínimas, aprovação humana, proteção de credenciais, hosts permitidos, limites, custos, erros e requisitos de testes.
+- Documenta as integrações de dados e mídia já existentes como inventário a avaliar, sem alterar seu comportamento.
+- Etapa documental: nenhum conector foi ativado, nenhuma credencial foi criada e nenhuma rota existente foi modificada.
+
 ## 1.34.0 — Publicação automática de jogos em meus-apps
 
 - Jogos reconhecidos no Modo Código passam a ser publicados em pastas exclusivas de `cslucas106/meus-apps`, sem gravar seus arquivos no repositório do PocketCode AI.
