@@ -5144,6 +5144,9 @@ test('conectores: uso público exige aprovação, origem exata e não aceita par
   }), env);
   let r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: 'https://outro.pages.dev' }), env);
   assert.equal(r.status, 403);
+  r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: origin }), env);
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), origin);
   r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 91, longitude: 0 }
   }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10' }), env);
@@ -5184,4 +5187,11 @@ test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue 
   } finally {
     globalThis.fetch = original;
   }
+});
+
+test('conectores: painel de Ajustes oferece gestão e delega as ações ao módulo dedicado', () => {
+  assert.match(ler('js/painel-apis.js'), /data-a="conectores"/);
+  assert.match(ler('js/cliques.js'), /gerenciarConectores\(\)/);
+  assert.match(ler('js/conectores-ui.js'), /Aprovar conector/);
+  assert.match(ler('js/conectores-ui.js'), /Revogar conector/);
 });
