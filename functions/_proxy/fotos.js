@@ -26,6 +26,7 @@ const paginaDe = (/** @type {any} */ v) => Math.max(1, Math.min(20, Math.floor(N
 async function pegaJson(url, sinal) {
   const r = await fetch(url, {
     headers: { Accept: 'application/json', 'User-Agent': 'pocketcode-ai/1.0 (fotos para video)' },
+    redirect: 'manual',
     signal: sinal
   });
   if (!r.ok) throw Object.assign(Error('A fonte respondeu ' + r.status + '.'), { st: r.status });
