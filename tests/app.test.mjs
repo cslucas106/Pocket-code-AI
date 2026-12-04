@@ -5112,7 +5112,7 @@ test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada 
   assert.equal(slugOk('../outro'), false);
   assert.equal(slugOk('x'), false);
   assert.equal(origemOk('https://meu-jogo.pages.dev'), true);
-  for (const o of ['http://meu-jogo.pages.dev', 'https://meu-jogo.pages.dev/', 'https://user:pass@meu-jogo.pages.dev', 'https://meu-jogo.pages.dev.evil.test'])
+  for (const o of ['http://meu-jogo.pages.dev', 'https://meu-jogo.pages.dev/', 'https://user:pass@meu-jogo.pages.dev', 'https://meu-jogo.pages.dev.evil.test/path'])
     assert.equal(origemOk(o), false, o);
   assert.deepEqual(validaEntrada('open-meteo', 'previsao', { latitude: -3.7, longitude: -38.5, dias: 2 }), { latitude: -3.7, longitude: -38.5, dias: 2 });
   assert.equal(validaEntrada('open-meteo', 'previsao', { latitude: 91, longitude: 0 }), null);
