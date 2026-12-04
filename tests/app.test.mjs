@@ -547,7 +547,7 @@ async function carregarApp(ctx) {
       if (m.status === 'linked') await m.evaluate();
       if (m.status === 'errored') throw m.error;
     } catch (e) {
-      falhas.push(t.src + ': ' + e.message);
+      falhas.push(t.src + ': ' + (e.stack || e.message));
     }
   }
   const ns = [...mods.values()].filter(m => m.status === 'evaluated').map(m => m.namespace);
