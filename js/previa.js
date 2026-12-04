@@ -148,7 +148,7 @@ estado.pvErrs = [];
 estado.pvLog = [];
 estado.pvFiles = [];
 estado.pvPR = null;
-async function showPreview(files, pr) {
+async async function showPreview(files, pr) {
   const f =
     files.find(x => /(^|\/)index\.html?$/i.test(x.path)) ||
     files.find(x => /\.html?$/i.test(x.path));
