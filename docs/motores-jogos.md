@@ -102,15 +102,45 @@ O resultado aparece no status do card junto ao estado do GitHub Pages. Se houver
 
 **Conferência final:** abra o link do GitHub Pages depois que o deploy terminar e teste o início do jogo, imagens, áudio e controles no navegador. A conferência automática cobre referências estáticas; caminhos montados dinamicamente, recursos externos, carregamento condicionado a eventos e comportamento real do jogo ainda exigem teste no site publicado. A prévia isolada continua sendo uma etapa anterior, não uma prova de publicação.
 
+## Exemplos de uso — Parte 6
+
+Os pedidos abaixo são modelos: troque tema, regras, quantidade de fases e controles conforme a ideia. A IA deve começar com uma versão pequena, completa e jogável.
+
+### Chat livre
+
+Peça um único HTML completo, com Phaser 3.90.0 carregado pela URL fixa:
+
+> Crie um jogo de corrida visto de cima, chamado Corrida Neon. Faça uma pista curta, controles por toque para virar e acelerar, cronômetro, três voltas, tela de resultado e botão para jogar novamente. Use formas e gráficos procedurais para não depender de imagens externas. Entregue um HTML completo para eu abrir na prévia e baixar.
+
+O Chat livre não está conectado a um repositório durante essa geração. O HTML pode ser pré-visualizado e baixado, mas não é publicado automaticamente no GitHub Pages.
+
+### Modo Código
+
+Selecione primeiro o repositório público que receberá o jogo (por exemplo, `meus-apps`) e peça uma pasta exclusiva:
+
+> Crie na pasta `corrida-neon/` um jogo Phaser 3.90.0 com `index.html`, `style.css` e `game.js`. Faça uma corrida curta com controles por toque, três voltas, cronômetro, tela de resultado e reinício. Use gráficos procedurais nesta primeira versão. Inclua o bloco JSON declarativo `testes` para início, controles, movimento e resultado. Não altere arquivos fora dessa pasta nem o `index.html` da raiz do site.
+
+Para evoluir, peça uma mudança limitada e nomeie o arquivo ou a pasta que deve ser lida:
+
+> Leia os arquivos de `corrida-neon/`. Adicione efeitos sonoros locais e uma tela de pausa, mantendo os controles atuais. Atualize os testes declarativos para cobrir pausa e retomada.
+
+### Revisão e publicação
+
+1. Abra a prévia e leia o resultado da autoverificação; corrija falhas antes de enviar.
+2. Confira o diff. Para uma mudança relevante, prefira **Branch + PR** em vez de commit direto.
+3. Verifique o aviso de dependências no card. Ele procura referências estáticas conhecidas e caminhos presentes na entrega ou na árvore da branch; não consegue provar caminhos calculados dinamicamente.
+4. Depois que a PR for revisada e integrada à branch configurada no GitHub Pages, espere o deploy terminar e abra o endereço publicado.
+5. Teste em celular e desktop: início, controles por toque/teclado, redimensionamento, imagens, áudio, colisões, transições e reinício.
+
+**Importante:** selecionar `meus-apps` como repositório ativo é uma ação explícita do usuário. O fluxo atual não transfere automaticamente arquivos de um repositório de trabalho para outro. Mantenha os arquivos do jogo dentro da pasta dele e não substitua a página inicial da raiz.
+
 ## Tecnologias alternativas
 
 - **Canvas 2D** e **Three.js** continuam disponíveis quando pedidos explicitamente, conforme suas skills existentes. Não são apresentados como adaptadores Phaser.
 - Godot, Unity, Unreal, GameMaker, Construct, GDevelop, Defold, Cocos, PixiJS e Babylon.js ainda não têm adaptador registrado. O PocketCode explica a limitação em vez de gerar código fingindo compatibilidade.
 
-## Próximas partes
+## Fechamento do Projeto 1
 
-As Partes 1 a 5 cobrem seleção do motor, prévia isolada, capacidade de criação, autoverificação de jogabilidade e preparação/conferência da publicação no GitHub Pages. Ainda falta:
+As Partes 1 a 6 cobrem seleção do motor, prévia isolada, capacidade de criação, autoverificação de jogabilidade, conferência de dependências para publicação e documentação de uso com exemplos. A conclusão do Projeto 1 depende da revisão e integração desta documentação e de todos os testes da Parte 6.
 
-- acabamento, exemplos e documentação final (Parte 6).
-
-Não declarar o Projeto 1 concluído antes dessa etapa e de seus testes.
+A transferência automática entre repositórios diferentes não faz parte do comportamento implementado nesta versão: selecione o repositório de destino antes de gerar/enviar o jogo. Não prometa cópia automática de um repositório de trabalho para `meus-apps`.

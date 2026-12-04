@@ -114,8 +114,14 @@ No modo Código, o chip **🤝 Equipe** pede ao modelo ativo uma sugestão de es
 
 A seleção de motor é compartilhada entre Chat livre e Modo Código. Quando o pedido é um jogo, `js/motores-jogos.js` consulta `ADAPTADORES_JOGOS`: Phaser 3.90.0 é o padrão; tecnologias alternativas explicitamente solicitadas seguem suas skills existentes; motores sem adaptador são recusados como integração, sem substituição silenciosa. `js/prompts.js` injeta a mesma orientação nos dois modos. O Chat livre mantém o HTML único; o Modo Código organiza os arquivos na pasta do projeto.
 
-A autoverificação funcional também aceita contratos declarativos para jogos Phaser: boot, cena, toque, teclado, posição de entidades, dados de jogo e corpos Arcade Physics. O contrato não executa código arbitrário e as falhas seguem o ciclo existente de correção da IA.\n\nA prévia de `js/previa.js` continua usando `previa-quadro.html` em iframe sandbox. Para jogos Phaser no Modo Código, ela identifica recursos estáticos da branch, busca os dados pelo proxy autenticado e os envia ao quadro por `postMessage`; os endereços blob são criados dentro do iframe, sem expor o token do GitHub. A prévia visível e a autoverificação escondida reutilizam esse carregamento. Os limites, formatos reconhecidos e casos não cobertos estão em [docs/motores-jogos.md](docs/motores-jogos.md).
+A autoverificação funcional também aceita contratos declarativos para jogos Phaser: boot, cena, toque, teclado, posição de entidades, dados de jogo e corpos Arcade Physics. O contrato não executa código arbitrário e as falhas seguem o ciclo existente de correção da IA.
 
+A prévia de `js/previa.js` usa `previa-quadro.html` em iframe sandbox. Para jogos Phaser no Modo Código, identifica recursos estáticos da branch, busca os dados pelo proxy autenticado e os envia ao quadro por `postMessage`; os endereços blob são criados dentro do iframe, sem expor o token do GitHub. A prévia visível e a autoverificação escondida reutilizam esse carregamento.
+
+Depois do commit ou da criação de um PR, `verificaDependenciasPublicacao` em `js/entrega-projeto.js` compara referências locais estáticas conhecidas com os arquivos entregues e a árvore da branch. O status do card orienta a conferência no GitHub Pages. Essa análise não executa o jogo publicado e não identifica todo caminho calculado dinamicamente; o teste final no endereço publicado permanece manual. Os formatos, limites e exemplos estão em [docs/motores-jogos.md](docs/motores-jogos.md) e [docs/exemplos-phaser.md](docs/exemplos-phaser.md).
+
+O fluxo de publicação usa o repositório e a branch selecionados. Não há cópia automática entre repositórios diferentes: para publicar em `meus-apps`, selecione esse repositório antes de enviar e mantenha cada jogo numa pasta própria.
+ 
 ## 4. Fluxo do modo Vídeo
 
 ```mermaid

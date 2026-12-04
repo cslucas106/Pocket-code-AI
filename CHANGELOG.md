@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.33.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 6 — acabamento e documentação Phaser:** exemplos de pedidos para plataforma, RPG, corrida, estratégia e puzzle, com orientações distintas para Chat livre e Modo Código.
+- O guia de uso agora explica seleção automática do Phaser, revisão, prévia, autoverificação e publicação no GitHub Pages.
+- README e arquitetura atualizados para refletir a versão 1.32.0/1.33.0 e os limites reais da publicação.
+
+### Qualidade
+- Corrige a orientação antiga que dizia que a prévia não carregava imagens e sons; agora documenta a busca de recursos estáticos existentes na branch e os limites aplicáveis.
+- Explicita que a análise de dependências é estática e que a transferência automática entre repositórios diferentes não está implementada.
+
 ## 1.32.0 — 04/12/2026
 
 ### Novidades
