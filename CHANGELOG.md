@@ -1,3 +1,13 @@
+## 1.35.0 — 04/12/2026
+
+### Novidades
+- **Projeto 2, Parte 2 — Descoberta assistida de APIs:** a IA no Modo Código identifica necessidades reais de integração e compara opções com base no contexto do projeto e no inventário de conectores já existentes.
+- Propostas estruturadas são validadas e exibidas em um cartão com capacidades, autenticação, custos, limites, dados, permissões, riscos, pendências e nível de confiança.
+- Links informados precisam usar HTTPS; fontes não consultadas são marcadas como não verificadas.
+
+### Segurança e limites
+- Esta etapa não tem busca web em tempo real e não conecta serviços, executa chamadas, solicita credenciais ou concede permissões.
+- A revisão humana continua obrigatória; configuração e execução ficam para a Parte 3.
 ## Projeto 2, Parte 1 — Catálogo e arquitetura de conectores
 
 - Define o modelo declarativo do catálogo de APIs e a separação entre catálogo, adaptadores e registro/roteador.

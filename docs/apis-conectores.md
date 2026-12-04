@@ -195,12 +195,25 @@ Uma API descontinuada não deve ser apagada do histórico de imediato: marcar co
 
 A CI deve usar serviços simulados, como os testes atuais do proxy. Testes com API real ou chave real não podem ser requisito obrigatório da CI.
 
-## 11. Fora do escopo desta Parte 1
+## 11. Descoberta assistida — Parte 2
 
-- Descoberta automática de APIs pela IA (Parte 2).
-- Tela para aprovar, conectar, configurar ou revogar serviços.
-- Armazenamento de credenciais ou OAuth.
-- Execução de chamadas de conectores por projetos (Parte 3).
-- Alterações nas rotas existentes de dados, fotos, sons, GitHub ou provedores de IA.
+No Modo Código, a IA analisa o objetivo e o contexto do repositório para identificar uma necessidade real de API. Antes de sugerir um serviço, deve conferir o inventário da seção 8 e a implementação atual, para evitar integrações duplicadas.
 
-**Resultado esperado desta etapa:** uma arquitetura de referência clara para que as próximas partes adicionem descoberta e integração sem colocar credenciais no navegador, abrir chamadas arbitrárias ou duplicar as integrações que o PocketCode já possui.
+Quando uma API for necessária, a IA compara de 1 a 3 opções e apresenta capacidades, autenticação, custos, limites, dados tratados, permissões mínimas, riscos, licenças e pendências. A proposta é emitida no bloco JSON `api-proposta`, validado pelo app e exibido em um cartão somente de leitura.
+
+### Limite de verificação
+
+Esta etapa não dispõe de busca web em tempo real. A IA não pode afirmar que abriu ou conferiu documentação externa. Só marca `documentacaoStatus: verificada` quando a documentação oficial está efetivamente no contexto fornecido ou nos arquivos lidos; nos demais casos usa `nao_verificada`, deixa o link vazio se não souber a URL oficial e registra a conferência como pendência. Preços, limites, licenças, autenticação e capacidades desconhecidos devem permanecer explicitamente desconhecidos, nunca inventados.
+
+### Segurança e aprovação
+
+- O cartão é informativo; não existe ação de conectar, executar, configurar ou conceder permissões nesta parte.
+- A IA não solicita credenciais, não cria código de integração e não adiciona hosts, rotas ou segredos.
+- A pessoa revisa a proposta no chat. A recomendação não equivale a aprovação nem a autorização.
+- A Parte 3 tratará da configuração, autorização por escopo e execução controlada no servidor.
+
+### Contrato do bloco `api-proposta`
+
+O objeto contém `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `recomendacao`, `justificativa`, `permissoes`, `riscos`, `pendencias` e `confianca`. Cada opção descreve `nome`, `documentacao`, `documentacaoStatus`, `capacidades`, `autenticacao`, `custos`, `limites` e `dados`. O parser rejeita JSON inválido, campos obrigatórios ausentes, recomendação sem correspondência, links que não usem HTTPS e valores fora dos limites do contrato.
+
+**Resultado esperado da Parte 2:** a pessoa recebe uma proposta estruturada e transparente para avaliar; nenhum serviço é conectado ou executado.

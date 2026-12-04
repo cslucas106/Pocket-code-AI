@@ -10,6 +10,7 @@ import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
 import { candidatosReserva } from '../js/central-ia.js';
+import { API_DESC_TXT, parseApiProposal } from '../js/apis-descoberta.js';
 import { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
 
@@ -76,6 +77,34 @@ test('skill Phaser: orienta gêneros variados e sistemas coerentes de jogo', () 
     assert.ok(skill.includes(sistema), 'a skill deve cobrir o sistema ' + sistema);
   assert.match(skill, /primeira versão pequena, mas completa e jogável/);
   assert.match(skill, /não force um gênero em outro/);
+});
+
+
+test('descoberta de APIs: valida proposta estruturada, opções e documentação HTTPS', () => {
+  const proposta = {
+    versao: 1, necessidade: 'Consultar previsão do tempo', categoria: 'meteorologia',
+    opcoes: [{
+      nome: 'Open-Meteo', documentacao: 'https://open-meteo.com/en/docs',
+      documentacaoStatus: 'nao_verificada', capacidades: ['Previsão horária'],
+      autenticacao: 'Sem chave para uso público, confirmar limites', custos: 'Desconhecidos',
+      limites: 'Não verificados', dados: 'Localização aproximada enviada como parâmetro'
+    }],
+    recomendacao: 'Open-Meteo', justificativa: 'Opção alinhada ao caso, pendente de conferência oficial.',
+    permissoes: ['ler'], riscos: ['Dependência de serviço externo'],
+    pendencias: ['Conferir termos, limites e política de uso'], confianca: 'media'
+  };
+  const r = parseApiProposal(JSON.stringify(proposta));
+  assert.equal(r.recomendacao, 'Open-Meteo');
+  assert.equal(r.opcoes[0].documentacaoStatus, 'nao_verificada');
+  assert.equal(parseApiProposal(JSON.stringify({ ...proposta, opcoes: [{ ...proposta.opcoes[0], documentacao: 'http://open-meteo.com/docs' }] })), null);
+  assert.equal(parseApiProposal(JSON.stringify({ ...proposta, recomendacao: 'Outra API' })), null);
+  assert.equal(parseApiProposal('não é JSON'), null);
+  assert.match(API_DESC_TXT, /não dispõe de navegação nem busca web em tempo real/);
+  assert.match(API_DESC_TXT, /Não conecte, não chame, não configure/);
+});
+test('descoberta de APIs: o card é integrado ao Markdown do Modo Código e o módulo entra no HTML', () => {
+  assert.match(ler('js/markdown.js'), /apiProposalCard\(code\)/);
+  assert.match(ler('index.html'), /src="js\/apis-descoberta\.js"/);
 });
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

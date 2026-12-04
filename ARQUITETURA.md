@@ -122,6 +122,12 @@ Depois do commit ou da criação de um PR, `verificaDependenciasPublicacao` em `
 
 O fluxo de publicação usa o repositório e a branch selecionados. Não há cópia automática entre repositórios diferentes: para publicar em `meus-apps`, selecione esse repositório antes de enviar e mantenha cada jogo numa pasta própria.
  
+## 3.3. Descoberta assistida de APIs (Projeto 2, Parte 2)
+
+No Modo Código, `js/prompts.js` inclui as instruções `API_DESC_TXT` de `js/apis-descoberta.js`. A IA analisa o objetivo e o contexto do repositório, confere o inventário de integrações já existentes e, quando há necessidade concreta, pode emitir um bloco estruturado `api-proposta`. O parser valida o formato, os campos, as opções e aceita somente links HTTPS; `js/markdown.js` apresenta um cartão de leitura com capacidades, autenticação, custos, limites, dados, permissões, riscos e pendências.
+
+Esta etapa não possui busca web em tempo real: a IA não pode afirmar que consultou documentação externa. Links e características sem fonte no contexto ficam explicitamente como não verificados ou pendentes. O cartão é informativo; não conecta APIs, não executa chamadas, não solicita credenciais e não concede permissões. A decisão humana continua obrigatória, e configuração/execução pertencem à Parte 3.
+
 ## 4. Fluxo do modo Vídeo
 
 ```mermaid
