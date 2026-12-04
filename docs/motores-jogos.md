@@ -91,9 +91,9 @@ O contrato é JSON declarativo, limitado a 8 cenários, 10 ações e 10 verifica
 
 ## Publicação no GitHub Pages — Parte 5
 
-O envio continua usando os cards existentes do Modo Código: **Enviar tudo num commit** grava os arquivos do projeto na branch selecionada; **Branch + PR** prepara a mesma entrega para revisão antes do merge. Arquivos locais de jogo (HTML, CSS, JavaScript, imagens, áudio, spritesheets, mapas e JSON) precisam estar no repositório e manter seus caminhos relativos. Para o repositório central de aplicativos, use a pasta própria do jogo dentro de `meus-apps`, sem substituir o `index.html` da página inicial.
+O envio de jogos é separado do repositório de trabalho: **Enviar tudo num commit** publica em `cslucas106/meus-apps`, na branch principal configurada; **Branch + PR** prepara a publicação no mesmo repositório para revisão antes do merge. O repositório selecionado continua sendo a origem de leitura e contexto, nunca o destino de gravação de um jogo reconhecido. Arquivos locais de jogo (HTML, CSS, JavaScript, imagens, áudio, spritesheets, mapas e JSON) precisam estar no repositório e manter seus caminhos relativos. Para o repositório central de aplicativos, use a pasta própria do jogo dentro de `meus-apps`, sem substituir o `index.html` da página inicial.
 
-Depois do commit ou da criação do PR, o PocketCode reúne o HTML principal e suas dependências locais conhecidas e confere:
+Antes da publicação, o PocketCode cria uma pasta exclusiva em `meus-apps` (usa o nome da pasta do projeto ou o título do HTML; se já existir, escolhe um sufixo livre), envia os arquivos gerados e copia recursos existentes dentro da pasta de origem do jogo. Se não conseguir conferir a árvore de origem ou de destino, interrompe a operação sem gravar o jogo no repositório principal. Depois da publicação ou da criação do PR, o PocketCode reúne o HTML principal e suas dependências locais conhecidas e confere:
 - referências de folhas CSS e scripts locais no HTML;
 - referências estáticas a imagens, áudio, mapas e outros recursos em HTML, CSS e chamadas Phaser `load.*`;
 - presença dos caminhos na entrega ou na árvore da branch.
@@ -132,7 +132,7 @@ Para evoluir, peça uma mudança limitada e nomeie o arquivo ou a pasta que deve
 4. Depois que a PR for revisada e integrada à branch configurada no GitHub Pages, espere o deploy terminar e abra o endereço publicado.
 5. Teste em celular e desktop: início, controles por toque/teclado, redimensionamento, imagens, áudio, colisões, transições e reinício.
 
-**Importante:** selecionar `meus-apps` como repositório ativo é uma ação explícita do usuário. O fluxo atual não transfere automaticamente arquivos de um repositório de trabalho para outro. Mantenha os arquivos do jogo dentro da pasta dele e não substitua a página inicial da raiz.
+**Importante:** não é necessário selecionar `meus-apps` como repositório ativo. O PocketCode usa o repositório ativo somente como origem para ler o projeto e envia o jogo reconhecido para uma pasta exclusiva em `meus-apps`. O repositório `Pocket-code-AI` não recebe os arquivos do jogo. No primeiro uso, o token do GitHub precisa ter acesso de escrita a `meus-apps`.
 
 ## Tecnologias alternativas
 
@@ -143,4 +143,4 @@ Para evoluir, peça uma mudança limitada e nomeie o arquivo ou a pasta que deve
 
 As Partes 1 a 6 cobrem seleção do motor, prévia isolada, capacidade de criação, autoverificação de jogabilidade, conferência de dependências para publicação e documentação de uso com exemplos. A conclusão do Projeto 1 depende da revisão e integração desta documentação e de todos os testes da Parte 6.
 
-A transferência automática entre repositórios diferentes não faz parte do comportamento implementado nesta versão: selecione o repositório de destino antes de gerar/enviar o jogo. Não prometa cópia automática de um repositório de trabalho para `meus-apps`.
+A publicação automática em `meus-apps` faz parte do fluxo de jogos. O repositório de trabalho é apenas a origem de leitura; o destino é fixo e os jogos são gravados em pastas próprias. O app deve falhar de forma segura quando não conseguir publicar, sem fazer fallback para o repositório principal.

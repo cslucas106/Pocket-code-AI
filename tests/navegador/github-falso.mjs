@@ -13,6 +13,7 @@ const deB64 = s => Buffer.from(String(s || '').replace(/\s/g, ''), 'base64').toS
 
 export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = [] } = {}) {
   const nome = dono + '/' + repo;
+  const destinoMeusApps = dono === 'cslucas106' && repo === 'meus-apps' ? null : criaGitHub({ dono: 'cslucas106', repo: 'meus-apps' });
   const arvores = new Map(); // sha da árvore -> {caminho: texto}
   const commits = new Map(); // sha do commit -> {tree, parents, message}
   const blobs = new Map(); // sha do blob -> texto
@@ -77,6 +78,8 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       return J(pg === 1 ? [repoInfo(), ...outros.map(n => repoInfo(n))] : []);
     }
     const base = 'repos/' + nome;
+    const baseDestino = 'repos/cslucas106/meus-apps';
+    if (destinoMeusApps && cam.startsWith(baseDestino)) return destinoMeusApps.responder(url, o);
     if (!cam.startsWith(base)) return nao();
     const r = cam.slice(base.length).replace(/^\//, '');
     if (r === '' && m === 'GET') return J(repoInfo());
@@ -381,6 +384,7 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
   const api = {
     nome,
     responder,
+    meusApps: destinoMeusApps,
     pedidos,
     refs,
     pulls,

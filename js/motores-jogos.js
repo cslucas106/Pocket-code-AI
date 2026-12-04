@@ -49,6 +49,33 @@ function arquivosAusentes(referencias, existentes) {
   );
 }
 
+function ehJogo(files) {
+  const codigo = (files || []).map(f => String(f && f.code || '')).join('\n');
+  if (/cdn\.jsdelivr\.net\/npm\/phaser|unpkg\.com\/phaser|from\s*["']phaser["']|\bPhaser\.Game\b|\bextends\s+Phaser\.Scene\b/i.test(codigo)) return true;
+  const canvas = /getContext\s*\(\s*["']2d["']\s*\)/i.test(codigo);
+  const three = /\bTHREE\.(?:Scene|WebGLRenderer|PerspectiveCamera|Mesh)\b|from\s*["']three["']/i.test(codigo);
+  const gameplay = /\b(?:player|jogador|enemy|inimigo|score|pontua[cç][aã]o|vidas?|colis[aã]o|collision|fase|level|gameover|game\s*loop|gameplay)\b/i.test(codigo);
+  return gameplay && (canvas || three);
+}
+
+/** Nome seguro e previsível da pasta de um projeto exportado. */
+function pastaSugeridaProjeto(files) {
+  const lista = (files || []).map(f => String(f && f.path || '').replace(/^\/+|\\/g, ''));
+  const partes = lista.map(p => p.split('/'));
+  const dirs = partes.map(p => p.slice(0, -1));
+  const comum = dirs.reduce((a, b) => {
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return a.slice(0, i);
+  }, dirs[0] || []);
+  const raiz = comum.join('/');
+  const ultima = comum[comum.length - 1] || '';
+  const titulo = (files || []).map(f => String(f && f.code || '')).join('\n').match(/<title[^>]*>([^<]{1,100})<\/title>/i)?.[1] || '';
+  const base = raiz && !/^(src|public|assets|js|css|dist|build)$/i.test(raiz) ? ultima : titulo || 'jogo';
+  return base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'jogo';
+}
+
 function motorJogoTxt(texto) {
   const pedido = String(texto || '');
   if (!PEDIDO_JOGO.test(pedido)) return '';
@@ -87,4 +114,4 @@ function motorJogoTxt(texto) {
   ].join('\n');
 }
 
-export { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt };
+export { ADAPTADORES_JOGOS, arquivosAusentes, ehJogo, pastaSugeridaProjeto, motorJogoTxt };

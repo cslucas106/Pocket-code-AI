@@ -246,6 +246,15 @@ Quando for reativado, a direção inicial será avaliar opções como Supabase o
 - Não faça merge, não feche PR e não publique manualmente sem autorização explícita.
 - Ao concluir uma etapa, informe o que foi implementado, o que foi testado, os resultados do CI e o que ainda depende de revisão ou decisão do usuário.
 
+## 9. Regra de destino para jogos
+
+- Jogos reconhecidos no Modo Código devem ser publicados exclusivamente em `cslucas106/meus-apps`, dentro de uma pasta própria.
+- O repositório selecionado no app é a origem de leitura/contexto. Ele não é o destino de gravação de jogos.
+- Nunca faça fallback para gravar um jogo no repositório `Pocket-code-AI` se a publicação externa falhar. Informe o erro e preserve o card para nova tentativa.
+- A publicação deve conferir a árvore de origem e de destino, evitar sobrescrever pastas existentes e incluir recursos locais necessários do diretório do jogo.
+- A publicação por commit direto e por Branch + PR deve respeitar a escolha feita no card, mas ambas têm como destino `meus-apps`.
+- O token `GITHUB_TOKEN` precisa de permissão de escrita no repositório de destino. Não peça ao usuário para trocar o repositório ativo apenas para publicar jogos.
+
 ## 9. Como conversar com o usuário
 
 - Responda em português do Brasil.
