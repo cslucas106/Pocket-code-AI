@@ -14,6 +14,21 @@ import { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
 
 
+test('testes funcionais: contrato Phaser valida toque, espera, cena, dados, entidades, corpos e posição', () => {
+  const contrato = { versao:1, testes:[{ nome:'Movimento e colisão', passos:[
+    {acao:'toque',x:0.5,y:0.5},{acao:'pressionar',seletor:'@jogo',valor:'ArrowRight'},{acao:'aguardar',ms:250}
+  ], verificar:[
+    {tipo:'phaser'},{tipo:'cena',igual:'Arena'},{tipo:'dado',chave:'colisoes',igual:1},
+    {tipo:'objetos',nome:'player',igual:1},{tipo:'corpos',igual:1},{tipo:'posicao',nome:'player',eixo:'x',minimo:10,maximo:80}
+  ]}]};
+  const v = validaTestes(contrato);
+  assert.equal(v.ok,true, v.erros.join('; '));
+  assert.equal(v.testes[0].passos[0].acao,'toque');
+  assert.equal(v.testes[0].verificar[1].tipo,'cena');
+  assert.equal(validaTestes({...contrato,testes:[{...contrato.testes[0],passos:[{acao:'toque',x:2,y:0}]}]}).ok,false);
+  assert.equal(validaTestes({...contrato,testes:[{...contrato.testes[0],passos:[{acao:'aguardar',ms:6000}]}]}).ok,false);
+  assert.equal(validaTestes({...contrato,testes:[{...contrato.testes[0],verificar:[{tipo:'dado',chave:'x',igual:{}}]}]}).ok,false);
+});
 test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () => {
   assert.equal(ADAPTADORES_JOGOS.length, 1);
   assert.equal(ADAPTADORES_JOGOS[0].id, 'phaser');
