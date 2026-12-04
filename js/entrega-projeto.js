@@ -6,7 +6,8 @@ import { pedeTexto, pergunta } from './dialogos.js';
 import { actBtn } from './github-actions.js';
 import { enablePages, homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
 import { previaCompleta, refsAssetsDe, refsDe, usaPhaser } from './previa.js';
-import { arquivosAusentes } from './motores-jogos.js';
+import { arquivosAusentes, ehJogo } from './motores-jogos.js';
+import { publicaJogo } from './projetos-destino.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 const pagesBase = () => {
   const [o, n] = estado.repo.split('/'),
@@ -178,6 +179,17 @@ async function applyProject(k, mode, auto) {
   );
   btns.forEach(b => (b.disabled = true));
   try {
+    if (ehJogo(files)) {
+      mostraStatusCard(k, 'Preparando envio seguro para meus-apps…');
+      const publicado = await publicaJogo(files, msg, mode);
+      mostraStatusCard(
+        k,
+        mode === 'pr'
+          ? html`<span style="color:var(--g2)">Jogo preparado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/ · ${publicado.arquivos} arquivos. O Pocket-code-AI não recebeu nenhum arquivo do jogo.</div>`
+          : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados para ${publicado.repo}. O Pocket-code-AI não foi alterado.</div>`
+      );
+      return;
+    }
     mostraStatusCard(k, 'Lendo branch…');
     const ref = await (
       await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
