@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.27.0 — 03/12/2026
+
+### Novidades
+- **🧠 Central inteligente de APIs e modelos (modo híbrido):** mantém o provedor escolhido manualmente como principal e ordena as reservas por histórico local de sucesso, velocidade do primeiro texto, testes aprovados e janela de contexto.
+- Em falha temporária antes de começar a resposta, tenta as alternativas disponíveis em sequência; modelos marcados sem cota são excluídos. Se já chegou texto ou raciocínio, não reinicia a resposta.
+- Ajustes mostra a reserva recomendada e a base da recomendação. A telemetria permanece local, sem enviar conteúdo do chat ou chaves.
+
+### Qualidade
+- Testes unitários da ordenação, exclusão de provedores indisponíveis, modelos sem cota e preservação da seleção manual.
+
+
 ## Infraestrutura de CI — 04/12/2026
 
 - Evita execuções duplicadas: pushes em branches de trabalho deixam a validação para o Pull Request destinado à `main`; pushes na `main` continuam executando testes e deploy.

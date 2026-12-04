@@ -25,6 +25,7 @@ import { TAMS, tamAtual } from './tamanhos.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
 import { AUTENTICACOES_IA, FORMATOS_IA, hostDe, hostLib } from './ias-personalizadas.js';
+import { candidatosReserva } from './central-ia.js';
 
 async function appReload() {
   if (
@@ -266,11 +267,18 @@ function desenhaAjustes() {
       chave(
         'auto',
         prefs.auto !== false,
-        'Troca automática de provedor',
-        'Cota acabou ou modelo lotado: tenta ' +
-          (outros || 'outro provedor (nenhum outro com chave agora)') +
-          '. Mensagem com imagem não troca.'
+        'Central inteligente de reservas',
+        'Modo híbrido: mantém a IA escolhida como principal e ordena alternativas por sucesso, velocidade, testes e contexto. Tenta as reservas enquanto ainda não chegou texto; mensagens com imagem não trocam.'
       ),
+      (() => {
+        const sugestao = candidatosReserva({
+          provedores: PROV, disponiveis: servidor.ai, atual: prefs.prov,
+          prefs, telemetria: estado.telemetria
+        })[0];
+        return sugestao
+          ? html`<div class="hint">🧠 Reserva recomendada: <b>${sugestao.nome}</b> · <code>${sugestao.modelo}</code>. Base: ${sugestao.base}${sugestao.n ? ' · ' + sugestao.sucesso + '% de sucesso em ' + sugestao.n + ' resposta(s)' : ''}${sugestao.primeiroTexto != null ? ' · primeiro texto em ' + telSeg(sugestao.primeiroTexto) : ''}.</div>`
+          : html`<div class="hint">🧠 Ainda não há outra IA com chave e modelo disponível para servir de reserva.</div>`;
+      })(),
       html`<div class="aj-bts"><button class="btn gh2" data-x="addai">➕ Adicionar outra IA</button>`,
       iaOk
         ? ia && ia.c
