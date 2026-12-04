@@ -247,6 +247,32 @@ test('modo missão: aprovação executa o plano em branch própria e abre Pull R
   assert.match(JSON.stringify(alvo.ia.pedidos[2].systemInstruction), /EXECUÇÃO AUTORIZADA/, 'o plano continua no contexto das rodadas seguintes');
   assert.equal(alvo.github.pulls[0].state, 'open');
 });
+test('equipe híbrida: a IA sugere papéis, a pessoa ajusta e os especialistas são chamados separadamente', async () => {
+  await entra();
+  await escolheRepo();
+  await pg.locator('#ta').fill('Corrigir bug e adicionar testes');
+  alvo.ia.fila.push(
+    JSON.stringify({ agentes: ['arq', 'dev', 'rev', 'test'] }),
+    'Análise de arquitetura: preservar os módulos atuais.',
+    'Análise de implementação: alterar apenas os pontos necessários.',
+    'Resposta principal com a equipe consultada.'
+  );
+  await pg.locator('#equipeb').click();
+  const dlgEquipe = pg.locator('.dlg').last();
+  await dlgEquipe.waitFor();
+  await dlgEquipe.locator('input[data-m="2"]').uncheck();
+  await dlgEquipe.locator('input[data-m="3"]').uncheck();
+  await dlgEquipe.locator('button[type=submit]').click();
+  await texto('#equipeb', '2');
+  await envia('Corrigir bug e adicionar testes');
+  await ate(async () => alvo.ia.pedidos.length >= 4 && !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')), 'resposta da equipe');
+  assert.equal(alvo.ia.pedidos.length, 4, 'uma sugestão, dois especialistas e a resposta principal');
+  assert.match(JSON.stringify(alvo.ia.pedidos[1]), /ESPECIALISTA ARQUITETO/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[2]), /ESPECIALISTA DESENVOLVEDOR/);
+  assert.match(JSON.stringify(alvo.ia.pedidos[3]), /RELATÓRIOS DA EQUIPE/);
+  assert.match(await pg.locator('#msgs').textContent(), /equipe consultada/i);
+});
+
 test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "Chat 1" vazio (cancelar não apaga nada)', async () => {
   await entra();
   await escolheRepo();

@@ -27,6 +27,7 @@ import { mensagemIa, lerLoop, stopped } from './leitura-auto.js';
 import { arquivoParaPrevia, soNoChat } from './previa.js';
 import { buildSys } from './prompts.js';
 import { missaoExecTxt } from './missao-plano.js';
+import { executaEquipe } from './equipe-agentes.js';
 import {
   ATEMAX,
   CORTEMAX,
@@ -281,7 +282,9 @@ async function ateLoop(pedido, i0, missao) {
           ' e pediu para continuar.]'
       });
       linha('a IA está trabalhando…');
-      const sys = (await buildSys(pedido)) + ATETXT + (st.missao ? missaoExecTxt(st.missao) : '');
+      let sys = (await buildSys(pedido)) + ATETXT + (st.missao ? missaoExecTxt(st.missao) : '');
+      const apoio = await executaEquipe(pedido, sys, historicoParaIa(), t => toast(t, 60000));
+      if (apoio) sys += apoio;
       if (estado.stopReq) throw stopped();
       estado.live = '';
       const meta = { k: 'ate' };

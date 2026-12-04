@@ -30,6 +30,7 @@ import { pergunta } from './dialogos.js';
 import { ATETXT, ateLoop, ateOn } from './ate-terminar.js';
 import { missaoOn, rMissao } from './missao.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from './missao-plano.js';
+import { executaEquipe } from './equipe-agentes.js';
 import { expande } from './comandos.js';
 import { resApagar, resumoAuto } from './resumo-auto.js';
 import { mensagemIa, lerLoop, packAuto } from './leitura-auto.js';
@@ -137,7 +138,7 @@ async function send(v0, show, extra) {
       missaoPlanejar = missaoOn() && !(extra && extra.auto) && !missaoExec,
       ate = !!missaoExec || (ateOn() && !(extra && extra.auto) && !missaoPlanejar),
       i0 = estado.chat.length - 1; /* modos autônomos só entram em mensagens escritas pelo usuário */
-    const sys =
+    let sys =
       (await buildSys(v)) +
       (missaoPlanejar ? MISSAO_PLAN_TXT : '') +
       (ate ? ATETXT : '') +
@@ -148,6 +149,10 @@ async function send(v0, show, extra) {
     }
     const hist = historicoParaIa();
     if (im.length) hist[hist.length - 1].images = im.map(({ mime, data }) => ({ mime, data }));
+    if (!(extra && extra.auto) && !estado.free && prefs.equipeAgentes && prefs.equipeAgentes.length) {
+      const apoio = await executaEquipe(v, sys, hist, t => toast(t, 60000));
+      if (apoio) sys += apoio;
+    }
     const meta = { k: 'chat' };
     const txt = await pedeIa(hist, sys, undefined, meta, onLive);
     const am = mensagemIa(txt, meta);

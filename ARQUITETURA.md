@@ -106,6 +106,10 @@ Pontos de projeto:
 - **Modo 🔁 Até terminar**: cada rodada vira um commit numa branch `ai/tarefa-…`; o resultado volta como Pull Request.
 - **Modo 🎯 Missão**: primeiro a IA propõe um plano estruturado, sem escrever arquivos. O usuário aprova ou cancela no cartão. A execução aprovada reutiliza o ciclo de rodadas do Até terminar, com branch própria, revisão e Pull Request; não duplica o mecanismo de commits.
 
+## 3.1. Equipe híbrida de agentes (Etapa 5)
+
+No modo Código, o chip **🤝 Equipe** pede ao modelo ativo uma sugestão de especialistas. A pessoa pode alterar os papéis marcados antes de salvar a seleção local. Cada especialista selecionado recebe uma chamada independente com o mesmo contexto de trabalho e instruções de função específicas; os relatórios são reunidos no prompt do agente principal como dados de apoio. Falhas individuais não impedem a resposta principal, e o botão de parar interrompe a sequência. Os papéis não executam operações GitHub: arquivos, commits, branches e Pull Requests continuam sob os fluxos existentes e suas confirmações. A mesma equipe pode ser consultada nas rodadas seguintes do Até terminar e da execução de uma missão aprovada.
+
 ## 4. Fluxo do modo Vídeo
 
 ```mermaid

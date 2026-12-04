@@ -114,6 +114,8 @@ declare global {
     ate?: boolean;
     /** modo 🎯 Missão: planejar antes de executar */
     missao?: boolean;
+    /** ids dos especialistas selecionados na equipe híbrida */
+    equipeAgentes?: string[];
     /** tamanho dos apps gerados (📐) */
     tam?: string;
     /** gerador de imagens: gemini (Nano Banana) ou cloudflare (FLUX) */

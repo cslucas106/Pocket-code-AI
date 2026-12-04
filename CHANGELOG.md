@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.26.0 — 04/12/2026
+
+### Novidades
+- **🤝 Equipe híbrida de agentes:** o PocketCode consulta a IA para sugerir especialistas, permite ajustar a seleção e chama cada papel separadamente antes do agente principal.
+- Os papéis disponíveis são Arquiteto, Desenvolvedor, Revisor, Testador e Segurança. Os relatórios são tratados como dados de apoio; a entrega, os commits e os PRs continuam sob os fluxos existentes.
+- A equipe também participa das rodadas seguintes do modo Até terminar e da execução de missões aprovadas.
+
+### Qualidade
+- Jornada E2E móvel cobrindo sugestão, ajuste manual e chamadas independentes.
+- O workflow de CI existente valida sintaxe, testes unitários, tipos e a jornada E2E móvel; a conclusão da etapa depende da leitura do resultado final dessas verificações.
+
 ## 1.25.0 — 03/12/2026
 
 ### Novidades

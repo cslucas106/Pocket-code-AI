@@ -3,7 +3,7 @@
 **Um agente de código, chat e estúdio de vídeos que cabem no navegador do celular.**
 Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria imagens e narrações e monta vídeos. No modo Código, as alterações são revisadas e entregues por commit ou Pull Request; no modo Vídeo, você escolhe entre dados públicos conferidos, roteiro livre e roteiro sem conferência. O app é instalável e pode ser usado pelo celular, sem computador.
 
-<sub>Documentação revisada para a versão 1.23.0.</sub>
+<sub>Documentação revisada para a versão 1.26.0.</sub>
 
 <p align="center">
   <img src="docs/img/chat.png" width="230" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
@@ -49,6 +49,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Alterações em trechos (patch)** com diagnóstico do motivo quando o trecho não encaixa e novas tentativas guiadas.
 - **Leitura e busca automáticas**: a IA recebe a lista de arquivos e pede os que precisa, ou busca um texto no código.
 - **🎯 Modo Missão**: a IA planeja em etapas, aguarda aprovação e só então executa numa branch própria, com revisão e Pull Request.
+- **🤝 Equipe híbrida de agentes**: a IA sugere especialistas, você ajusta a equipe e Arquiteto, Desenvolvedor, Revisor, Testador e Segurança fazem análises independentes antes da resposta principal.
 - **🔁 Até terminar**: a IA trabalha sozinha em rodadas numa branch própria e entrega um Pull Request no fim.
 - **Autoverificação:** confere a inicialização da prévia e executa testes funcionais declarativos (ações e resultados esperados) na própria prévia isolada. Falhas podem voltar à IA para correção; o GitHub Actions complementa com sintaxe, tipos e testes de ponta a ponta do PocketCode.
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
