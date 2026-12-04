@@ -41,8 +41,10 @@ flowchart TB
     STATIC[Arquivos estáticos<br/>CSP em _headers]
     FN["Proxy /api/*<br/>functions/api/[[path]].js<br/>+ functions/_proxy/"]
     KV[(KV LOCK<br/>sessões e tentativas)]
+    KVC[(KV CONNECTORS<br/>concessões de APIs)]
     WAI[Workers AI<br/>FLUX]
     FN --- KV
+    FN --- KVC
     FN --- WAI
   end
   subgraph Ext["Serviços externos"]
@@ -70,7 +72,7 @@ flowchart TB
 | Componente | Tecnologia | Responsabilidade |
 |---|---|---|
 | Interface | HTML, CSS e JavaScript em módulos ES | Telas, estado da conversa, cards, prévia isolada, modo Vídeo e Mídia. |
-| Proxy | Cloudflare Pages Functions | Login, sessões, repasse controlado ao GitHub, IAs, dados e mídia. Único lugar com segredos. |
+| Proxy | Cloudflare Pages Functions | Login, sessões, GitHub, IAs, dados, mídia e gateway de conectores. Único lugar com segredos. |
 | Repositório de apps | GitHub + GitHub Pages | Destino do código gerado e publicação dos sites. |
 | Motor de vídeo | GitHub Actions, Node 22, Remotion, Python, ffmpeg | Confere o pedido, narra, desenha as cenas, mistura o áudio e publica no Release. |
 | Skills | Repositório Git com Markdown | Manuais que a IA lê sob demanda, em todos os modos. |
@@ -187,17 +189,17 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 | `dados.js` | `/api/dados`, `/api/foto` | Fontes de dados públicos (lista fechada) e download de fotos (Commons, Pixabay, NASA). |
 | `fotos.js` | `/api/fotos` | Busca no Pixabay (chave no servidor) e na NASA, no formato das fotos do Commons. |
 | `sons.js` | `/api/sons`, `/api/som` | Busca e download de sons de ambiente do Freesound (CC0 e CC BY). |
+| `conectores.js` | `/api/conectores/*`, `/api/publico/conectores/*` | Catálogo fechado, concessões por projeto, execução privada/pública e adaptador Open-Meteo. Usa KV `CONNECTORS`. |
 
 Referência completa de cada rota: [docs/proxy.md](docs/proxy.md).
 
-### 6.1. Central inteligente de APIs (Projeto 2, Parte 1)
+### 6.1. Central inteligente de APIs (Projeto 2)
 
-A Central Inteligente de APIs será organizada em três camadas independentes: **catálogo declarativo** (metadados, capacidades, autenticação, custos, limites e permissões), **adaptadores de conector** (implementação específica de cada serviço) e **registro/roteador** (resolve apenas IDs cadastrados e operações explicitamente permitidas). Projetos armazenam referências a conectores e permissões aprovadas, nunca URLs arbitrárias ou credenciais.
+A arquitetura implementada separa **descoberta** (propostas da IA), **catálogo** (IDs e operações permitidas), **adaptadores** (integração específica) e **concessões** (aprovação explícita por projeto). O app apresenta a gestão em Ajustes → Central de APIs; a execução ocorre somente no servidor, nunca com URLs ou segredos escolhidos pelo código gerado.
 
-A execução ficará no proxy Cloudflare: o navegador e o código gerado não recebem segredos. Cada adaptador valida entradas, usa hosts e caminhos permitidos, aplica timeout, limite de resposta, paginação e cota, bloqueia redirecionamentos não autorizados e normaliza erros. O catálogo pode descrever conectores ainda indisponíveis, mas só conectores revisados e habilitados podem ser executados. A IA pode recomendar e preparar uma proposta; ativação, concessão de permissões e custos exigem aprovação explícita da pessoa.
+O catálogo executável atual é fechado e contém apenas Open-Meteo, operação `previsao`, somente leitura e sem chave. O gateway privado exige sessão do PocketCode; o gateway público exige concessão explícita, origem HTTPS exata e operação marcada como pública. As concessões ficam no KV `CONNECTORS`, separado do KV `LOCK`. Limites públicos de KV são de melhor esforço, não atômicos; por isso não são uma proteção suficiente para conectores pagos, privados ou com escrita.
 
-As integrações existentes de dados e mídia (`/api/dados`, `/api/fotos`, `/api/sons` e rotas relacionadas) permanecem sob seus contratos atuais. Elas serão inventariadas e avaliadas antes de qualquer migração ou reutilização; esta etapa não altera essas rotas. O contrato detalhado está em [docs/apis-conectores.md](docs/apis-conectores.md).
-
+A IA pode identificar necessidades, comparar opções e recomendar uma API, mas não consulta documentação externa em tempo real nesta etapa, não pede credenciais, não conecta serviços e não concede permissões. A pessoa confirma cada autorização. As rotas antigas de dados e mídia (`/api/dados`, `/api/fotos`, `/api/sons` e relacionadas) mantêm seus contratos próprios; não foram migradas para o catálogo. Contratos e exemplos: [docs/apis-conectores.md](docs/apis-conectores.md) e [docs/proxy.md](docs/proxy.md).
 ## 7. Motor de vídeo (repositório meus-videos)
 
 ```
