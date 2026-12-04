@@ -23,7 +23,7 @@ const OUTROS_MOTORES = [
   ['Unity', /\bunity\b/i],
   ['Unreal Engine', /\bunreal(?:\s+engine)?\b/i],
   ['GameMaker', /\bgamemaker\b|\bgame\s*maker\b/i],
-  ['Construct', /\bconstruct(?:\s*3)?\b/i],
+  ['Construct 3', /\bconstruct\s*3\b/i],
   ['GDevelop', /\bgdevelop\b/i],
   ['Defold', /\bdefold\b/i],
   ['Cocos', /\bcocos(?:\s+creator)?\b/i],
