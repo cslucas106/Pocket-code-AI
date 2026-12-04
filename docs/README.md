@@ -12,7 +12,11 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 | [exemplos-phaser.md](exemplos-phaser.md) | exemplos de pedidos prontos para Chat livre e Modo Código, prévia, testes e publicação de jogos Phaser |
 | [codigo.md](codigo.md) | o que há em cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
 | [proxy.md](proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
-| [apis-conectores.md](apis-conectores.md) | catálogo, descoberta assistida, propostas, permissões, limites e arquitetura da Central Inteligente de APIs |
+| [apis-conectores.md](apis-conectores.md) | catálogo, descoberta assistida, aprovação, execução, segurança, limites e exemplos práticos da Central Inteligente de APIs |
 | [guia-de-uso.md](guia-de-uso.md) | o uso do app passo a passo, a solução de problemas e como pedir ajuda a uma IA |
+
+## Estado atual da Central de APIs
+
+As cinco partes do Projeto 2 foram concluídas no escopo incremental documentado. O único adaptador executável disponível é Open-Meteo, somente leitura e sem chave. Outros conectores, armazenamento de credenciais, autenticação de visitantes e limitação atômica exigem implementação e revisão próprias; não são capacidades implícitas desta entrega.
 
 O que mudou em cada versão está no [CHANGELOG](../CHANGELOG.md).
