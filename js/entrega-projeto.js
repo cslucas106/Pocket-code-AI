@@ -29,8 +29,8 @@ const siteLink = p =>
 async function verificaDependenciasPublicacao(files) {
   const completa = await previaCompleta(files),
     html =
-      completa.files.find(f => /(^|\\/)index\\.html?$/i.test(f.path)) ||
-      completa.files.find(f => /\\.html?$/i.test(f.path));
+      completa.files.find(f => /(^|\/)index\.html?$/i.test(f.path)) ||
+      completa.files.find(f => /\.html?$/i.test(f.path));
   if (!html) return { html: null, faltantes: [], notas: completa.notas || [], semHtml: true };
   const referencias = [
       ...refsDe(html.code, html.path),
