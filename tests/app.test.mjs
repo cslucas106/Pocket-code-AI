@@ -5449,3 +5449,32 @@ test('Parte 4: falha no KV durante a verificação de cotas falha fechada com 50
     globalThis.fetch = original;
   }
 });
+
+
+test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da Central de APIs', () => {
+  const indice = ler('docs/README.md');
+  const uso = ler('docs/guia-de-uso.md');
+  const api = ler('docs/apis-conectores.md');
+  const proxy = ler('docs/proxy.md');
+  const arquitetura = ler('ARQUITETURA.md');
+  const guia = ler('GUIA-COMPLETO.md');
+  const changelog = ler('CHANGELOG.md');
+  const leiame = ler('CHATGPT-LEIAME.md');
+  const base = ler('js/base.js');
+  assert.match(indice, /apis-conectores\.md/);
+  assert.match(indice, /Estado atual da Central de APIs/);
+  assert.match(uso, /Ajustes → Central de APIs/);
+  assert.match(api, /Parte 4 \(concluída\)/);
+  assert.doesNotMatch(api, /Parte 4 \(em andamento\)/);
+  assert.match(api, /204 testes automatizados passaram/);
+  assert.match(api, /somente Open-Meteo/);
+  assert.match(api, /10 por IP\/hora/);
+  assert.match(proxy, /POST \/api\/conectores\/revogar/);
+  assert.match(proxy, /\{projeto, conector\}/);
+  assert.match(proxy, /CONNECTORS/);
+  assert.match(arquitetura, /conectores\.js/);
+  assert.match(guia, /binding `CONNECTORS`/);
+  assert.match(changelog, /## 1\.37\.0/);
+  assert.match(leiame, /Projeto 2 — Central inteligente de APIs[\s\S]*5\. \*\*Documentação e acabamento — concluída\*\*/);
+  assert.match(base, /const VERSAO = '1\.37\.0'/);
+});
