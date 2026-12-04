@@ -24,6 +24,7 @@ import { abreTodasSkills, escolheSkill, salvaDoCard, tiraFixa } from './skills-t
 import { pickModel } from './modelos-ia.js';
 import { genHome } from './pagina-inicial.js';
 import { desenhaAjustes } from './painel-apis.js';
+import { gerenciarConectores } from './conectores-ui.js';
 import { preparePatch } from './patch-diagnostico.js';
 import { preview } from './previa-eventos.js';
 import { closePR, mergePR, previewPR } from './pull-requests.js';
@@ -56,6 +57,7 @@ document.addEventListener('click', async e => {
       },
       b
     );
+  else if (a === 'conectores') await gerenciarConectores();
   else if (a === 'auto') {
     prefs.auto = prefs.auto === false;
     salvar('pf', prefs);
