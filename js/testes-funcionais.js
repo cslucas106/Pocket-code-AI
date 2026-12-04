@@ -35,7 +35,7 @@ function validaTestes(dados) {
     const verificar = [];
     for (const [k,v] of (Array.isArray(t.verificar) ? t.verificar : []).entries()) {
       if (!v || !TIPOS.has(v.tipo)) { erros.push(p+' verificação '+(k+1)+': tipo inválido'); continue; }
-      const jogo = ['phaser','cena','dado','objetos','corpos','posicao'].includes(v.tipo);
+      const jogo = ['phaser','cena','dado','objetos','corpos','posicao','recurso'].includes(v.tipo);
       if (!jogo && (typeof v.seletor !== 'string' || !v.seletor.trim() || v.seletor.length > 200)) { erros.push(p+' verificação '+(k+1)+': seletor inválido'); continue; }
       if (v.tipo === 'texto' && !['contem','igual'].some(x => typeof v[x] === 'string' && v[x].length <= 500)) erros.push(p+' verificação '+(k+1)+': informe contem ou igual');
       if (v.tipo === 'valor' && (typeof v.igual !== 'string' || v.igual.length > 500)) erros.push(p+' verificação '+(k+1)+': informe igual');
@@ -66,7 +66,7 @@ const TESTES_TXT = [
   'inclua ao final da resposta um bloco opcional ' + FENCE + 'testes com JSON declarativo (não JavaScript) para validar os principais fluxos que você implementou. ',
   'Formato: {"versao":1,"testes":[{"nome":"Adicionar item","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Exemplo"},{"acao":"clicar","seletor":"[data-testid=adicionar]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Exemplo"}]}]}. ',
   'Ações permitidas: clicar, preencher, marcar, desmarcar, selecionar, pressionar (teclas Enter, Escape, Tab, Backspace, Delete e setas), toque (x/y de 0 a 1 no canvas Phaser) e aguardar (ms até 5000). Para pressionar no jogo use seletor "@jogo". ',
-  'Verificações de interface: visivel, texto (contem ou igual), valor (igual), quantidade (igual numérico) e marcado (igual booleano). Verificações Phaser: phaser (game inicializado), cena (chave em igual), dado (chave + igual em scene.data), objetos (nome + quantidade igual), corpos (quantidade de corpos Arcade Physics) posicao (nome, eixo x/y e intervalo minimo/maximo) e recurso (chave + categoria textura/audio/tilemap/json). ',
+  'Verificações de interface: visivel, texto (contem ou igual), valor (igual), quantidade (igual numérico) e marcado (igual booleano). Verificações Phaser: phaser (game inicializado), cena (chave em igual), dado (chave + igual em scene.data), objetos (nome + quantidade igual), corpos (quantidade de corpos Arcade Physics), posicao (nome, eixo x/y e intervalo minimo/maximo) e recurso (chave + categoria textura/audio/tilemap/json). ',
   'Use seletores CSS estáveis, preferencialmente data-testid; limite-se a até 8 cenários, 10 ações e 10 verificações por cenário. ',
   'Para jogos, exponha estado verificável com scene.data.set("pontuacao", valor), nomeie objetos relevantes com setName("player") e cubra início, controles, movimento, colisões e troca de cena. Nunca execute expressões JavaScript fornecidas no contrato. Teste somente comportamentos implementados e resultados observáveis. ',
   'Se a mudança não tiver comportamento interativo, não inclua o bloco. Nunca inclua código executável dentro do bloco testes.'
