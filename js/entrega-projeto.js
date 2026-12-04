@@ -188,8 +188,7 @@ async function applyProject(k, mode, auto) {
           ? html`<span style="color:var(--g2)">Jogo preparado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/ · ${publicado.arquivos} arquivos. O Pocket-code-AI não recebeu nenhum arquivo do jogo.</div>`
           : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados para ${publicado.repo}. O Pocket-code-AI não foi alterado.</div>`
       );
-      return;
-    }
+    } else {
     mostraStatusCard(k, 'Lendo branch…');
     const ref = await (
       await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
@@ -261,6 +260,7 @@ async function applyProject(k, mode, auto) {
       if (!estado.tree.some(t => t.path === p)) estado.tree.push({ path: p, type: 'blob' });
     });
     desenhaArquivos();
+    }
   } catch (e) {
     mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
   }

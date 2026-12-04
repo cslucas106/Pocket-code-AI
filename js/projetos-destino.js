@@ -1,5 +1,6 @@
 /* Publicação de jogos: o repositório do app nunca recebe os arquivos de jogos gerados. */
 import { estado, gh } from './base.js';
+import { pastaSugeridaProjeto } from './motores-jogos.js';
 
 const REPO_JOGOS = 'cslucas106/meus-apps';
 const MAX_ASSETS = 40;
@@ -24,8 +25,7 @@ async function publicaJogo(files, message, mode = 'commit') {
   const partes = [...pathsGerados.keys()].map(p => p.split('/'));
   const primeira = partes[0] && partes[0][0];
   const raiz = primeira && partes.every(p => p.length > 1 && p[0] === primeira) ? primeira + '/' : '';
-  const ignorarRaiz = /^(src|public|assets|js|css|dist|build)\/$/i.test(raiz);
-  const raizProjeto = raiz && !ignorarRaiz ? raiz : '';
+  const raizProjeto = raiz;
 
   const repoInfo = await json('/repos/' + REPO_JOGOS);
   const baseBranch = repoInfo.default_branch || 'main';
@@ -68,7 +68,7 @@ async function publicaJogo(files, message, mode = 'commit') {
     tree: novaTree.sha,
     parents: [baseRef.object.sha]
   });
-  const url = 'https://github.com/' + REPO_JOGOS + '/tree/' + (mode === 'pr' ? 'main' : baseBranch) + '/' + pasta;
+  const url = 'https://github.com/' + REPO_JOGOS + '/tree/' + (mode === 'pr' ? branch : baseBranch) + '/' + pasta;
 
   if (mode === 'pr') {
     const branch = 'pocketcode/' + pasta + '-' + Date.now().toString(36);

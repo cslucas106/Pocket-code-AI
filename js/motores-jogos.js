@@ -51,22 +51,22 @@ function arquivosAusentes(referencias, existentes) {
 
 function ehJogo(files) {
   const codigo = (files || []).map(f => String(f && f.code || '')).join('\n');
-  if (/cdn\\.jsdelivr\\.net\\/npm\\/phaser|unpkg\\.com\\/phaser|from\\s*["']phaser["']|\\bPhaser\\.Game\\b|\\bextends\\s+Phaser\\.Scene\\b/i.test(codigo)) return true;
-  const canvas = /getContext\\s*\\(\\s*["']2d["']\\s*\\)/i.test(codigo);
-  const three = /\\bTHREE\\.(?:Scene|WebGLRenderer|PerspectiveCamera|Mesh)\\b|from\\s*["']three["']/i.test(codigo);
-  const gameplay = /\\b(?:player|jogador|enemy|inimigo|score|pontua[cç][aã]o|vidas?|colis[aã]o|collision|fase|level|gameover|game\\s*loop|gameplay)\\b/i.test(codigo);
+  if (/cdn\.jsdelivr\.net\/npm\/phaser|unpkg\.com\/phaser|from\s*["']phaser["']|\bPhaser\.Game\b|\bextends\s+Phaser\.Scene\b/i.test(codigo)) return true;
+  const canvas = /getContext\s*\(\s*["']2d["']\s*\)/i.test(codigo);
+  const three = /\bTHREE\.(?:Scene|WebGLRenderer|PerspectiveCamera|Mesh)\b|from\s*["']three["']/i.test(codigo);
+  const gameplay = /\b(?:player|jogador|enemy|inimigo|score|pontua[cç][aã]o|vidas?|colis[aã]o|collision|fase|level|gameover|game\s*loop|gameplay)\b/i.test(codigo);
   return gameplay && (canvas || three);
 }
 
 /** Nome seguro e previsível da pasta de um projeto exportado. */
 function pastaSugeridaProjeto(files) {
-  const lista = (files || []).map(f => String(f && f.path || '').replace(/^\\/+|\\\\/g, ''));
+  const lista = (files || []).map(f => String(f && f.path || '').replace(/^\/+|\\/g, ''));
   const partes = lista.map(p => p.split('/'));
   const primeira = partes[0] && partes[0][0];
   const raizComum = primeira && partes.every(p => p.length > 1 && p[0] === primeira) ? primeira : '';
-  const titulo = (files || []).map(f => String(f && f.code || '')).join('\n').match(/<title[^>]*>([^<]{1,100})<\\/title>/i)?.[1] || '';
+  const titulo = (files || []).map(f => String(f && f.code || '')).join('\n').match(/<title[^>]*>([^<]{1,100})<\/title>/i)?.[1] || '';
   const base = raizComum && !/^(src|public|assets|js|css|dist|build)$/i.test(raizComum) ? raizComum : titulo || 'jogo';
-  return base.normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase()
+  return base.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'jogo';
 }
 

@@ -5042,3 +5042,18 @@ test('modelos: estimativa de cota pelo nome e ordem (menos cota primeiro, depois
     vmApp('Object.keys(prefs).forEach(k=>delete prefs[k]);Object.assign(prefs,' + pf0 + ')', F);
   }
 });
+
+
+/* ---------- Publicação segura de jogos em meus-apps ---------- */
+test('jogos: reconhece Phaser e jogos Canvas/Three, sem classificar páginas comuns', () => {
+  assert.equal(run(F, 'ehJogo([{path:"jogo.js",code:"const game = new Phaser.Game({});"}])'), true);
+  assert.equal(run(F, 'ehJogo([{path:"game.js",code:"const c=canvas.getContext(\'2d\'); const player={}; let score=0;"}])'), true);
+  assert.equal(run(F, 'ehJogo([{path:"main.js",code:"const scene = new THREE.Scene(); const player = {}; let score=0;"}])'), true);
+  assert.equal(run(F, 'ehJogo([{path:"index.html",code:"<h1>Meu site</h1><p>Bem-vindo</p>"}])'), false);
+  assert.equal(run(F, 'pastaSugeridaProjeto([{path:"corrida-neon/index.html",code:"<title>Corrida Neon</title>"}])'), 'corrida-neon');
+  assert.equal(run(F, 'pastaSugeridaProjeto([{path:"index.html",code:"<title>Corrida Neon</title>"}])'), 'corrida-neon');
+});
+test('proxy GitHub: permite leitura de blobs para copiar recursos do jogo entre repositórios', () => {
+  assert.equal(P.ghPermitido('GET', 'repos/eu/app/git/blobs/0123456789abcdef0123456789abcdef01234567'), true);
+  assert.equal(P.ghPermitido('POST', 'repos/eu/app/git/blobs/0123456789abcdef0123456789abcdef01234567'), false);
+});

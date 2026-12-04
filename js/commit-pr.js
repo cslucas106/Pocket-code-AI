@@ -4,6 +4,8 @@ import { b64, estado, gh, ghSha, html, juntaHtml, logErr, toast } from './base.j
 import { avisoTxt } from './avisos-sensiveis.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { phaserNoSite, siteLink } from './entrega-projeto.js';
+import { ehJogo } from './motores-jogos.js';
+import { publicaJogo } from './projetos-destino.js';
 import { actBtn } from './github-actions.js';
 import { homeBtn, newAppDir, pwaBtn } from './pagina-inicial.js';
 import { desenhaArquivos } from './lista-arquivos.js';
@@ -49,6 +51,12 @@ async function commitDoCard(k, mode, auto) {
   );
   btns.forEach(b => (b.disabled = true));
   try {
+    if (ehJogo([{ path, code }])) {
+      const publicado = await publicaJogo([{ path, code }], msg, mode);
+      mostraStatusCard(k, mode === 'pr'
+        ? html`<span style="color:var(--g2)">Jogo enviado para meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/. O repositório do PocketCode AI não foi alterado.</div>`
+        : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados. O repositório do PocketCode AI não foi alterado.</div>`);
+    } else {
     let target = estado.branch;
     if (mode === 'pr') {
       mostraStatusCard(k, 'Criando branch…');
@@ -115,6 +123,7 @@ async function commitDoCard(k, mode, auto) {
         )
       );
       phaserNoSite([{ path, code }], k, { auto: !!auto }).catch(e => logErr('Phaser', e));
+    }
     }
   } catch (e) {
     mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
