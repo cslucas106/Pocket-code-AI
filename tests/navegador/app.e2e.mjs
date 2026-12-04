@@ -49,7 +49,7 @@ async function entra() {
 }
 /* escolhe o repositório e a branch pelos menus do topo, como a pessoa faria */
 async function escolheRepo(repo = 'eu/app', br = 'main') {
-  await pg.locator('#repoBtn').click();
+  await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
   await pg.locator('#sh-l .it', { hasText: repo }).click();
   await texto('#sh-t', 'Branches de ' + repo);
   await pg.locator('#sh-l .it b', { hasText: new RegExp('^' + br + '$') }).click();
@@ -415,7 +415,7 @@ test('histórico: compara commits e restaura uma versão antiga sem apagar o his
   const novoSha = alvo.github.refs.get('main'),
     antigoSha = alvo.github.commits.get(novoSha).parents[0];
   const abrirHistorico = async () => {
-    await pg.locator('#repoBtn').click();
+    await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
     await pg.locator('#sh-l .it', { hasText: 'eu/app' }).click();
     await texto('#sh-t', 'Branches de eu/app');
     await pg.locator('#sh-l .it', { hasText: 'Histórico de commits' }).click();
