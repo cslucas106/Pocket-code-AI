@@ -11,6 +11,7 @@ import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
 import { candidatosReserva } from '../js/central-ia.js';
 import { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
+import { PHASER_SKILL } from '../js/skills-iniciais.js';
 
 
 test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () => {
@@ -34,6 +35,17 @@ test('motores de jogos: respeita tecnologias explicitamente pedidas e não simul
   assert.match(godot, /Godot/);
   assert.match(godot, /não consta no registro/i);
   assert.doesNotMatch(godot, /como padrão/);
+});
+
+
+test('skill Phaser: orienta gêneros variados e sistemas coerentes de jogo', () => {
+  const skill = PHASER_SKILL.toLowerCase();
+  for (const genero of ['plataforma', 'rpg', 'exploração', 'corrida', 'estratégia', 'sobrevivência', 'puzzle'])
+    assert.ok(skill.includes(genero), 'a skill deve orientar o gênero ' + genero);
+  for (const sistema of ['menu', 'fases', 'personagens', 'física', 'colisões', 'animações', 'controles', 'progressão'])
+    assert.ok(skill.includes(sistema), 'a skill deve cobrir o sistema ' + sistema);
+  assert.match(skill, /primeira versão pequena, mas completa e jogável/);
+  assert.match(skill, /não force um gênero em outro/);
 });
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
