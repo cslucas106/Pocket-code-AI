@@ -47,7 +47,7 @@ const instrucao = id => {
   ].join(' ');
 };
 function rEquipe() {
-  const b = document.getElementById('equipeb');
+  const b = /** @type {HTMLButtonElement | null} */ (document.getElementById('equipeb'));
   if (!b) return;
   const ids = normalizaAgentes(prefs.equipeAgentes);
   const disponivel = !estado.free && !!estado.repo && !!estado.branch && !!servidor.github;
