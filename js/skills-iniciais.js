@@ -98,7 +98,7 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
    - Antes de concluir, confira inicialização, redimensionamento, controles por toque, colisões, reinício e console da prévia.
    - Ao entregar um jogo Phaser interativo, inclua um bloco chamado testes, em JSON declarativo (nunca JavaScript), com cenários de início, controles, movimento, colisões e transição de cena, conforme o que implementou.
    - Use phaser para confirmar a inicialização; cena para a cena ativa; toque e pressionar com seletor @jogo para simular controles; aguardar para dar tempo aos quadros; posicao para conferir movimento; dado para pontuação/vidas/colisões/fase em scene.data; objetos e corpos para conferir entidades e corpos físicos; recurso para confirmar textura, áudio, tilemap ou JSON no cache do Phaser.
-   - Nomeie entidades relevantes com `setName("player")` e publique valores testáveis com `scene.data.set("chave", valor)`. Não invente resultados esperados: use os valores que o próprio jogo atualiza.
+   - Nomeie entidades relevantes com setName("player") e publique valores testáveis com scene.data.set("chave", valor). Não invente resultados esperados: use os valores que o próprio jogo atualiza.
 `;
 
 const CANVAS2D = `---
