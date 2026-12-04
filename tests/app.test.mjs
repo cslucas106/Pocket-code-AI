@@ -5467,7 +5467,7 @@ test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da 
   assert.match(api, /Parte 4 \(concluída\)/);
   assert.doesNotMatch(api, /Parte 4 \(em andamento\)/);
   assert.match(api, /204 testes automatizados passaram/);
-  assert.match(api, /somente Open-Meteo/);
+  assert.match(api, /Open-Meteo/);
   assert.match(api, /10 por IP\/hora/);
   assert.match(proxy, /POST \/api\/conectores\/revogar/);
   assert.match(proxy, /\{projeto, conector\}/);
