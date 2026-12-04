@@ -48,7 +48,8 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
 
 1. **Motor e carregamento**
    - Para jogos sem outro motor explicitamente solicitado, use Phaser 3.
-   - No Chat livre, entregue um único HTML completo. Carregue a versão fixa com \`<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>\` antes do código do jogo.
+   - **Chat livre:** entregue um único HTML completo. Carregue a versão fixa com \`<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>\` antes do código do jogo.
+   - **Modo Código:** organize o jogo na pasta do projeto em \`index.html\`, \`style.css\` e arquivos JavaScript pequenos (por exemplo, \`game.js\` e \`controls.js\`). Carregue Phaser pela mesma URL fixa antes dos scripts do jogo, sem \`import\` de pacote nem etapa de build.
    - Não use \`latest\`, URLs sem versão, importações de pacote que exigem build ou dependências instaladas.
    - Não aplique Phaser a páginas, formulários, animações ou cenas 3D que não sejam jogos.
 
@@ -72,7 +73,7 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
 
 5. **Recursos e prévia atual**
    - Para a primeira prévia, prefira gráficos procedurais com \`this.add.graphics()\`, formas, texto e partículas simples. Assim o jogo não depende de arquivos externos.
-   - A prévia atual reconhece Phaser, mas recursos de imagem e áudio carregados de caminhos do repositório ainda podem não aparecer nela. Não afirme que esses recursos foram testados quando não foram.
+   - Use caminhos relativos à pasta do \`index.html\` para imagens, áudio, spritesheets e mapas. A prévia do PocketCode resolve recursos locais disponíveis na branch do projeto; recursos ausentes, acima do limite ou carregados por caminhos calculados dinamicamente podem não estar disponíveis. Não afirme que foram testados quando não foram.
    - Não invente arquivos, caminhos ou recursos que não foram entregues.
    - Evite áudio automático antes de uma interação do usuário; respeite as políticas de reprodução do navegador.
 
