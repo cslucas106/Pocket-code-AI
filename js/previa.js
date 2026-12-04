@@ -164,7 +164,13 @@ async function showPreview(files, pr) {
   $('#pvt').textContent = 'Prévia · ' + f.path;
   const ph = usaPhaser(files),
     u = /** @type {HTMLAnchorElement} */ ($('#pvphu'));
-  const recursos = await carregaAssetsPrevia(files, f.path);
+  let recursos = { assets: [], notas: [] };
+  try {
+    recursos = await carregaAssetsPrevia(files, f.path);
+  } catch (e) {
+    logErr('prévia: carregar recursos Phaser', e);
+    toast('Não consegui carregar alguns recursos locais do jogo. A prévia tentará abrir mesmo assim.', 7000);
+  }
   if (recursos.notas.length) toast('Prévia Phaser: ' + recursos.notas.slice(0, 3).join('; ') + (recursos.notas.length > 3 ? '; e outros recursos' : ''), 8000);
   $('#pvph').classList.toggle('on', ph);
   u.hidden = !(ph && estado.repo && !estado.free);
