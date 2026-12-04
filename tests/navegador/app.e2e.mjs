@@ -578,8 +578,16 @@ test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho',
   assert.ok('jogo-phaser/index.html' in alvo.github.meusApps.arvoreDe('main'));
   assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')).sort(), ['README.md', 'index.html', 'js/app.js']);
   assert.ok(
-    alvo.github.pedidos.every(p => !p.caminho.startsWith('repos/cslucas106/meus-apps')),
-    'o repositório de trabalho não deve receber operações de escrita no destino'
+    alvo.github.pedidos
+      .filter(p => p.caminho.startsWith('repos/eu/app') && p.metodo !== 'GET')
+      .length === 0,
+    'o repositório de origem não deve receber operações de escrita'
+  );
+  assert.ok(
+    alvo.github.meusApps.pedidos.some(
+      p => p.caminho.startsWith('repos/cslucas106/meus-apps/') && p.metodo === 'POST'
+    ),
+    'a publicação deve gravar no repositório meus-apps'
   );
 });
 test('arquivo sensível: o card avisa e o commit direto pede confirmação (cancelar não envia nada)', async () => {
