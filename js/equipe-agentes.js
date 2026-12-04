@@ -88,7 +88,7 @@ async function equipeToggle() {
   toast('🤝 Analisando quais especialistas combinam com o pedido…', 60000);
   const sugeridos = await sugereEquipe(pedido);
   const atuais = normalizaAgentes(prefs.equipeAgentes);
-  const pre = atuais.length ? atuais : sugeridos;
+  const pre = pedido ? sugeridos : (atuais.length ? atuais : sugeridos);
   const r = await marca(
     'Equipe híbrida: a sugestão está marcada. Você pode incluir ou retirar especialistas antes de usar.',
     AGENTES.map(a => ({ t: a.nome, s: a.foco, on: pre.includes(a.id) })),

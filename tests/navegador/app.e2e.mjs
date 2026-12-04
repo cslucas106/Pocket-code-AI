@@ -265,7 +265,7 @@ test('equipe híbrida: a IA sugere papéis, a pessoa ajusta e os especialistas s
   await dlgEquipe.locator('button[type=submit]').click();
   await texto('#equipeb', '2');
   await envia('Corrigir bug e adicionar testes');
-  await ate(() => alvo.ia.pedidos.length >= 4 && !pg.locator('#snd').evaluate(b => b.dataset.stop === '1'), 'resposta da equipe');
+  await ate(async () => alvo.ia.pedidos.length >= 4 && !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')), 'resposta da equipe');
   assert.equal(alvo.ia.pedidos.length, 4, 'uma sugestão, dois especialistas e a resposta principal');
   assert.match(JSON.stringify(alvo.ia.pedidos[1]), /ESPECIALISTA ARQUITETO/);
   assert.match(JSON.stringify(alvo.ia.pedidos[2]), /ESPECIALISTA DESENVOLVEDOR/);
