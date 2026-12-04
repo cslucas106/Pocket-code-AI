@@ -151,6 +151,24 @@ test('pickProv: recusa endereços e segredos perigosos', () => {
   ];
   for (const c of ruim) assert.ok(P.pickProv('custom', c, {}).error, JSON.stringify(c));
 });
+test('streamChat: respostas SSE de IA não podem ser armazenadas em cache', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response('data: {"choices":[{"delta":{"content":"Oi"}}]}\\n\\ndata: [DONE]\\n\\n', {
+      headers: { 'Content-Type': 'text/event-stream' }
+    });
+  try {
+    const p = P.pickProv('groq', {}, {}).p;
+    const r = await P.streamChat(p, 'chave-teste', 'modelo-teste', '', [
+      { role: 'user', content: 'Oi' }
+    ]);
+    assert.equal(r.headers.get('cache-control'), 'no-store, no-transform');
+    assert.match(await r.text(), /"t":"Oi"/);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
 test('hostOk: lista padrão, CUSTOM_HOSTS e subdomínios', () => {
   assert.ok(P.hostOk('api.openai.com', {}));
   assert.ok(P.hostOk('meu.openai.azure.com', {}));
