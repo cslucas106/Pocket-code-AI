@@ -886,12 +886,28 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   );
   assert.ok(arq, Object.keys(alvo.github.arvoreDe('main')).join(', '));
   assert.equal(JSON.parse(alvo.github.arvoreDe('main')[arq]).texto, 'Bom dia, pessoal.');
+  const falhaNaConsultaDaExecucao = () =>
+    pg.waitForEvent('requestfailed', {
+      predicate: req =>
+        /\/api\/github\/repos\/[^/]+\/[^/]+\/actions\/runs\/\d+$/.test(
+          new URL(req.url()).pathname
+        ),
+      timeout: 15000
+    });
+  const primeiraFalha = falhaNaConsultaDaExecucao();
   await pg.context().setOffline(true);
-  await pg.waitForTimeout(9000);
+  await primeiraFalha;
+  // O acompanhamento tenta de novo após 6 segundos; espere a segunda falha real, não um tempo arbitrário.
+  await falhaNaConsultaDaExecucao();
   assert.equal(
     await pg.locator('#mm .warn.vmal').count(),
     0,
     'sem erro enquanto está sem internet'
+  );
+  assert.match(
+    await pg.locator('#mm').innerText(),
+    /Gerando a narração no GitHub Actions/,
+    'a narração continua em andamento durante a queda de conexão'
   );
   await pg.context().setOffline(false);
   await texto('#mm', 'Narração pronta', 40000);
