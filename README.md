@@ -152,6 +152,7 @@ Lista completa: [GUIA-COMPLETO.md → Limitações conhecidas](GUIA-COMPLETO.md#
 | [Guia de uso](docs/guia-de-uso.md) | Passo a passo de cada parte do app, solução de problemas e como pedir ajuda a outra IA. |
 | [GUIA-COMPLETO.md](GUIA-COMPLETO.md) | Instalação detalhada, permissões, segurança e limitações. |
 | [ARQUITETURA.md](ARQUITETURA.md) | Componentes, fluxos, módulos e decisões de projeto. |
+| [Exemplos Phaser](docs/exemplos-phaser.md) | Pedidos prontos e checklist para criar, testar e publicar jogos. |
 | [docs/](docs/README.md) | Documentação técnica por assunto e o guia para quem for continuar o projeto. |
 | [CHANGELOG.md](CHANGELOG.md) | O que mudou em cada versão (a versão em uso aparece em *Ajustes*). |
 
