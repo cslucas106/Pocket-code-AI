@@ -220,7 +220,7 @@ O objeto contém `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `rec
 
 ## 12. Integração e execução — Parte 3 (primeira entrega)
 
-A Parte 3 começou com uma implementação incremental do gateway, mantendo o catálogo fechado. A primeira versão executável inclui apenas **Open-Meteo**, operação `previsao`, com escopo `ler`. Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
+A Parte 3 entregou uma primeira implementação incremental do gateway, mantendo o catálogo fechado. A versão executável atual inclui apenas **Open-Meteo**, operação `previsao`, com escopo `ler`. Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
 
 ### Aprovação por projeto
 
@@ -265,14 +265,14 @@ console.log(resultado.dados);
 
 ### Configuração do Cloudflare
 
-Crie um namespace KV novo e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Não use o namespace de `LOCK`. Até essa configuração ser feita, a Central de APIs permanece indisponível (503), sem afetar login, chats, GitHub, vídeo ou mídia. A gestão visual já está disponível em Ajustes → Central de APIs. A expansão para outros adaptadores, configuração segura de credenciais e testes de integração em projetos consumidores continuam como trabalho pendente desta Parte 3.
+Crie um namespace KV dedicado e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Ele deve ser separado de `LOCK`, que guarda sessões e tentativas de senha. Sem esse binding, a Central responde 503, mas o restante do PocketCode continua funcionando. A gestão visual está em **Ajustes → Central de APIs → Gerenciar aprovações**. O binding é uma configuração do Cloudflare: um commit no GitHub não cria nem associa esse recurso automaticamente.
 
-**Resultado desta entrega parcial:** o servidor já possui aprovação/revogação por projeto e uma execução controlada, privada ou pública sob as restrições acima. A gestão visual pelo painel do PocketCode e a ampliação do catálogo ainda não estão concluídas.
+A expansão para outros adaptadores e a configuração segura de credenciais não fazem parte da primeira entrega. Não cadastre segredos em projetos nem tente liberar conectores que não estejam no catálogo executável.
 
 
-## 13. Testes e validação — Parte 4 (em andamento)
+## 13. Testes e validação — Parte 4 (concluída)
 
-A Parte 4 amplia a validação automatizada do gateway sem usar chaves ou serviços reais. Os testes usam KV e respostas HTTP simulados e exercitam o roteador real do Pages Functions quando a fronteira de autenticação é relevante.
+A Parte 4 ampliou a validação automatizada do gateway sem usar chaves ou serviços reais. Os testes usam KV e respostas HTTP simulados e exercitam o roteador real do Pages Functions quando a fronteira de autenticação é relevante.
 
 Cobertura adicionada nesta etapa:
 
@@ -287,4 +287,87 @@ A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em ve
 
 **Limitação mantida:** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Portanto, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito ao Open-Meteo, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
 
-**Critério de conclusão da Parte 4:** todos os testes de lógica, tipos e navegador devem passar no GitHub Actions; falhas encontradas devem ser corrigidas sem remover ou enfraquecer testes; os contratos e limitações devem permanecer documentados. A revisão humana e o merge continuam separados da validação.
+**Resultado da Parte 4:** a PR #44 foi integrada à `main`. O workflow #417 terminou com sucesso: 204 testes automatizados passaram, a checagem de sintaxe, TypeScript e formatação passou, e o Playwright no navegador também passou. O deploy foi pulado nessa execução de PR; a publicação de produção ocorre pelo workflow da `main` após a integração.
+
+## 14. Uso operacional e acabamento — Parte 5 (concluída)
+
+### Aprovar um conector pelo PocketCode
+
+1. Entre no PocketCode e selecione o repositório do projeto consumidor.
+2. Abra **Ajustes → Central de APIs → Gerenciar aprovações → Aprovar conector**.
+3. Informe um identificador estável do projeto (*slug*): somente letras minúsculas, números e hífens, começando e terminando com letra ou número (3 a 50 caracteres). Use exatamente o mesmo identificador nas chamadas.
+4. Escolha um conector do catálogo e marque somente as operações necessárias.
+5. Escolha **privado** ou **público**. O modo privado exige uma sessão autenticada do PocketCode. O modo público exige pelo menos uma origem HTTPS exata do site publicado (por exemplo, `https://usuario.github.io`), sem caminho, barra final, curingas ou porta personalizada.
+6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas.
+7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV.
+
+O catálogo executável atual apresenta somente **Open-Meteo → previsão**. Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
+
+### Chamada privada
+
+A rota privada é destinada a chamadas feitas no contexto autenticado do PocketCode. Além do cookie de sessão, pedidos POST precisam do cabeçalho anti-CSRF usado pelo app:
+
+```js
+const resposta = await fetch('/api/conectores/executar', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'PocketCode'
+  },
+  body: JSON.stringify({
+    projeto: 'meu-jogo',
+    conector: 'open-meteo',
+    operacao: 'previsao',
+    entrada: { latitude: -3.7, longitude: -38.5, dias: 3 }
+  })
+});
+const resultado = await resposta.json();
+if (!resposta.ok) throw new Error(resultado.error || 'Falha na consulta');
+console.log(resultado.dados);
+```
+
+Não copie essa chamada para um site público: o cookie do PocketCode não é uma credencial de visitante e a rota privada não é um endpoint CORS público.
+
+### Chamada de projeto publicado
+
+O projeto publicado usa `POST /api/publico/conectores/executar` no domínio do PocketCode. O exemplo completo da seção 12 usa os mesmos identificadores da concessão. O navegador envia a origem automaticamente; o preflight `OPTIONS` consulta `?projeto=<slug>&conector=<id>`. A origem precisa coincidir caractere por caractere com uma das origens aprovadas.
+
+Resposta de sucesso (formato resumido):
+
+```json
+{
+  "ok": true,
+  "dados": {
+    "latitude": -3.7,
+    "longitude": -38.5,
+    "timezone": "America/Fortaleza",
+    "current": {},
+    "current_units": {},
+    "daily": {},
+    "daily_units": {}
+  },
+  "metadados": {
+    "conector": "open-meteo",
+    "operacao": "previsao"
+  }
+}
+```
+
+Os objetos `current` e `daily` contêm somente os campos normalizados pelo adaptador. Não dependa de campos extras enviados pelo serviço externo.
+
+### Erros e limites
+
+| HTTP | Significado | O que conferir |
+|---|---|---|
+| 400 | Entrada, projeto, operação ou corpo inválido | IDs, coordenadas, dias (1–7) e formato JSON |
+| 401 | Sessão ausente ou inválida em rota privada | Entrar novamente no PocketCode |
+| 403 | Conector/operação não aprovada ou origem não autorizada | Concessão, modo público e origem HTTPS exata |
+| 429 | Cota de melhor esforço atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
+| 502 | Serviço externo indisponível ou resposta recusada | Tentar novamente mais tarde; não repetir em laço |
+| 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare |
+
+Os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a autenticação de visitantes nem a uma proteção forte contra abuso concorrente. Para tráfego público relevante, será necessária uma camada de limitação atômica e identidade de visitante antes de ampliar o acesso.
+
+### Estado final do Projeto 2
+
+As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador executável**; outros conectores, armazenamento de credenciais de terceiros, autenticação de visitantes e limites atômicos exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.

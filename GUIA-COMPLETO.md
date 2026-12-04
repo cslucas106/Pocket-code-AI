@@ -13,7 +13,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
                                                                  └─►  APIs de IA
 ```
 
-- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `css/style.css`, os arquivos da pasta `js/`) e o proxy seguro (`functions/api/[[path]].js`, que usa as partes de `functions/_proxy/`). Cada commit neste repositório refaz o deploy.
+- **Cloudflare Pages** hospeda só o PocketCode: a interface (`index.html`, `css/style.css`, os arquivos da pasta `js/`) e o proxy seguro (`functions/api/[[path]].js`, que usa as partes de `functions/_proxy/`). Commits na `main` passam pelo GitHub Actions; o deploy de produção só ocorre depois dos testes obrigatórios. Commits em branches de trabalho não atualizam a produção.
 - **GitHub** guarda os projetos que a IA cria; o **GitHub Pages** publica esses projetos.
 
 ## O que o app faz
@@ -77,10 +77,10 @@ Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para
 \* Obrigatória: é a única forma de entrar no app. (A antiga variável `ALLOWED_EMAIL`, do Cloudflare Access, foi removida; se ela ainda existir no Cloudflare, pode apagar, pois é ignorada.)
 
 4. **(Recomendado) Limite de tentativas de senha e aparelhos conectados**: crie um KV (*Storage & Databases → KV → Create a namespace*, ex.: `pocketcode-lock`) e ligue ao projeto em *Settings → Bindings → Add → KV namespace*, com **Variable name** exatamente `LOCK`. Sem ele o app funciona, só sem limite de tentativas e sem a lista de **aparelhos conectados** (Ajustes → Avançado), que mostra cada aparelho que entrou e permite encerrar um ou todos os outros à distância. Existe no plano grátis (cada pedido do app faz uma leitura no KV; o uso pessoal fica muito abaixo do limite grátis).
-5. **(Para a Central de APIs — opcional nesta etapa)** crie um segundo namespace KV, separado de `LOCK`, e ligue em *Settings → Bindings → Add → KV namespace* com **Variable name** exatamente `CONNECTORS`. Ele guarda aprovações por projeto. Sem ele, as rotas da Central respondem 503, mas o restante do PocketCode continua funcionando. A primeira integração liberada no servidor é Open-Meteo, somente leitura e sem chave.
+5. **(Para usar a Central de APIs)** crie um namespace KV separado de `LOCK` e ligue em *Settings → Bindings → Add → KV namespace* com **Variable name** exatamente `CONNECTORS`. Ele guarda aprovações por projeto. Sem ele, a Central responde 503, mas o restante do PocketCode continua funcionando. O catálogo executável atual oferece apenas Open-Meteo, somente leitura e sem chave. Um commit no GitHub não cria nem associa esse binding: essa ligação é feita no painel do Cloudflare. Se o binding já estiver criado, não duplique o namespace.
 6. **(Para gerar imagem)** *Settings → Bindings → Add → Workers AI*, com **Variable name** exatamente `AI`. Cota grátis diária de 10.000 neurons.
 7. Faça um **novo deploy** depois de salvar variáveis e bindings.
-7. **(Recomendado) Deploy só com os testes verdes**: assim um commit que quebra os testes não chega ao app.
+8. **(Recomendado) Deploy só com os testes verdes**: assim um commit que quebra os testes não chega ao app.
    1. No Cloudflare, crie um token em *Meu perfil → API Tokens → Create Token → Custom token*, com a permissão **Account → Cloudflare Pages → Edit**. Anote também o **Account ID** (aparece na página inicial da conta, no menu ⋯ ao lado do nome, ou na URL do painel).
    2. No GitHub, neste repositório: *Settings → Secrets and variables → Actions → New repository secret*. Crie `CLOUDFLARE_API_TOKEN` (o token) e `CLOUDFLARE_ACCOUNT_ID`. Se o projeto no Cloudflare não se chama `pocket-code-ai`, crie na aba **Variables** a variável `CF_PAGES_PROJECT` com o nome dele.
    3. Faça um commit qualquer na `main` e confira na aba **Actions** que o passo **deploy** ficou verde.
@@ -88,6 +88,11 @@ Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para
 
    Sem esses segredos o passo *deploy* do workflow é pulado com um aviso, e o Cloudflare publica sozinho como antes. Para publicar de novo a versão atual: aba **Actions → Testes e deploy → Run workflow** na `main`.
 
+### Central de APIs: uso e limites
+
+Depois de configurar o binding `CONNECTORS`, entre no PocketCode e abra **Ajustes → Central de APIs → Gerenciar aprovações**. Aprove somente o projeto, o conector e as operações necessários; acesso público exige a origem HTTPS exata do site publicado. A aprovação é humana e pode ser revogada no mesmo painel.
+
+Nesta versão, somente Open-Meteo está implementado no gateway (consulta de previsão, sem chave e somente leitura). As cotas públicas são de melhor esforço: 20 chamadas por projeto/hora e 10 por IP/hora. `Origin`/CORS não autenticam visitantes; não use este gateway para conectores com segredo, cobrança, dados privados ou escrita. Consulte [docs/apis-conectores.md](docs/apis-conectores.md) para exemplos e respostas de erro.
 ### 2. Token do GitHub
 Permissões de leitura e escrita em **Contents**, **Pull requests** e **Pages**. Para a **verificação por GitHub Actions**, acrescente **Actions** (leitura e escrita, para disparar e ler as execuções) e **Workflows** (escrita, para criar o arquivo do workflow). Para **criar repositórios** (botão, IA ou o `minhas-skills`), acrescente **Repository creation** (leitura e escrita; no token fine-grained ela aparece em *Add permissions → Repositories*). Se der erro ao **ativar o GitHub Pages** pelo app, ative em *Settings → Pages* do repositório. Essas são todas as permissões necessárias: não dê mais nada ao token. Para criar repositórios o acesso do token precisa ser **All repositories** (um token limitado a repositórios escolhidos não enxerga os criados depois); isso vale só para os repositórios da sua própria conta. Se só trabalha em repositórios existentes, é mais seguro limitar o token a eles. Prefira o token *fine-grained* com validade (por exemplo 90 dias): o app avisa quando estiver perto de vencer.
 

@@ -19,10 +19,31 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 | `GET /api/sons?q=&pagina=` e `GET /api/som?url=` | modo Vídeo: **sons de ambiente** do Freesound (segredo `FREESOUND_API_KEY`; sem ele, 501; a chave nunca volta para o app). A busca só traz sons de 1 a 30 s com licença CC0 ou CC BY (`licencaDoSom`; ficam de fora as não comerciais e a Sampling+) e devolve `{sons:[{url (prévia MP3), pagina, autor, licenca, titulo, duracao, fonte}], pagina, mais}`. O `/api/som` baixa só prévias MP3 de `cdn.freesound.org` (`urlSomLiberada`, até 3 MB) e devolve `{audio (base64), mime}`. A busca não segue redirecionamentos, para impedir que o token do Freesound seja enviado a outro host. O `/api/config` diz `freesound: true` quando há a chave |
 | `GET /api/conectores` | catálogo fechado e concessões guardadas no KV `CONNECTORS`; exige sessão do PocketCode. |
 | `POST /api/conectores/aprovar` | cria/substitui a concessão de um projeto: `{projeto, conector, operacoes, publico, origens}`. Exige sessão e `X-Requested-With: PocketCode`; origens são HTTPS exatas, sem curingas. |
-| `POST /api/conectores/revogar` | revoga a concessão do projeto (`{projeto}`); projetos publicados deixam de conseguir executar o conector. |
+| `POST /api/conectores/revogar` | revoga a concessão específica (`{projeto, conector}`); projetos publicados deixam de conseguir executar esse conector. |
 | `POST /api/conectores/executar` | execução privada autenticada: `{projeto, conector, operacao, entrada}`. |
 | `OPTIONS` e `POST /api/publico/conectores/executar` | gateway de projetos publicados. Exige concessão `publico: true`, origem exata aprovada e operação marcada no catálogo como segura para uso público. CORS não substitui autenticação; o gateway público atual só expõe Open-Meteo, sem chave, somente leitura, com limites KV de 20 consultas por projeto/hora e 10 por IP/hora. |
 | `GET /api/foto?url=` | modo Vídeo: baixa a **foto** (Commons, Pixabay ou NASA) de uma cena para o app gravar em `videos/<nome>/fundos/foto-N.jpg` (o GitHub Actions baixando direto recebe 429). Só os domínios de `FOTO_HOSTS` (`upload.wikimedia.org`, `pixabay.com`, `cdn.pixabay.com`, `images-assets.nasa.gov`; `urlFotoLiberada`), sem seguir redirecionamento (foto da NASA: tenta `~large`, `~medium` e `~small`), só JPEG/PNG e até 6 MB. Devolve `{image (base64), mime}`, como o `/api/image` |
+
+## Central de APIs e conectores (Projeto 2)
+
+A interface fica em **Ajustes → Central de APIs → Gerenciar aprovações**. A pessoa precisa estar autenticada no PocketCode para listar, aprovar ou revogar. A aprovação é sempre manual e específica por projeto e conector; não é feita automaticamente pela IA.
+
+| Rota | Contrato e controle |
+|---|---|
+| `GET /api/conectores` | Retorna `{catalogo, grants}`. Exige sessão do PocketCode. |
+| `POST /api/conectores/aprovar` | Corpo `{projeto, conector, operacoes, publico, origens}`. Exige sessão e `X-Requested-With: PocketCode`. |
+| `POST /api/conectores/revogar` | Corpo `{projeto, conector}`. Exige sessão e `X-Requested-With: PocketCode`. |
+| `POST /api/conectores/executar` | Corpo `{projeto, conector, operacao, entrada}`. Exige sessão e concessão para a operação. |
+| `OPTIONS /api/publico/conectores/executar?projeto=<slug>&conector=<id>` | Preflight CORS; só responde para concessão pública e origem HTTPS exata já aprovada. |
+| `POST /api/publico/conectores/executar` | Mesmo corpo da rota privada; sem sessão do PocketCode, mas exige concessão `publico: true`, origem exata e operação pública no catálogo. |
+
+O identificador de projeto é um slug de 3 a 50 caracteres: letras minúsculas, números e hífens; começa e termina com letra ou número. As origens públicas são até cinco URLs HTTPS exatas, sem caminho, curingas, credenciais ou porta personalizada. O preflight envia `projeto` e `conector` na query; o POST envia os quatro campos do contrato no JSON.
+
+A operação disponível é `open-meteo` / `previsao`. Entrada: `{latitude, longitude, dias?}`; latitude entre -90 e 90, longitude entre -180 e 180, dias inteiro de 1 a 7 (padrão 3). Sucesso: `{ok:true, dados, metadados:{conector, operacao}}`. A resposta `dados` é normalizada pelo adaptador e não repassa campos desconhecidos do serviço externo.
+
+Sem o binding KV `CONNECTORS`, as rotas privadas e públicas da Central retornam 503; as outras funções do PocketCode continuam disponíveis. `CONNECTORS` deve ser separado de `LOCK`. Um commit no GitHub não cria nem associa o namespace: isso é feito nas configurações do Cloudflare.
+
+**Segurança:** o endpoint público só aceita operações explicitamente marcadas como públicas. `Origin` e CORS limitam navegadores, mas não autenticam clientes fora deles. Os limites atuais são 20 chamadas por projeto/hora e 10 por IP/hora, armazenados em Workers KV e, portanto, de melhor esforço (não atômicos). O único adaptador público é Open-Meteo, sem chave e somente leitura. Não coloque credenciais em projetos nem libere serviços pagos, privados ou com escrita neste gateway.
 
 O `/api/dados` só busca em `FONTES_HOSTS` (lista fixa) e nos domínios do segredo `DADOS_HOSTS` (`dadosExtras`: só nomes de domínio, nada de IP, `localhost` ou porta; `*.dominio` vale para os subdomínios); o `/api/config` devolve `dadosHosts` para a aba Fontes avisar o que falta liberar.
 
