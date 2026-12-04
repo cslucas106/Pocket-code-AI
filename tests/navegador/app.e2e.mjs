@@ -549,7 +549,7 @@ test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, col
     'canvas.addEventListener("pointerdown",()=>{player.x=20;dados.set("colisoes",1)});' +
     'window.addEventListener("keydown",e=>{if(e.key==="ArrowRight")player.x=40});' +
     '</script></body></html>';
-  alvo.ia.fila.push('Pronto.\\n```file:index.html\\n'+jogo+'\\n```\\n```testes\\n'+JSON.stringify(contrato)+'\\n```');
+  alvo.ia.fila.push('Pronto.\n```file:index.html\n'+jogo+'\n```\n```testes\n'+JSON.stringify(contrato)+'\n```');
   await envia('Crie um jogo Phaser com movimento e colisão');
   await respostaPronta();
   await texto('#msgs','1 teste(s) funcional(is) aprovado(s)',12000);
