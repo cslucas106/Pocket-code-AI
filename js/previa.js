@@ -35,7 +35,54 @@ function previewDoc(files, main) {
     return c == null ? m : '<script' + a + b + '>' + c + '<\/script>';
   });
   /* O quadro troca o marcador por URLs blob criadas dentro do próprio iframe isolado. */
-  const assetShim = '<script>(function(){const M=window.__PC_ASSETS__||{};const norm=u=>{try{const x=new URL(String(u),window.__PC_ASSET_BASE__||document.baseURI);if(x.hostname!=="pocketcode.invalid")return u;return M[decodeURIComponent(x.pathname.replace(/^\//,""))]||u}catch(e){return u}};const op=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...a){return op.call(this,m,norm(u),...a)};const f=window.fetch;if(f)window.fetch=function(u,...a){if(typeof u==="string")return f.call(this,norm(u),...a);if(u instanceof Request){const v=norm(u.url);if(v!==u.url)return f.call(this,new Request(v,u),...a)}return f.call(this,u,...a)};const fix=()=>{document.querySelectorAll("[src],[href],[poster]").forEach(e=>{for(const k of ["src","href","poster"]){const v=e.getAttribute(k);if(v){const n=norm(v);if(n!==v)e.setAttribute(k,n)}}});document.querySelectorAll("style,[style]").forEach(e=>{const v=e.tagName==="STYLE"?e.textContent:e.getAttribute("style");if(v){const n=v.replace(/url\((['"]?)([^'")]+)\1\)/gi,(m,q,u)=>"url("+q+norm(u)+q+")");if(e.tagName==="STYLE")e.textContent=n;else e.setAttribute("style",n)}})};document.addEventListener("DOMContentLoaded",fix)})();<\/script>';
+  const assetShim = String.raw\`<script>
+(function(){
+  const M = window.__PC_ASSETS__ || {};
+  const norm = u => {
+    try {
+      const x = new URL(String(u), window.__PC_ASSET_BASE__ || document.baseURI);
+      if (x.hostname !== 'pocketcode.invalid') return u;
+      return M[decodeURIComponent(x.pathname.replace(/^\\/+/, ''))] || u;
+    } catch (e) {
+      return u;
+    }
+  };
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function(method, url, ...args) {
+    return open.call(this, method, norm(url), ...args);
+  };
+  const fetchOriginal = window.fetch;
+  if (fetchOriginal) {
+    window.fetch = function(input, ...args) {
+      if (typeof input === 'string') return fetchOriginal.call(this, norm(input), ...args);
+      if (input instanceof Request) {
+        const url = norm(input.url);
+        if (url !== input.url) return fetchOriginal.call(this, new Request(url, input), ...args);
+      }
+      return fetchOriginal.call(this, input, ...args);
+    };
+  }
+  const fix = () => {
+    document.querySelectorAll('[src],[href],[poster]').forEach(el => {
+      for (const attr of ['src', 'href', 'poster']) {
+        const value = el.getAttribute(attr);
+        if (value) {
+          const next = norm(value);
+          if (next !== value) el.setAttribute(attr, next);
+        }
+      }
+    });
+    document.querySelectorAll('style,[style]').forEach(el => {
+      const value = el.tagName === 'STYLE' ? el.textContent : el.getAttribute('style');
+      if (!value) return;
+      const next = value.replace(/url\\((['"]?)([^'")]+)\\1\\)/gi, (m, q, url) => 'url(' + q + norm(url) + q + ')');
+      if (el.tagName === 'STYLE') el.textContent = next;
+      else el.setAttribute('style', next);
+    });
+  };
+  document.addEventListener('DOMContentLoaded', fix);
+})();
+</script>\`;
   const preparar = '<!--PC_ASSETS-->' + assetShim + PVSHIM;
   return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + preparar) : preparar + h;
 }
