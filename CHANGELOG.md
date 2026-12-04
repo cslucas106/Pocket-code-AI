@@ -6,7 +6,7 @@
 
 ### Segurança e limites
 - O gateway público exige aprovação explícita, origem HTTPS exata e operação marcada como pública no catálogo; nesta versão só Open-Meteo pode ser público.
-- O KV `CONNECTORS` é opcional para o restante do app; sem ele a Central responde 503. A gestão visual no painel e outros adaptadores ainda estão pendentes.
+- O KV `CONNECTORS` é opcional para o restante do app; sem ele a Central responde 503. A gestão visual para listar, aprovar e revogar concessões já está disponível em Ajustes → Central de APIs; outros adaptadores e configuração segura de credenciais ainda estão pendentes.
 
 ## 1.35.0 — 04/12/2026
 
