@@ -140,6 +140,8 @@ test('pickProv: recusa endereços e segredos perigosos', () => {
     cu({ u: 'https://localhost/x' }), // sem ponto
     cu({ u: 'https://api.openai.com.evil.com/x' }), // domínio parecido
     cu({ u: 'https://evil.com/x' }), // fora da lista
+    cu({ u: 'https://usuario:senha@api.deepseek.com/v1' }), // credenciais embutidas
+    cu({ u: 'https://api.deepseek.com:8443/v1' }), // porta não padrão
     cu({ u: 'nao é endereço' }),
     cu({ k: 'GITHUB_TOKEN' }),
     cu({ k: 'APP_PASSWORD' }),
