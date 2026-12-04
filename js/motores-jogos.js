@@ -1,4 +1,4 @@
-/* Registro inicial dos motores de jogos e instruções do Chat livre.
+/* Registro compartilhado dos motores de jogos e instruções dos modos Código e Chat livre.
    O registro é deliberadamente pequeno: um motor só entra como adaptador depois que sua prévia,
    validação e exportação tiverem suporte real. */
 import { PHASER_SKILL } from './skills-iniciais.js';
@@ -38,7 +38,7 @@ const TECNOLOGIAS_EXISTENTES = [
   ['Three.js', /\bthree(?:\.js|js)\b/i, 'jogos/threejs-3d.md']
 ];
 
-/** Instruções específicas para pedidos de jogos no Chat livre; retorna vazio para outros assuntos. */
+/** Instruções compartilhadas para pedidos de jogos; retorna vazio para outros assuntos. */
 function motorJogoTxt(texto) {
   const pedido = String(texto || '');
   if (!PEDIDO_JOGO.test(pedido)) return '';
