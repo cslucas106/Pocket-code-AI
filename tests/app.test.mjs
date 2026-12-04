@@ -5132,9 +5132,9 @@ test('conectores: sem KV não aprova nem executa; aprovação é explícita e po
   j = await r.json();
   assert.equal(j.grants.length, 1);
   assert.equal(j.grants[0].projeto, 'meu-jogo');
-  r = await rotaConectores('conectores/revogar', reqCon('conectores/revogar', 'POST', { projeto: 'meu-jogo' }), env);
+  r = await rotaConectores('conectores/revogar', reqCon('conectores/revogar', 'POST', { projeto: 'meu-jogo', conector: 'open-meteo' }), env);
   assert.equal(r.status, 200);
-  assert.equal(await kv.get('grant:meu-jogo'), null);
+  assert.equal(await kv.get('grant:meu-jogo:open-meteo'), null);
 });
 test('conectores: uso público exige aprovação, origem exata e não aceita parâmetros fora do contrato', async () => {
   const kv = kvFalso(), env = { CONNECTORS: kv };
@@ -5142,7 +5142,7 @@ test('conectores: uso público exige aprovação, origem exata e não aceita par
   await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
   }), env);
-  let r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'OPTIONS', undefined, { Origin: 'https://outro.pages.dev' }), env);
+  let r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: 'https://outro.pages.dev' }), env);
   assert.equal(r.status, 403);
   r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 91, longitude: 0 }
