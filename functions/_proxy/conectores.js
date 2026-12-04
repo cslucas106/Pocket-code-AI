@@ -1,0 +1,235 @@
+/* Central de conectores: catálogo fechado, aprovações por projeto e execução somente no servidor.
+   A primeira implementação executável é Open-Meteo (somente leitura). Nenhuma URL, host ou segredo vem do projeto.
+   O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão. */
+import { J } from './resposta.js';
+
+const PREFIXO = 'grant:',
+  MAX_BODY = 8192,
+  MAX_RESPOSTA = 100_000,
+  TEMPO = 8000,
+  LIMITE_PROJETO_HORA = 20,
+  LIMITE_IP_HORA = 30;
+
+const CATALOGO = Object.freeze({
+  'open-meteo': Object.freeze({
+    id: 'open-meteo',
+    nome: 'Open-Meteo',
+    descricao: 'Previsão meteorológica por coordenadas',
+    documentacao: 'https://open-meteo.com/en/docs',
+    estado: 'disponivel',
+    operacoes: Object.freeze({
+      previsao: Object.freeze({ escopo: 'ler', publico: true, descricao: 'Consultar previsão para latitude e longitude' })
+    })
+  })
+});
+const slugOk = s => typeof s === 'string' && /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(s);
+const origemOk = s => {
+  try {
+    const u = new URL(s);
+    return u.protocol === 'https:' && u.origin === s && !u.username && !u.password;
+  } catch {
+    return false;
+  }
+};
+const jsonBody = async request => {
+  const tamanho = Number(request.headers.get('Content-Length')) || 0;
+  if (tamanho > MAX_BODY) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const partes = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY) { await reader.cancel(); return null; }
+    partes.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const parte of partes) { bytes.set(parte, offset); offset += parte.byteLength; }
+  const t = new TextDecoder().decode(bytes);
+  try {
+    const v = JSON.parse(t);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+const grantKey = (projeto, conector) => PREFIXO + projeto + ':' + conector;
+async function lerGrant(kv, projeto, conector) {
+  try {
+    const s = await kv.get(grantKey(projeto, conector));
+    if (!s) return null;
+    const g = JSON.parse(s);
+    return g && g.projeto === projeto && g.conector === conector ? g : null;
+  } catch {
+    return null;
+  }
+}
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '600',
+    Vary: 'Origin'
+  };
+}
+const respostaPublica = (dados, status, origin) =>
+  J(dados, status, { ...corsHeaders(origin), 'Cache-Control': 'no-store' });
+async function limite(kv, chave, max) {
+  const atual = Number(await kv.get(chave)) || 0;
+  if (atual >= max) return false;
+  await kv.put(chave, String(atual + 1), { expirationTtl: 3600 });
+  return true;
+}
+async function hashIp(ip) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip || 'desconhecido'));
+  return [...new Uint8Array(b)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function validaEntrada(id, op, entrada) {
+  if (id !== 'open-meteo' || op !== 'previsao' || !entrada || typeof entrada !== 'object')
+    return null;
+  const latitude = Number(entrada.latitude), longitude = Number(entrada.longitude);
+  const dias = entrada.dias == null ? 3 : Number(entrada.dias);
+  if (Object.keys(entrada).some(k => !['latitude', 'longitude', 'dias'].includes(k))) return null;
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+  if (!Number.isInteger(dias) || dias < 1 || dias > 7) return null;
+  return { latitude, longitude, dias };
+}
+async function executarOpenMeteo(entrada) {
+  const q = new URLSearchParams({
+    latitude: String(entrada.latitude),
+    longitude: String(entrada.longitude),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    forecast_days: String(entrada.dias),
+    timezone: 'auto'
+  });
+  const r = await fetch('https://api.open-meteo.com/v1/forecast?' + q, {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TEMPO),
+    headers: { Accept: 'application/json' }
+  });
+  if (r.status >= 300 && r.status < 400) return { erro: 'redirecionamento_recusado', status: 502 };
+  if (!r.ok) return { erro: r.status === 429 ? 'limite_do_servico' : 'servico_indisponivel', status: 502 };
+  const tipo = r.headers.get('Content-Type') || '';
+  if (!/application\/json/i.test(tipo)) return { erro: 'resposta_invalida', status: 502 };
+  const texto = await r.text();
+  if (new TextEncoder().encode(texto).byteLength > MAX_RESPOSTA) return { erro: 'resposta_muito_grande', status: 502 };
+  let j;
+  try { j = JSON.parse(texto); } catch { return { erro: 'resposta_invalida', status: 502 }; }
+  if (!j || typeof j !== 'object' || !j.current || !j.daily) return { erro: 'resposta_invalida', status: 502 };
+  const pega = (obj, campos) => Object.fromEntries(campos.filter(k => Object.hasOwn(obj, k)).map(k => [k, obj[k]]));
+  return {
+    dados: {
+      latitude: j.latitude,
+      longitude: j.longitude,
+      timezone: String(j.timezone || ''),
+      current: pega(j.current, ['time', 'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day', 'precipitation', 'weather_code', 'wind_speed_10m']),
+      current_units: pega(j.current_units || {}, ['time', 'temperature_2m', 'relative_humidity_2m', 'apparent_temperature', 'is_day', 'precipitation', 'weather_code', 'wind_speed_10m']),
+      daily: pega(j.daily, ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max']),
+      daily_units: pega(j.daily_units || {}, ['time', 'weather_code', 'temperature_2m_max', 'temperature_2m_min', 'precipitation_probability_max'])
+    }
+  };
+}
+async function executar(kv, grant, op, entrada, request, publico) {
+  if (!grant || !Array.isArray(grant.operacoes) || !grant.operacoes.includes(op))
+    return { error: 'Operação não aprovada para este projeto.' , status: 403 };
+  if (publico && grant.publico !== true) return { error: 'Acesso público não autorizado.', status: 403 };
+  if (op !== 'previsao') return { error: 'Operação não disponível.', status: 400 };
+  const validada = validaEntrada(grant.conector, op, entrada);
+  if (!validada) return { error: 'Parâmetros inválidos. Informe latitude, longitude e dias entre 1 e 7.', status: 400 };
+  if (publico) {
+    const ip = request.headers.get('CF-Connecting-IP') || '';
+    const h = await hashIp(ip);
+    const [p, i] = await Promise.all([
+      limite(kv, 'rate:project:' + grant.projeto, LIMITE_PROJETO_HORA),
+      limite(kv, 'rate:ip:' + grant.projeto + ':' + h, LIMITE_IP_HORA)
+    ]);
+    if (!p || !i) return { error: 'Limite temporário de consultas atingido. Tente novamente mais tarde.', status: 429 };
+  }
+  try {
+    const r = await executarOpenMeteo(validada);
+    return r.erro ? { error: 'Não foi possível consultar a previsão (' + r.erro + ').', status: r.status } : { ok: true, dados: r.dados, metadados: { conector: 'open-meteo', operacao: op } };
+  } catch {
+    return { error: 'O serviço de previsão não respondeu no tempo esperado.', status: 502 };
+  }
+}
+async function rotaConectores(path, request, env) {
+  const kv = env.CONNECTORS;
+  if (!kv) return J({ error: 'Central de conectores indisponível: falta configurar o binding KV CONNECTORS.' }, 503);
+  if (path === 'conectores' && request.method === 'GET') {
+    const grants = [];
+    try {
+      const lista = await kv.list({ prefix: PREFIXO, limit: 100 });
+      for (const item of lista.keys) {
+        const g = await lerGrant(kv, ...item.name.slice(PREFIXO.length).split(':'));
+        if (g) grants.push({ projeto: g.projeto, conector: g.conector, operacoes: g.operacoes, publico: g.publico, origens: g.origens, aprovadoEm: g.aprovadoEm });
+      }
+    } catch {
+      return J({ error: 'Não consegui ler as aprovações agora.' }, 503);
+    }
+    return J({ catalogo: Object.values(CATALOGO), grants }, 200);
+  }
+  if (path === 'conectores/aprovar' && request.method === 'POST') {
+    const b = await jsonBody(request);
+    if (!b || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector) || !Array.isArray(b.operacoes) || !b.operacoes.length || b.operacoes.some(x => !Object.hasOwn(CATALOGO[b.conector].operacoes, x)))
+      return J({ error: 'Projeto, conector ou operações inválidas.' }, 400);
+    if (b.publico !== true && b.publico !== false) return J({ error: 'Informe explicitamente se o projeto terá acesso público.' }, 400);
+    if (b.publico && b.operacoes.some(x => CATALOGO[b.conector].operacoes[x].publico !== true)) return J({ error: 'Uma ou mais operações não permitem uso público.' }, 403);
+    if (!Array.isArray(b.origens) || b.origens.length > 5 || b.origens.some(x => !origemOk(x)) || (b.publico && !b.origens.length))
+      return J({ error: 'Informe até 5 origens HTTPS exatas; acesso público exige ao menos uma origem.' }, 400);
+    const g = {
+      projeto: b.projeto,
+      conector: b.conector,
+      operacoes: [...new Set(b.operacoes)],
+      publico: b.publico,
+      origens: [...new Set(b.origens)],
+      aprovadoEm: new Date().toISOString()
+    };
+    try { await kv.put(grantKey(g.projeto, g.conector), JSON.stringify(g)); }
+    catch { return J({ error: 'Não consegui salvar a aprovação. Nenhuma permissão foi concedida.' }, 503); }
+    return J({ ok: true, grant: g }, 200);
+  }
+  if (path === 'conectores/revogar' && request.method === 'POST') {
+    const b = await jsonBody(request);
+    if (!b || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector)) return J({ error: 'Projeto ou conector inválido.' }, 400);
+    try { await kv.delete(grantKey(b.projeto, b.conector)); }
+    catch { return J({ error: 'Não consegui revogar agora.' }, 503); }
+    return J({ ok: true, revogado: true }, 200);
+  }
+  if (path === 'conectores/executar' && request.method === 'POST') {
+    const b = await jsonBody(request);
+    if (!b || !slugOk(b.projeto) || typeof b.operacao !== 'string') return J({ error: 'Pedido inválido.' }, 400);
+    const g = await lerGrant(kv, b.projeto, b.conector);
+    if (!g) return J({ error: 'Conector não aprovado para este projeto.' }, 403);
+    const r = await executar(kv, g, b.operacao, b.entrada, request, false);
+    return J(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status);
+  }
+  if (path === 'publico/conectores/executar' && request.method === 'OPTIONS') {
+    const params = new URL(request.url).searchParams;
+    const projeto = params.get('projeto') || '', conector = params.get('conector') || '';
+    if (!slugOk(projeto) || !Object.hasOwn(CATALOGO, conector)) return J({ error: 'Projeto ou conector inválido.' }, 400);
+    const g = await lerGrant(kv, projeto, conector);
+    const origin = request.headers.get('Origin') || '';
+    if (!g || g.publico !== true || !g.origens.includes(origin)) return J({ error: 'Origem não autorizada.' }, 403);
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  if (path === 'publico/conectores/executar' && request.method === 'POST') {
+    const b = await jsonBody(request);
+    if (!b || !slugOk(b.projeto) || typeof b.operacao !== 'string') return J({ error: 'Pedido inválido.' }, 400);
+    const origin = request.headers.get('Origin') || '';
+    const g = await lerGrant(kv, b.projeto, b.conector);
+    if (!g || g.publico !== true || !g.origens.includes(origin))
+      return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, origemOk(origin) ? origin : 'null');
+    const r = await executar(kv, g, b.operacao, b.entrada, request, true);
+    return respostaPublica(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status, origin);
+  }
+  return null;
+}
+
+export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, rotaConectores };

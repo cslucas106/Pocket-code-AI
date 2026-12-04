@@ -217,3 +217,54 @@ Esta etapa não dispõe de busca web em tempo real. A IA não pode afirmar que a
 O objeto contém `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `recomendacao`, `justificativa`, `permissoes`, `riscos`, `pendencias` e `confianca`. Cada opção descreve `nome`, `documentacao`, `documentacaoStatus`, `capacidades`, `autenticacao`, `custos`, `limites` e `dados`. O parser rejeita JSON inválido, campos obrigatórios ausentes, recomendação sem correspondência, links que não usem HTTPS e valores fora dos limites do contrato.
 
 **Resultado esperado da Parte 2:** a pessoa recebe uma proposta estruturada e transparente para avaliar; nenhum serviço é conectado ou executado.
+
+## 12. Integração e execução — Parte 3 (primeira entrega)
+
+A Parte 3 começou com uma implementação incremental do gateway, mantendo o catálogo fechado. A primeira versão executável inclui apenas **Open-Meteo**, operação `previsao`, com escopo `ler`. Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
+
+### Aprovação por projeto
+
+As concessões são guardadas no KV independente `CONNECTORS`, com uma entrada por identificador de projeto. O contrato de aprovação é `{ projeto, conector, operacoes, publico, origens }`. O ID do projeto é um slug estável; `operacoes` só aceita IDs presentes no catálogo; `publico` precisa ser `true` ou `false` explícito; `origens` aceita até cinco origens HTTPS exatas, sem caminho, curingas, credenciais ou HTTP. A revogação remove a concessão e bloqueia novas execuções após a propagação do KV.
+
+Rotas privadas (`GET /api/conectores`, `POST /api/conectores/aprovar`, `POST /api/conectores/revogar`, `POST /api/conectores/executar`) exigem a sessão do PocketCode. Rotas de mutação exigem também `X-Requested-With: PocketCode`. Sem o binding `CONNECTORS`, a central responde 503 e falha fechada; não reutilize `LOCK`.
+
+### Projetos publicados
+
+O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do PocketCode. A chamada leva somente o ID do projeto, o ID do conector, a operação e a entrada pública. Não leva chave, token nem credencial. O gateway verifica a concessão, o `Origin` exato, se a operação está explicitamente liberada para uso público e os limites por projeto/IP. O preflight `OPTIONS` usa `?projeto=<slug>&conector=<id>` e a mesma verificação de origem.
+
+Exemplo mínimo no projeto publicado (substitua o domínio pelo endereço real do seu PocketCode e os valores pelo projeto aprovado):
+
+```js
+const resposta = await fetch(
+  'https://SEU-POCKETCODE.pages.dev/api/publico/conectores/executar?projeto=meu-jogo&conector=open-meteo',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projeto: 'meu-jogo',
+      conector: 'open-meteo',
+      operacao: 'previsao',
+      entrada: { latitude: -3.7, longitude: -38.5, dias: 3 }
+    })
+  }
+);
+const resultado = await resposta.json();
+if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
+console.log(resultado.dados);
+```
+
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico (20 consultas por projeto/hora e 10 por IP/hora). Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas.
+
+### Adaptador Open-Meteo
+
+- Host fixo: `https://api.open-meteo.com/v1/forecast`.
+- Entrada: latitude de -90 a 90, longitude de -180 a 180 e de 1 a 7 dias.
+- Método GET, timeout de 8 segundos, `redirect: manual`, resposta JSON limitada a 100 KB.
+- Não aceita URL, host, método, cabeçalho, chave ou escopo enviados pelo projeto.
+- Resposta normalizada com localização, fuso, condições atuais e previsão diária.
+
+### Configuração do Cloudflare
+
+Crie um namespace KV novo e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Não use o namespace de `LOCK`. Até essa configuração ser feita, a Central de APIs permanece indisponível (503), sem afetar login, chats, GitHub, vídeo ou mídia. A gestão visual já está disponível em Ajustes → Central de APIs. A expansão para outros adaptadores, configuração segura de credenciais e testes de integração em projetos consumidores continuam como trabalho pendente desta Parte 3.
+
+**Resultado desta entrega parcial:** o servidor já possui aprovação/revogação por projeto e uma execução controlada, privada ou pública sob as restrições acima. A gestão visual pelo painel do PocketCode e a ampliação do catálogo ainda não estão concluídas.

@@ -13,6 +13,7 @@ import { candidatosReserva } from '../js/central-ia.js';
 import { API_DESC_TXT, parseApiProposal } from '../js/apis-descoberta.js';
 import { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
+import { CATALOGO, origemOk, slugOk, validaEntrada, rotaConectores } from '../functions/_proxy/conectores.js';
 
 
 test('testes funcionais: contrato Phaser valida toque, espera, cena, dados, entidades, corpos e posição', () => {
@@ -5085,4 +5086,112 @@ test('jogos: reconhece Phaser e jogos Canvas/Three, sem classificar páginas com
 test('proxy GitHub: permite leitura de blobs para copiar recursos do jogo entre repositórios', () => {
   assert.equal(P.ghPermitido('GET', 'repos/eu/app/git/blobs/0123456789abcdef0123456789abcdef01234567'), true);
   assert.equal(P.ghPermitido('POST', 'repos/eu/app/git/blobs/0123456789abcdef0123456789abcdef01234567'), false);
+});
+
+/* ---------- Central de conectores: aprovações por projeto e gateway público controlado ---------- */
+const kvConectoresFalso = () => {
+  const dados = new Map();
+  return {
+    dados,
+    async get(k) { return dados.get(k) ?? null; },
+    async put(k, v) { dados.set(k, String(v)); },
+    async delete(k) { dados.delete(k); },
+    async list({ prefix = '' } = {}) {
+      return { keys: [...dados.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })) };
+    }
+  };
+};
+const reqCon = (path, method = 'GET', body, headers = {}) => new Request('https://pocket.test/api/' + path, {
+  method,
+  headers: { ...(body === undefined ? {} : { 'Content-Type': 'application/json' }), ...headers },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) })
+});
+test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada do adaptador', () => {
+  assert.deepEqual(Object.keys(CATALOGO), ['open-meteo']);
+  assert.equal(slugOk('meu-jogo-2026'), true);
+  assert.equal(slugOk('../outro'), false);
+  assert.equal(slugOk('x'), false);
+  assert.equal(origemOk('https://meu-jogo.pages.dev'), true);
+  for (const o of ['http://meu-jogo.pages.dev', 'https://meu-jogo.pages.dev/', 'https://user:pass@meu-jogo.pages.dev', 'https://meu-jogo.pages.dev.evil.test/path'])
+    assert.equal(origemOk(o), false, o);
+  assert.deepEqual(validaEntrada('open-meteo', 'previsao', { latitude: -3.7, longitude: -38.5, dias: 2 }), { latitude: -3.7, longitude: -38.5, dias: 2 });
+  assert.equal(validaEntrada('open-meteo', 'previsao', { latitude: 91, longitude: 0 }), null);
+  assert.equal(validaEntrada('outro', 'previsao', { latitude: 0, longitude: 0 }), null);
+  assert.equal(validaEntrada('open-meteo', 'previsao', { latitude: 0, longitude: 0, dias: 8 }), null);
+});
+test('conectores: sem KV não aprova nem executa; aprovação é explícita e pode ser revogada', async () => {
+  assert.equal((await rotaConectores('conectores', reqCon('conectores'), {})).status, 503);
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  let r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: ['https://meu-jogo.pages.dev']
+  }), env);
+  assert.equal(r.status, 200);
+  let j = await r.json();
+  assert.equal(j.grant.publico, true);
+  r = await rotaConectores('conectores', reqCon('conectores'), env);
+  j = await r.json();
+  assert.equal(j.grants.length, 1);
+  assert.equal(j.grants[0].projeto, 'meu-jogo');
+  r = await rotaConectores('conectores/revogar', reqCon('conectores/revogar', 'POST', { projeto: 'meu-jogo', conector: 'open-meteo' }), env);
+  assert.equal(r.status, 200);
+  assert.equal(await kv.get('grant:meu-jogo:open-meteo'), null);
+});
+test('conectores: uso público exige aprovação, origem exata e não aceita parâmetros fora do contrato', async () => {
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  const origin = 'https://meu-jogo.pages.dev';
+  await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
+  }), env);
+  let r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: 'https://outro.pages.dev' }), env);
+  assert.equal(r.status, 403);
+  r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: origin }), env);
+  assert.equal(r.status, 204);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), origin);
+  r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 91, longitude: 0 }
+  }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10' }), env);
+  assert.equal(r.status, 400);
+  r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 0, longitude: 0 }
+  }, { Origin: 'https://outro.pages.dev', 'CF-Connecting-IP': '192.0.2.10' }), env);
+  assert.equal(r.status, 403);
+});
+test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue redirecionamento', async () => {
+  const original = globalThis.fetch;
+  let chamada;
+  globalThis.fetch = async (url, options) => {
+    chamada = { url: String(url), options };
+    return new Response(JSON.stringify({
+      latitude: -3.7, longitude: -38.5, timezone: 'America/Fortaleza',
+      current: { temperature_2m: 28 }, current_units: { temperature_2m: '°C' },
+      daily: { time: ['2026-12-04'], temperature_2m_max: [30] }, daily_units: { temperature_2m_max: '°C' }
+    }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
+    await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+      projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
+    }), env);
+    const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: -3.7, longitude: -38.5, dias: 1 }
+    }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10' }), env);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.metadados.conector, 'open-meteo');
+    assert.ok(chamada.url.startsWith('https://api.open-meteo.com/v1/forecast?'));
+    assert.equal(chamada.options.method, 'GET');
+    assert.equal(chamada.options.redirect, 'manual');
+    assert.ok(chamada.options.signal);
+    assert.equal(JSON.stringify(j).includes('api.open-meteo.com'), false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: painel de Ajustes oferece gestão e delega as ações ao módulo dedicado', () => {
+  assert.match(ler('js/painel-apis.js'), /data-a="conectores"/);
+  assert.match(ler('js/cliques.js'), /gerenciarConectores\(\)/);
+  assert.match(ler('js/conectores-ui.js'), /Aprovar conector/);
+  assert.match(ler('js/conectores-ui.js'), /Revogar conector/);
 });

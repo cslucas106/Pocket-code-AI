@@ -1,3 +1,13 @@
+## 1.36.0 — 04/12/2026
+
+### Novidades
+- **Projeto 2, Parte 3 — primeira entrega do gateway de conectores:** aprovações e revogações por projeto guardadas em KV separado (`CONNECTORS`), execução privada autenticada e rota pública para projetos publicados.
+- Primeiro adaptador disponível no servidor: Open-Meteo, somente leitura, com host fixo, validação de coordenadas, timeout, limite de resposta e redirecionamento manual.
+
+### Segurança e limites
+- O gateway público exige aprovação explícita, origem HTTPS exata e operação marcada como pública no catálogo; nesta versão só Open-Meteo pode ser público.
+- O KV `CONNECTORS` é opcional para o restante do app; sem ele a Central responde 503. A gestão visual para listar, aprovar e revogar concessões já está disponível em Ajustes → Central de APIs; outros adaptadores e configuração segura de credenciais ainda estão pendentes.
+
 ## 1.35.0 — 04/12/2026
 
 ### Novidades

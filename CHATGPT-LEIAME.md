@@ -217,9 +217,11 @@ Etapas:
    - Apresentar a proposta para revisão antes de conectar serviços.
 
 3. **Integração nos projetos**
-   - Criar um fluxo para configurar e utilizar conectores aprovados.
+   - Criar um fluxo para configurar e utilizar conectores aprovados, com permissões específicas por projeto e operação.
    - Manter chaves e credenciais protegidas no servidor, sem expô-las ao navegador ou ao código público.
+   - Permitir, quando o proprietário autorizar explicitamente, que projetos publicados usem o gateway do PocketCode por uma lista exata de origens HTTPS.
    - Reutilizar integrações quando fizer sentido, sem duplicar conexões.
+   - Separar acesso privado (sessão do PocketCode) de acesso público (concessão explícita, somente operações declaradas seguras, limites e revogação).
 
 4. **Testes e validação**
    - Verificar autenticação, formatos de dados, limites, falhas, indisponibilidade e respostas inesperadas.
