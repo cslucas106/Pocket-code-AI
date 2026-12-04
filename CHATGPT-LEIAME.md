@@ -272,7 +272,7 @@ Etapas:
 
 ### Regras gerais do plano
 
-- Respeite a ordem: **Projeto 1 (Phaser) → Projeto 2 (Central inteligente de APIs) → Projeto 3 (Banco de dados, suspenso)**.
+- Respeite a ordem: **Projeto 1 (Phaser) → Projeto 2 (Central inteligente de APIs) → Projeto 3 (Rebranding visual do aplicativo)**.
 - Trabalhe somente na etapa que o usuário autorizar; a aprovação de um projeto não autoriza automaticamente os demais.
 - Antes de iniciar cada etapa, reconstrua o estado real do GitHub, confira PRs e branches existentes e leia os documentos e códigos relacionados.
 - Preserve recursos existentes e faça mudanças pequenas, testáveis e compatíveis com a arquitetura atual.
