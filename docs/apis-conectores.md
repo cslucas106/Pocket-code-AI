@@ -268,3 +268,23 @@ console.log(resultado.dados);
 Crie um namespace KV novo e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Não use o namespace de `LOCK`. Até essa configuração ser feita, a Central de APIs permanece indisponível (503), sem afetar login, chats, GitHub, vídeo ou mídia. A gestão visual já está disponível em Ajustes → Central de APIs. A expansão para outros adaptadores, configuração segura de credenciais e testes de integração em projetos consumidores continuam como trabalho pendente desta Parte 3.
 
 **Resultado desta entrega parcial:** o servidor já possui aprovação/revogação por projeto e uma execução controlada, privada ou pública sob as restrições acima. A gestão visual pelo painel do PocketCode e a ampliação do catálogo ainda não estão concluídas.
+
+
+## 13. Testes e validação — Parte 4 (em andamento)
+
+A Parte 4 amplia a validação automatizada do gateway sem usar chaves ou serviços reais. Os testes usam KV e respostas HTTP simulados e exercitam o roteador real do Pages Functions quando a fronteira de autenticação é relevante.
+
+Cobertura adicionada nesta etapa:
+
+- rejeição de campos extras, operações desconhecidas, origens inseguras e corpos JSON inválidos ou acima de 8 KB;
+- execução privada apenas com concessão e operação aprovadas, além de verificação de que campos extras da API externa não chegam ao projeto;
+- bloqueio de rotas privadas sem sessão e separação do endpoint público, que continua exigindo concessão e origem exata;
+- falhas do serviço externo: redirecionamento, HTTP 429/5xx, MIME incorreto, JSON inválido, resposta sem os campos esperados, resposta acima de 100 KB e falha de rede/timeout;
+- limites públicos de 20 chamadas por projeto/hora e 10 por IP/hora, inclusive quando uma cota já está esgotada;
+- falha fechada com 503 se o KV não puder verificar os limites.
+
+A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em vez de carregar o corpo inteiro antes de conferir o tamanho. A verificação das duas cotas lê ambos os contadores antes de gravar, para não consumir a cota de IP quando a cota do projeto já estiver esgotada.
+
+**Limitação mantida:** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Portanto, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito ao Open-Meteo, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
+
+**Critério de conclusão da Parte 4:** todos os testes de lógica, tipos e navegador devem passar no GitHub Actions; falhas encontradas devem ser corrigidas sem remover ou enfraquecer testes; os contratos e limitações devem permanecer documentados. A revisão humana e o merge continuam separados da validação.
