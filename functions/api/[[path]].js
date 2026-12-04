@@ -26,6 +26,7 @@ import { dadosExtras, rotaDados, rotaFoto } from '../_proxy/dados.js';
 import { rotaFotos } from '../_proxy/fotos.js';
 import { rotaSom, rotaSons } from '../_proxy/sons.js';
 import { rotaUso } from '../_proxy/uso.js';
+import { rotaConectores } from '../_proxy/conectores.js';
 
 export async function onRequest({ request, env, params }) {
   // Trava de segurança (fecha por padrão): só entra quem tem a sessão por cookie criada em POST /api/login com a senha do app (APP_PASSWORD).
@@ -38,6 +39,14 @@ export async function onRequest({ request, env, params }) {
 
   const path = [].concat(params.path || []).join('/');
   const url = new URL(request.url);
+
+  // Projetos publicados: endpoint público separado, somente quando o proprietário aprovou explicitamente.
+  // O registro no KV e a lista exata de origens são conferidos antes de qualquer execução.
+  if (path.startsWith('publico/conectores/')) {
+    const publico = await rotaConectores(path, request, env);
+    if (publico) return publico;
+    return J({ error: 'Rota pública não encontrada' }, 404);
+  }
 
   // Login e saída da sessão (não exigem estar autenticado)
   const entrada = await rotaLogin(path, request, env, pw, chave, sessao);
@@ -82,13 +91,18 @@ export async function onRequest({ request, env, params }) {
         session: true,
         segredoSessao: estadoSegredo(env),
         senhaCurta: pw.length < 16,
-        sessoes: !!env.LOCK
+        sessoes: !!env.LOCK,
+        conectores: !!env.CONNECTORS
       },
       200,
       novo
     );
   }
 
+  if (path.startsWith('conectores')) {
+    const conector = await rotaConectores(path, request, env);
+    if (conector) return conector;
+  }
   if (path.startsWith('github/')) return rotaGitHub(request, env, url);
   if (path === 'models') return rotaModelos(env, url);
   if (path === 'chat' && request.method === 'POST') return rotaChat(request, env);
