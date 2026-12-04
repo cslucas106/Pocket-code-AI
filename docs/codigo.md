@@ -43,6 +43,7 @@ js/chamada-ia.js            chamada à IA (pedeIaMedindo = medição, pedeIaNaRe
 js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml), bloco de código comum recolhido (blocoCodigo, alternaBloco, nomeDoBloco) e scrollEnd
 js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, desenhaChat)
 js/prompts.js               instruções enviadas à IA (PATCHTXT, REPOTXT, PLANTXT, TESTTXT, PROJTXT, projTxt), buildSys e cutWarn
+js/motores-jogos.js       registro dos adaptadores de jogos e seleção de motor no Chat livre
 js/chat-envio.js            resposta ao vivo (paintLive, onLive), send, troca de chat (swChat), botão ⏹ (setStop, stopAi) e 📋/✏️ das mensagens (copiaMensagem, editaMensagem)
 js/armazem-chats.js         mensagens dos chats no IndexedDB (cacheChats em memória; carregarChats, chatInicial, chatLer, chatGravar, chatApagar, saveChat, chatChaves, chatEsperando; migra do localStorage; BroadcastChannel entre abas)
 js/chats-lista.js           aba Chats: vários chats por repositório (desenhaListaChats, useChat, newChat, chatMenu) e 🔍 busca nas mensagens (buscaNoChat)

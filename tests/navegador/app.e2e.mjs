@@ -1054,6 +1054,23 @@ test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Clo
   await pg.waitForFunction(() => !document.querySelector('#vf [data-vf=apaga]'));
 });
 
+test('Chat livre: Phaser é padrão para jogos, mas não é forçado em páginas', async () => {
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
+  await texto('#ready', 'Chat livre pronto');
+  alvo.ia.fila.push('Página pronta.', 'Jogo pronto.');
+  await envia('Crie uma página de contato');
+  await texto('#msgs', 'Página pronta.');
+  const sysPagina = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
+  assert.doesNotMatch(sysPagina, /Motor padrão para este jogo/);
+  await envia('Crie um jogo de plataforma');
+  await texto('#msgs', 'Jogo pronto.');
+  const sysJogo = JSON.stringify(alvo.ia.pedidos[1].systemInstruction);
+  assert.match(sysJogo, /Motor padrão para este jogo/);
+  assert.match(sysJogo, /Phaser 3\.90\.0/);
+});
+
 test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova salva no minhas-skills; a IA lê com ```skill', async () => {
   alvo.github = criaGitHub({
     repo: 'minhas-skills',

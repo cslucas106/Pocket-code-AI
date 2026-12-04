@@ -10,6 +10,30 @@ import { literais } from './literais.mjs';
 import { extraiTestes, validaTestes } from '../js/testes-funcionais.js';
 import { MISSAO_PLAN_TXT, missaoExecTxt, parseMissao } from '../js/missao-plano.js';
 import { candidatosReserva } from '../js/central-ia.js';
+import { ADAPTADORES_JOGOS, motorJogoTxt } from '../js/motores-jogos.js';
+
+
+test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () => {
+  assert.equal(ADAPTADORES_JOGOS.length, 1);
+  assert.equal(ADAPTADORES_JOGOS[0].id, 'phaser');
+  assert.equal(ADAPTADORES_JOGOS[0].versao, '3.90.0');
+  const jogo = motorJogoTxt('Crie um jogo de plataforma');
+  assert.match(jogo, /Phaser 3\.90\.0/);
+  assert.match(jogo, /cdn\.jsdelivr\.net\/npm\/phaser@3\.90\.0/);
+  assert.match(jogo, /por toque/i);
+  assert.equal(motorJogoTxt('Crie uma landing page de portfólio'), '');
+});
+test('motores de jogos: respeita tecnologias explicitamente pedidas e não simula motores ausentes', () => {
+  const canvas = motorJogoTxt('Crie um jogo 2D usando Canvas 2D');
+  assert.match(canvas, /Canvas 2D/);
+  assert.doesNotMatch(canvas, /como padrão/);
+  const three = motorJogoTxt('Faça um jogo 3D com Three.js');
+  assert.match(three, /Three\.js/);
+  const godot = motorJogoTxt('Crie um jogo de plataforma com Godot');
+  assert.match(godot, /Godot/);
+  assert.match(godot, /não consta no registro/i);
+  assert.doesNotMatch(godot, /como padrão/);
+});
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ler = p => fs.readFileSync(path.join(RAIZ, p), 'utf8');
@@ -712,7 +736,7 @@ const HTML_A_MAO = {
   'markdown.js': 6, // <code>/<b>/<a> do Markdown (já escapado antes) e <think>
   'pagina-inicial.js': 6, // a página inicial que vira arquivo no repositório
   'previa.js': 8, // documento da prévia isolada e executor funcional da prévia
-  'skills-iniciais.js': 3, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
+  'skills-iniciais.js': 4, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
   'tamanhos.js': 1 // texto para a IA

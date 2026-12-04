@@ -8,6 +8,7 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 | [continuar.md](continuar.md) | **por onde começar** a mexer no projeto (pessoa ou IA): regras de trabalho, glossário e o **mapa rápido** de assunto → arquivo |
 | [agente.md](agente.md) | como funciona a conversa com a IA: cards, commit e PR, patch, leitura automática, busca, 🔁 Até terminar, autoverificação, limite de contexto |
 | [telas.md](telas.md) | Chat livre, gerar imagem, repositórios e branches, aba Arquivos, site (GitHub Pages), IA e modelos, aba Ajustes |
+| [motores-jogos.md](motores-jogos.md) | seleção do Phaser, tecnologias alternativas e contrato dos futuros adaptadores de jogos |
 | [codigo.md](codigo.md) | o que há em cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
 | [proxy.md](proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
 | [guia-de-uso.md](guia-de-uso.md) | o uso do app passo a passo, a solução de problemas e como pedir ajuda a uma IA |

@@ -1,5 +1,15 @@
 # O que mudou
 
+## 1.28.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 1 — fundação do Phaser:** jogos no Chat livre usam Phaser 3.90.0 como padrão quando nenhum outro motor é indicado. Pedidos de páginas e experiências que não sejam jogos continuam sem Phaser obrigatório.
+- Registro inicial de adaptadores, Skill de Phaser e regras explícitas para tecnologias alternativas e motores ainda não integrados. A prévia mantém seus limites atuais para recursos locais; a integração completa será tratada nas próximas partes.
+
+### Qualidade
+- Testes unitários para motor padrão, tecnologias explicitamente solicitadas e motores ainda não integrados.
+
+
 ## 1.27.0 — 03/12/2026
 
 ### Novidades
