@@ -1,5 +1,15 @@
 # O que mudou
 
+## 1.32.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 5 — publicação no GitHub Pages:** após enviar um jogo Phaser, o PocketCode reúne o HTML principal e suas dependências locais conhecidas e confere referências estáticas de CSS, JavaScript, imagens, áudio e dados.
+- O status do card orienta quando aceitar o PR, qual branch precisa ser publicada e como conferir o jogo no site real.
+
+### Qualidade
+- Testes unitários para a identificação de arquivos locais ausentes e testes de integração estática do fluxo de publicação.
+- A verificação não tenta executar caminhos dinâmicos nem substitui a conferência manual do jogo publicado.
+
 ## 1.31.0 — 04/12/2026
 
 ### Novidades
