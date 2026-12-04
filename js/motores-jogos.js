@@ -9,7 +9,7 @@ const ADAPTADORES_JOGOS = Object.freeze([
     nome: 'Phaser',
     aliases: Object.freeze(['phaser', 'phaser 3']),
     versao: '3.90.0',
-    estado: 'fundacao',
+    estado: 'previa',
     script: 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js',
     skill: 'jogos/phaser.md'
   })
