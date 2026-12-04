@@ -225,7 +225,7 @@ async function rotaConectores(path, request, env) {
     const origin = request.headers.get('Origin') || '';
     const g = await lerGrant(kv, b.projeto, b.conector);
     if (!g || g.publico !== true || !g.origens.includes(origin))
-      return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, originOk(origin) ? origin : 'null');
+      return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, origemOk(origin) ? origin : 'null');
     const r = await executar(kv, g, b.operacao, b.entrada, request, true);
     return respostaPublica(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status, origin);
   }
