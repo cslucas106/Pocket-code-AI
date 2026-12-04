@@ -1,4 +1,4 @@
-# 1.34.0 — Publicação automática de jogos em meus-apps
+## 1.34.0 — Publicação automática de jogos em meus-apps
 
 - Jogos reconhecidos no Modo Código passam a ser publicados em pastas exclusivas de `cslucas106/meus-apps`, sem gravar seus arquivos no repositório do PocketCode AI.
 - A publicação copia os arquivos gerados e os recursos binários encontrados na pasta do jogo na origem.
