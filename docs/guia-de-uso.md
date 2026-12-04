@@ -197,7 +197,18 @@ Skills são manuais em Markdown que ensinam a IA a trabalhar do seu jeito. Ficam
 | **IAs e modelos** | Um card por provedor (**Modelos**, **Usar**), IAs personalizadas (**➕ Adicionar outra IA**), troca automática e **✅ Testar modelos**. |
 | **Como o agente trabalha** | Leitura automática, autoverificação, resumo automático, envio de skills sem perguntar, tamanho dos apps, skills e gerador de imagens. |
 | **Dados e backup** | Quantidade de chats, proteção do armazenamento, **Exportar backup** e **Importar backup**. |
+| **Central de APIs** | Gerenciar aprovações de conectores por projeto: ver, aprovar e revogar. Exige o binding `CONNECTORS` no Cloudflare. |
 | **Avançado** | GitHub Actions, **📊 Teste das IAs**, **Últimos erros**, aparelhos conectados e **Sair deste aparelho**. |
+
+### Central de APIs
+
+1. Entre no PocketCode e abra **Ajustes → Central de APIs → Gerenciar aprovações**.
+2. Escolha **Aprovar conector**, informe um ID estável para o projeto (letras minúsculas, números e hífens; 3 a 50 caracteres) e selecione o conector e as operações necessárias.
+3. Escolha acesso privado ou público. Para acesso público, informe a origem HTTPS exata do site publicado, sem caminho ou barra final.
+4. Leia o resumo e confirme. A IA não aprova nem conecta serviços por conta própria.
+5. Use **Ver aprovações** para conferir e **Revogar conector** para retirar a autorização.
+
+O catálogo executável atual oferece somente **Open-Meteo → previsão**, sem chave e somente leitura. A integração publicada usa o gateway do PocketCode; não coloque chaves no código do jogo. A configuração do KV `CONNECTORS` é feita no painel do Cloudflare e deve ser separada do KV `LOCK`. Se a Central mostrar indisponibilidade (503), confira esse binding. Os contratos e exemplos completos estão em [Central inteligente de APIs](apis-conectores.md).
 
 **Escolher um bom modelo:** abra o menu de modelos e toque em **✅ Testar todos**. Modelos com ✅ responderam; *sem cota no último teste* indica que a cota grátis acabou ou não existe para aquele modelo.
 
