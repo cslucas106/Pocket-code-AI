@@ -32,8 +32,23 @@ const origemOk = s => {
   }
 };
 const jsonBody = async request => {
-  const t = await request.text();
-  if (t.length > MAX_BODY) return null;
+  const tamanho = Number(request.headers.get('Content-Length')) || 0;
+  if (tamanho > MAX_BODY) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const partes = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BODY) { await reader.cancel(); return null; }
+    partes.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const parte of partes) { bytes.set(parte, offset); offset += parte.byteLength; }
+  const t = new TextDecoder().decode(bytes);
   try {
     const v = JSON.parse(t);
     return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
@@ -41,13 +56,13 @@ const jsonBody = async request => {
     return null;
   }
 };
-const grantKey = projeto => PREFIXO + projeto;
-async function lerGrant(kv, projeto) {
+const grantKey = (projeto, conector) => PREFIXO + projeto + ':' + conector;
+async function lerGrant(kv, projeto, conector) {
   try {
-    const s = await kv.get(grantKey(projeto));
+    const s = await kv.get(grantKey(projeto, conector));
     if (!s) return null;
     const g = JSON.parse(s);
-    return g && g.projeto === projeto ? g : null;
+    return g && g.projeto === projeto && g.conector === conector ? g : null;
   } catch {
     return null;
   }
@@ -150,7 +165,7 @@ async function rotaConectores(path, request, env) {
     try {
       const lista = await kv.list({ prefix: PREFIXO, limit: 100 });
       for (const item of lista.keys) {
-        const g = await lerGrant(kv, item.name.slice(PREFIXO.length));
+        const g = await lerGrant(kv, ...item.name.slice(PREFIXO.length).split(':'));
         if (g) grants.push({ projeto: g.projeto, conector: g.conector, operacoes: g.operacoes, publico: g.publico, origens: g.origens, aprovadoEm: g.aprovadoEm });
       }
     } catch {
@@ -174,29 +189,30 @@ async function rotaConectores(path, request, env) {
       origens: [...new Set(b.origens)],
       aprovadoEm: new Date().toISOString()
     };
-    try { await kv.put(grantKey(g.projeto), JSON.stringify(g)); }
+    try { await kv.put(grantKey(g.projeto, g.conector), JSON.stringify(g)); }
     catch { return J({ error: 'Não consegui salvar a aprovação. Nenhuma permissão foi concedida.' }, 503); }
     return J({ ok: true, grant: g }, 200);
   }
   if (path === 'conectores/revogar' && request.method === 'POST') {
     const b = await jsonBody(request);
-    if (!b || !slugOk(b.projeto)) return J({ error: 'Identificador do projeto inválido.' }, 400);
-    try { await kv.delete(grantKey(b.projeto)); }
+    if (!b || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector)) return J({ error: 'Projeto ou conector inválido.' }, 400);
+    try { await kv.delete(grantKey(b.projeto, b.conector)); }
     catch { return J({ error: 'Não consegui revogar agora.' }, 503); }
     return J({ ok: true, revogado: true }, 200);
   }
   if (path === 'conectores/executar' && request.method === 'POST') {
     const b = await jsonBody(request);
     if (!b || !slugOk(b.projeto) || typeof b.operacao !== 'string') return J({ error: 'Pedido inválido.' }, 400);
-    const g = await lerGrant(kv, b.projeto);
-    if (!g || g.conector !== b.conector) return J({ error: 'Conector não aprovado para este projeto.' }, 403);
+    const g = await lerGrant(kv, b.projeto, b.conector);
+    if (!g) return J({ error: 'Conector não aprovado para este projeto.' }, 403);
     const r = await executar(kv, g, b.operacao, b.entrada, request, false);
     return J(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status);
   }
   if (path === 'publico/conectores/executar' && request.method === 'OPTIONS') {
-    const projeto = new URL(request.url).searchParams.get('projeto') || '';
-    if (!slugOk(projeto)) return J({ error: 'Projeto inválido.' }, 400);
-    const g = await lerGrant(kv, projeto);
+    const params = new URL(request.url).searchParams;
+    const projeto = params.get('projeto') || '', conector = params.get('conector') || '';
+    if (!slugOk(projeto) || !Object.hasOwn(CATALOGO, conector)) return J({ error: 'Projeto ou conector inválido.' }, 400);
+    const g = await lerGrant(kv, projeto, conector);
     const origin = request.headers.get('Origin') || '';
     if (!g || g.publico !== true || !g.origens.includes(origin)) return J({ error: 'Origem não autorizada.' }, 403);
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
@@ -205,8 +221,8 @@ async function rotaConectores(path, request, env) {
     const b = await jsonBody(request);
     if (!b || !slugOk(b.projeto) || typeof b.operacao !== 'string') return J({ error: 'Pedido inválido.' }, 400);
     const origin = request.headers.get('Origin') || '';
-    const g = await lerGrant(kv, b.projeto);
-    if (!g || g.conector !== b.conector || g.publico !== true || !g.origens.includes(origin))
+    const g = await lerGrant(kv, b.projeto, b.conector);
+    if (!g || g.publico !== true || !g.origens.includes(origin))
       return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, originOk(origin) ? origin : 'null');
     const r = await executar(kv, g, b.operacao, b.entrada, request, true);
     return respostaPublica(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status, origin);
