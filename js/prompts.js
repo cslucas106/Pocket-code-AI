@@ -98,6 +98,7 @@ async function buildSys(u) {
     PATCHTXT +
     (prefs.chk !== false ? TESTES_TXT : '') +
     (/reposit[óo]ri|\brepo\b/i.test(u || '') ? REPOTXT : '') +
+    motorJogoTxt(u) +
     projTxt(pj) +
     lerTxt() +
     skillsTxt(skills) +

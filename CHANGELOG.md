@@ -1,5 +1,16 @@
 # O que mudou
 
+## 1.29.0 — 04/12/2026
+
+### Novidades
+- **Projeto 1, Parte 2 — execução e prévia Phaser:** a seleção do motor e a Skill passam a ser compartilhadas entre Chat livre e Modo Código.
+- A prévia isolada resolve recursos estáticos locais de jogos Phaser encontrados na branch ativa (imagens, áudio, spritesheets, mapas e URLs CSS/HTML), com limites de quantidade e tamanho para proteger o uso no celular.
+- Os dados binários passam pelo proxy autenticado e os URLs blob são criados dentro do iframe sandbox; o token do GitHub não é enviado ao jogo.
+- A autoverificação escondida reutiliza o mesmo carregamento de recursos da prévia visível.
+
+### Qualidade
+- Testes para referências relativas de recursos e para a inclusão do Phaser no prompt do Modo Código.
+
 ## 1.28.0 — 04/12/2026
 
 ### Novidades

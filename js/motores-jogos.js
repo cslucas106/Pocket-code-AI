@@ -1,4 +1,4 @@
-/* Registro inicial dos motores de jogos e instruções do Chat livre.
+/* Registro compartilhado dos motores de jogos e instruções dos modos Código e Chat livre.
    O registro é deliberadamente pequeno: um motor só entra como adaptador depois que sua prévia,
    validação e exportação tiverem suporte real. */
 import { PHASER_SKILL } from './skills-iniciais.js';
@@ -9,7 +9,7 @@ const ADAPTADORES_JOGOS = Object.freeze([
     nome: 'Phaser',
     aliases: Object.freeze(['phaser', 'phaser 3']),
     versao: '3.90.0',
-    estado: 'fundacao',
+    estado: 'previa',
     script: 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js',
     skill: 'jogos/phaser.md'
   })
@@ -38,7 +38,7 @@ const TECNOLOGIAS_EXISTENTES = [
   ['Three.js', /\bthree(?:\.js|js)\b/i, 'jogos/threejs-3d.md']
 ];
 
-/** Instruções específicas para pedidos de jogos no Chat livre; retorna vazio para outros assuntos. */
+/** Instruções compartilhadas para pedidos de jogos; retorna vazio para outros assuntos. */
 function motorJogoTxt(texto) {
   const pedido = String(texto || '');
   if (!PEDIDO_JOGO.test(pedido)) return '';
@@ -69,7 +69,7 @@ function motorJogoTxt(texto) {
     '\n\n### Motor padrão para este jogo',
     'Não foi indicado outro motor compatível: use ' + phaser.nome + ' ' + phaser.versao + ' como padrão.',
     'Carregue a biblioteca pela URL fixa ' + phaser.script + '.',
-    'Este registro está na etapa de fundação: geração e detecção básica da prévia existem; suporte completo a recursos locais e validação específica será ampliado nas próximas partes.',
+    'A prévia isolada carrega recursos estáticos locais encontrados na branch do projeto (até 40 arquivos, 4 MB por arquivo e 12 MB no total). Caminhos calculados dinamicamente ou recursos fora desses limites podem não ser resolvidos.',
     'A regra vale somente para jogos. Não force Phaser em páginas, ferramentas, animações ou cenas 3D que não sejam jogos.',
     'Se o usuário indicar explicitamente outro motor, respeite-o somente se estiver registrado como suportado. Se não estiver, explique a limitação sem trocar de motor por conta própria.',
     '\n### Skill de Phaser',

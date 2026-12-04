@@ -17,6 +17,7 @@ test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () =>
   assert.equal(ADAPTADORES_JOGOS.length, 1);
   assert.equal(ADAPTADORES_JOGOS[0].id, 'phaser');
   assert.equal(ADAPTADORES_JOGOS[0].versao, '3.90.0');
+  assert.equal(ADAPTADORES_JOGOS[0].estado, 'previa');
   const jogo = motorJogoTxt('Crie um jogo de plataforma');
   assert.match(jogo, /Phaser 3\.90\.0/);
   assert.match(jogo, /cdn\.jsdelivr\.net\/npm\/phaser@3\.90\.0/);
@@ -4894,6 +4895,24 @@ test('usaPhaser: reconhece Phaser por CDN, import e código; não confunde com o
   for (const c of nao)
     assert.equal(run(F, `usaPhaser([{path:"a.js",code:${JSON.stringify(c)}}])`), false, c);
   assert.equal(run(F, 'usaPhaser([{path:"a.png"}])'), false);
+});
+test('Phaser: identifica recursos locais de imagem, áudio, mapas e CSS relativos à pasta do jogo', () => {
+  const arquivos = [
+    { path: 'jogo/index.html', code: '<img src="assets/logo.png">' },
+    { path: 'jogo/css/style.css', code: 'body{background:url("../assets/fundo.webp")}' },
+    { path: 'jogo/game.js', code: "this.load.image('hero','assets/hero.png');this.load.audio('bgm',['assets/bgm.ogg']);this.load.tilemapTiledJSON('map','maps/level.json');" }
+  ];
+  assert.deepEqual(
+    run(F, `refsAssetsDe(${JSON.stringify(arquivos)}, 'jogo/index.html')`),
+    ['jogo/assets/logo.png', 'jogo/assets/fundo.webp', 'jogo/assets/hero.png', 'jogo/assets/bgm.ogg', 'jogo/maps/level.json']
+  );
+});
+test('Phaser: a prévia mantém o mapa de recursos dentro do iframe e não usa srcdoc', () => {
+  const doc = run(F, 'previewDoc([{path:"jogo/index.html",code:"<html><head></head><body></body></html>"}],"jogo/index.html")');
+  assert.match(doc, /<!--PC_ASSETS-->/);
+  assert.match(doc, /XMLHttpRequest\.prototype\.open/);
+  assert.match(doc, /pocketcode\.invalid/);
+  assert.doesNotMatch(doc, /srcdoc\s*=/);
 });
 test('Phaser: a prévia tem o aviso com o link do GitHub Pages e o envio chama phaserNoSite (commit, PR e projeto)', () => {
   assert.match(ler('index.html'), /id="pvph"[^]*id="pvphu"/);

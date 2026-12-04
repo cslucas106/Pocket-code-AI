@@ -49,7 +49,7 @@ async function entra() {
 }
 /* escolhe o repositório e a branch pelos menus do topo, como a pessoa faria */
 async function escolheRepo(repo = 'eu/app', br = 'main') {
-  await pg.locator('#repoT').click(); // o nome do repo (o centro do botão pode cair na branch e abrir a lista de branches)
+  await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
   await pg.locator('#sh-l .it', { hasText: repo }).click();
   await texto('#sh-t', 'Branches de ' + repo);
   await pg.locator('#sh-l .it b', { hasText: new RegExp('^' + br + '$') }).click();
@@ -179,6 +179,43 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('prévia isolada: transfere um recurso binário e cria o blob dentro do iframe', async () => {
+  await entra();
+  await pg.evaluate(() => {
+    window.__assetTestResult = undefined;
+    window.addEventListener('message', ev => {
+      if (ev.data && typeof ev.data.assetTestResult === 'boolean') window.__assetTestResult = ev.data.assetTestResult;
+    });
+    const frame = document.createElement('iframe');
+    frame.id = 'teste-asset-iframe';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.addEventListener('load', () => {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"></svg>';
+      const html = '<!doctype html><html><head><!--PC_ASSETS--></head><body><img id="local" src="assets/test.svg"><script>addEventListener("load",()=>parent.postMessage({assetTestResult:!!document.querySelector("#local").naturalWidth},"*"));</script></body></html>';
+      frame.contentWindow.postMessage({
+        pcdoc: html,
+        pcassets: [{ path: 'game/assets/test.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }],
+        pcbase: 'https://pocketcode.invalid/game/'
+      }, '*');
+    }, { once: true });
+    frame.src = '/previa-quadro.html';
+    document.body.appendChild(frame);
+  });
+  await pg.waitForFunction(() => typeof window.__assetTestResult === 'boolean');
+  assert.equal(await pg.evaluate(() => window.__assetTestResult), true);
+});
+test('Phaser: Modo Código recebe a mesma seleção de motor e skill do Chat livre', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push('Vou estruturar o jogo com Phaser e separar as cenas e os controles.');
+  await envia('Crie um jogo de plataforma para celular');
+  await ate(async () => alvo.ia.pedidos.length === 1 && !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')), 'resposta com instruções Phaser');
+  const sistema = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
+  assert.match(sistema, /Phaser 3\.90\.0/);
+  assert.match(sistema, /Modo Código/);
+  assert.match(sistema, /recursos estáticos locais/i);
+  assert.match(sistema, /não aplique Phaser a páginas/i);
+});
 test('modo missão: apresenta um plano para aprovação e cancelar não executa alterações', async () => {
   await entra();
   await escolheRepo();
@@ -378,7 +415,7 @@ test('histórico: compara commits e restaura uma versão antiga sem apagar o his
   const novoSha = alvo.github.refs.get('main'),
     antigoSha = alvo.github.commits.get(novoSha).parents[0];
   const abrirHistorico = async () => {
-    await pg.locator('#repoT').click();
+    await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
     await pg.locator('#sh-l .it', { hasText: 'eu/app' }).click();
     await texto('#sh-t', 'Branches de eu/app');
     await pg.locator('#sh-l .it', { hasText: 'Histórico de commits' }).click();

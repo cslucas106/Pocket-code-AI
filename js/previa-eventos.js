@@ -19,17 +19,30 @@ async function preview(k) {
       'Não achei o index.html que usa esses arquivos (nem no chat nem na branch).',
       7000
     );
-  showPreview(r.files);
+  try {
+    await showPreview(r.files);
+  } catch (e) {
+    logErr('prévia: abrir', e);
+    toast('Não consegui abrir a prévia deste projeto.');
+    return;
+  }
   if (r.notas.length) toast('Prévia: juntei ' + r.notas.join(', ') + '.', 8000);
 }
 /* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
-document.addEventListener('click', e => {
+document.addEventListener('click', async e => {
   const b = /** @type {HTMLButtonElement} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-a="cprev"]')
   );
   if (!b) return;
   const code = estado.blocosCodigo[+(b.dataset.n ?? -1)];
-  if (code) showPreview([{ path: 'index.html', code }]);
+  if (code) {
+    try {
+      await showPreview([{ path: 'index.html', code }]);
+    } catch (err) {
+      logErr('prévia de código', err);
+      toast('Não consegui abrir a prévia deste código.');
+    }
+  }
 });
 /* ⛶ Tela cheia da prévia: a janela da prévia (#pvw) ocupa a tela toda, sem a barra "Prévia · …" e sem as barras do celular; um ✕
    pequeno (#pvsair) sai. O botão some onde o navegador não deixa (ex.: iPhone). allow="fullscreen" no iframe deixa o próprio app gerado
