@@ -1,5 +1,10 @@
 ## 1.36.0 — 04/12/2026
 
+### Qualidade e segurança — Projeto 2, Parte 4 (em andamento)
+- Ampliada a cobertura simulada do gateway para autenticação, permissões, entrada inválida, falhas externas, respostas grandes e limites por projeto/IP.
+- O adaptador agora interrompe a leitura assim que a resposta externa ultrapassa 100 KB; a verificação de cotas evita consumir um contador quando o outro já está esgotado.
+- Alinhada a cota por IP a 10 consultas por hora. As cotas seguem sendo de melhor esforço, pois KV não oferece incremento atômico neste fluxo.
+
 ### Novidades
 - **Projeto 2, Parte 3 — primeira entrega do gateway de conectores:** aprovações e revogações por projeto guardadas em KV separado (`CONNECTORS`), execução privada autenticada e rota pública para projetos publicados.
 - Primeiro adaptador disponível no servidor: Open-Meteo, somente leitura, com host fixo, validação de coordenadas, timeout, limite de resposta e redirecionamento manual.

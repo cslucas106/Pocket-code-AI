@@ -8,7 +8,7 @@ const PREFIXO = 'grant:',
   MAX_RESPOSTA = 100_000,
   TEMPO = 8000,
   LIMITE_PROJETO_HORA = 20,
-  LIMITE_IP_HORA = 30;
+  LIMITE_IP_HORA = 10;
 
 const CATALOGO = Object.freeze({
   'open-meteo': Object.freeze({
@@ -78,11 +78,40 @@ function corsHeaders(origin) {
 }
 const respostaPublica = (dados, status, origin) =>
   J(dados, status, { ...corsHeaders(origin), 'Cache-Control': 'no-store' });
-async function limite(kv, chave, max) {
-  const atual = Number(await kv.get(chave)) || 0;
-  if (atual >= max) return false;
-  await kv.put(chave, String(atual + 1), { expirationTtl: 3600 });
+async function limitesPublicos(kv, projeto, ipHash) {
+  const chaveProjeto = 'rate:project:' + projeto;
+  const chaveIp = 'rate:ip:' + projeto + ':' + ipHash;
+  // Leia os dois contadores antes de gravar qualquer um: atingir uma cota não deve consumir a outra.
+  // KV não oferece incremento atômico; concorrência e propagação continuam sendo melhor esforço.
+  const [p, i] = await Promise.all([kv.get(chaveProjeto), kv.get(chaveIp)]);
+  const totalProjeto = Math.max(0, Number(p) || 0);
+  const totalIp = Math.max(0, Number(i) || 0);
+  if (totalProjeto >= LIMITE_PROJETO_HORA || totalIp >= LIMITE_IP_HORA) return false;
+  await Promise.all([
+    kv.put(chaveProjeto, String(totalProjeto + 1), { expirationTtl: 3600 }),
+    kv.put(chaveIp, String(totalIp + 1), { expirationTtl: 3600 })
+  ]);
   return true;
+}
+async function textoLimitado(response, maximo) {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const partes = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maximo) {
+      await reader.cancel();
+      return null;
+    }
+    partes.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const parte of partes) { bytes.set(parte, offset); offset += parte.byteLength; }
+  return new TextDecoder().decode(bytes);
 }
 async function hashIp(ip) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip || 'desconhecido'));
@@ -118,8 +147,8 @@ async function executarOpenMeteo(entrada) {
   if (!r.ok) return { erro: r.status === 429 ? 'limite_do_servico' : 'servico_indisponivel', status: 502 };
   const tipo = r.headers.get('Content-Type') || '';
   if (!/application\/json/i.test(tipo)) return { erro: 'resposta_invalida', status: 502 };
-  const texto = await r.text();
-  if (new TextEncoder().encode(texto).byteLength > MAX_RESPOSTA) return { erro: 'resposta_muito_grande', status: 502 };
+  const texto = await textoLimitado(r, MAX_RESPOSTA);
+  if (texto === null) return { erro: 'resposta_muito_grande', status: 502 };
   let j;
   try { j = JSON.parse(texto); } catch { return { erro: 'resposta_invalida', status: 502 }; }
   if (!j || typeof j !== 'object' || !j.current || !j.daily) return { erro: 'resposta_invalida', status: 502 };
@@ -146,11 +175,12 @@ async function executar(kv, grant, op, entrada, request, publico) {
   if (publico) {
     const ip = request.headers.get('CF-Connecting-IP') || '';
     const h = await hashIp(ip);
-    const [p, i] = await Promise.all([
-      limite(kv, 'rate:project:' + grant.projeto, LIMITE_PROJETO_HORA),
-      limite(kv, 'rate:ip:' + grant.projeto + ':' + h, LIMITE_IP_HORA)
-    ]);
-    if (!p || !i) return { error: 'Limite temporário de consultas atingido. Tente novamente mais tarde.', status: 429 };
+    try {
+      if (!(await limitesPublicos(kv, grant.projeto, h)))
+        return { error: 'Limite temporário de consultas atingido. Tente novamente mais tarde.', status: 429 };
+    } catch {
+      return { error: 'Não consegui verificar os limites de uso agora. Tente novamente mais tarde.', status: 503 };
+    }
   }
   try {
     const r = await executarOpenMeteo(validada);
@@ -177,7 +207,7 @@ async function rotaConectores(path, request, env) {
   }
   if (path === 'conectores/aprovar' && request.method === 'POST') {
     const b = await jsonBody(request);
-    if (!b || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector) || !Array.isArray(b.operacoes) || !b.operacoes.length || b.operacoes.some(x => !Object.hasOwn(CATALOGO[b.conector].operacoes, x)))
+    if (!b || Object.keys(b).some(k => !['projeto', 'conector', 'operacoes', 'publico', 'origens'].includes(k)) || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector) || !Array.isArray(b.operacoes) || !b.operacoes.length || b.operacoes.some(x => typeof x !== 'string' || !Object.hasOwn(CATALOGO[b.conector].operacoes, x)))
       return J({ error: 'Projeto, conector ou operações inválidas.' }, 400);
     if (b.publico !== true && b.publico !== false) return J({ error: 'Informe explicitamente se o projeto terá acesso público.' }, 400);
     if (b.publico && b.operacoes.some(x => CATALOGO[b.conector].operacoes[x].publico !== true)) return J({ error: 'Uma ou mais operações não permitem uso público.' }, 403);
