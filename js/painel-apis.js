@@ -261,7 +261,7 @@ function desenhaAjustes() {
     'ias',
     '🤖',
     'IAs e modelos',
-    `${comChave} de ${lista.length} com chave · troca automática ${lig(prefs.auto !== false)}`,
+    `${comChave} de ${lista.length} com chave · central ${lig(prefs.auto !== false)}`,
     juntaHtml(
       lista.map(([k, p]) => provCard(k, p)),
       chave(

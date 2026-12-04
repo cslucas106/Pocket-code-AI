@@ -37,6 +37,12 @@ test('central inteligente: prioriza histórico de sucesso e latência sem tirar 
   assert.equal(r[0].k, 'groq');
   assert.equal(r[0].modelo, 'llama-fast');
   assert.ok(!r.some(x => x.k === 'router'), 'modelo sem cota não deve ser reserva');
+  const porTelemetria = candidatosReserva({
+    provedores: { groq: { n: 'Groq', m: 'llama' } },
+    disponiveis: { groq: true }, atual: 'gemini', prefs: { models: {}, ok: {}, ctx: {} },
+    telemetria: [{ k: 'chat', p: 'Groq', m: 'llama', e: 'cota', ts: 10 }]
+  });
+  assert.deepEqual(porTelemetria, [], 'falha recente por cota também tira o modelo da reserva');
   assert.ok(!r.some(x => x.k === 'custom'), 'provedor sem chave não entra');
   assert.equal(r.some(x => x.k === 'gemini'), false, 'provedor principal não se repete');
 });

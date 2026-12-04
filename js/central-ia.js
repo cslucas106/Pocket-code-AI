@@ -32,8 +32,13 @@ function candidatosReserva(op) {
       const t1 = mediana(historico.filter(r => !r.e && Number.isFinite(r.t1)).map(r => r.t1));
       const contexto = +((prefs.ctx || {})[k] || {})[modelo] || 0;
       const testado = ((prefs.ok || {})[k] || []).includes(modelo);
+      const ultimo = historico.reduce(
+        (maisNovo, r) => (!maisNovo || (r.ts || 0) > (maisNovo.ts || 0) ? r : maisNovo),
+        null
+      );
       const semCota = ((prefs.cota || {})[k] || []).includes(modelo) ||
-        ((prefs.zero || {})[k] || []).includes(modelo);
+        ((prefs.zero || {})[k] || []).includes(modelo) ||
+        (ultimo && ultimo.e === 'cota');
       if (semCota) continue;
       const falhaConhecida = !!(((prefs.falha || {})[k] || {})[modelo]);
       let pontuacao = 35 + (testado ? 12 : 0) + (modelo === prefs.models[k] ? 3 : 0);
