@@ -1,56 +1,79 @@
-# Motores de jogos no Chat livre
+# Motores de jogos no PocketCode AI
 
-## Objetivo e escopo da Parte 1
+## Objetivo
 
-O Chat livre continua sendo o lugar para criar páginas, experiências visuais e jogos sem conectar um repositório. A seleção de motor só se aplica quando o pedido realmente é criar um jogo.
+O registro de motores é uma capacidade compartilhada da plataforma, usada pelo **Chat livre** e pelo **Modo Código**. A seleção só se aplica quando o pedido realmente é criar um jogo.
 
 - Se a pessoa pedir um jogo sem indicar motor, o padrão é **Phaser 3.90.0**.
-- Se indicar explicitamente uma tecnologia alternativa já documentada, a IA respeita a escolha e não troca por Phaser.
+- Se indicar explicitamente Canvas 2D ou Three.js, a IA respeita a tecnologia já documentada e não troca por Phaser.
 - Se indicar um motor ainda não integrado, a IA explica a limitação e não simula compatibilidade nem faz uma troca silenciosa.
 - Páginas, ferramentas, animações e cenas 3D que não sejam jogos continuam no fluxo atual, sem Phaser obrigatório.
 
-## Registro e responsabilidade
+## Registro e seleção compartilhada
 
-`js/motores-jogos.js` mantém `ADAPTADORES_JOGOS`, o registro inicial dos motores que o PocketCode reconhece como adaptadores. Cada entrada identifica:
+`js/motores-jogos.js` mantém `ADAPTADORES_JOGOS`, o registro dos motores que o PocketCode reconhece. Cada entrada identifica:
 
 | Campo | Responsabilidade |
 |---|---|
 | `id` | Identificador estável do adaptador |
 | `nome` e `aliases` | Nome e formas explícitas de seleção |
-| `versao` e `script` | Versão e carregamento reproduzível |
+| `versao` e `script` | Versão fixada e endereço de carregamento |
 | `estado` | Maturidade real da integração |
 | `skill` | Manual que orienta a geração |
 
-Nesta primeira fundação, Phaser é o único adaptador registrado. O estado `fundacao` é intencional: o app já detecta Phaser na prévia e mostra o aviso existente, mas ainda não oferece suporte completo aos recursos de imagem e áudio carregados de caminhos do repositório.
+Phaser é o primeiro adaptador. O estado `previa` indica que já há geração orientada e execução na prévia isolada, mas não significa que todas as etapas do Projeto 1 estejam concluídas.
 
-Canvas 2D e Three.js continuam disponíveis como tecnologias documentadas para pedidos explícitos; não são apresentados como adaptadores Phaser nem como motores totalmente integrados.
+A função `motorJogoTxt(texto)` é compartilhada: `js/prompts.js` a injeta tanto no ramo do Chat livre quanto no prompt do Modo Código. Assim, a seleção do motor e as regras de compatibilidade não ficam duplicadas por tela.
+
+### Formato de projeto em cada modo
+
+- **Chat livre:** continua entregando um HTML completo, sem exigir repositório.
+- **Modo Código:** organiza o jogo na pasta do projeto, com `index.html`, CSS e arquivos JavaScript separados, seguindo a arquitetura sem build do PocketCode.
+
+A Skill do Phaser descreve os dois formatos e mantém a mesma versão fixa da biblioteca.
+
+## Execução e prévia isolada — Parte 2
+
+A prévia continua rodando em `previa-quadro.html`, dentro de um `iframe` com `sandbox`. O documento gerado não recebe o token do GitHub nem acesso ao estado interno do PocketCode.
+
+Para projetos Phaser no Modo Código, a prévia agora:
+
+1. Junta o HTML, CSS e JavaScript da resposta, do chat e da branch ativa, usando o fluxo existente de `previaCompleta`.
+2. Identifica referências estáticas de recursos em chamadas Phaser como `load.image`, `load.audio`, `load.spritesheet`, `load.atlas` e `load.tilemapTiledJSON`, além de referências de mídia no HTML e `url(...)` no CSS.
+3. Busca somente os arquivos que existem na branch selecionada, usando o proxy autenticado do PocketCode.
+4. Envia os dados binários ao iframe por `postMessage`; os endereços `blob:` são criados dentro do próprio quadro isolado.
+5. Resolve as referências locais antes da execução e intercepta solicitações XHR/fetch para caminhos estáticos reconhecidos.
+
+O mesmo carregamento é usado pela prévia visível e pela autoverificação escondida. Falhas ou recursos fora dos limites são avisados; não impedem a tentativa de abrir o restante do jogo.
+
+### Limites atuais dos recursos
+
+- Até **40 arquivos**, **4 MB por arquivo** e **12 MB no total** por prévia.
+- O arquivo precisa existir na branch ativa do repositório.
+- São reconhecidos caminhos estáticos relativos ao `index.html` do jogo. Caminhos calculados dinamicamente em tempo de execução podem não ser detectados.
+- Recursos externos continuam sob responsabilidade do navegador e do servidor de origem.
+- No Chat livre, sem repositório conectado, não há busca de recursos privados do GitHub; use recursos externos ou procedurais.
+
+A prévia não substitui a conferência no GitHub Pages. O aviso/link existente continua disponível para conferir o projeto publicado.
 
 ## Skill do Phaser
 
-A skill `jogos/phaser.md` é mantida em `js/skills-iniciais.js`, junto às skills iniciais do repositório central `minhas-skills`. O conteúdo também é incorporado ao prompt do Chat livre quando o pedido é reconhecido como jogo, para que a orientação funcione mesmo se a pessoa ainda não tiver criado ou atualizado seu repositório de skills.
+A skill `jogos/phaser.md` é mantida em `js/skills-iniciais.js`, junto às skills iniciais do repositório central `minhas-skills`. Ela é incorporada ao prompt quando o pedido é reconhecido como jogo, inclusive se a pessoa ainda não criou ou atualizou seu repositório de skills.
 
-A skill orienta o uso de uma versão fixa do Phaser, estrutura de cenas, escala responsiva, controles por toque, ciclo de atualização, colisões e recursos procedurais para a prévia atual.
+A skill orienta a versão fixa, estrutura de cenas, escala responsiva, controles por toque, ciclo de atualização, colisões, recursos e organização adequada a cada modo.
 
-## Fluxo de seleção
+## Tecnologias alternativas
 
-1. `js/prompts.js` acrescenta as instruções de motor somente no ramo do Chat livre.
-2. `motorJogoTxt(texto)` retorna vazio para pedidos que não parecem ser jogos.
-3. Para jogos, verifica tecnologias explicitamente pedidas:
-   - Canvas 2D e Three.js seguem as skills existentes, sem substituição automática.
-   - Godot, Unity, Unreal, GameMaker, Construct, GDevelop, Defold, Cocos, PixiJS e Babylon.js são identificados como motores ainda não registrados.
-   - Sem alternativa explícita, Phaser é selecionado como padrão.
-4. `js/chat-render.js` mantém a regra geral do Chat livre; `js/previa.js` mantém a detecção e o aviso Phaser já existentes.
+- **Canvas 2D** e **Three.js** continuam disponíveis quando pedidos explicitamente, conforme suas skills existentes. Não são apresentados como adaptadores Phaser.
+- Godot, Unity, Unreal, GameMaker, Construct, GDevelop, Defold, Cocos, PixiJS e Babylon.js ainda não têm adaptador registrado. O PocketCode explica a limitação em vez de gerar código fingindo compatibilidade.
 
-A identificação textual é uma proteção auxiliar. A IA continua responsável por interpretar a intenção e não deve aplicar o motor a um pedido que não seja de jogo.
+## Próximas partes
 
-## Contrato para futuros adaptadores
+A Parte 2 cobre a execução isolada e a resolução de recursos estáticos. Ainda ficam para as próximas partes:
 
-Um novo motor só deve entrar no registro depois que sua integração tiver, no mínimo:
+- ampliação da capacidade de criação para diferentes gêneros e sistemas de jogo;
+- verificações específicas de jogabilidade (controles, movimentação, colisões, cenas e progressão), sem confundir a abertura da prévia com um jogo funcional;
+- exportação e publicação no GitHub Pages;
+- acabamento, exemplos e documentação final.
 
-- identificador, nome, aliases e versão fixada;
-- skill própria e instruções de geração;
-- estratégia de prévia isolada e carregamento de recursos;
-- verificações específicas de inicialização, controles, cenas e erros;
-- estratégia de exportação/publicação compatível com o GitHub Pages.
-
-As próximas partes do Projeto 1 cobrem execução/prévia, capacidade de criação, autoverificação e publicação. Esta Parte 1 não declara essas etapas concluídas nem altera o fluxo de commit, PR ou deploy.
+Não declarar o Projeto 1 concluído antes dessas etapas e de seus testes.
