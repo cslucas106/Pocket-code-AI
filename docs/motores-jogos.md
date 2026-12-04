@@ -81,6 +81,7 @@ A autoverificação existente continua executando o projeto numa segunda instân
 - **Controles:** simula toque em coordenadas normalizadas no canvas e teclas permitidas no jogo.
 - **Movimento:** verifica a posição x/y de um objeto nomeado na cena após as ações e alguns quadros.
 - **Estado e colisões:** verifica valores simples publicados em `scene.data`, como pontuação, vidas, fase e contador de colisões.
+- **Recursos:** confirma a presença de texturas, áudio, tilemaps e JSON no cache do Phaser.
 - **Estrutura física:** confere objetos nomeados na lista de exibição e corpos ativos do Arcade Physics.
 - **Falhas:** resultados negativos e tempo esgotado entram no fluxo existente de correção da IA, com até duas tentativas automáticas.
 
