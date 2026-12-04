@@ -230,7 +230,28 @@ Rotas privadas (`GET /api/conectores`, `POST /api/conectores/aprovar`, `POST /ap
 
 ### Projetos publicados
 
-O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do PocketCode. A chamada leva somente o ID do projeto, o ID do conector, a operação e a entrada pública. Não leva chave, token nem credencial. O gateway verifica a concessão, o `Origin` exato, se a operação está explicitamente liberada para uso público e os limites por projeto/IP. O preflight `OPTIONS` usa `?projeto=<slug>` e a mesma verificação de origem.
+O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do PocketCode. A chamada leva somente o ID do projeto, o ID do conector, a operação e a entrada pública. Não leva chave, token nem credencial. O gateway verifica a concessão, o `Origin` exato, se a operação está explicitamente liberada para uso público e os limites por projeto/IP. O preflight `OPTIONS` usa `?projeto=<slug>&conector=<id>` e a mesma verificação de origem.
+
+Exemplo mínimo no projeto publicado (substitua o domínio pelo endereço real do seu PocketCode e os valores pelo projeto aprovado):
+
+```js
+const resposta = await fetch(
+  'https://SEU-POCKETCODE.pages.dev/api/publico/conectores/executar?projeto=meu-jogo&conector=open-meteo',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projeto: 'meu-jogo',
+      conector: 'open-meteo',
+      operacao: 'previsao',
+      entrada: { latitude: -3.7, longitude: -38.5, dias: 3 }
+    })
+  }
+);
+const resultado = await resposta.json();
+if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
+console.log(resultado.dados);
+```
 
 **Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas.
 
