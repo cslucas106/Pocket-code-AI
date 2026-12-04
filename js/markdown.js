@@ -11,6 +11,7 @@ import { buscarCard, lerCard } from './leitura-auto.js';
 import { skillLerCard, skillNovaCard } from './minhas-skills.js';
 import { missaoCard } from './missao.js';
 import { parsePatch, patchCard } from './patch.js';
+import { parseApiProposal } from './apis-descoberta.js';
 /* o texto é escapado ANTES (esc) e só depois ganha <code>, <b> e links de https: por isso o bruto() é seguro aqui */
 const formataTrecho = s =>
   bruto(
@@ -169,6 +170,38 @@ function alternaBloco(b) {
   b.textContent = abrir ? 'Recolher ▲' : 'Mostrar tudo (' + b.dataset.l + ' linhas) ▼';
   if (!abrir) b.parentElement.scrollIntoView({ block: 'nearest' });
 }
+/* Proposta estruturada: apenas leitura; não conecta nem concede permissões. */
+function apiProposalCard(raw) {
+  const p = parseApiProposal(raw);
+  if (!p) return null;
+  const lista = (xs, vazio) =>
+    xs.length ? html`<ul>${xs.map(x => html`<li>${x}</li>`)}</ul>` : html`<p>${vazio}</p>`;
+  const opcoes = p.opcoes.map(op => html`
+    <section class="hint">
+      <b>${op.nome}</b>
+      <p>${op.documentacaoStatus === 'verificada' ? 'Documentação verificada no contexto' : 'Documentação ainda não verificada'}</p>
+      ${op.documentacao ? html`<p><a href="${op.documentacao}" target="_blank" rel="noopener noreferrer">Documentação oficial informada</a></p>` : html`<p>Link oficial ainda não identificado.</p>`}
+      <p><b>Capacidades:</b> ${op.capacidades.join('; ')}</p>
+      <p><b>Autenticação:</b> ${op.autenticacao}</p>
+      <p><b>Custos:</b> ${op.custos}</p>
+      <p><b>Limites:</b> ${op.limites}</p>
+      <p><b>Dados:</b> ${op.dados}</p>
+    </section>`);
+  return html`
+    <div class="card api-card">
+      <div class="cp">🔎 Proposta de API · revisão necessária</div>
+      <div class="st"><b>Necessidade:</b> ${p.necessidade}</div>
+      <div class="st"><b>Categoria:</b> ${p.categoria}</div>
+      <div class="st"><b>Opções avaliadas:</b> ${opcoes}</div>
+      <div class="st"><b>Recomendação:</b> ${p.recomendacao}</div>
+      <div class="st"><b>Justificativa:</b> ${p.justificativa}</div>
+      <div class="st"><b>Permissões mínimas:</b> ${lista(p.permissoes, 'Nenhuma permissão especificada.')}</div>
+      <div class="st"><b>Riscos:</b> ${lista(p.riscos, 'Nenhum risco informado.')}</div>
+      <div class="st"><b>Pendências:</b> ${lista(p.pendencias, 'Nenhuma pendência informada.')}</div>
+      <div class="st"><b>Confiança:</b> ${p.confianca}</div>
+      <div class="hint">Esta é apenas uma recomendação. Nenhum serviço foi conectado, nenhuma credencial foi solicitada e nenhuma permissão foi concedida. Revise as fontes e decida no chat.</div>
+    </div>`;
+}
 function markdownParaHtml(t, mi) {
   t = String(t || '');
   let pre = '';
@@ -245,6 +278,13 @@ function markdownParaHtml(t, mi) {
       estado.cards[key] = { skill: path, code };
       out.push(skillNovaCard(key, path, !!hold));
       continue;
+    }
+    if (!estado.free && /^api-proposta$/i.test(info)) {
+      const card = apiProposalCard(code);
+      if (card) {
+        out.push(card);
+        continue;
+      }
     }
     if (!estado.free && /^missao$/i.test(info)) {
       out.push(missaoCard(code, mi));
