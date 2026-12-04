@@ -155,25 +155,96 @@ Quando a mudança for relevante:
 
 Mudança exclusivamente documental ou exclusivamente de testes não exige, por si só, alterar a versão do app. Nunca registre como concluído algo que ainda está em PR ou depende de deploy.
 
-## 8. Plano de evolução acordado
+## 8. Projetos e ordem de evolução acordados
 
-A sequência definida pelo usuário é esta. Não altere a ordem nem invente etapas sem conversar com ele:
+O plano anterior de etapas do projeto foi concluído e foi substituído pelos três projetos abaixo. Não misture etapas do plano antigo com estes projetos. A ordem foi definida pelo usuário e deve ser preservada.
 
-1. **Histórico e restauração de alterações** — concluída e integrada à `main` (PR #20).
-2. **Testes funcionais ampliados** — etapa em andamento; ampliar cobertura de jornadas reais e regressões, aproveitando a infraestrutura atual.
-3. **Inspetor visual interativo**.
-4. **Planejamento autônomo (Modo missão)**.
-5. **Equipe de agentes especializados**.
-6. **Central inteligente de APIs e modelos**.
-7. **Auditoria de segurança e desempenho** — analisar o desempenho do aplicativo e do fluxo de CI, identificar gargalos e otimizar o tempo de execução dos testes (especialmente E2E no navegador), incluindo preparação/cache do Playwright e Chromium, esperas e simulações de rede, além de evitar execuções duplicadas. Preservar a cobertura e a confiabilidade dos testes; não acelerar o pipeline removendo verificações importantes.
+### Projeto 1 — Integração do motor Phaser
 
-Este plano é uma direção aprovada, não autorização para implementar todas as etapas de uma vez. Trabalhe somente na etapa atual ou na tarefa que o usuário pedir explicitamente. Antes de começar a próxima etapa, confira o estado de integração da anterior e confirme o escopo se houver ambiguidade.
+**Prioridade atual: primeiro projeto a ser desenvolvido.**
 
-**Estado revalidado em 03/12/2026:**
-- Etapa 1 integrada à `main` pelo PR #20.
-- Etapa 2 integrada à `main` pelo PR #21.
-- Etapa 3 integrada à `main` pelo PR #23.
-- Etapa 4 iniciada na branch `etapa-4-modo-missao`; primeiro incremento: plano estruturado com aprovação/cancelamento e execução aprovada conectada ao ciclo existente. Ainda depende de testes completos e revisão por Pull Request.
+Objetivo: melhorar a criação de jogos no Chat livre, usando Phaser como motor padrão quando a pessoa pedir um jogo e não especificar outro motor. Se a pessoa indicar explicitamente outro motor, respeite a escolha quando houver suporte; não simule compatibilidade com motores ainda não integrados. A arquitetura deve permitir adicionar outros motores no futuro.
+
+Etapas:
+
+1. **Fundação e arquitetura**
+   - Auditar como o PocketCode atualmente interpreta pedidos e gera páginas, experiências e jogos.
+   - Definir a integração do Phaser no fluxo existente sem afetar páginas e projetos que não sejam jogos.
+   - Estabelecer a regra de seleção: Phaser por padrão para jogos sem motor especificado; outro motor somente quando pedido explicitamente e suportado.
+   - Preparar uma arquitetura extensível por adaptadores independentes de motor.
+   - Criar ou atualizar a Skill de Phaser para orientar a IA na geração de projetos.
+
+2. **Execução e prévia**
+   - Integrar a execução de projetos Phaser à prévia isolada já existente.
+   - Garantir compatibilidade com telas de celular, controles por toque e redimensionamento.
+   - Isolar erros do jogo para que não comprometam o PocketCode nem outros chats.
+
+3. **Capacidade de criação da IA**
+   - Ensinar a IA a estruturar jogos de diferentes gêneros, como plataforma, RPG/exploração, corrida, estratégia e ação/sobrevivência.
+   - Cobrir menus, fases, personagens, física, colisões, animações, controles e progressão.
+   - Preservar a possibilidade de criar páginas e experiências que não sejam jogos sem forçar o uso do Phaser.
+
+4. **Testes e autoverificação**
+   - Validar inicialização, carregamento de recursos, controles, movimentação, colisões, transições e erros.
+   - Integrar verificações à autoverificação existente, sem confundir uma prévia que abriu com um jogo que funciona.
+   - Permitir que falhas identificadas retornem à IA para correção e nova verificação.
+
+5. **Publicação no GitHub Pages**
+   - Preparar a exportação dos jogos e seus recursos para o repositório de destino.
+   - Validar dependências, caminhos relativos e carregamento após a publicação.
+   - Preservar o fluxo existente de revisão, commit e Pull Request.
+
+6. **Acabamento e documentação**
+   - Documentar como o motor padrão é escolhido e como pedir outro motor suportado.
+   - Incluir exemplos e orientações para criação, prévia, testes e publicação.
+   - Atualizar arquitetura, mapa técnico, changelog e testes relacionados.
+
+### Projeto 2 — Central inteligente de APIs
+
+**Prioridade: desenvolver depois da conclusão do Projeto 1.**
+
+Objetivo: permitir que a IA identifique APIs úteis para os projetos, avalie como integrá-las e ajude a conectar os serviços de forma organizada e segura, respeitando os limites do PocketCode e mantendo segredos no servidor.
+
+Etapas:
+
+1. **Catálogo e arquitetura de conectores**
+   - Definir como APIs e seus conectores serão descritos, organizados e reutilizados.
+   - Estabelecer contratos, permissões, limites e requisitos de segurança.
+
+2. **Descoberta de APIs pela IA**
+   - Permitir que a IA identifique quando um projeto precisa de uma API.
+   - Avaliar opções, documentação, capacidades, limitações, autenticação e eventuais custos.
+   - Apresentar a proposta para revisão antes de conectar serviços.
+
+3. **Integração nos projetos**
+   - Criar um fluxo para configurar e utilizar conectores aprovados.
+   - Manter chaves e credenciais protegidas no servidor, sem expô-las ao navegador ou ao código público.
+   - Reutilizar integrações quando fizer sentido, sem duplicar conexões.
+
+4. **Testes e validação**
+   - Verificar autenticação, formatos de dados, limites, falhas, indisponibilidade e respostas inesperadas.
+   - Testar os projetos que utilizam os conectores e preservar os fluxos já existentes.
+
+5. **Documentação e acabamento**
+   - Documentar catálogo, configuração, permissões, segurança, uso e limitações.
+   - Atualizar arquitetura, testes e changelog.
+
+### Projeto 3 — Banco de dados
+
+<badge label="SUSPENSÃO INDETERMINADA" color="warning" />
+
+Este projeto fica suspenso por tempo indeterminado. Não iniciar planejamento técnico detalhado, integração ou implementação até que o usuário reative explicitamente o projeto.
+
+Quando for reativado, a direção inicial será avaliar opções como Supabase ou Firebase e dividir o trabalho em etapas para: integração e configuração; criação de estruturas e operações pela IA; testes, segurança e documentação. Essa direção é apenas uma referência futura, não autorização para começar.
+
+### Regras gerais do plano
+
+- Respeite a ordem: **Projeto 1 (Phaser) → Projeto 2 (Central inteligente de APIs) → Projeto 3 (Banco de dados, suspenso)**.
+- Trabalhe somente na etapa que o usuário autorizar; a aprovação de um projeto não autoriza automaticamente os demais.
+- Antes de iniciar cada etapa, reconstrua o estado real do GitHub, confira PRs e branches existentes e leia os documentos e códigos relacionados.
+- Preserve recursos existentes e faça mudanças pequenas, testáveis e compatíveis com a arquitetura atual.
+- Não faça merge, não feche PR e não publique manualmente sem autorização explícita.
+- Ao concluir uma etapa, informe o que foi implementado, o que foi testado, os resultados do CI e o que ainda depende de revisão ou decisão do usuário.
 
 ## 9. Como conversar com o usuário
 
