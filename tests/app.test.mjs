@@ -1493,7 +1493,9 @@ test('login: sem APP_PASSWORD recusa; senha certa devolve cookie protegido; erra
 test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido que muda algo exige X-Requested-With', async () => {
   const env = { APP_PASSWORD: SENHA };
   const ck = cookieDoLogin(await entrar(env, SENHA));
-  assert.deepEqual(await (await chamar(env, 'config')).json(), { locked: true, setup: false });
+  const bloqueada = await chamar(env, 'config');
+  assert.equal(bloqueada.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await bloqueada.json(), { locked: true, setup: false });
   const cfg = await (await chamar(env, 'config', { cab: { Cookie: ck } })).json();
   assert.equal(cfg.session, true);
   assert.equal(
@@ -1510,7 +1512,9 @@ test('sessão: o cookie abre o /api/config; sem cookie fica bloqueado; pedido qu
     ).status,
     400
   ); // passou da trava (o corpo é que está vazio)
-  assert.equal((await chamar(env, 'chat', { metodo: 'POST', corpo: {} })).status, 401); // sem sessão
+  const semSessao = await chamar(env, 'chat', { metodo: 'POST', corpo: {} });
+  assert.equal(semSessao.status, 401); // sem sessão
+  assert.equal(semSessao.headers.get('cache-control'), 'no-store');
 });
 
 test('SESSION_SECRET: cookie só vale com o mesmo segredo E a mesma senha', async () => {
