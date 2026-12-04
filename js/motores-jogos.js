@@ -41,7 +41,9 @@ const TECNOLOGIAS_EXISTENTES = [
 /** Instruções compartilhadas para pedidos de jogos; retorna vazio para outros assuntos. */
 /** Caminhos únicos referenciados que ainda não aparecem entre os arquivos disponíveis. */
 function arquivosAusentes(referencias, existentes) {
-  const disponiveis = new Set((existentes || []).filter(p => typeof p === 'string' && p));
+  const disponiveis = new Set(
+    Array.from(existentes || [], p => (typeof p === 'string' ? p : p && p.path)).filter(Boolean)
+  );
   return [...new Set((referencias || []).filter(p => typeof p === 'string' && p))].filter(
     p => !disponiveis.has(p)
   );
