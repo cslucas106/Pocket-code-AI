@@ -253,7 +253,7 @@ if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
 console.log(resultado.dados);
 ```
 
-**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas.
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico (20 consultas por projeto/hora e 10 por IP/hora). Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas.
 
 ### Adaptador Open-Meteo
 
