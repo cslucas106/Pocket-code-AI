@@ -1,6 +1,7 @@
 name: Testes e deploy
 
-# Roda a cada commit (em qualquer branch) e também sob demanda (aba Actions > Run workflow).
+# Valida PRs destinados à main e commits na main; evita rodar duas vezes em branches que já abriram PR.
+# Também pode ser iniciado sob demanda (aba Actions > Run workflow).
 # Os testes não precisam instalar nada: só usam o Node que já vem no GitHub.
 #
 # Deploy: na branch main, o PocketCode só é publicado no Cloudflare Pages DEPOIS que os testes passam (os de lógica, os tipos e os no navegador).
@@ -12,6 +13,8 @@ name: Testes e deploy
 # Sem os segredos o deploy é pulado com um aviso, e o deploy automático do Cloudflare continua como antes.
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -59,10 +62,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Instalar o Playwright e o Chromium
-        run: |
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSAO"
-          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Restaurar cache do pacote Playwright
+        id: cache-pw
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/pw/node_modules
+          key: ${{ runner.os }}-playwright-node-${{ env.PLAYWRIGHT_VERSAO }}
+      - name: Instalar o Playwright
+        if: steps.cache-pw.outputs.cache-hit != 'true'
+        run: npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSAO"
+      - name: Restaurar cache do Chromium
+        id: cache-chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ env.PLAYWRIGHT_VERSAO }}
+      - name: Instalar dependências do sistema do Chromium
+        run: node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install-deps chromium
+      - name: Instalar Chromium quando não houver cache
+        if: steps.cache-chromium.outputs.cache-hit != 'true'
+        run: node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install chromium
       - name: Rodar os testes no navegador
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" node --test tests/navegador/app.e2e.mjs
 
