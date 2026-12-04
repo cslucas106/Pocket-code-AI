@@ -23,8 +23,8 @@ js/repos-menu.js            Chat livre e menu de repositórios (setFree, openRep
 js/entrega-projeto.js       site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject
 js/pagina-inicial.js        página inicial (genHome), GitHub Pages (enablePages, statusPages, siteSheet)
 js/branches.js              novo repositório e branches (newRepo, openBranches, delBranches)
-js/modelos-ia.js            escolha e teste de provedor/modelo (pickModel, testModel, testAll)
-js/central-ia.js             seleção inteligente de reservas por sucesso, latência, testes e contexto (candidatosReserva); módulo puro, sem rede (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll; tempo da resposta em prefs.ms e ⚡ rapidos)
+js/modelos-ia.js            escolha e teste de provedor/modelo (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll; tempo da resposta em prefs.ms e ⚡ rápidos)
+js/central-ia.js             seleção inteligente de reservas por sucesso, latência, testes e contexto (candidatosReserva); módulo puro, sem rede
 js/cabecalho-abas.js        cabeçalho (desenhaCabecalho), abas (abreAba), botão 📐 Tamanho (desenhaBotaoTamanho, escolherTamanho)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (desenhaArquivos)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit recente (undoCommit)
