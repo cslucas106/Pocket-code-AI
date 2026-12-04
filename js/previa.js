@@ -1,6 +1,6 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, checkSet. */
 /* Prévia e Pull Requests */
-import { $, blocos, estado, logErr, readFile, toast } from './base.js';
+import { $, blocos, estado, gh, logErr, readFile, toast } from './base.js';
 import { applyPairs, parsePatch } from './patch.js';
 import { siteUrl } from './entrega-projeto.js';
 const PVSHIM =
@@ -34,16 +34,19 @@ function previewDoc(files, main) {
     const c = get(u);
     return c == null ? m : '<script' + a + b + '>' + c + '<\/script>';
   });
-  return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + PVSHIM) : PVSHIM + h;
+  /* O quadro troca o marcador por URLs blob criadas dentro do próprio iframe isolado. */
+  const assetShim = '<script>(function(){const M=window.__PC_ASSETS__||{};const norm=u=>{try{const x=new URL(String(u),document.baseURI);if(x.hostname!=="pocketcode.invalid")return u;return M[decodeURIComponent(x.pathname.replace(/^\\//,""))]||u}catch(e){return u}};const op=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u,...a){return op.call(this,m,norm(u),...a)};const f=window.fetch;if(f)window.fetch=function(u,...a){if(typeof u==="string")return f.call(this,norm(u),...a);if(u instanceof Request){const v=norm(u.url);if(v!==u.url)return f.call(this,new Request(v,u),...a)}return f.call(this,u,...a)};const fix=()=>{document.querySelectorAll("[src],[href],[poster]").forEach(e=>{for(const k of ["src","href","poster"]){const v=e.getAttribute(k);if(v){const n=norm(v);if(n!==v)e.setAttribute(k,n)}}});document.querySelectorAll("style,[style]").forEach(e=>{const v=e.tagName==="STYLE"?e.textContent:e.getAttribute("style");if(v){const n=v.replace(/url\\((['"]?)([^'")]+)\\1\\)/gi,(m,q,u)=>"url("+q+norm(u)+q+")");if(e.tagName==="STYLE")e.textContent=n;else e.setAttribute("style",n)}})};document.addEventListener("DOMContentLoaded",fix)})();<\\/script>';
+  const preparar = '<!--PC_ASSETS-->' + assetShim + PVSHIM;
+  return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + preparar) : preparar + h;
 }
 /* Carrega o app gerado num iframe: abre o documento previa-quadro.html (sem CSP) e manda o HTML por postMessage.
    (srcdoc herdaria o CSP da página principal e quebraria bibliotecas por CDN.) after() roda depois do envio. */
-function pvLoad(fr, doc, after) {
+function pvLoad(fr, doc, after, assets = [], base = '') {
   fr.removeAttribute('srcdoc');
   fr.onload = () => {
     fr.onload = null;
     try {
-      fr.contentWindow.postMessage({ pcdoc: doc }, '*');
+      fr.contentWindow.postMessage({ pcdoc: doc, pcassets: assets, pcbase: base }, '*');
     } catch (e) {
       logErr('prévia (postMessage)', e);
     }
@@ -57,11 +60,95 @@ const PHASER =
   /(cdn\.jsdelivr\.net\/npm|unpkg\.com|cdnjs\.cloudflare\.com\/ajax\/libs)\/phaser|from\s*["']phaser["']|\bnew\s+Phaser\.Game\b|\bextends\s+Phaser\.Scene\b/;
 /** @param {{code?: string}[]} files */
 const usaPhaser = files => files.some(f => typeof f.code === 'string' && PHASER.test(f.code));
+const ASSET_EXT = /\.(?:png|jpe?g|gif|webp|avif|svg|mp3|wav|ogg|m4a|aac|flac|mp4|webm|json|xml|fnt|bin|txt)(?:[?#].*)?$/i;
+const ASSET_MAX = 4 * 1024 * 1024,
+  ASSET_TOTAL = 12 * 1024 * 1024,
+  ASSET_COUNT = 40;
+/* Resolve recursos relativos à pasta do HTML; o endereço fictício nunca é requisitado à rede. */
+function caminhoAsset(base, url) {
+  const raw = String(url || '').trim();
+  if (!raw || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(raw)) return null;
+  try {
+    const u = new URL(raw, 'https://pocketcode.invalid/' + pastaDe(base));
+    if (u.hostname !== 'pocketcode.invalid') return null;
+    return decodeURIComponent(u.pathname.replace(/^\/+/, ''));
+  } catch {
+    return null;
+  }
+}
+/* Phaser recebe URLs de recursos em chamadas load.*; HTML e CSS também podem apontar para mídia local. */
+function refsAssetsDe(files, main) {
+  const out = new Set();
+  const add = (base, url) => {
+    if (!ASSET_EXT.test(String(url || ''))) return;
+    const p = caminhoAsset(base, url);
+    if (p) out.add(p);
+  };
+  for (const f of files) {
+    const code = String(f.code || '');
+    if (/\.js$/i.test(f.path)) {
+      const chamadas = /(?:this\.)?load\.(?:image|images|audio|spritesheet|atlas|atlasXML|tilemapTiledJSON|json|xml|text|binary|svg|html|video)\s*\(([^)]{0,1600})\)/gi;
+      let m;
+      while ((m = chamadas.exec(code))) {
+        const strings = /(['"])([^'"]+)\1/g;
+        let v;
+        while ((v = strings.exec(m[1]))) add(main, v[2]);
+      }
+    } else if (/\.css$/i.test(f.path)) {
+      const urls = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+      let m;
+      while ((m = urls.exec(code))) add(f.path, m[2]);
+    } else if (/\.html?$/i.test(f.path)) {
+      const attrs = /\b(?:src|href|poster)\s*=\s*(['"])([^'"]+)\1/gi;
+      let m;
+      while ((m = attrs.exec(code))) add(f.path, m[2]);
+    }
+  }
+  return [...out];
+}
+/* Recursos do projeto são baixados pelo proxy autenticado; o token do GitHub nunca chega ao iframe. */
+async function carregaAssetsPrevia(files, main) {
+  if (!usaPhaser(files) || estado.free || !estado.repo || !estado.branch) return { assets: [], notas: [] };
+  const candidatos = refsAssetsDe(files, main),
+    assets = [],
+    notas = [];
+  let total = 0;
+  for (const path of candidatos) {
+    if (assets.length >= ASSET_COUNT) {
+      notas.push('limite de ' + ASSET_COUNT + ' recursos atingido');
+      break;
+    }
+    if (!estado.tree.some(x => x.path === path)) {
+      notas.push(path + ' não encontrado na branch');
+      continue;
+    }
+    try {
+      const rota = '/repos/' + estado.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/') +
+        '?ref=' + encodeURIComponent(estado.branch);
+      const resposta = await gh(rota, { headers: { Accept: 'application/vnd.github.raw' } });
+      const blob = await resposta.blob();
+      if (!blob.size || blob.size > ASSET_MAX || total + blob.size > ASSET_TOTAL) {
+        notas.push(path + ' excede o limite de tamanho da prévia');
+        continue;
+      }
+      assets.push({ path, blob });
+      total += blob.size;
+    } catch (e) {
+      logErr('prévia: carregar recurso ' + path, e);
+      notas.push(path + ' não pôde ser carregado');
+    }
+  }
+  return { assets, notas };
+}
+const baseAssetPrevia = main =>
+  'https://pocketcode.invalid/' +
+  pastaDe(main).split('/').filter(Boolean).map(encodeURIComponent).join('/') +
+  (pastaDe(main) ? '/' : '');
 estado.pvErrs = [];
 estado.pvLog = [];
 estado.pvFiles = [];
 estado.pvPR = null;
-function showPreview(files, pr) {
+async function showPreview(files, pr) {
   const f =
     files.find(x => /(^|\/)index\.html?$/i.test(x.path)) ||
     files.find(x => /\.html?$/i.test(x.path));
@@ -77,10 +164,12 @@ function showPreview(files, pr) {
   $('#pvt').textContent = 'Prévia · ' + f.path;
   const ph = usaPhaser(files),
     u = /** @type {HTMLAnchorElement} */ ($('#pvphu'));
+  const recursos = await carregaAssetsPrevia(files, f.path);
+  if (recursos.notas.length) toast('Prévia Phaser: ' + recursos.notas.slice(0, 3).join('; ') + (recursos.notas.length > 3 ? '; e outros recursos' : ''), 8000);
   $('#pvph').classList.toggle('on', ph);
   u.hidden = !(ph && estado.repo && !estado.free);
   if (!u.hidden) u.href = siteUrl(files.map(x => x.path));
-  pvLoad($('#pvf'), previewDoc(files, f.path));
+  pvLoad($('#pvf'), previewDoc(files, f.path), null, recursos.assets, baseAssetPrevia(f.path));
   $('#pvw').classList.add('on');
 }
 /* Prévia completa: a página pode usar .css/.js que não vieram nesta resposta (ex.: a IA corrigiu só o HTML e o CSS e o JavaScript do jogo
@@ -266,23 +355,25 @@ function hiddenRun(files, main, ms = 3500, testes = []) {
     fr.style.cssText =
       'position:fixed;right:0;bottom:0;width:360px;height:640px;border:0;opacity:0;pointer-events:none;z-index:-1';
     t1 = setTimeout(fin, testes.length ? 30000 : ms + 9000);
-    let doc;
-    try {
-      doc = previewDoc(files, main);
-      if (testes.length) {
-        if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
-        else if (/<html[^>]*>/i.test(doc)) doc = doc.replace(/<html[^>]*>/i, m => m + '<head>' + scriptTestes() + '</head>');
-        else doc = scriptTestes() + doc;
+    (async () => {
+      try {
+        const recursos = await carregaAssetsPrevia(files, main);
+        let doc = previewDoc(files, main);
+        if (testes.length) {
+          if (/<head[^>]*>/i.test(doc)) doc = doc.replace(/<head[^>]*>/i, m => m + scriptTestes());
+          else if (/<html[^>]*>/i.test(doc)) doc = doc.replace(/<html[^>]*>/i, m => m + '<head>' + scriptTestes() + '</head>');
+          else doc = scriptTestes() + doc;
+        }
+        pvLoad(fr, doc, () => {
+          clearTimeout(t2);
+          t2 = setTimeout(fin, ms);
+        }, recursos.assets, baseAssetPrevia(main)); /* a prévia e a autoverificação usam o mesmo carregamento local */
+        document.body.appendChild(fr);
+      } catch (e) {
+        errs.push({ m: 'Erro ao montar a prévia: ' + e.message, l: 0 });
+        fin();
       }
-    } catch (e) {
-      errs.push({ m: 'Erro ao montar a prévia: ' + e.message, l: 0 });
-      return fin();
-    }
-    pvLoad(fr, doc, () => {
-      clearTimeout(t2);
-      t2 = setTimeout(fin, ms);
-    }); /* o aviso de "load" do app (PVSHIM) reinicia esta contagem quando ele termina de carregar */
-    document.body.appendChild(fr);
+    })();
   });
 }
 /** encerra a prévia escondida em andamento (null = nenhuma) @type {null | (() => void)} */
@@ -385,6 +476,9 @@ async function checkSet(blocks) {
 
 export {
   usaPhaser,
+  refsAssetsDe,
+  carregaAssetsPrevia,
+  baseAssetPrevia,
   soNoChat,
   PVSHIM,
   previewDoc,
