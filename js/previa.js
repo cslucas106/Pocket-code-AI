@@ -35,14 +35,14 @@ function previewDoc(files, main) {
     return c == null ? m : '<script' + a + b + '>' + c + '<\/script>';
   });
   /* O quadro troca o marcador por URLs blob criadas dentro do próprio iframe isolado. */
-  const assetShim = String.raw\`<script>
+  const assetShim = String.raw`<script>
 (function(){
   const M = window.__PC_ASSETS__ || {};
   const norm = u => {
     try {
       const x = new URL(String(u), window.__PC_ASSET_BASE__ || document.baseURI);
       if (x.hostname !== 'pocketcode.invalid') return u;
-      return M[decodeURIComponent(x.pathname.replace(/^\\/+/, ''))] || u;
+      return M[decodeURIComponent(x.pathname.replace(/^\/+/, ''))] || u;
     } catch (e) {
       return u;
     }
@@ -75,14 +75,14 @@ function previewDoc(files, main) {
     document.querySelectorAll('style,[style]').forEach(el => {
       const value = el.tagName === 'STYLE' ? el.textContent : el.getAttribute('style');
       if (!value) return;
-      const next = value.replace(/url\\((['"]?)([^'")]+)\\1\\)/gi, (m, q, url) => 'url(' + q + norm(url) + q + ')');
+      const next = value.replace(/url\((['"]?)([^'")]+)\1\)/gi, (m, q, url) => 'url(' + q + norm(url) + q + ')');
       if (el.tagName === 'STYLE') el.textContent = next;
       else el.setAttribute('style', next);
     });
   };
   document.addEventListener('DOMContentLoaded', fix);
 })();
-</script>\`;
+</script>`;
   const preparar = '<!--PC_ASSETS-->' + assetShim + PVSHIM;
   return /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, m => m + preparar) : preparar + h;
 }
