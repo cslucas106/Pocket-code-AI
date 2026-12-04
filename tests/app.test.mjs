@@ -154,9 +154,15 @@ test('pickProv: recusa endereços e segredos perigosos', () => {
 test('streamChat: respostas SSE de IA não podem ser armazenadas em cache', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () =>
-    new Response('data: {"choices":[{"delta":{"content":"Oi"}}]}\\n\\ndata: [DONE]\\n\\n', {
-      headers: { 'Content-Type': 'text/event-stream' }
-    });
+    new Response(
+      [
+        'data: {"choices":[{"delta":{"content":"Oi"}}]}',
+        '',
+        'data: [DONE]',
+        ''
+      ].join(String.fromCharCode(10)),
+      { headers: { 'Content-Type': 'text/event-stream' } }
+    );
   try {
     const p = P.pickProv('groq', {}, {}).p;
     const r = await P.streamChat(p, 'chave-teste', 'modelo-teste', '', [
