@@ -5089,7 +5089,7 @@ test('proxy GitHub: permite leitura de blobs para copiar recursos do jogo entre 
 });
 
 /* ---------- Central de conectores: aprovações por projeto e gateway público controlado ---------- */
-const kvFalso = () => {
+const kvConectoresFalso = () => {
   const dados = new Map();
   return {
     dados,
@@ -5121,7 +5121,7 @@ test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada 
 });
 test('conectores: sem KV não aprova nem executa; aprovação é explícita e pode ser revogada', async () => {
   assert.equal((await rotaConectores('conectores', reqCon('conectores'), {})).status, 503);
-  const kv = kvFalso(), env = { CONNECTORS: kv };
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
   let r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: ['https://meu-jogo.pages.dev']
   }), env);
@@ -5137,7 +5137,7 @@ test('conectores: sem KV não aprova nem executa; aprovação é explícita e po
   assert.equal(await kv.get('grant:meu-jogo:open-meteo'), null);
 });
 test('conectores: uso público exige aprovação, origem exata e não aceita parâmetros fora do contrato', async () => {
-  const kv = kvFalso(), env = { CONNECTORS: kv };
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
   const origin = 'https://meu-jogo.pages.dev';
   await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
@@ -5168,7 +5168,7 @@ test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue 
     }), { headers: { 'Content-Type': 'application/json' } });
   };
   try {
-    const kv = kvFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
+    const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
     await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
     }), env);
