@@ -19,7 +19,13 @@ async function preview(k) {
       'Não achei o index.html que usa esses arquivos (nem no chat nem na branch).',
       7000
     );
-  await showPreview(r.files);
+  try {
+    await showPreview(r.files);
+  } catch (e) {
+    logErr('prévia: abrir', e);
+    toast('Não consegui abrir a prévia deste projeto.');
+    return;
+  }
   if (r.notas.length) toast('Prévia: juntei ' + r.notas.join(', ') + '.', 8000);
 }
 /* Prévia de bloco de código HTML comum (botão dentro do bloco, em qualquer chat) */
