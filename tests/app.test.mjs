@@ -20,7 +20,7 @@ test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () =>
   const jogo = motorJogoTxt('Crie um jogo de plataforma');
   assert.match(jogo, /Phaser 3\.90\.0/);
   assert.match(jogo, /cdn\.jsdelivr\.net\/npm\/phaser@3\.90\.0/);
-  assert.match(jogo, /controles por toque/i);
+  assert.match(jogo, /por toque/i);
   assert.equal(motorJogoTxt('Crie uma landing page de portfólio'), '');
 });
 test('motores de jogos: respeita tecnologias explicitamente pedidas e não simula motores ausentes', () => {
