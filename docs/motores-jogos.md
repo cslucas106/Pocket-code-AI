@@ -70,7 +70,23 @@ O planejamento cobre ciclo principal, objetivo, estados de jogo, menus, fases, p
 
 A orientação é compartilhada porque `motorJogoTxt(texto)` injeta a Skill tanto no Chat livre quanto no Modo Código. Páginas e experiências que não sejam jogos continuam fora dessa seleção.
 
-Esta parte amplia as instruções de geração; não representa, por si só, uma validação automatizada de jogabilidade. A verificação de funcionamento real continua sendo o objetivo da Parte 4.
+A Parte 4 amplia a autoverificação para observar sinais reais do runtime Phaser, controles e estado de jogo por um contrato declarativo limitado. Isso não substitui a revisão humana nem valida aspectos subjetivos como diversão e equilíbrio.
+
+## Testes e autoverificação de jogabilidade — Parte 4
+
+A autoverificação existente continua executando o projeto numa segunda instância isolada do iframe. Para jogos Phaser, o contrato declarativo `testes` agora também consegue observar o estado do motor sem executar JavaScript arbitrário fornecido pela IA.
+
+- **Inicialização:** confirma um jogo Phaser ativo, com canvas e Game Scene Manager inicializados.
+- **Cenas:** confere a chave da cena ativa após o carregamento ou uma transição.
+- **Controles:** simula toque em coordenadas normalizadas no canvas e teclas permitidas no jogo.
+- **Movimento:** verifica a posição x/y de um objeto nomeado na cena após as ações e alguns quadros.
+- **Estado e colisões:** verifica valores simples publicados em `scene.data`, como pontuação, vidas, fase e contador de colisões.
+- **Estrutura física:** confere objetos nomeados na lista de exibição e corpos ativos do Arcade Physics.
+- **Falhas:** resultados negativos e tempo esgotado entram no fluxo existente de correção da IA, com até duas tentativas automáticas.
+
+O contrato é JSON declarativo, limitado a 8 cenários, 10 ações e 10 verificações por cenário. Ele não aceita expressões JavaScript. Para tornar o jogo observável, a Skill orienta nomear entidades com `setName()` e publicar indicadores com `scene.data.set()`.
+
+**Limites:** as verificações confirmam sinais observáveis do runtime, não provam equilíbrio, diversão, qualidade artística ou ausência de todos os bugs. A execução de recursos privados do repositório depende dos limites da prévia documentados acima. A publicação e validação do projeto no GitHub Pages continuam na Parte 5.
 
 ## Tecnologias alternativas
 
