@@ -1,4 +1,4 @@
-# Estrutura do código
+js/motores-jogos.js       registro dos adaptadores de jogos e seleção de motor no Chat livre\n# Estrutura do código
 
 O que há em cada pasta e arquivo do repositório e como os módulos JavaScript se ligam.
 
