@@ -31,7 +31,14 @@ async function verificaDependenciasPublicacao(files) {
     html =
       completa.files.find(f => /(^|\/)index\.html?$/i.test(f.path)) ||
       completa.files.find(f => /\.html?$/i.test(f.path));
-  if (!html) return { html: null, faltantes: [], notas: completa.notas || [], semHtml: true };
+  if (!html)
+    return {
+      html: null,
+      faltantes: [],
+      notas: completa.notas || [],
+      semHtml: true,
+      parcial: !!estado.treeCut
+    };
   const referencias = [
       ...refsDe(html.code, html.path),
       ...refsAssetsDe(completa.files, html.path)
