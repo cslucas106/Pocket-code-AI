@@ -35,6 +35,7 @@ function parseSugestaoEquipe(texto, fallback) {
     return normalizaAgentes(fallback);
   }
 }
+const nomeAgente = id => AGENTES.find(a => a.id === id)?.nome || id;
 const instrucao = id => {
   const a = AGENTES.find(x => x.id === id);
   if (!a) return '';
@@ -99,7 +100,7 @@ async function equipeToggle() {
   salvar('pf', prefs);
   rEquipe();
   toast(prefs.equipeAgentes.length
-    ? '🤝 Equipe configurada: ' + prefs.equipeAgentes.map(id => AGENTES.find(a => a.id === id).nome).join(', ')
+    ? '🤝 Equipe configurada: ' + prefs.equipeAgentes.map(nomeAgente).join(', ')
     : 'Equipe desligada. A próxima resposta usará apenas o agente principal.');
 }
 async function executaEquipe(pedido, sys, msgs, status) {
@@ -109,6 +110,7 @@ async function executaEquipe(pedido, sys, msgs, status) {
   for (const id of ids) {
     if (estado.stopReq) throw Object.assign(Error('Parado por você.'), { stopped: 1 });
     const a = AGENTES.find(x => x.id === id);
+    if (!a) continue;
     if (status) status('🤝 ' + a.nome + ' está analisando…');
     try {
       const texto = await pedeIa(
