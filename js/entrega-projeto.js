@@ -59,8 +59,9 @@ async function phaserNoSite(files, k, op = {}) {
   if (!estado.repo || !usaPhaser(files)) return;
   const repo = estado.repo,
     branch = estado.branch;
-  let dica = '',
-    dependencias = { faltantes: [], semHtml: false, parcial: false };
+  let dica = '';
+  /** @type {{ faltantes: string[], semHtml: boolean, parcial: boolean, html?: string | null, notas?: string[] }} */
+  let dependencias = { faltantes: [], semHtml: false, parcial: false };
   try {
     dependencias = await verificaDependenciasPublicacao(files);
   } catch (e) {
