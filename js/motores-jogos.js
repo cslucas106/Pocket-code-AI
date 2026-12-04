@@ -18,6 +18,7 @@ const ADAPTADORES_JOGOS = Object.freeze([
 const PEDIDO_JOGO =
   /\b(jogos?|games?|videogames?|platformer|rpg|corrida|runner|arcade|puzzle|quebra-cabe[cç]a|tower\s*defense|sobreviv[eê]ncia|survival|roguelike|roguelite|metroidvania|shooter)\b/i;
 
+/** @type {[string, RegExp][]} */
 const OUTROS_MOTORES = [
   ['Godot', /\bgodot\b/i],
   ['Unity', /\bunity\b/i],
@@ -31,6 +32,7 @@ const OUTROS_MOTORES = [
   ['Babylon.js', /\bbabylon(?:\.js|js)\b/i]
 ];
 
+/** @type {[string, RegExp, string][]} */
 const TECNOLOGIAS_EXISTENTES = [
   ['Canvas 2D', /\bcanvas(?:\s*2d)?\b/i, 'jogos/jogo-2d-canvas.md'],
   ['Three.js', /\bthree(?:\.js|js)\b/i, 'jogos/threejs-3d.md']
@@ -61,7 +63,7 @@ function motorJogoTxt(texto) {
     ].join('\n');
   }
 
-  const phaser = ADAPTADORES_JOGOS.find(m => m.id === 'phaser');
+  const phaser = ADAPTADORES_JOGOS[0];
   const skill = PHASER_SKILL.replace(/^---[\s\S]*?---\s*/, '');
   return [
     '\n\n### Motor padrão para este jogo',
