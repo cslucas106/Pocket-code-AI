@@ -12,6 +12,7 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 | [exemplos-phaser.md](exemplos-phaser.md) | exemplos de pedidos prontos para Chat livre e Modo Código, prévia, testes e publicação de jogos Phaser |
 | [codigo.md](codigo.md) | o que há em cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
 | [proxy.md](proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
+| [apis-conectores.md](apis-conectores.md) | catálogo, contrato, permissões, limites e arquitetura da Central Inteligente de APIs |
 | [guia-de-uso.md](guia-de-uso.md) | o uso do app passo a passo, a solução de problemas e como pedir ajuda a uma IA |
 
 O que mudou em cada versão está no [CHANGELOG](../CHANGELOG.md).
