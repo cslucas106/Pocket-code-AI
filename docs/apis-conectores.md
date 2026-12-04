@@ -244,6 +244,6 @@ O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do
 
 ### Configuração do Cloudflare
 
-Crie um namespace KV novo e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Não use o namespace de `LOCK`. Até essa configuração ser feita, a Central de APIs permanece indisponível (503), sem afetar login, chats, GitHub, vídeo ou mídia. A interface de gestão das concessões e a expansão para outros adaptadores continuam como trabalho pendente desta Parte 3.
+Crie um namespace KV novo e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Não use o namespace de `LOCK`. Até essa configuração ser feita, a Central de APIs permanece indisponível (503), sem afetar login, chats, GitHub, vídeo ou mídia. A gestão visual já está disponível em Ajustes → Central de APIs. A expansão para outros adaptadores, configuração segura de credenciais e testes de integração em projetos consumidores continuam como trabalho pendente desta Parte 3.
 
 **Resultado desta entrega parcial:** o servidor já possui aprovação/revogação por projeto e uma execução controlada, privada ou pública sob as restrições acima. A gestão visual pelo painel do PocketCode e a ampliação do catálogo ainda não estão concluídas.
