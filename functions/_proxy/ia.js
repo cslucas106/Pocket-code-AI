@@ -470,7 +470,7 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
   return new Response(readable, {
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform'
+      'Cache-Control': 'no-store, no-transform'
     }
   });
 }
