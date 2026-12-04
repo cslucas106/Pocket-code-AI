@@ -179,6 +179,18 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
     .waitFor();
 });
 
+test('Phaser: Modo Código recebe a mesma seleção de motor e skill do Chat livre', async () => {
+  await entra();
+  await escolheRepo();
+  alvo.ia.fila.push('Vou estruturar o jogo com Phaser e separar as cenas e os controles.');
+  await envia('Crie um jogo de plataforma para celular');
+  await ate(() => alvo.ia.pedidos.length === 1 && !pg.locator('#snd').evaluate(b => b.dataset.stop === '1'), 'resposta com instruções Phaser');
+  const sistema = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
+  assert.match(sistema, /Phaser 3\.90\.0/);
+  assert.match(sistema, /Modo Código/);
+  assert.match(sistema, /assets\/hero\.png|recursos locais/i);
+  assert.match(sistema, /não aplique Phaser a páginas/i);
+});
 test('modo missão: apresenta um plano para aprovação e cancelar não executa alterações', async () => {
   await entra();
   await escolheRepo();
