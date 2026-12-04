@@ -69,7 +69,7 @@ function motorJogoTxt(texto) {
     '\n\n### Motor padrão para este jogo',
     'Não foi indicado outro motor compatível: use ' + phaser.nome + ' ' + phaser.versao + ' como padrão.',
     'Carregue a biblioteca pela URL fixa ' + phaser.script + '.',
-    'Este registro está na etapa de fundação: geração e detecção básica da prévia existem; suporte completo a recursos locais e validação específica será ampliado nas próximas partes.',
+    'A prévia isolada carrega recursos estáticos locais encontrados na branch do projeto (até 40 arquivos, 4 MB por arquivo e 12 MB no total). Caminhos calculados dinamicamente ou recursos fora desses limites podem não ser resolvidos.',
     'A regra vale somente para jogos. Não force Phaser em páginas, ferramentas, animações ou cenas 3D que não sejam jogos.',
     'Se o usuário indicar explicitamente outro motor, respeite-o somente se estiver registrado como suportado. Se não estiver, explique a limitação sem trocar de motor por conta própria.',
     '\n### Skill de Phaser',
