@@ -18,6 +18,7 @@ Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria ima
 
 - [Visão geral](#visão-geral)
 - [Recursos](#recursos)
+- [Como usar o app](#como-usar-o-app)
 - [Arquitetura](#arquitetura)
 - [Repositórios do ecossistema](#repositórios-do-ecossistema)
 - [Instalação](#instalação)
@@ -64,6 +65,66 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Imagens**: fotos do **Wikimedia Commons**, **Pixabay** e **NASA**, imagens geradas (FLUX) e imagens escolhidas pela própria pessoa na galeria ou câmera do celular.
 - **Som**: vozes neurais grátis (Edge TTS), 7 trilhas geradas na hora (sem direito autoral) com controle de volume, efeitos sonoros em 4 estilos e **sons de ambiente do Freesound** (CC0 e CC BY) por cena.
 - **Legendas** em 4 estilos, 5 temas visuais (ou escolha da IA), storyboard antes do vídeo, kit para postar (capa, texto e hashtags), créditos automáticos e sons de ambiente por cena.
+
+## Como usar o app
+
+O PocketCode foi pensado para ser usado pelo navegador do celular. Você não precisa abrir um terminal nem escrever código para começar: escolha um modo, descreva o que deseja e acompanhe as etapas pela própria tela.
+
+### 1. Entenda os botões principais
+
+| Parte da tela | Como usar |
+|---|---|
+| **Botão de modos** | Fica no começo do cabeçalho. Escolha **Código**, **Chat livre**, **Vídeo** ou **Mídia** conforme o que deseja fazer. |
+| **Nome do repositório** | No modo Código, abre a lista de projetos do GitHub. Escolha também a branch (linha de trabalho) em que quer trabalhar. |
+| **IA e modelo** | No lado direito do cabeçalho. Escolha o provedor e o modelo. Modelos marcados com ✅ responderam no teste mais recente. |
+| **Abas inferiores** | Mudam conforme o modo: Código tem Agente, Chats, Arquivos e Ajustes; Vídeo tem Criar, Vídeos, Fontes e Ajustes; Mídia tem Criar, Galeria e Ajustes. |
+| **Fileira acima da mensagem** | Reúne atalhos como Tamanho dos apps, Skill, Missão, Até terminar e Comandos. Nem todos aparecem em todos os modos. |
+| **Botão ＋** | Anexa uma imagem para a IA analisar, escolhe arquivos ou abre a geração de imagem, conforme o modo. |
+| **Caixa de mensagem e ➤** | Escreva o pedido e toque na seta para enviar. Durante uma resposta, o botão vira ⏹ para interromper. |
+
+### 2. Escolha o modo certo
+
+| Quero… | Use | Primeiro passo |
+|---|---|---|
+| Criar ou modificar um projeto guardado no GitHub | 🧑‍💻 **Código** | Escolha o repositório e a branch no cabeçalho. |
+| Tirar dúvidas, planejar algo ou criar uma página sem conectar ao GitHub | 💬 **Chat livre** | Troque o modo e escreva sua ideia. |
+| Criar um vídeo com roteiro, narração, cenas e arquivos para publicar | 🎬 **Vídeo** | Abra Criar, descreva o tema e escolha o tipo de roteiro. |
+| Gerar imagens ou transformar texto em narração MP3 | 🎨 **Mídia** | Abra Criar e escolha Imagem ou Voz. |
+
+### 3. Seu primeiro projeto no modo Código
+
+1. Escolha um repositório de projetos (por exemplo, `meus-apps`). Não use o repositório do próprio PocketCode como destino.
+2. Escolha a branch. Se não souber qual usar, comece pela principal, normalmente `main`.
+3. Escreva um pedido específico: diga o que quer criar ou corrigir, onde deve ficar e como deve funcionar.
+4. Aguarde os cards de arquivo. Toque em **👁 Ver prévia** para experimentar e em **🔍 Ver mudanças** para conferir o que foi alterado.
+5. Quando estiver satisfeito, escolha **Fazer Commit na Branch** para salvar diretamente ou **🔀 Branch + PR** para criar uma proposta revisável no GitHub.
+6. Se usar PR, só toque em **Aceitar (merge)** depois de revisar. Fechar sem aceitar descarta a proposta sem juntá-la à branch principal.
+
+**Exemplo de pedido:** “Crie uma página de apresentação para minha loja na pasta `loja/`. Quero uma página que funcione bem no celular, com seção de produtos, horário e botão de contato. Mostre a prévia antes de eu salvar.”
+
+### 4. Conheça os outros recursos
+
+- **🎯 Missão:** para objetivos grandes. A IA apresenta um plano primeiro; leia e aprove antes da execução.
+- **🤝 Equipe híbrida:** a IA sugere especialistas, você ajusta os papéis e os agentes analisam partes diferentes da tarefa.
+- **🔁 Até terminar:** para uma tarefa que pode exigir várias rodadas. A IA trabalha numa branch própria e entrega um PR no fim.
+- **📚 Skills:** instruções reutilizáveis que ensinam a IA a seguir seu padrão de sites, jogos, vídeos ou design.
+- **⚡ Comandos:** atalhos pessoais para pedidos repetidos, como revisar ou organizar um projeto.
+- **📐 Tamanho dos apps:** define se a página ou jogo deve priorizar celular, tela cheia, retrato, paisagem ou tamanho livre.
+- **📁 Arquivos:** permite navegar pelo projeto, marcar arquivos para a IA ler, editar, renomear ou organizar o que o app disponibiliza.
+- **🕘 Histórico:** permite comparar versões anteriores e restaurar o conteúdo por um novo commit, sem apagar o histórico.
+- **🧾 Prévia e inspetor:** teste a página em ambiente isolado; o inspetor permite selecionar um elemento e experimentar estilos antes de pedir à IA que altere o código.
+- **🎬 Vídeo:** revise fontes, números, cenas, fotos, sons e storyboard antes de mandar renderizar.
+- **🎨 Mídia:** guarde imagens na Galeria e salve no GitHub as que quiser manter fora do aparelho.
+
+### 5. Proteja seu trabalho
+
+- Faça backup em **Ajustes → Dados e backup → Exportar backup**.
+- Prefira **Branch + PR** quando a mudança for importante ou envolver vários arquivos.
+- Leia avisos de **Arquivo sensível** antes de aceitar um commit ou PR.
+- Não compartilhe senha, token ou chave de API no chat.
+- Lembre que chats, preferências e imagens geradas ficam no navegador; um backup dos chats não inclui as imagens da Galeria.
+
+O passo a passo completo, com exemplos, opções de cada modo, configurações e solução de problemas, está no **[GUIA-COMPLETO.md](GUIA-COMPLETO.md)**. Para instruções operacionais ainda mais detalhadas, consulte também o **[Guia de uso](docs/guia-de-uso.md)**.
 
 ## Arquitetura
 
