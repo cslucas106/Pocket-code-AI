@@ -1,7 +1,7 @@
 /* Contrato declarativo de testes funcionais. Não executa JavaScript fornecido pela IA. */
 const MAX_TESTES = 8, MAX_PASSOS = 10, MAX_VERIFICACOES = 10;
 const ACOES = new Set(['clicar','preencher','marcar','desmarcar','selecionar','pressionar','toque','aguardar']);
-const TIPOS = new Set(['visivel','texto','valor','quantidade','marcado','phaser','cena','dado','objetos','corpos','posicao']);
+const TIPOS = new Set(['visivel','texto','valor','quantidade','marcado','phaser','cena','dado','objetos','corpos','posicao','recurso']);
 const FENCE = String.fromCharCode(96).repeat(3);
 const TECLAS = new Set(['Enter','Escape','Tab','Backspace','Delete','ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ']);
 function validaTestes(dados) {
@@ -47,7 +47,8 @@ function validaTestes(dados) {
       if (v.tipo === 'objetos' && (typeof v.nome !== 'string' || !v.nome || v.nome.length > 80 || !Number.isInteger(v.igual) || v.igual < 0 || v.igual > 500)) erros.push(p+' verificação '+(k+1)+': objetos precisa de nome e quantidade');
       if (v.tipo === 'corpos' && (!Number.isInteger(v.igual) || v.igual < 0 || v.igual > 500)) erros.push(p+' verificação '+(k+1)+': corpos precisa de quantidade');
       if (v.tipo === 'posicao' && (typeof v.nome !== 'string' || !v.nome || v.nome.length > 80 || !['x','y'].includes(v.eixo) || !Number.isFinite(v.minimo) || !Number.isFinite(v.maximo) || v.minimo > v.maximo)) erros.push(p+' verificação '+(k+1)+': posicao precisa de nome, eixo, minimo e maximo');
-      verificar.push({tipo:v.tipo,...(v.seletor !== undefined ? {seletor:v.seletor} : {}),...(v.contem !== undefined ? {contem:v.contem} : {}),...(v.igual !== undefined ? {igual:v.igual} : {}),...(v.chave !== undefined ? {chave:v.chave} : {}),...(v.nome !== undefined ? {nome:v.nome} : {}),...(v.eixo !== undefined ? {eixo:v.eixo} : {}),...(v.minimo !== undefined ? {minimo:v.minimo} : {}),...(v.maximo !== undefined ? {maximo:v.maximo} : {})});
+      if (v.tipo === 'recurso' && (typeof v.chave !== 'string' || !v.chave || v.chave.length > 100 || !['textura','audio','tilemap','json'].includes(v.categoria))) erros.push(p+' verificação '+(k+1)+': recurso precisa de chave e categoria válida');
+      verificar.push({tipo:v.tipo,...(v.seletor !== undefined ? {seletor:v.seletor} : {}),...(v.contem !== undefined ? {contem:v.contem} : {}),...(v.igual !== undefined ? {igual:v.igual} : {}),...(v.chave !== undefined ? {chave:v.chave} : {}),...(v.nome !== undefined ? {nome:v.nome} : {}),...(v.eixo !== undefined ? {eixo:v.eixo} : {}),...(v.minimo !== undefined ? {minimo:v.minimo} : {}),...(v.maximo !== undefined ? {maximo:v.maximo} : {}),...(v.categoria !== undefined ? {categoria:v.categoria} : {})});
     }
     testes.push({nome:String(t.nome || p).slice(0,100),passos,verificar});
   }
@@ -65,7 +66,7 @@ const TESTES_TXT = [
   'inclua ao final da resposta um bloco opcional ' + FENCE + 'testes com JSON declarativo (não JavaScript) para validar os principais fluxos que você implementou. ',
   'Formato: {"versao":1,"testes":[{"nome":"Adicionar item","passos":[{"acao":"preencher","seletor":"[data-testid=campo]","valor":"Exemplo"},{"acao":"clicar","seletor":"[data-testid=adicionar]"}],"verificar":[{"tipo":"texto","seletor":"[data-testid=lista]","contem":"Exemplo"}]}]}. ',
   'Ações permitidas: clicar, preencher, marcar, desmarcar, selecionar, pressionar (teclas Enter, Escape, Tab, Backspace, Delete e setas), toque (x/y de 0 a 1 no canvas Phaser) e aguardar (ms até 5000). Para pressionar no jogo use seletor "@jogo". ',
-  'Verificações de interface: visivel, texto (contem ou igual), valor (igual), quantidade (igual numérico) e marcado (igual booleano). Verificações Phaser: phaser (game inicializado), cena (chave em igual), dado (chave + igual em scene.data), objetos (nome + quantidade igual), corpos (quantidade de corpos Arcade Physics) e posicao (nome, eixo x/y e intervalo minimo/maximo). ',
+  'Verificações de interface: visivel, texto (contem ou igual), valor (igual), quantidade (igual numérico) e marcado (igual booleano). Verificações Phaser: phaser (game inicializado), cena (chave em igual), dado (chave + igual em scene.data), objetos (nome + quantidade igual), corpos (quantidade de corpos Arcade Physics) posicao (nome, eixo x/y e intervalo minimo/maximo) e recurso (chave + categoria textura/audio/tilemap/json). ',
   'Use seletores CSS estáveis, preferencialmente data-testid; limite-se a até 8 cenários, 10 ações e 10 verificações por cenário. ',
   'Para jogos, exponha estado verificável com scene.data.set("pontuacao", valor), nomeie objetos relevantes com setName("player") e cubra início, controles, movimento, colisões e troca de cena. Nunca execute expressões JavaScript fornecidas no contrato. Teste somente comportamentos implementados e resultados observáveis. ',
   'Se a mudança não tiver comportamento interativo, não inclua o bloco. Nunca inclua código executável dentro do bloco testes.'
