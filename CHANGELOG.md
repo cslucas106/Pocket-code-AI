@@ -9,6 +9,7 @@
 
 ### Qualidade
 - Jornada E2E móvel cobrindo sugestão, ajuste manual e chamadas independentes.
+- O workflow de CI existente valida sintaxe, testes unitários, tipos e a jornada E2E móvel; a conclusão da etapa depende da leitura do resultado final dessas verificações.
 
 ## 1.25.0 — 03/12/2026
 
