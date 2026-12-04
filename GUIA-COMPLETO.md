@@ -52,6 +52,263 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 
 Cada recurso em detalhe, a estrutura do código, as rotas do proxy e o guia para quem for continuar o projeto estão na pasta [docs/](docs/README.md) (o [ARQUITETURA.md](ARQUITETURA.md) é o índice).
 
+## Como usar o PocketCode: passo a passo para iniciantes
+
+Esta seção ensina a usar os recursos pela tela do celular. Não é necessário saber programação para conversar com a IA, revisar uma prévia ou criar um vídeo. Alguns recursos avançados dependem de integrações configuradas no GitHub e no Cloudflare; quando houver essa exigência, ela será indicada.
+
+### 1. Primeiro acesso e preparação
+
+1. Abra o endereço do PocketCode no navegador. Se aparecer a tela **Senha do app**, digite a senha configurada em `APP_PASSWORD` no Cloudflare e toque em **Entrar**.
+2. No menu do navegador, use **Instalar app** ou **Adicionar à tela inicial**. Isso cria um atalho que abre o PocketCode como aplicativo. A instalação não é obrigatória.
+3. Abra a aba **Ajustes**:
+   - Em **Conexão**, confirme que a sessão está ativa.
+   - Em **GitHub**, toque em **Testar** e confira se aparece sua conta.
+   - Em **IAs e modelos**, confira qual provedor e modelo estão selecionados.
+4. No modo Código, use um repositório separado para os projetos que vai criar, como `meus-apps`. Não escolha o repositório do próprio PocketCode.
+5. Faça um primeiro backup em **Ajustes → Dados e backup → Exportar backup**. Repita de tempos em tempos.
+
+**Dica:** se o app acabou de receber uma atualização e ainda mostrar a versão anterior, abra **Ajustes** e toque em **↻ Atualizar app**.
+
+### 2. Conhecendo a tela
+
+| Área | Onde fica | Para que serve |
+|---|---|---|
+| **Botão de modos** | Primeiro botão do cabeçalho | Alterna entre Código, Chat livre, Vídeo e Mídia. |
+| **Repositório e branch** | Botão grande do cabeçalho no modo Código | Escolhe o projeto do GitHub e a linha de trabalho. |
+| **IA e modelo** | Lado direito do cabeçalho | Escolhe o provedor e o modelo que responderá. |
+| **Abas inferiores** | Rodapé | Abre as áreas do modo atual. |
+| **Atalhos** | Fileira acima da caixa de mensagem | Tamanho dos apps, Skills, Missão, Até terminar e Comandos. |
+| **＋** | À esquerda da caixa de mensagem | Anexa imagem/arquivo ou abre ferramentas disponíveis naquele modo. |
+| **Caixa de mensagem** | Parte inferior | Escreve o pedido. A seta envia; ⏹ interrompe uma resposta em andamento. |
+
+No modo Código, as abas são **Agente**, **Chats**, **Arquivos** e **Ajustes**. No Vídeo, são **Criar**, **Vídeos**, **Fontes** e **Ajustes**. Na Mídia, são **Criar**, **Galeria** e **Ajustes**.
+
+### 3. Modo Código: criar e modificar projetos
+
+O modo Código é o espaço para trabalhar em arquivos guardados no GitHub. Você explica o que deseja em português; a IA lê os arquivos necessários e apresenta as mudanças para revisão.
+
+#### 3.1 Escolher projeto e branch
+
+1. Toque no botão grande do cabeçalho.
+2. Escolha um repositório da lista ou digite `dono/nome`.
+3. Escolha a branch em que quer trabalhar. A branch principal costuma se chamar `main`.
+4. Para criar um projeto novo, use **+ Criar novo repositório**, se essa opção estiver disponível e o token tiver permissão.
+
+**O que significam esses nomes?** Repositório é a pasta do projeto no GitHub. Branch é uma linha de trabalho separada. Assim, você pode experimentar mudanças sem mexer imediatamente na versão principal.
+
+#### 3.2 Fazer um pedido claro
+
+1. Abra a aba **Agente**.
+2. Se a IA precisar consultar arquivos específicos, abra **Arquivos** e marque os itens. Se não marcar nada, a leitura automática pode buscar os arquivos de que ela precisar.
+3. Escreva o que quer fazer. Diga o objetivo, a tela ou arquivo envolvido e o comportamento esperado.
+4. Toque em **➤ Enviar**. A resposta aparece aos poucos; enquanto ela trabalha, o botão vira **⏹**.
+
+Exemplo de pedido:
+
+> Crie um jogo da memória com 12 cartas na pasta `memoria/`. Precisa funcionar no celular, mostrar a quantidade de tentativas e ter um botão para recomeçar.
+
+Você também pode anexar uma imagem pelo **＋** para mostrar uma referência visual ou pedir que a IA explique o que aparece nela.
+
+#### 3.3 Entender os cards de arquivo
+
+Quando a IA cria ou altera um arquivo, ele aparece em um card. Os botões mais importantes são:
+
+| Botão | O que acontece |
+|---|---|
+| **👁 Ver prévia** | Abre uma versão de teste em uma área isolada. Não publica nem salva no GitHub. |
+| **🔍 Ver mudanças** | Mostra a diferença entre o arquivo atual e o novo. |
+| **Fazer Commit na Branch** | Salva a mudança diretamente na branch escolhida. |
+| **🔀 Branch + PR** | Cria uma branch separada e um Pull Request para revisão. |
+| **↩ Desfazer este commit** | Cria uma nova alteração que reverte o commit, quando não há commits mais novos que impeçam a operação. |
+
+Para iniciantes, a opção mais cuidadosa é **🔀 Branch + PR**. Assim, a mudança fica separada e pode ser revisada antes de entrar na branch principal.
+
+#### 3.4 Revisar a prévia e o diff
+
+- Na **prévia**, teste os botões e navegue pela página como faria normalmente. Ela roda isolada e não tem acesso aos dados do PocketCode.
+- Se aparecer uma faixa vermelha com erro, toque em **Pedir à IA para corrigir** e confira a nova versão.
+- Em **🔍 Ver mudanças**, verde indica conteúdo adicionado e vermelho indica conteúdo removido.
+- Se a prévia tiver o botão **🧾 Console**, abra-o para ver mensagens e erros escritos pelo app que está sendo testado.
+- O **🔍 Inspetor** permite tocar em um elemento da prévia, experimentar cores, tamanho, espaçamento e largura, e enviar os valores à IA com **Pedir alteração à IA**. Os estilos experimentais não são salvos sozinhos: a IA precisa alterar os arquivos de origem.
+
+A prévia é uma ajuda, não uma garantia de que tudo está perfeito. Teste também os principais controles do projeto.
+
+#### 3.5 Commit, Pull Request e merge
+
+- **Commit** é um salvamento com uma mensagem.
+- **Pull Request (PR)** é uma proposta para juntar uma branch à outra.
+- **Merge** é a ação de aceitar essa proposta e juntar as mudanças.
+
+Fluxo recomendado:
+
+1. Gere os arquivos e abra a prévia.
+2. Leia o diff e os avisos.
+3. Toque em **🔀 Branch + PR**.
+4. Abra o PR e confira os arquivos alterados.
+5. Se houver **▶ Rodar verificação**, use-o para executar os testes disponíveis no GitHub Actions.
+6. Só depois de revisar tudo toque em **Aceitar (merge)**. Se não quiser a mudança, use **Fechar sem aceitar**.
+
+**Atenção aos arquivos sensíveis:** mudanças em workflows, configurações de publicação, `functions/`, dependências e arquivos de segredo podem alterar o funcionamento ou a segurança do projeto. Se aparecer o aviso **⚠️ Arquivo sensível** e você não pediu aquela alteração, não aceite o commit ou PR.
+
+#### 3.6 Alterar só um trecho de um arquivo
+
+Em arquivos existentes, a IA pode sugerir uma alteração pequena em vez de enviar o arquivo inteiro. Toque em **🔧 Preparar alteração** para aplicar o trecho. Se o texto não encaixar, leia o diagnóstico e use **🔁 Pedir os trechos de novo**. Depois de preparar, revise a prévia e o diff como faria com um arquivo normal.
+
+#### 3.7 Usar Missão, Equipe híbrida e Até terminar
+
+Esses recursos ajudam em tarefas maiores, mas deixam a IA trabalhar com mais autonomia. Leia o plano e revise o resultado antes de aceitar qualquer PR.
+
+- **🎯 Modo Missão:** ligue o chip **Missão** e descreva um objetivo grande. Primeiro a IA apresenta um plano com etapas e critérios de conferência. Leia o plano e toque em **Aprovar e executar** para começar. Se não concordar, toque em **Cancelar missão**; a execução não começa.
+- **🤝 Equipe híbrida:** peça uma tarefa que se beneficie de diferentes especialidades. A IA sugere papéis, como arquitetura, desenvolvimento, revisão, testes e segurança. Ajuste a equipe proposta e confirme para que os especialistas analisem seus pontos separadamente. A resposta principal reúne as conclusões; isso não substitui os testes do projeto.
+- **🔁 Até terminar:** ligue o chip e descreva a tarefa e o resultado final esperado. A IA trabalha em várias rodadas numa branch própria, revisa o que produziu e apresenta um Pull Request quando terminar. O limite de rodadas existe para evitar trabalho infinito. Você ainda precisa revisar e aceitar o PR.
+
+Missão e Até terminar são formas diferentes de organizar a autonomia. Não deixe de revisar arquivos, prévia, avisos e verificações só porque a IA concluiu as rodadas.
+
+#### 3.8 Arquivos, histórico e site
+
+- **Arquivos:** navegue pelas pastas, use a busca para encontrar um nome, marque arquivos para a IA ler e use o menu de cada arquivo para as ações disponíveis, como editar manualmente, renomear ou apagar.
+- **Histórico de commits:** no menu da branch, abra **🕘 Histórico de commits** para comparar versões ou restaurar uma versão anterior. Restaurar cria um novo commit; não apaga o histórico.
+- **Branches:** no seletor, alterne linhas de trabalho e consulte PRs abertos. A opção de apagar branches permite selecionar branches de trabalho, mas não mostra a branch principal nem a ativa.
+- **Site (GitHub Pages):** na aba **Arquivos**, abra **Site**. Ative o GitHub Pages, gere a página inicial que lista os apps e, se quiser, torne um app instalável. O repositório precisa estar público para um site público.
+
+### 4. Chat livre: conversar e criar sem GitHub
+
+Use **botão de modos → 💬 Chat livre** quando quiser conversar, planejar, pedir explicações ou criar uma página, jogo ou experiência HTML sem escolher um repositório.
+
+1. Abra o Chat livre.
+2. Escreva sua pergunta ou descreva o que deseja criar.
+3. Para criar uma página, peça explicitamente a estrutura, o visual e o comportamento.
+4. Quando houver um bloco de código compatível, use **👁 Ver prévia** para experimentar e **⬇️ Baixar** para guardar o arquivo no aparelho.
+5. Se quiser continuar um projeto no GitHub, mude para Código e escolha o repositório de destino.
+
+O Chat livre não envia commits para o GitHub. As conversas e preferências continuam guardadas localmente no navegador.
+
+### 5. Modo Vídeo: do tema ao vídeo pronto
+
+O modo Vídeo monta um roteiro, confere dados quando você escolhe essa opção, gera narração e cenas e usa o GitHub Actions para renderizar o arquivo final. Ele exige que o repositório de vídeos esteja configurado; veja **Configuração → 4. Modo Vídeo**.
+
+#### 5.1 Começar um vídeo
+
+1. Troque para **🎬 Vídeo** e abra **Criar**.
+2. Escolha o tipo:
+   - **📊 Com dados públicos:** para estatísticas e números que precisam ser conferidos em fontes disponíveis.
+   - **✍️ Roteiro livre:** para histórias, curiosidades, dicas e temas sem necessidade de pesquisa estatística. Informe os números que quiser usar; a opção de conferir datas na Wikipédia pode ser ligada quando disponível.
+3. Descreva o assunto e o público. Exemplo: “Faça um vídeo vertical de aproximadamente um minuto explicando como funciona a energia solar para quem nunca estudou o assunto”.
+4. Abra as seções da gaveta para ajustar duração, formato, voz, trilha, volume, legendas, imagens, tema, efeitos e opções do final.
+5. Toque em **🔎 Buscar dados e escrever roteiro** ou **✍️ Escrever o roteiro**, conforme o tipo escolhido.
+
+#### 5.2 Conferir os dados e o roteiro
+
+Na revisão, não pule a tabela:
+
+- Cada dado apresenta valor, fonte, link, data e indicação se foi conferido.
+- Números da narração aparecem marcados como presentes ou ausentes da tabela.
+- Se um número estiver fora da tabela, não aprove sem entender o motivo.
+- Se o app não encontrar um dado, use **Seguir sem isso**, **Procurar em outra fonte** ou informe o dado com **✍️ Eu tenho esse dado** / **➕ Adicionar um dado meu**. Ao informar um dado, preencha fonte e data; ele ficará identificado como fornecido por você, não como confirmado automaticamente pela fonte.
+- Use **✏️ Pedir uma mudança à IA** para ajustar a linguagem, a ordem ou as cenas.
+- Para fotos, use **🔎 Trocar foto** ou **Procurar outra coisa**; para sons de ambiente, use **▶**, **🔎 Trocar som** ou **✖ Sem som**.
+- Confira as aberturas sugeridas e o texto para postar, quando aparecerem.
+
+Se a conferência encontrar inconsistências, o botão de aprovação pode ficar bloqueado. Use **🔧 Corrigir com a IA** e confira a nova revisão.
+
+#### 5.3 Storyboard e renderização
+
+1. Se a opção de storyboard estiver disponível e ativada, aprove para gerar primeiro o storyboard.
+2. Veja a imagem de cada cena e use **▶ Ouvir esta cena** para escutar o trecho correspondente da narração.
+3. Se estiver bom, toque em **✅ Ficou bom: gerar o vídeo**. Se precisar mudar, escolha **✏️ Mudar o roteiro**.
+4. Se gerar diretamente, toque em **Aprovar e gerar o vídeo**.
+5. Acompanhe os passos. O GitHub continua trabalhando mesmo se você fechar o app; ao voltar, use **Continuar acompanhando**.
+
+A renderização pode levar alguns minutos. Não envie o mesmo pedido repetidamente enquanto uma execução ainda estiver em andamento.
+
+#### 5.4 Usar e guardar o resultado
+
+Quando terminar, a tela mostra o vídeo, a narração separada e os arquivos disponíveis no Release. Você pode baixar a narração, consultar as legendas, copiar o texto para postar e gerar outra versão com voz diferente. A aba **Vídeos** lista os resultados anteriores.
+
+O botão **🗑** exclui o item correspondente do repositório de vídeos. Antes de confirmar, confira se escolheu a versão certa: a exclusão remove os arquivos associados àquela versão.
+
+### 6. Modo Mídia: imagens, narração e galeria
+
+#### 6.1 Gerar uma imagem
+
+1. Troque para **🎨 Mídia** e abra **Criar → Imagem**.
+2. Descreva o que quer ver: assunto, ambiente, estilo, enquadramento e detalhes importantes.
+3. Toque em gerar e aguarde.
+4. Quando a imagem aparecer, use as opções disponíveis para baixar ou guardar.
+
+O gerador padrão é o Cloudflare FLUX, se estiver configurado. O Gemini também pode estar disponível conforme a configuração da conta e do faturamento.
+
+#### 6.2 Transformar texto em voz
+
+1. Em **Criar → Voz**, escreva ou cole o texto.
+2. Confira a pontuação e a grafia de nomes próprios.
+3. Toque em gerar narração.
+4. Aguarde o GitHub Actions terminar. O resultado inclui um MP3 e, quando disponível, um arquivo de legendas SRT.
+
+A tela de Voz também permite consultar e excluir narrações já geradas. Há um limite de tamanho de texto indicado pelo app.
+
+#### 6.3 Organizar a Galeria
+
+Na aba **Galeria**, toque numa imagem para abrir as ações:
+
+- **⬇️ Baixar:** salva uma cópia no aparelho.
+- **☁️ Salvar no GitHub:** guarda a imagem no repositório de vídeos, na pasta de imagens.
+- **🗑 Excluir:** remove a imagem do aparelho e, se estiver salva no GitHub, permite excluir a cópia correspondente.
+
+A lista **Só no GitHub** mostra imagens que foram salvas no repositório, mas não estão mais no aparelho. Imagens geradas localmente ficam limitadas às mais recentes; salve no GitHub ou baixe as que deseja preservar.
+
+### 7. Skills: ensinar a IA a seguir seu padrão
+
+Uma *skill* é um pequeno manual de instruções reutilizável. Por exemplo, você pode ter uma skill com seu padrão de cores para sites, outra com regras de controles por toque para jogos e outra com seu estilo de roteiro.
+
+1. Toque em **📚 Skill** na fileira acima da caixa de mensagem.
+2. Escolha a área e depois a skill.
+3. Toque para fixar no chat. A skill aparece como uma etiqueta; toque no **✕** para desafixar.
+4. Você pode fixar até quatro skills no mesmo chat.
+5. Para criar uma, abra o menu de Skills e escolha **➕ Adicionar skill**. Você pode escrever as instruções ou pedir à IA que as redija.
+6. Use **📁 Criar pasta** para organizar uma nova área. Uma pasta precisa conter uma skill para aparecer no repositório.
+
+Sem fixar uma skill, a IA ainda pode consultar a lista e escolher uma instrução relevante quando o assunto combinar. No modo Vídeo, skills da área `videos/` podem aparecer como estilos de direção.
+
+### 8. Chats, comandos e anexos
+
+- **Chats:** abra a aba **Chats** para criar ou alternar conversas do repositório. Use o menu **⋯** de um chat para as ações disponíveis, como renomear, apagar ou resumir decisões no `PROJETO.md`.
+- **Busca nas mensagens:** use o campo de busca da aba Chats para localizar uma palavra ou frase nas conversas.
+- **Gasto por chat:** a lista mostra uma estimativa de tokens usados. É uma aproximação, não uma cobrança financeira.
+- **Ditado por voz:** toque no microfone quando o navegador oferecer esse recurso; fale e confira o texto antes de enviar.
+- **Compartilhar para o PocketCode:** com o app instalado, use o menu Compartilhar de outro aplicativo e escolha PocketCode para trazer texto ou link para a caixa de mensagem.
+- **Anexos:** pelo botão **＋**, envie uma imagem para a IA analisar ou escolha arquivos que o modo permitir. Uma imagem anexada vale para aquela mensagem; o histórico não guarda o arquivo original.
+- **Comandos pessoais:** toque em **⚡ Criar comando**, dê um nome curto e escreva o texto que deseja reutilizar. Depois, use o chip **⚡ Comandos** ou digite `/nome` na caixa de mensagem. Favoritos aparecem primeiro.
+- **📐 Tamanho dos apps:** escolha Celular, Tela cheia, Retrato 9:16, Paisagem 16:9 ou Livre. A preferência orienta os próximos pedidos, mas uma instrução específica na mensagem pode pedir outro formato.
+
+### 9. Ajustes, modelos e manutenção
+
+Abra **Ajustes** e procure o grupo relacionado ao que deseja configurar:
+
+| Grupo | Para que serve |
+|---|---|
+| **Conexão** | Entrar ou sair deste aparelho e conferir o estado da sessão. |
+| **GitHub** | Testar a conexão e conferir o token e os repositórios acessíveis. |
+| **IAs e modelos** | Escolher provedor, trocar modelo, testar modelos e cadastrar outra IA quando necessário. |
+| **Como o agente trabalha** | Ajustar leitura automática, autoverificação, resumo de conversas, skills e gerador de imagens. |
+| **Dados e backup** | Conferir armazenamento e exportar ou importar o backup dos chats. |
+| **Avançado** | Verificação por GitHub Actions, painel de teste das IAs, últimos erros e aparelhos conectados, quando configurados. |
+
+**Trocar modelo:** toque no nome do provedor/modelo no cabeçalho ou abra o card da IA em Ajustes. Use **Trocar o modelo** e, se quiser comparar opções, **✅ Testar todos**. Os testes consomem chamadas da cota do provedor. Uma etiqueta de modelo testado significa apenas que ele respondeu no último teste; não garante que nunca falhará.
+
+**Adicionar outra IA:** em **IAs e modelos**, toque em **➕ Adicionar outra IA** e preencha os dados exigidos pelo serviço. O app mostrará o nome exato do segredo que precisa ser criado no Cloudflare. Não cole a chave na conversa nem em um arquivo público.
+
+### 10. Backup, armazenamento e privacidade
+
+- **Exportar backup:** em **Ajustes → Dados e backup**, toque em **Exportar backup** e guarde o arquivo JSON num local seguro.
+- **Importar backup:** use **Importar backup** para juntar as conversas do arquivo com as que já existem. Revise o arquivo escolhido antes de confirmar.
+- O backup contém chats, não a senha, as chaves de API nem as imagens da Galeria.
+- Chats e preferências ficam no armazenamento do navegador. Limpar os dados do site pode apagar conversas, preferências e sessão.
+- Imagens geradas são guardadas separadamente; baixe ou salve no GitHub as que quiser preservar.
+- Em **Ajustes → Avançado**, se a opção estiver disponível, consulte **Aparelhos conectados** para encerrar uma sessão que não reconhece.
+
+**Regra de ouro:** não compartilhe senhas, tokens, chaves de API, códigos de recuperação ou arquivos de segredo com a IA. Para pedir ajuda, copie apenas a mensagem de erro e remova qualquer informação privada.
+
 ## Configuração
 
 ### 1. Cloudflare Pages
