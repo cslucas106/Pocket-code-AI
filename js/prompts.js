@@ -8,6 +8,7 @@ import { listaSkills, skillsTxt } from './skills.js';
 import { centralTxt } from './minhas-skills.js';
 import { resumoTxt } from './resumo-auto.js';
 import { TESTES_TXT } from './testes-funcionais.js';
+import { API_DESC_TXT } from './apis-descoberta.js';
 const PATCHTXT = [
   ' Para alterar um arquivo que JÁ está em "Arquivos em contexto", prefira um bloco ```patch:caminho/do/arquivo em vez de reescrever o arquivo inteiro. ',
   'Dentro dele, escreva cada alteração exatamente neste formato:\n<<<<<<< BUSCAR\n(trecho copiado idêntico do arquivo, com 2 a 6 linhas)\n',
@@ -102,6 +103,7 @@ async function buildSys(u) {
     projTxt(pj) +
     lerTxt() +
     skillsTxt(skills) +
+    API_DESC_TXT +
     central +
     (files ? '\n\nArquivos em contexto:' + files : '');
   return sys + tamTxt() + resumoTxt();
