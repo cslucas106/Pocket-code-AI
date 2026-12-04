@@ -210,6 +210,7 @@ async function showPreview(files, pr) {
   $('#pvt').textContent = 'Prévia · ' + f.path;
   const ph = usaPhaser(files),
     u = /** @type {HTMLAnchorElement} */ ($('#pvphu'));
+  /** @type {{ assets: { path: string, blob: Blob }[], notas: string[] }} */
   let recursos = { assets: [], notas: [] };
   try {
     recursos = await carregaAssetsPrevia(files, f.path);
