@@ -872,7 +872,8 @@ test('Galeria: salva a imagem no GitHub (imagens/<nome>/) e exclui do aparelho e
 
 test('Mídia > Voz: sem internet no meio da narração o app espera e continua (não dá "Failed to fetch")', async () => {
   alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
-  alvo.github.demora = 4;
+  // Uma resposta em andamento basta; as falhas offline não chegam ao GitHub falso nem consomem esta espera.
+  alvo.github.demora = 1;
   await entra();
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
