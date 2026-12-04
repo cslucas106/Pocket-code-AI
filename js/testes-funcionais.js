@@ -18,7 +18,7 @@ function validaTestes(dados) {
     if (!Array.isArray(t.verificar) || !t.verificar.length || t.verificar.length > MAX_VERIFICACOES) erros.push(p+': verificar precisa ter de 1 a '+MAX_VERIFICACOES+' condições');
     const passos = [];
     for (const [k,s] of (Array.isArray(t.passos) ? t.passos : []).entries()) {
-      if (!s || !ACOES.has(s.acao)) { erros.push(p+' passo '+(k+1)+': ação inválida'); continue; }
+      if (!s || !ACOES.has(s.acao)) { erros.push(p+' passo '+(k+1)+': ação ou seletor inválido'); continue; }
       if (s.acao === 'toque') {
         if (!Number.isFinite(s.x) || !Number.isFinite(s.y) || s.x < 0 || s.x > 1 || s.y < 0 || s.y > 1) erros.push(p+' passo '+(k+1)+': toque precisa de x e y entre 0 e 1');
         passos.push({acao:s.acao,x:s.x,y:s.y}); continue;
