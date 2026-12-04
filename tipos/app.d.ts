@@ -147,6 +147,8 @@ declare global {
     dadosHosts?: string[];
     /** o Cloudflare tem o KV LOCK: dá para listar e encerrar aparelhos */
     sessoes?: boolean;
+    /** binding KV CONNECTORS para aprovações e concessões de conectores por projeto */
+    conectores?: boolean;
     /** há CF_ACCOUNT_ID e CF_ANALYTICS_TOKEN: dá para ver o uso do Workers AI */
     uso?: boolean;
     /** há GEMINI_API_KEY: dá para gerar imagens pelo Gemini */
