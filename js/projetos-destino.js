@@ -23,9 +23,14 @@ async function publicaJogo(files, message, mode = 'commit') {
   const pathsGerados = new Map(files.map(f => [String(f.path), String(f.code || '')]));
   const sugerida = pastaSugeridaProjeto(files);
   const partes = [...pathsGerados.keys()].map(p => p.split('/'));
-  const primeira = partes[0] && partes[0][0];
-  const raiz = primeira && partes.every(p => p.length > 1 && p[0] === primeira) ? primeira + '/' : '';
-  const raizProjeto = raiz;
+  const dirs = partes.map(p => p.slice(0, -1));
+  const comum = dirs.reduce((a, b) => {
+    let i = 0;
+    while (i < a.length && i < b.length && a[i] === b[i]) i++;
+    return a.slice(0, i);
+  }, dirs[0] || []);
+  const raiz = comum.length ? comum.join('/') + '/' : '';
+  const raizProjeto = raiz && !/^(src|public|assets|js|css|dist|build)\/$/i.test(raiz) ? raiz : '';
 
   const repoInfo = await json('/repos/' + REPO_JOGOS);
   const baseBranch = repoInfo.default_branch || 'main';
@@ -68,8 +73,6 @@ async function publicaJogo(files, message, mode = 'commit') {
     tree: novaTree.sha,
     parents: [baseRef.object.sha]
   });
-  const url = 'https://github.com/' + REPO_JOGOS + '/tree/' + (mode === 'pr' ? branch : baseBranch) + '/' + pasta;
-
   if (mode === 'pr') {
     const branch = 'pocketcode/' + pasta + '-' + Date.now().toString(36);
     await post(REPO_JOGOS, '/git/refs', { ref: 'refs/heads/' + branch, sha: commit.sha });
@@ -86,6 +89,7 @@ async function publicaJogo(files, message, mode = 'commit') {
     method: 'PATCH',
     body: JSON.stringify({ sha: commit.sha })
   });
+  const url = 'https://github.com/' + REPO_JOGOS + '/tree/' + baseBranch + '/' + pasta;
   return { repo: REPO_JOGOS, branch: baseBranch, pasta, commit: commit.sha, url, arquivos: entradas.length };
 }
 
