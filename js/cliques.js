@@ -7,6 +7,7 @@ import { baixaArquivo, exportBackup, importBackup, telClear, telExport } from '.
 import { copiaMensagem, editaMensagem, executaMissao } from './chat-envio.js';
 import { desenhaChat } from './chat-render.js';
 import { cancelarMissao, missaoToggle } from './missao.js';
+import { equipeToggle } from './equipe-agentes.js';
 import { alternaBloco } from './markdown.js';
 import { escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
 import { mkRepo, openRepo } from './cards-repo-projeto.js';
@@ -142,6 +143,7 @@ document.addEventListener('click', async e => {
   else if (a === 'skillsalva') salvaDoCard(ds.k, b);
   else if (a === 'ate') ateToggle();
   else if (a === 'missao') missaoToggle();
+  else if (a === 'equipe') await equipeToggle();
   else if (a === 'missao-aprovar') executaMissao(+ds.i);
   else if (a === 'missao-cancelar') {
     if (cancelarMissao(+ds.i)) {

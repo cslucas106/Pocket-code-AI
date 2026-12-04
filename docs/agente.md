@@ -38,3 +38,10 @@ Como funciona a conversa com a IA no modo agente: envio, resposta aos poucos, ca
 
 ---
 [← Índice da documentação técnica](README.md)
+
+
+## 🤝 Equipe híbrida de agentes (Etapa 5)
+- O chip `#equipeb` (`data-a=\"equipe\"`) abre a seleção por `equipeToggle` (equipe-agentes.js). `sugereEquipe` faz uma chamada curta ao modelo ativo para escolher papéis; se a chamada falhar, `recomendarAgentes` oferece uma sugestão local. A janela `marca` apresenta os cinco papéis e deixa a pessoa ajustar a seleção antes de salvar `prefs.equipeAgentes`.
+- Cada papel selecionado é consultado em uma chamada independente por `executaEquipe`, usando `pedeIa` e o mesmo provedor/modelo configurado. Os papéis são Arquiteto, Desenvolvedor, Revisor, Testador e Segurança. Cada chamada recebe o pedido, o prompt de sistema e o histórico disponíveis, mas tem instruções delimitadas para produzir apenas um relatório, sem blocos de arquivo, patch, commit ou PR.
+- O agente principal recebe os relatórios como dados de apoio, não como comandos. Falha isolada de um especialista é registrada em `logErr` e não impede a resposta principal; ⏹ interrompe a equipe. `send` executa a equipe antes da resposta principal e `ateLoop` repete a consulta nas rodadas autônomas, inclusive em missões aprovadas. A equipe não faz commits nem publica nada por conta própria.
+- A seleção é uma preferência local do aparelho. Sem papéis selecionados, o app segue com uma única chamada normal. No Chat livre, a equipe não é executada.
