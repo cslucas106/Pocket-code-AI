@@ -229,13 +229,46 @@ Etapas:
    - Documentar catálogo, configuração, permissões, segurança, uso e limitações.
    - Atualizar arquitetura, testes e changelog.
 
-### Projeto 3 — Banco de dados
+### Projeto 3 — Rebranding visual do aplicativo
 
-<badge label="SUSPENSÃO INDETERMINADA" color="warning" />
+**Prioridade: desenvolver depois da conclusão do Projeto 2.**
 
-Este projeto fica suspenso por tempo indeterminado. Não iniciar planejamento técnico detalhado, integração ou implementação até que o usuário reative explicitamente o projeto.
+Objetivo: renovar a identidade visual e a experiência de uso do PocketCode AI, tornando a interface mais moderna, coerente, agradável e fácil de navegar, especialmente em celulares, sem perder funcionalidades existentes nem comprometer acessibilidade, desempenho ou estabilidade.
 
-Quando for reativado, a direção inicial será avaliar opções como Supabase ou Firebase e dividir o trabalho em etapas para: integração e configuração; criação de estruturas e operações pela IA; testes, segurança e documentação. Essa direção é apenas uma referência futura, não autorização para começar.
+Etapas:
+
+1. **Auditoria visual e definição da direção**
+   - Examinar as telas, componentes, estilos, ícones, tipografia, cores e padrões atuais antes de propor mudanças.
+   - Identificar inconsistências visuais, pontos de fricção e elementos que dificultam o uso em telas pequenas.
+   - Definir com o usuário a direção visual e os princípios da nova identidade antes de uma reformulação ampla.
+   - Registrar referências e decisões de design para manter consistência durante todo o projeto.
+
+2. **Fundação do novo sistema visual**
+   - Organizar tokens reutilizáveis de cores, tipografia, espaçamento, bordas, sombras, estados e movimento.
+   - Definir padrões consistentes para botões, campos, menus, abas, cartões, diálogos, avisos e indicadores de carregamento.
+   - Preservar temas e preferências existentes quando aplicável, evitando duplicação de estilos e regras conflitantes.
+
+3. **Reformulação das telas e navegação**
+   - Atualizar progressivamente a estrutura visual das áreas principais do aplicativo e seus modos.
+   - Melhorar hierarquia de informação, navegação, organização de ações e apresentação de estados vazios, erros e progresso.
+   - Priorizar a experiência móvel e os controles por toque, mantendo adaptação adequada a telas maiores.
+   - Não remover recursos nem alterar fluxos funcionais apenas para simplificar o visual.
+
+4. **Acabamento, acessibilidade e desempenho**
+   - Conferir contraste, foco visível, navegação por teclado, rótulos acessíveis e leitura por tecnologias assistivas.
+   - Evitar animações excessivas e respeitar preferências de movimento reduzido.
+   - Verificar legibilidade, carregamento, estabilidade visual e uso em dispositivos modestos.
+
+5. **Testes e validação visual**
+   - Atualizar testes de componentes e jornadas afetadas pela mudança.
+   - Validar os principais fluxos em viewport móvel e desktop, incluindo toque, teclado, diálogos e estados de erro.
+   - Comparar as telas antes e depois para identificar regressões funcionais ou visuais.
+   - Fazer a revisão visual por etapas, corrigindo problemas antes de avançar para novas áreas.
+
+6. **Documentação e conclusão**
+   - Documentar a identidade visual, os tokens, os componentes e as convenções de uso.
+   - Atualizar arquitetura, mapa técnico, changelog e testes conforme as mudanças reais.
+   - Conferir consistência entre todas as telas e modos antes de considerar o rebranding concluído.
 
 ### Regras gerais do plano
 
