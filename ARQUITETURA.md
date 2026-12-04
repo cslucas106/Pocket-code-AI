@@ -184,6 +184,14 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 
 Referência completa de cada rota: [docs/proxy.md](docs/proxy.md).
 
+### 6.1. Central inteligente de APIs (Projeto 2, Parte 1)
+
+A Central Inteligente de APIs será organizada em três camadas independentes: **catálogo declarativo** (metadados, capacidades, autenticação, custos, limites e permissões), **adaptadores de conector** (implementação específica de cada serviço) e **registro/roteador** (resolve apenas IDs cadastrados e operações explicitamente permitidas). Projetos armazenam referências a conectores e permissões aprovadas, nunca URLs arbitrárias ou credenciais.
+
+A execução ficará no proxy Cloudflare: o navegador e o código gerado não recebem segredos. Cada adaptador valida entradas, usa hosts e caminhos permitidos, aplica timeout, limite de resposta, paginação e cota, bloqueia redirecionamentos não autorizados e normaliza erros. O catálogo pode descrever conectores ainda indisponíveis, mas só conectores revisados e habilitados podem ser executados. A IA pode recomendar e preparar uma proposta; ativação, concessão de permissões e custos exigem aprovação explícita da pessoa.
+
+As integrações existentes de dados e mídia (`/api/dados`, `/api/fotos`, `/api/sons` e rotas relacionadas) permanecem sob seus contratos atuais. Elas serão inventariadas e avaliadas antes de qualquer migração ou reutilização; esta etapa não altera essas rotas. O contrato detalhado está em [docs/apis-conectores.md](docs/apis-conectores.md).
+
 ## 7. Motor de vídeo (repositório meus-videos)
 
 ```
