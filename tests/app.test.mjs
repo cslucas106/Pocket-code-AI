@@ -53,6 +53,7 @@ test('GitHub Pages: identifica dependências locais ausentes sem duplicar refer�
     ['jogo/assets/fundo.png', 'jogo/assets/hero.png']
   );
   assert.deepEqual(arquivosAusentes([], []), []);
+  assert.deepEqual(arquivosAusentes(['jogo/assets/hero.png'], new Set(['jogo/assets/hero.png'])), []);
 });
 test('motores de jogos: respeita tecnologias explicitamente pedidas e não simula motores ausentes', () => {
   const canvas = motorJogoTxt('Crie um jogo 2D usando Canvas 2D');
