@@ -7,7 +7,7 @@ const PREFIXO = 'grant:',
   MAX_BODY = 8192,
   MAX_RESPOSTA = 100_000,
   TEMPO = 8000,
-  LIMITE_PROJETO_HORA = 120,
+  LIMITE_PROJETO_HORA = 20,
   LIMITE_IP_HORA = 30;
 
 const CATALOGO = Object.freeze({
