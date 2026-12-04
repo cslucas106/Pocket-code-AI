@@ -213,7 +213,7 @@ test('Phaser: Modo Código recebe a mesma seleção de motor e skill do Chat liv
   const sistema = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
   assert.match(sistema, /Phaser 3\.90\.0/);
   assert.match(sistema, /Modo Código/);
-  assert.match(sistema, /assets\/hero\.png|recursos locais/i);
+  assert.match(sistema, /recursos estáticos locais/i);
   assert.match(sistema, /não aplique Phaser a páginas/i);
 });
 test('modo missão: apresenta um plano para aprovação e cancelar não executa alterações', async () => {
