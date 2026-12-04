@@ -201,7 +201,7 @@ Etapas:
 
 ### Projeto 2 — Central inteligente de APIs
 
-<escape>**Status: concluído no escopo incremental abaixo (04/12/2026).**</escape>
+**Status: concluído no escopo incremental abaixo (04/12/2026).**
 
 Objetivo: permitir que a IA identifique APIs úteis para os projetos, avalie como integrá-las e ajude a conectar os serviços de forma organizada e segura, respeitando os limites do PocketCode e mantendo segredos no servidor.
 
