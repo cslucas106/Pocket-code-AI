@@ -89,6 +89,19 @@ O contrato é JSON declarativo, limitado a 8 cenários, 10 ações e 10 verifica
 
 **Limites:** as verificações confirmam sinais observáveis do runtime, não provam equilíbrio, diversão, qualidade artística ou ausência de todos os bugs. A execução de recursos privados do repositório depende dos limites da prévia documentados acima. A publicação e validação do projeto no GitHub Pages continuam na Parte 5.
 
+## Publicação no GitHub Pages — Parte 5
+
+O envio continua usando os cards existentes do Modo Código: **Enviar tudo num commit** grava os arquivos do projeto na branch selecionada; **Branch + PR** prepara a mesma entrega para revisão antes do merge. Arquivos locais de jogo (HTML, CSS, JavaScript, imagens, áudio, spritesheets, mapas e JSON) precisam estar no repositório e manter seus caminhos relativos. Para o repositório central de aplicativos, use a pasta própria do jogo dentro de `meus-apps`, sem substituir o `index.html` da página inicial.
+
+Depois do commit ou da criação do PR, o PocketCode reúne o HTML principal e suas dependências locais conhecidas e confere:
+- referências de folhas CSS e scripts locais no HTML;
+- referências estáticas a imagens, áudio, mapas e outros recursos em HTML, CSS e chamadas Phaser `load.*`;
+- presença dos caminhos na entrega ou na árvore da branch.
+
+O resultado aparece no status do card junto ao estado do GitHub Pages. Se houver arquivos não localizados, confira-os antes de considerar a publicação pronta. Se a branch publicada pelo Pages for diferente da branch de trabalho, o app orienta levar as mudanças à branch configurada por meio de PR.
+
+**Conferência final:** abra o link do GitHub Pages depois que o deploy terminar e teste o início do jogo, imagens, áudio e controles no navegador. A conferência automática cobre referências estáticas; caminhos montados dinamicamente, recursos externos, carregamento condicionado a eventos e comportamento real do jogo ainda exigem teste no site publicado. A prévia isolada continua sendo uma etapa anterior, não uma prova de publicação.
+
 ## Tecnologias alternativas
 
 - **Canvas 2D** e **Three.js** continuam disponíveis quando pedidos explicitamente, conforme suas skills existentes. Não são apresentados como adaptadores Phaser.
@@ -96,9 +109,8 @@ O contrato é JSON declarativo, limitado a 8 cenários, 10 ações e 10 verifica
 
 ## Próximas partes
 
-As Partes 1 a 4 cobrem seleção do motor, prévia isolada, capacidade de criação e autoverificação de jogabilidade. Ainda ficam para as próximas partes:
+As Partes 1 a 5 cobrem seleção do motor, prévia isolada, capacidade de criação, autoverificação de jogabilidade e preparação/conferência da publicação no GitHub Pages. Ainda falta:
 
-- exportação e publicação no GitHub Pages, com conferência dos recursos e caminhos após a publicação;
-- acabamento, exemplos e documentação final.
+- acabamento, exemplos e documentação final (Parte 6).
 
-Não declarar o Projeto 1 concluído antes dessas etapas e de seus testes.
+Não declarar o Projeto 1 concluído antes dessa etapa e de seus testes.
