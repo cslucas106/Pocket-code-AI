@@ -1,3 +1,18 @@
+## 1.37.0 — 04/12/2026
+
+### Projeto 2 — Parte 5: documentação e acabamento
+- Consolidado o manual da Central Inteligente de APIs: fluxo de aprovação, chamadas privadas e públicas, contratos, exemplos, respostas e códigos de erro.
+- Corrigidos contratos e instruções para refletir o comportamento real das rotas, incluindo a revogação por projeto + conector.
+- Atualizados arquitetura, guia completo, guia de uso, índice de documentação, mapa de continuidade e README.
+- Registrada a conclusão da Parte 4: 204 testes automatizados aprovados, TypeScript/sintaxe/formatação aprovados e Playwright aprovado no workflow #417.
+- Atualizada a versão visível do app para 1.37.0.
+
+### Escopo e limites preservados
+- O catálogo executável continua restrito ao Open-Meteo, somente leitura e sem chave; a documentação não anuncia conectores ainda não implementados.
+- A IA pode recomendar, mas não aprova nem conecta APIs. Concessões continuam exigindo confirmação humana.
+- O KV `CONNECTORS` continua separado de `LOCK`; commits não criam nem associam bindings no painel do Cloudflare.
+- As cotas públicas em Workers KV continuam sendo de melhor esforço (20 por projeto/hora e 10 por IP/hora), não atômicas.
+
 ## 1.36.0 — 04/12/2026
 
 ### Qualidade e segurança — Projeto 2, Parte 4 (em andamento)
