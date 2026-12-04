@@ -1,3 +1,10 @@
+## Projeto 2, Parte 2 — Descoberta assistida de APIs
+
+- A IA no Modo Código passa a identificar necessidades reais de integração e a comparar opções com base no contexto do projeto e no inventário de conectores já existentes.
+- Propostas estruturadas são validadas e exibidas em um cartão com capacidades, autenticação, custos, limites, dados, permissões, riscos, pendências e nível de confiança.
+- Links informados precisam usar HTTPS; fontes não consultadas são marcadas como não verificadas.
+- Limite transparente: esta etapa não tem busca web em tempo real e não conecta serviços, executa chamadas, solicita credenciais ou concede permissões.
+
 ## Projeto 2, Parte 1 — Catálogo e arquitetura de conectores
 
 - Define o modelo declarativo do catálogo de APIs e a separação entre catálogo, adaptadores e registro/roteador.
