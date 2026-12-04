@@ -3,7 +3,7 @@
 **Um agente de código, chat e estúdio de vídeos que cabem no navegador do celular.**
 Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria imagens e narrações e monta vídeos. No modo Código, as alterações são revisadas e entregues por commit ou Pull Request; no modo Vídeo, você escolhe entre dados públicos conferidos, roteiro livre e roteiro sem conferência. O app é instalável e pode ser usado pelo celular, sem computador.
 
-<sub>Documentação revisada para a versão 1.31.0.</sub>
+<sub>Documentação revisada para a versão 1.33.0.</sub>
 
 <p align="center">
   <img src="docs/img/chat.png" width="230" alt="Agente: pedido, resposta com o arquivo e os botões de prévia, mudanças, commit e PR">
@@ -55,6 +55,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Memória do projeto** (`PROJETO.md`), vários chats por repositório, resumo automático de conversa longa, comandos próprios (`/nome`) com favoritos, limpeza de todos os chats, ditado por voz e compartilhar para o app.
 - **📚 Skills**: manuais que ensinam a IA a trabalhar do seu jeito, num repositório central (`minhas-skills`) que vale em todos os modos.
 - **Site**: GitHub Pages com página inicial dos apps e apps instaláveis (PWA com modo offline).
+- **Jogos com Phaser 3.90.0**: motor padrão para pedidos de jogos sem motor especificado, com geração no Chat livre e Modo Código, prévia isolada, autoverificação declarativa e conferência de dependências para publicação no GitHub Pages.
 
 ### Estúdio de vídeo
 - **Com dados públicos**: a IA busca somente em fontes liberadas (IBGE, Banco Central, Banco Mundial, Câmara, Senado, Open-Meteo, Wikipédia…); os números precisam aparecer nas respostas das fontes e na tabela, com origem e data.
