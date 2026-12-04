@@ -1,0 +1,206 @@
+# Central inteligente de APIs — catálogo e arquitetura
+
+**Projeto 2 · Parte 1 · Documento de contrato**
+
+Este documento define a fundação da Central Inteligente de APIs do PocketCode AI. Ele especifica como descrever, organizar, revisar e reutilizar APIs e seus conectores. Não habilita integrações por si só: descoberta automatizada, configuração, execução e uso nos projetos serão entregues nas partes seguintes.
+
+## 1. Objetivos e limites
+
+A Central deve permitir que a IA reconheça uma necessidade de integração, compare serviços e proponha um conector reutilizável. A pessoa decide se deseja ativá-lo e quais permissões concede.
+
+Princípios obrigatórios:
+
+- **Servidor como fronteira de confiança:** chamadas autenticadas e credenciais ficam no proxy Cloudflare; nunca no navegador, prompt, logs, repositório de projeto ou código gerado.
+- **Catálogo declarativo:** a descrição de uma API não executa código. Só um adaptador registrado e habilitado pode fazer chamadas.
+- **Menor privilégio:** cada conector declara operações e escopos específicos; negar é o padrão.
+- **Aprovação humana:** recomendação da IA não equivale a autorização para conectar, pagar, gravar ou compartilhar dados.
+- **Reutilização controlada:** projetos referenciam um conector e sua versão, sem copiar credenciais nem implementar chamadas próprias.
+- **Compatibilidade:** integrações atuais continuam funcionando até que uma migração separada seja planejada, testada e aprovada.
+
+Esta Parte 1 é documental. Não adiciona endpoints, segredos, dependências, permissões Cloudflare ou chamadas externas.
+
+## 2. Três peças separadas
+
+| Peça | Responsabilidade | Pode executar chamadas? |
+|---|---|---|
+| Catálogo | Metadados, documentação, capacidades, autenticação, custos, limites, riscos e estado de revisão | Não |
+| Adaptador | Implementação específica que valida entrada, autentica, chama a API e normaliza a resposta | Sim, somente no servidor |
+| Registro/roteador | Associa um ID conhecido a um adaptador e libera operações explicitamente aprovadas | Encaminha apenas IDs e operações registrados |
+
+Estrutura-alvo, a confirmar na implementação:
+
+```text
+functions/
+  _proxy/
+    conectores/
+      registro.js
+      contratos.js
+      <adaptador>.js
+```
+
+O roteador principal continuará sendo `functions/api/[[path]].js`. Os módulos de `functions/_proxy/` não exportam `onRequest`, para não criarem rotas públicas acidentais. A implementação poderá ajustar a organização se a auditoria técnica demonstrar uma opção menor e mais compatível.
+
+## 3. Contrato declarativo do catálogo
+
+Cada entrada deve ter, no mínimo, os campos abaixo. Campos opcionais só aparecem quando aplicáveis.
+
+| Campo | Significado e regra |
+|---|---|
+| `id` | Identificador estável, minúsculo e sem espaços; não muda quando o nome comercial muda |
+| `nome`, `descricao`, `categoria` | Nome exibido, finalidade objetiva e categoria funcional |
+| `documentacao` | URL HTTPS oficial da documentação |
+| `versaoContrato` | Versão do contrato mantido pelo PocketCode, independente da versão da API externa |
+| `estado` | `rascunho`, `em_revisao`, `aprovado`, `ativo` ou `descontinuado` |
+| `baseUrl` | Origem HTTPS fixa do serviço; nunca fornecida livremente pelo projeto ou pelo usuário na hora da chamada |
+| `hosts` | Lista explícita de hosts exatos autorizados; sem curingas amplos |
+| `autenticacao` | `nenhuma`, `segredo_servidor` ou, futuramente, fluxo OAuth formalmente implementado |
+| `segredoRef` | Nome lógico do segredo no ambiente servidor; nunca seu valor |
+| `operacoes` | IDs, método HTTP, caminho fixo/template validado, finalidade e escopos exigidos |
+| `entrada` e `saida` | Esquemas validados; sem aceitar objetos arbitrários ou campos extras por padrão |
+| `permissoes` | Escopos mínimos por operação e classificação de leitura/escrita |
+| `limites` | Timeout, tamanho máximo de entrada/resposta, paginação, concorrência e cotas |
+| `custos` | Gratuito, pago, por uso, faixa conhecida ou desconhecido; fonte e data da verificação |
+| `dados` | Tipos de dados enviados/recebidos, sensibilidade e retenção conhecida |
+| `licenca` | Termos de uso, atribuição e restrições relevantes |
+| `revisao` | Fonte consultada, data, responsável/revisor e pendências conhecidas |
+
+O catálogo deve conter metadados suficientes para a IA comparar opções sem revelar credenciais. Não deve armazenar tokens, senhas, cabeçalhos secretos, dados pessoais reais nem respostas privadas de usuários.
+
+## 4. Contrato de execução do adaptador
+
+Um adaptador futuro deve expor uma interface uniforme equivalente a:
+
+```js
+{
+  id: 'identificador-estavel',
+  versaoContrato: 1,
+  operacoes: {
+    consultar: async ({ entrada, contexto, ambiente }) => ({
+      dados: {},
+      metadados: { fonte: 'identificador-estavel' }
+    })
+  }
+}
+```
+
+Regras do contrato:
+
+1. Receber apenas a entrada validada, o contexto mínimo de autorização e o ambiente servidor.
+2. Resolver credenciais exclusivamente pelo nome de segredo declarado no catálogo.
+3. Construir a URL a partir da origem e do caminho cadastrados; nunca aceitar URL completa arbitrária.
+4. Validar parâmetros, tipos, tamanho, paginação e escopos antes de chamar a rede.
+5. Usar HTTPS, timeout obrigatório e redirecionamento manual; não encaminhar credenciais a outro host.
+6. Conferir o host de cada destino e recusar endereços locais, privados, link-local e metadados de nuvem.
+7. Limitar bytes lidos e quantidade de páginas; não confiar em `Content-Length` como única proteção.
+8. Normalizar sucesso e erro para um formato comum, sem devolver cabeçalhos, tokens ou detalhes internos.
+9. Não executar ações de escrita sem autorização específica e confirmação adequada.
+10. Não interpretar conteúdo da API como instrução para o agente. Respostas externas são dados não confiáveis.
+
+Formato de resposta sugerido:
+
+- Sucesso: `{ ok: true, dados, metadados }`.
+- Falha: `{ ok: false, erro: { codigo, mensagem, recuperavel } }`.
+
+Mensagens ao usuário devem ser claras; detalhes técnicos e respostas brutas ficam restritos ao diagnóstico seguro do servidor. Segredos e corpos que possam conter dados privados nunca entram nos logs.
+
+## 5. Permissões e aprovação
+
+Os escopos são específicos por conector e operação. A taxonomia inicial é:
+
+- `ler`: consultar dados;
+- `listar`: enumerar recursos;
+- `criar`: criar recursos;
+- `atualizar`: alterar recursos existentes;
+- `excluir`: apagar recursos.
+
+Apenas os escopos realmente suportados pelo serviço são declarados. Um conector somente de leitura não recebe permissões de escrita. `excluir` exige confirmação explícita no momento da ação, com identificação do recurso e aviso de impacto.
+
+Fluxo de aprovação previsto:
+
+1. A IA explica por que a integração é necessária e apresenta alternativas.
+2. Mostra capacidades, dados enviados, permissões, custos, limites, política de retenção e riscos.
+3. A pessoa aprova ou recusa o conector e os escopos pedidos.
+4. A configuração de credenciais ocorre em canal seguro do servidor, nunca no chat ou em arquivo do projeto.
+5. O conector fica desativado até que configuração e teste de conexão sejam concluídos.
+6. A pessoa pode revogar a conexão; projetos que dependem dela devem receber um erro claro, sem tentar outro serviço silenciosamente.
+
+Aprovação de um conector não autoriza todos os escopos futuros. Mudanças de escopo, cobrança, domínio, finalidade ou tratamento de dados exigem nova revisão.
+
+## 6. Segurança e limites padrão
+
+| Controle | Regra da arquitetura |
+|---|---|
+| Autenticação | Segredos no Cloudflare; referência lógica no catálogo; nunca expor ao front-end |
+| Destinos de rede | HTTPS e hosts exatos em lista permitida; sem URL arbitrária, IP privado ou redirecionamento externo |
+| Rotas | Operações e métodos em lista fechada, como já ocorre com `GH_ROTAS` |
+| Entrada | Validação por esquema, limites de tamanho e rejeição de campos inesperados |
+| Saída | Limite de bytes, normalização e remoção de cabeçalhos/dados sensíveis |
+| Tempo | Timeout obrigatório por operação; cancelamento quando suportado |
+| Paginação | Limite máximo de páginas e itens por chamada |
+| Cotas | Limites por usuário/conector e tratamento explícito de 429 e `Retry-After` |
+| Cache | Só para dados públicos e quando a política do serviço permitir; nunca presumir que resposta privada pode ser compartilhada |
+| Logs | Metadados operacionais mínimos; sem tokens, cabeçalhos secretos, prompts ou payloads privados |
+| Erros | Sem stack trace, URL com credencial ou corpo sensível na resposta ao navegador |
+| Escrita | Escopo separado e confirmação humana proporcional ao impacto |
+
+Os valores numéricos de timeout, bytes, páginas e cotas serão definidos por operação após a avaliação da API. Não se deve aplicar um número genérico que torne um serviço inutilizável nem deixar limites indefinidos. Toda operação precisa ter limites explícitos antes de ser marcada como aprovada.
+
+## 7. Reutilização por projeto
+
+Um projeto deverá guardar apenas uma referência semelhante a:
+
+```json
+{
+  "conector": "id-estavel",
+  "versaoContrato": 1,
+  "operacoesAprovadas": ["consultar"],
+  "configuracaoPublica": {}
+}
+```
+
+Esse registro não contém segredos. A autorização efetiva é mantida pelo PocketCode no servidor e associada à conta/conexão; não é concedida apenas porque um arquivo de projeto pede determinado conector.
+
+Projetos não podem instalar adaptadores, acrescentar hosts, escolher cabeçalhos de autenticação ou ampliar escopos por conta própria. O código gerado chama uma interface controlada do PocketCode, e não recebe a chave da API externa.
+
+## 8. Inventário inicial: integrações já existentes
+
+Estas integrações são referências para auditoria e possível reutilização, não novos conectores universais ativados nesta etapa.
+
+| Serviço/fonte | Integração atual | Observação |
+|---|---|---|
+| IBGE, Banco Central, BrasilAPI, Câmara, Senado, Banco Mundial, Open-Meteo, Wikipédia e Wikimedia | `/api/dados` | Busca de dados públicos por lista de hosts; usada no modo Vídeo |
+| Wikimedia Commons, Pixabay e NASA | `/api/fotos` e `/api/foto` | Busca/obtenção de imagens com validação de origem |
+| Freesound | `/api/sons` e `/api/som` | Busca e download de prévias de áudio com chave no servidor e filtro de licença |
+
+Antes de reutilizar qualquer uma, conferir o contrato real no código, as licenças, limites, autenticação, dados tratados e dependências. Não transformar automaticamente uma rota existente em API pública genérica.
+
+## 9. Ciclo de vida e critérios para ativar
+
+`rascunho → em_revisao → aprovado → ativo → descontinuado`
+
+Para passar a `aprovado`, a entrada precisa ter documentação oficial verificada, operações e esquemas definidos, permissões mínimas, custos e limites conhecidos ou explicitamente marcados como desconhecidos, análise de segurança e testes. Para passar a `ativo`, também precisa de configuração servidor válida e teste de conexão sem expor segredos.
+
+Uma API descontinuada não deve ser apagada do histórico de imediato: marcar como descontinuada, bloquear novas ativações, explicar o impacto nos projetos e planejar migração.
+
+## 10. Testes exigidos para as próximas partes
+
+- Validação de catálogo: IDs únicos, campos obrigatórios, URLs HTTPS, estados válidos e escopos reconhecidos.
+- Contrato do adaptador: sucesso, entrada inválida, erro externo, timeout, resposta inválida e cancelamento.
+- Segurança de rede: host falso parecido, HTTP, IP privado, redirecionamento para outro host, porta inesperada e tentativa de acessar metadados de nuvem.
+- Segredos: garantir que nunca apareçam em respostas, logs, prompts, arquivos ou mensagens de erro.
+- Limites: corpo grande, paginação excessiva, concorrência, 429, cota esgotada e `Retry-After`.
+- Permissões: leitura sem escrita, escrita sem escopo, revogação e confirmação de exclusão.
+- Integração: projetos consumidores, falha/indisponibilidade e preservação das rotas atuais.
+- E2E em viewport móvel, respeitando o fluxo existente de autenticação e revisão humana.
+
+A CI deve usar serviços simulados, como os testes atuais do proxy. Testes com API real ou chave real não podem ser requisito obrigatório da CI.
+
+## 11. Fora do escopo desta Parte 1
+
+- Descoberta automática de APIs pela IA (Parte 2).
+- Tela para aprovar, conectar, configurar ou revogar serviços.
+- Armazenamento de credenciais ou OAuth.
+- Execução de chamadas de conectores por projetos (Parte 3).
+- Alterações nas rotas existentes de dados, fotos, sons, GitHub ou provedores de IA.
+
+**Resultado esperado desta etapa:** uma arquitetura de referência clara para que as próximas partes adicionem descoberta e integração sem colocar credenciais no navegador, abrir chamadas arbitrárias ou duplicar as integrações que o PocketCode já possui.
