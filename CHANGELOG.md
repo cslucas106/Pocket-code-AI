@@ -1,5 +1,10 @@
 # O que mudou
 
+## Infraestrutura de CI — 04/12/2026
+
+- Evita execuções duplicadas: pushes em branches de trabalho deixam a validação para o Pull Request destinado à `main`; pushes na `main` continuam executando testes e deploy.
+- Reaproveita o cache do pacote Playwright e do Chromium entre execuções. As dependências de sistema do navegador continuam sendo preparadas em cada runner, e nenhuma etapa de teste ou cobertura foi removida.
+
 ## 1.26.0 — 04/12/2026
 
 ### Novidades
