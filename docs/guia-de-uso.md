@@ -266,7 +266,7 @@ Cada item traz o **sintoma** (o que você vê), a **causa provável** e a **solu
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | Faixa vermelha na prévia | Erro de JavaScript no app gerado. | **Pedir à IA para corrigir** envia o erro ao chat. |
-| Jogo Phaser sem imagens ou sons na prévia | A prévia só carrega os `.js` e `.css` do repositório; imagens e sons não. O app mostra o aviso **🎮 Jogo Phaser**. | Envie os arquivos (commit) e teste pelo **Abrir site**. Se o GitHub Pages estiver desligado, o app oferece ativar depois do commit. |
+| Jogo Phaser sem imagens ou sons na prévia | O arquivo pode não estar na branch ativa, exceder os limites da prévia ou ser carregado por um caminho dinâmico que não foi reconhecido. | Confira o caminho relativo ao `index.html` do jogo, envie os recursos para a branch e abra a prévia novamente. Se o caminho for dinâmico, teste também no site publicado. |
 | Prévia em branco, sem erro | Arquivo CSS/JS não carregado ou caminho errado no HTML. | Confira os `<script src>` e `<link>` do `index.html`; peça à IA para revisar os caminhos. |
 | "Não encontrei esse trecho" (patch) | A IA citou um texto que não existe no arquivo. | **🔁 Pedir os trechos de novo**; depois da 3ª tentativa, use **⋯ → 📝 Editar na mão** na aba Arquivos. |
 | Autoverificação repetindo o mesmo erro | A IA não conseguiu corrigir em 2 tentativas. | Leia o erro, descreva o problema com mais contexto (seção 12) ou corrija na mão. |
