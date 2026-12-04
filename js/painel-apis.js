@@ -26,6 +26,7 @@ import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
 import { AUTENTICACOES_IA, FORMATOS_IA, hostDe, hostLib } from './ias-personalizadas.js';
 import { candidatosReserva } from './central-ia.js';
+import { gerenciarConectores } from './conectores-ui.js';
 
 async function appReload() {
   if (
@@ -357,6 +358,17 @@ function desenhaAjustes() {
     )
   );
 
+  const gCon = grupo(
+    'conectores',
+    '🔌',
+    'Central de APIs',
+    servidor.conectores ? 'KV CONNECTORS configurado' : 'precisa configurar KV CONNECTORS',
+    juntaHtml(
+      html`<div class="hint">Aprove conectores por projeto, escolha operações e decida se o uso será privado ou público. Nesta versão, Open-Meteo é a primeira integração disponível; conectores com segredos e escrita continuam bloqueados no gateway público.</div>`,
+      html`<button class="btn gh2" data-a="conectores" style="width:100%">Gerenciar aprovações</button>`
+    )
+  );
+
   const gAv = grupo(
     'avancado',
     '🛠',
@@ -419,6 +431,7 @@ function desenhaAjustes() {
     html`↻ Atualizar app</button></div>`,
     resumo,
     gIas,
+    gCon,
     gAg,
     gDados,
     gAv
