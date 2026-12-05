@@ -93,9 +93,14 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 ## Componentes
 
 - **Botão primário:** fundo `--brand`, texto `--brand-ink`, altura mínima 44 px, raio
-  12 px, peso 600. **Botão IA:** fundo `--accent-strong`, texto branco.
+  12 px, peso 600. É a ação principal da tela — inclusive "Buscar dados e escrever
+  roteiro" no Vídeo e "Gerar imagem" / "Gerar narração" na Mídia.
+  **Botão IA:** fundo `--accent-strong`, texto branco, só para ações secundárias
+  de IA (ex.: "Corrigir com a IA", "Continuar acompanhando").
   **Secundário/fantasma:** borda `--border-strong`, texto `--text`.
   **Destrutivo:** borda `--danger`, texto `--danger-text`; sólido só para a ação final.
+  A seleção de tipo de vídeo (`.vc.on`) continua laranja: é o acento do modo
+  Vídeo, não a ação principal; o mesmo vale para o ciano da Mídia (`.vaba.on`).
 - **Desabilitado:** opacidade 0,5 **mais** o motivo visível ao lado/abaixo
   (`.btn-motivo`, 12 px, `--muted`) — nunca desabilitado sem explicação.
 - **Campo:** fundo `--surface`, borda `--border-strong`, raio 12 px, altura mínima
@@ -109,7 +114,9 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
   `! aviso`. Cor nunca é o único indicador de estado.
 - **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`
-  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), acima do compositor e do nav.
+  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), acima do nav, do compositor
+  e da linha de atalhos (`bottom: 184px` + safe-area — nav + compositor + atalhos
+  somam ~174 px; a 150 px o toast cobria os atalhos ao trocar de modo).
 - **Estado vazio** (`.em`): título 17 px semibold + texto 13 px `--muted` + ação
   primária quando houver.
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
@@ -132,6 +139,31 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - Botão "Pedir proteção" saiu do meio do parágrafo e virou botão próprio
   (`js/armazem-chats.js`).
 - Botões principais de Vídeo e Mídia desabilitados mostram o motivo ao lado.
+
+### Correções da validação ao vivo (branch `fix/redesign-validacao-ao-vivo`)
+
+- Cabeçalho com respiro: as declarações de `padding`, fundo e borda do `header`
+  estavam órfãs no CSS (fora de qualquer regra, depois de um `}`) e o navegador as
+  ignorava — o botão de modo ficava cortado na borda e encostado no topo. O `header`
+  agora tem regra própria com `padding` e `safe-area`.
+- Atalhos do Código rolam por dentro: `.chips` (e `.prev`, das miniaturas) tinham
+  `min-width: auto` no flex e estouravam a largura da tela em vez de rolar; agora
+  têm `min-width: 0`, rolagem horizontal com fade e `scroll-snap` para não cortar
+  botão pela metade. O campo de busca da `.bar` ganhou o mesmo `min-width: 0`.
+- Botões principais de Vídeo ("Buscar dados e escrever roteiro") e de Mídia ("Gerar
+  imagem", "Gerar narração") usam a marca (`--brand`); a seleção de tipo de vídeo
+  (`.vc.on`) continua laranja como acento do modo Vídeo, e as abas da Mídia
+  (`.vaba.on`) continuam ciano.
+- Missão e Equipe desabilitados mostram o motivo visível abaixo dos atalhos
+  (`#chips-motivo`, padrão `.btn-motivo`); antes o motivo estava só no nome acessível.
+- Botão de montar do Vídeo distingue configuração ainda não carregada ("Carregando
+  a configuração do servidor…"), falha de carga (com "↻ Tentar de novo"), falta de
+  login e falta de chave — antes todos os casos mostravam "Sem provedor de IA com
+  chave". A causa: a primeira tela do Vídeo é desenhada antes de o `/api/config`
+  responder (`servidor` nasce `{ai: {}, ok: null}`); o redesenho quando a
+  configuração chega já existia (`loadCfg` → `desenhaCabecalho` → `cabecalhoModo`).
+- Títulos de seção em Arquivos (com contador) e Fontes; estados vazios padronizados
+  (`.em` com título + ação) em Chats, Arquivos, Vídeos, Galeria e Mídia.
 
 ## O que não mudou
 

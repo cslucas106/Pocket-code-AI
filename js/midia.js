@@ -69,10 +69,12 @@ function telaImagem() {
   return juntaHtml(
     html`<div class="sec"><div class="vdr"><span><small class="hint">Gerador</small><br><b>${geradorTxt()}</b></span><button class="lk" data-m="gerador">Trocar</button></div>
 <textarea id="mprompt" rows="3" aria-label="Descreva a imagem" placeholder="Descreva a imagem (em inglês costuma ficar melhor)">${M.prompt || ''}</textarea></div>
-<button class="btn ai" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : '🎨 Gerar imagem'}</button>`,
+<button class="btn gh" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : '🎨 Gerar imagem'}</button>`,
     ultima
       ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
-      : '',
+      : ocupado
+        ? ''
+        : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.<button class="btn gh2" data-m="galeria">🖼️ Abrir a Galeria</button></div>`,
     servidor.image || servidor.imageGemini
       ? ''
       : html`<p class="hint vcentro">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</p>`
@@ -100,7 +102,7 @@ function telaVoz() {
             : html`<button class="btn ai" data-m="seguir">Continuar acompanhando</button>`
         }`
       : juntaHtml(
-          html`<button class="btn ai" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
+          html`<button class="btn gh" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
           servidor.github
             ? ''
             : html`<div class="btn-motivo">Conecte o GitHub em Ajustes para gerar narrações.</div>`
@@ -116,6 +118,9 @@ function telaVoz() {
             ? html`<a class="vbx" href="${srt.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>💬 legendas.srt</span></a>`
             : ''
         }</div><button class="btn gh2 perigo" data-m="apagaVoz">🗑 Excluir esta narração</button></div>`
+      : '',
+    !mp3 && !v.fase
+      ? html`<div class="em"><b>Nenhuma narração pronta</b>Escreva o texto acima e toque em Gerar narração.</div>`
       : ''
   );
 }
@@ -152,6 +157,17 @@ function desenhaMidia() {
     html`<div class="vabas" role="group" aria-label="Tipo de mídia">${abaBtn('img', '🖼️ Imagem')}${abaBtn('voz', '🎙️ Voz')}</div>`,
     M.aba === 'voz' ? telaVoz() : telaImagem()
   );
+}
+
+/* abre uma aba do modo Mídia (na de Criar, já deixa na sub-aba certa: imagem ou voz) */
+/** @param {string} n @param {string} [aba] */
+async function abreMidiaAba(n, aba) {
+  if (aba) {
+    M.aba = aba;
+    guarda();
+  }
+  const { abreAba } = await import('./cabecalho-abas.js');
+  abreAba(n);
 }
 
 const leCampos = () => {
@@ -287,6 +303,7 @@ async function cliqueMidia(/** @type {Event} */ e) {
   }
   if (a === 'gerador') return escolheGerador(desenhaMidia);
   if (a === 'gera') return geraImg();
+  if (a === 'galeria') return abreMidiaAba('mgal');
   if (a === 'baixa') return baixaImagem(String(b.dataset.id));
   if (a === 'voz') {
     M.voz.voz = b.dataset.x;
@@ -338,7 +355,7 @@ async function desenhaGaleria() {
           (g, i) =>
             html`<button class="mth" data-gi="${i}" aria-label="Opções da imagem: ${g.p}"><img src="${'data:' + g.mime + ';base64,' + g.data}" alt="">${g.gh ? html`<span class="mgok" aria-hidden="true">☁️</span>` : ''}</button>`
         )}</div><p class="hint">Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; ☁️ = já está no GitHub.</p>`
-      : html`<p class="hint">Nenhuma imagem ainda.</p>`,
+      : html`<div class="em"><b>Nenhuma imagem ainda</b>As imagens que você gerar aparecem aqui.<button class="btn gh" data-g="criarImg">🎨 Criar uma imagem</button></div>`,
     noGh.length
       ? juntaHtml(
           html`<h3 class="mgt">☁️ Só no GitHub (${noGh.length})</h3>`,
@@ -350,19 +367,25 @@ async function desenhaGaleria() {
       : '',
     html`<h3 class="mgt">🎙️ Narrações (${vozes.length})</h3>`,
     erroVoz ? html`<div class="warn">${erroVoz}</div>` : '',
-    vozes.map((r, i) => {
-      const mp3 = arquivo(r, 'narracao.mp3');
-      return html`<div class="sec"><div class="vdr"><b>${r.name || r.tag_name}</b><button class="vdel" data-gv="${i}" aria-label="Excluir a narração ${r.name || r.tag_name}">🗑</button></div><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
-        mp3
-          ? html`<audio class="vplay" controls preload="none" src="${mp3.browser_download_url}"></audio>`
-          : ''
-      }</div>`;
-    })
+    vozes.length
+      ? vozes.map((r, i) => {
+          const mp3 = arquivo(r, 'narracao.mp3');
+          return html`<div class="sec"><div class="vdr"><b>${r.name || r.tag_name}</b><button class="vdel" data-gv="${i}" aria-label="Excluir a narração ${r.name || r.tag_name}">🗑</button></div><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
+            mp3
+              ? html`<audio class="vplay" controls preload="none" src="${mp3.browser_download_url}"></audio>`
+              : ''
+          }</div>`;
+        })
+      : html`<div class="em"><b>Nenhuma narração ainda</b>As narrações geradas aparecem aqui.<button class="btn gh" data-g="criarVoz">🎙️ Criar narração</button></div>`
   );
   el.onclick = cliqueGaleria;
 }
 
 async function cliqueGaleria(/** @type {Event} */ e) {
+  const gBtn = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('[data-g]')
+  );
+  if (gBtn) return abreMidiaAba('midia', gBtn.dataset.g === 'criarVoz' ? 'voz' : 'img');
   const b = /** @type {HTMLButtonElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-gi],[data-gh],[data-gv]')
   );

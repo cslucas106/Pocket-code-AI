@@ -7,6 +7,7 @@ import {
   esc,
   html,
   juntaHtml,
+  loadCfg,
   logErr,
   prefs,
   salvar,
@@ -290,6 +291,20 @@ function resumoFinal(/** @type {any} */ o) {
 
 function telaPedido() {
   const o = opcoes();
+  /* o botão principal depende da configuração do servidor (/api/config, assíncrona em loadCfg):
+     na primeira tela o servidor ainda é {ai:{}, ok:null} — não é "sem chave", é "ainda não chegou".
+     Sem distinguir, o botão nascia desabilitado com o motivo errado e só mudava ao navegar e voltar.
+     O redesenho quando a configuração chega já existe (loadCfg → desenhaCabecalho → cabecalhoModo);
+     aqui o motivo passa a dizer o estado real, e a falha de carga ganha um "Tentar de novo". */
+  const cfgPronta = servidor.ok === true,
+    temIA = cfgPronta && !!servidor.ai[prefs.prov],
+    motivoMontar = !cfgPronta
+      ? servidor.ok === false
+        ? 'Não consegui carregar a configuração do servidor.'
+        : 'Carregando a configuração do servidor…'
+      : servidor.locked
+        ? 'Entre com a senha do app (aba Ajustes, linha Conexão) para liberar os provedores de IA.'
+        : 'Sem provedor de IA com chave: configure um em Ajustes para continuar.';
   const nomesFontes = fontesTodas()
     .map(f => f.nome.split(' ·')[0].split(' (')[0])
     .filter((x, i, a) => a.indexOf(x) === i)
@@ -335,8 +350,8 @@ function telaPedido() {
     o.semConf
       ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, com números e fatos que ela conhece. O app não busca fontes nem trava por falta de fonte ou de número na tabela. Confira você mesmo o que o vídeo afirma. O aviso de "texto escrito com IA" no fim continua ligado (dá para desligar em Final do vídeo).</div>`
       : o.livre
-      ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
-      : '',
+        ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
+        : '',
     html`<div class="vsecs"><div class="vgrupo">Conteúdo</div>`,
     secao(
       'modelo',
@@ -451,23 +466,27 @@ function telaPedido() {
       ? o.semConf
         ? ''
         : secao(
-          'datas',
-          'Datas',
-          o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
-          escolha(
-            'wiki',
-            [
-              { v: 0, t: 'Sem datas exatas', s: 'a IA fala em séculos e décadas, sem anos exatos' },
-              {
-                v: 1,
-                t: '📖 Conferir na Wikipédia',
-                s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
-              }
-            ],
-            o.wiki ? 1 : 0,
-            'datas'
+            'datas',
+            'Datas',
+            o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
+            escolha(
+              'wiki',
+              [
+                {
+                  v: 0,
+                  t: 'Sem datas exatas',
+                  s: 'a IA fala em séculos e décadas, sem anos exatos'
+                },
+                {
+                  v: 1,
+                  t: '📖 Conferir na Wikipédia',
+                  s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
+                }
+              ],
+              o.wiki ? 1 : 0,
+              'datas'
+            )
           )
-        )
       : '',
     html`<div class="vgrupo">Publicação</div>`,
     secao(
@@ -535,7 +554,7 @@ function telaPedido() {
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
     html`</div>
-<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${servidor.ai[prefs.prov] ? '' : html`<div class="btn-motivo">Sem provedor de IA com chave: configure um em Ajustes para continuar.</div>`}`,
+<button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
@@ -635,7 +654,6 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
     )}</ol>`;
   return '';
 }
-
 
 /* 🖼️ Imagens do próprio usuário: o arquivo é reduzido no aparelho (lado maior 1600 px, JPEG) e fica só na memória (MINHAS);
    a cena guarda só { id, miniatura }. Ao gerar, vira videos/<nome>/fundos/foto-N.jpg com cena.imagem (nome que o GitHub já aceita). */
@@ -1355,7 +1373,10 @@ async function corrigir(/** @type {string} */ instrucao) {
       }
       V.pedido = { ...V.pedido, cenas: novas };
       if (perdeu)
-        toast(`${perdeu} imagem(ns) sua(s) saíram porque a IA mudou a cena. Coloque de novo.`, 8000);
+        toast(
+          `${perdeu} imagem(ns) sua(s) saíram porque a IA mudou a cena. Coloque de novo.`,
+          8000
+        );
     }
     if ((r.ganchos || []).length) V.ganchos = r.ganchos;
     if (r.faltando.length) {
@@ -1853,6 +1874,10 @@ async function cliqueVideo(/** @type {Event} */ e) {
     return desenhaVideo();
   }
   if (a === 'testaTrilha') return testaTrilha();
+  if (a === 'recarregarCfg') {
+    await loadCfg();
+    return desenhaVideo();
+  }
   if (a === 'montar') return montar();
   if (a === 'livreAgora') {
     V.o.livre = true;
@@ -2258,9 +2283,10 @@ async function desenhaListaVideos() {
               html`<div class="vlrow"><button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${String(r.name || r.tag_name).replace(/^🎙️\s*/, '')}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">🗑</button></div>`
           )
         )
-      : html`<p class="em">Nenhum vídeo ainda. Crie o primeiro na aba Criar.</p>`;
+      : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">🎬 Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
       const alvo = /** @type {HTMLElement} */ (e.target);
+      if (alvo.closest('[data-vc]')) return abreVideoAba('video');
       const del = /** @type {HTMLButtonElement|null} */ (alvo.closest('[data-vdel]'));
       if (del) {
         if (await excluiRelease(rs[Number(del.dataset.vdel)], del)) desenhaListaVideos();

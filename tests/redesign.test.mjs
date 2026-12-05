@@ -116,3 +116,75 @@ test('redesign: plural de chats correto e botão desabilitado com motivo', () =>
   const m = ler('js/midia.js');
   assert.match(m, /btn-motivo/, 'botão de narração com motivo');
 });
+
+test('validacao-ao-vivo: cabeçalho com respiro, atalhos rolam por dentro e toast acima dos controles', () => {
+  const c = ler('css/style.css');
+  assert.match(
+    c,
+    /header\{[^}]*padding:calc\(8px \+ env\(safe-area-inset-top\)\)/,
+    'cabeçalho com respiro no topo e nas laterais'
+  );
+  assert.doesNotMatch(
+    c,
+    /\}padding:calc\(8px \+ env\(safe-area-inset-top\)\)/,
+    'sem declarações de cabeçalho órfãs fora de regra'
+  );
+  assert.match(c, /\.chips\{[^}]*min-width:0/, 'atalhos cabem na largura (rolam por dentro)');
+  assert.match(c, /\.chips\{[^}]*scroll-snap-type:x proximity/, 'atalhos com snap');
+  assert.match(c, /\.prev\{[^}]*min-width:0/, 'miniaturas rolam por dentro');
+  assert.match(c, /\.bar input\{[^}]*min-width:0/, 'busca da barra cabe na largura');
+  assert.match(
+    c,
+    /#toast\{[^}]*bottom:calc\(184px \+ env\(safe-area-inset-bottom\)\)/,
+    'toast acima do nav, do compositor e dos atalhos'
+  );
+});
+
+test('validacao-ao-vivo: botões principais com a marca e motivo de Missão/Equipe visível', () => {
+  const v = ler('js/video.js');
+  assert.match(v, /<button class="btn gh" data-v="montar"/, 'montar com a marca');
+  assert.doesNotMatch(v, /btn ai" data-v="montar"/, 'montar sem gradiente roxo/azul');
+  assert.match(
+    v,
+    /Carregando a configuração do servidor/,
+    'montar distingue configuração ainda não carregada de falta de chave'
+  );
+  assert.match(v, /recarregarCfg/, 'montar com Tentar de novo quando a configuração falha');
+  assert.match(v, /Entre com a senha do app/, 'montar distingue falta de login de falta de chave');
+  const m = ler('js/midia.js');
+  assert.match(m, /<button class="btn gh" data-m="gera"/, 'Gerar imagem com a marca');
+  assert.match(m, /<button class="btn gh" data-m="narra"/, 'Gerar narração com a marca');
+  const c = ler('css/style.css');
+  assert.match(
+    c,
+    /\.vc\.on\{[^}]*#f97316/,
+    'seleção de tipo de vídeo continua laranja (acento do modo)'
+  );
+  const h = ler('index.html');
+  assert.match(h, /id="chips-motivo"/, 'linha de motivo abaixo dos atalhos');
+  const cb = ler('js/cabecalho-abas.js');
+  assert.match(
+    cb,
+    /precisam de um repositório e uma branch do GitHub/,
+    'motivo de Missão e Equipe visível na tela'
+  );
+  assert.match(c, /\.btn-motivo:empty\{display:none\}/, 'motivo some quando vazio');
+});
+
+test('validacao-ao-vivo: títulos de seção e estados vazios com ação', () => {
+  const h = ler('index.html');
+  assert.match(h, /<b>Arquivos<\/b> <span id="arqN"/, 'Arquivos com título e contador');
+  assert.match(h, /<b>Fontes<\/b>/, 'Fontes com título');
+  const l = ler('js/lista-arquivos.js');
+  assert.match(l, /Sem resultados/, 'Arquivos: busca sem resultado tem estado vazio');
+  const cl = ler('js/chats-lista.js');
+  assert.match(cl, /Nenhum chat ainda/, 'Chats: lista vazia tem estado vazio');
+  assert.match(cl, /data-a="newchat"/, 'Chats: ação Novo chat');
+  const v = ler('js/video.js');
+  assert.match(v, /data-vc="criar"/, 'Vídeos: ação Criar um vídeo');
+  const m = ler('js/midia.js');
+  assert.match(m, /data-g="criarImg"/, 'Galeria: ação Criar uma imagem');
+  assert.match(m, /data-g="criarVoz"/, 'Galeria: ação Criar narração');
+  assert.match(m, /data-m="galeria"/, 'Mídia: ação Abrir a Galeria');
+  assert.match(m, /Nenhuma narração pronta/, 'Mídia: voz sem narração tem estado vazio');
+});
