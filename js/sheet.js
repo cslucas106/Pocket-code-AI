@@ -82,7 +82,8 @@ function sheetVarios(title, items, rotulo, acao) {
             )
           )
         : html`<div class="em">Nada encontrado</div>`,
-      html`<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`
+      html`<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`,
+      sel.size ? '' : html`<div class="btn-motivo">Marque ao menos um item para continuar.</div>`
     );
   };
   f.oninput = draw;

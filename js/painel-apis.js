@@ -126,7 +126,8 @@ function telHtml() {
       ? cards
       : html`<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>`,
     html`<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${semReg}>⬇️ Exportar registros (.json)</button>`,
-    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>🗑 Limpar registros</button>`
+    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>🗑 Limpar registros</button>`,
+    semReg ? html`<div class="btn-motivo">Sem registros para exportar ou limpar ainda.</div>` : ''
   );
 }
 /* Peças da aba Ajustes.

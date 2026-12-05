@@ -254,3 +254,31 @@ test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Aju
   assert.match(p, /· com chave/, 'IA ativa diz com chave');
   assert.match(p, /· sem sessão/, 'Conexão diz quando não há sessão');
 });
+
+test('lote-pequeno: botões desabilitados mostram o motivo visível', () => {
+  const h = ler('index.html');
+  assert.match(h, /<div class="btn-motivo" id="snd-motivo"><\/div>/, 'motivo abaixo do compositor');
+  const e = ler('js/chat-envio.js');
+  assert.match(e, /snd-motivo/, 'Enviar mostra o motivo enquanto a IA responde');
+  assert.match(e, /A IA está respondendo\. Toque em ⏹ para parar\./, 'motivo do Enviar');
+  const im = ler('js/imagens.js');
+  assert.match(im, /Gerando a imagem…/, 'Enviar mostra o motivo enquanto a imagem é gerada');
+  const r = ler('js/chat-render.js');
+  assert.match(
+    r,
+    /A IA está respondendo\. Aguarde para continuar\./,
+    'Continuar resposta com motivo'
+  );
+  const m = ler('js/midia.js');
+  assert.match(m, /btn-motivo.*Falta configurar um gerador de imagens/, 'Gerar imagem com motivo');
+  const v = ler('js/video.js');
+  assert.match(v, /btn-motivo.*Resolva o aviso/, 'Aprovar com motivo');
+  const p = ler('js/painel-apis.js');
+  assert.match(
+    p,
+    /Sem registros para exportar ou limpar ainda/,
+    'exportar/limpar registros com motivo'
+  );
+  const s = ler('js/sheet.js');
+  assert.match(s, /Marque ao menos um item para continuar/, 'confirmar seleção com motivo');
+});

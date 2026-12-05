@@ -58,7 +58,7 @@ function msgHtml(m, i, lastA) {
         ? html`<div class="hint">↪ Respondido por ${m.via} porque o provedor principal falhou.</div>`
         : '',
       m.cut && i === lastA
-        ? html`<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"${estado.busy ? html` disabled` : ''}>▶ Continuar resposta</button>`
+        ? html`<div class="hint">A resposta foi cortada antes de terminar.</div><button class="btn ai" data-a="cont"${estado.busy ? html` disabled` : ''}>▶ Continuar resposta</button>${estado.busy ? html`<div class="btn-motivo">A IA está respondendo. Aguarde para continuar.</div>` : ''}`
         : '',
       barraMsg(m, i)
     );
