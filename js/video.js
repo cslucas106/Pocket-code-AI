@@ -299,7 +299,7 @@ function telaPedido() {
       a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
     ),
     imagens = [
-      { v: 'nenhuma', t: '🚫 Sem imagens' },
+      { v: 'nenhuma', t: '🖼️ Sem imagens' },
       {
         v: 'fotos',
         t: '📷 Fotos reais',
@@ -337,7 +337,7 @@ function telaPedido() {
       : o.livre
       ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
       : '',
-    html`<div class="vsecs">`,
+    html`<div class="vsecs"><div class="vgrupo">Conteúdo</div>`,
     secao(
       'modelo',
       'Modelo',
@@ -365,6 +365,7 @@ function telaPedido() {
       )
     ),
     secao('voz', 'Voz', NOMES_VOZ[o.voz] || o.voz, escolha('voz', vozes, o.voz, 'voz')),
+    html`<div class="vgrupo">Visual e som</div>`,
     secao(
       'trilha',
       'Trilha',
@@ -468,6 +469,7 @@ function telaPedido() {
           )
         )
       : '',
+    html`<div class="vgrupo">Publicação</div>`,
     secao(
       'final',
       'Final do vídeo',
@@ -533,7 +535,7 @@ function telaPedido() {
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
     html`</div>
-<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>`,
+<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${servidor.ai[prefs.prov] ? '' : html`<div class="btn-motivo">Sem provedor de IA com chave: configure um em Ajustes para continuar.</div>`}`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
@@ -2487,6 +2489,7 @@ const _video = { get: () => V, set: (/** @type {any} */ x) => (V = x), esc };
 export {
   excluiRelease,
   desenhaVideo,
+  VOZ_PADRAO,
   desenhaAbaVideo,
   desenhaListaVideos,
   desenhaFontes,

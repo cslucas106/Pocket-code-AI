@@ -19,7 +19,9 @@ function setFree(on) {
   toast(
     on
       ? 'Chat livre: conversa com a IA sem GitHub.'
-      : 'De volta ao repositório ' + estado.repo + '.',
+      : estado.repo
+        ? 'De volta ao repositório ' + estado.repo + '.'
+        : 'De volta ao modo Código.',
     4000
   );
 }

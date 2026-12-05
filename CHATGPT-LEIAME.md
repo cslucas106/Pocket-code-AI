@@ -128,6 +128,7 @@ Os dois projetos de desenvolvimento anteriores foram concluídos:
 
 - **Integração Phaser:** concluída. Para jogos, o Phaser é o motor padrão quando nenhum motor é especificado; respeite outro motor apenas quando houver suporte real. Jogos do Modo Código têm como destino o repositório `cslucas106/meus-apps`, em pastas próprias, e não o repositório principal do PocketCode.
 - **Central inteligente de APIs:** concluída no escopo incremental documentado em `docs/apis-conectores.md`. O adaptador executável disponível é Open-Meteo (`previsao`), sem chave e somente leitura. A IA pode analisar e recomendar APIs, mas não conecta serviços nem concede permissões sem confirmação humana. Consulte a documentação para conhecer limites e recursos ainda não implementados.
+- **Projeto 2 — Central inteligente de APIs:** concluído em 5 partes (detalhes em `docs/apis-conectores.md`): 1. **Contrato — concluída**, 2. **Descoberta assistida — concluída**, 3. **Integração e execução — concluída**, 4. **Testes e validação — concluída**, 5. **Documentação e acabamento — concluída**.
 
 O próximo trabalho planejado é o **redesign visual do aplicativo**, descrito separadamente em `peppin-leiame.md`. Leia esse documento quando a tarefa envolver a reformulação visual. Ele é um plano de trabalho, não autorização automática para alterar todas as telas.
 

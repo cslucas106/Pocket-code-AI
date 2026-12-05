@@ -164,6 +164,7 @@ As regras do pedido existem em dois lugares idênticos: `js/video-regras.js` (no
 - **HTML seguro**: todo HTML é montado com a tag `html```, que escapa cada valor; um teste bloqueia HTML montado à mão.
 - **Prévia isolada**: o app gerado roda em `previa-quadro.html`, num `iframe` com `sandbox` e sem acesso ao PocketCode, recebendo o código por `postMessage`. O inspetor visual troca mensagens com o quadro, destaca um elemento e aplica estilos temporários por uma lista permitida; não recebe acesso ao DOM da página isolada.
 - **PWA**: `manifest.webmanifest` e `sw.js` com estratégia *rede primeiro* (sempre a versão nova quando há internet; cópia só para abrir offline).
+- **Identidade visual**: tokens e componentes em `css/style.css` (`:root`), documentados em [docs/design.md](docs/design.md) — direção Opção B, Estúdio criativo: fundo azulado `#0b1220`, verde-água `#10b981` como marca, escala de tipografia 12/13/15/17/20 px, alvos de toque de no mínimo 44 px e largura máxima de 720 px no desktop. Sem tema claro e sem biblioteca de interface.
 
 Grupos de módulos (lista completa em [docs/codigo.md](docs/codigo.md)):
 
@@ -270,5 +271,6 @@ A publicação no Cloudflare acontece pelo próprio workflow (`wrangler pages de
 | [docs/codigo.md](docs/codigo.md) | cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
 | [docs/proxy.md](docs/proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
 | [docs/guia-de-uso.md](docs/guia-de-uso.md) | o uso do app passo a passo e a solução de problemas |
+| [docs/design.md](docs/design.md) | a identidade visual: tokens, tipografia, componentes e convenções do Redesign |
 
 O que mudou em cada versão está no [CHANGELOG.md](CHANGELOG.md).

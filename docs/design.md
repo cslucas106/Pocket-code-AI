@@ -1,0 +1,141 @@
+# Identidade visual do PocketCode AI — Redesign (Opção B, Estúdio criativo)
+
+> Guia da identidade visual aplicada no Redesign. Direção escolhida pelo Lucas em 04/12/2026.
+> Regras permanentes em `CHATGPT-LEIAME.md`; plano do trabalho em `peppin-leiame.md`.
+
+## Conceito
+
+Ferramenta criativa e técnica, acessível a quem está começando, com prioridade para o celular.
+Escuro, mas menos preto e mais azulado que o original; verde-água como assinatura; índigo como
+apoio para IA; cada modo com um acento discreto, sem que cor de modo se confunda com
+erro/sucesso. Hierarquia por tamanho, peso e espaço — não só por cor.
+
+O que **não** muda: fluxos, nomes, seletores e classes funcionais, recursos, ordem dos scripts
+e a prévia isolada com fundo branco.
+
+## Tokens (`css/style.css`, `:root`)
+
+### Fundos, superfícies e bordas
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--bg` | `#0b1220` | Fundo do app |
+| `--surface` | `#131a2a` | Cartões, seções, cabeçalho, nav |
+| `--surface-2` | `#1a2438` | Superfície elevada / hover de lista |
+| `--surface-3` | `#1c2740` | Diálogos, sheet, prévia |
+| `--border` | `#2b3a55` | Bordas padrão |
+| `--border-strong` | `#3d4f6e` | Bordas de campo em repouso |
+| `--text` | `#e6edf3` | Texto principal (15,85:1 sobre `--bg`, AAA) |
+| `--muted` | `#9aa7b8` | Texto secundário / metadados (7,66:1 sobre `--bg`, AA a 12 px) |
+
+### Marca e apoio
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--brand` | `#10b981` | Cor principal, ação primária, status "pronto" |
+| `--brand-ink` | `#0b1220` | **Texto sobre `--brand`** — branco sobre `#10b981` dá só 2,54:1 e reprova; texto escuro dá 7,38:1 |
+| `--brand-soft` | `#10b9811f` | Fundo suave da marca |
+| `--accent` | `#6366f1` | Apoio / IA — nunca texto pequeno sobre fundo escuro (4,19:1) |
+| `--accent-strong` | `#4f46e5` | Fundo sólido índigo com texto branco (6,29:1) |
+| `--accent-text` | `#a5b4fc` | Texto índigo sobre fundo escuro (9,39:1) |
+
+### Semânticas — nunca usar como cor de modo
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--success` | `#34d399` | Texto/ícone de sucesso sobre escuro (9,74:1) |
+| `--danger` | `#f85149` | Borda/ícone de erro |
+| `--danger-text` | `#ffa198` | Texto de erro sobre escuro (9,63:1) |
+| `--danger-solid` | `#da3633` | Fundo sólido destrutivo, texto branco (4,61:1) |
+| `--warning` | `#f0b429` | Aviso (10,04:1); texto claro de aviso `#ffd479` (13,33:1) |
+| `--info` / `--link` | `#7db8ff` | Informação e link sobre escuro (9,07:1) |
+
+### Cores de modo — acento discreto no cabeçalho (borda de 3 px)
+
+| Modo | Token | Valor |
+|---|---|---|
+| Código | `--mode-code` | `#10b981` |
+| Chat livre | `--mode-chat` | `#a5b4fc` |
+| Vídeo | `--mode-video` | `#f97316` (texto laranja claro `#fdba74`, 11,10:1) |
+| Mídia | `--mode-media` | `#67e8f9` (12,92:1 como texto) |
+
+**Aliases legados:** `--c`, `--b`, `--t`, `--m`, `--g`, `--g2`, `--i`, `--r` continuam
+existindo e apontam para os tokens novos, para o CSS e o JS antigos não quebrarem.
+Não crie novos usos com os nomes antigos.
+
+## Tipografia
+
+Fonte de sistema, sem webfont. Monoespaçada só para código, repo, branch, modelo e
+números (`--font-mono` / `--mono`).
+
+| Uso | Tamanho / peso / altura de linha |
+|---|---|
+| Título de tela | 20 px / 700 / 1,3 |
+| Título de seção (`.sec h3`) | 17 px / 600 / 1,4 |
+| Corpo / mensagem | 15 px / 400 / 1,5 |
+| Campo, botão, chip | 15 px / 600 para botão, 400 para campo / 1,4 |
+| Rótulo / etiqueta | 13 px / 600 / 1,4 |
+| Metadados / selo / nota | 12 px / 400 / 1,4 — **mínimo absoluto**; nada de 11 / 11,5 px nem meios-pixels |
+
+Truncamento com `…` sempre com o valor completo acessível (título/`aria-label`).
+
+## Espaçamento, raio, elevação e movimento
+
+- **Espaçamento:** escala `4 / 8 / 12 / 16 / 24 px` (`--sp-1` a `--sp-5`).
+- **Raio:** `8 px` (campo pequeno / selo), `12 px` (botão, cartão, campo) e `16 px`
+  (diálogo, sheet, prévia); `999 px` só para pílula/chip.
+- **Elevação:** nível 0 (fundo plano); nível 1, diálogos/sheet/prévia, sombra
+  `0 8px 24px rgba(0,0,0,.45)`; nível 2, toast, `0 12px 32px rgba(0,0,0,.55)`.
+- **Desktop:** largura máxima de **720 px** centrada; o fundo `--bg` fica nas laterais.
+- **Movimento:** transições de 150 ms só em cor, fundo e borda.
+  `prefers-reduced-motion: reduce` desliga **todas** as animações e transições.
+
+## Componentes
+
+- **Botão primário:** fundo `--brand`, texto `--brand-ink`, altura mínima 44 px, raio
+  12 px, peso 600. **Botão IA:** fundo `--accent-strong`, texto branco.
+  **Secundário/fantasma:** borda `--border-strong`, texto `--text`.
+  **Destrutivo:** borda `--danger`, texto `--danger-text`; sólido só para a ação final.
+- **Desabilitado:** opacidade 0,5 **mais** o motivo visível ao lado/abaixo
+  (`.btn-motivo`, 12 px, `--muted`) — nunca desabilitado sem explicação.
+- **Campo:** fundo `--surface`, borda `--border-strong`, raio 12 px, altura mínima
+  44 px; foco: borda `--accent` **+ outline de 2 px** — o foco nunca é anulado.
+- **Toque:** mínimo **44 × 44 px** para todo alvo (chips, `.lk`, `✕` da miniatura,
+  fechar do toast, botão de modo do cabeçalho). A área visual pode ser menor; a
+  área de toque, não.
+- **Feedback de toque:** `:active` com fundo `--surface-2` e escala 0,98.
+- **Chips:** altura 44 px, rolagem horizontal com fade na borda direita indicando
+  que há mais.
+- **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
+  `! aviso`. Cor nunca é o único indicador de estado.
+- **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`
+  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), acima do compositor e do nav.
+- **Estado vazio** (`.em`): título 17 px semibold + texto 13 px `--muted` + ação
+  primária quando houver.
+- **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
+  **Erro:** borda `--danger`, texto `--danger-text`, ação "Tentar de novo".
+
+## Correções visuais entregues com o Redesign
+
+- Diálogo de senha explica que sem ela o app não abre e aponta o passo de
+  Configuração no `GUIA-COMPLETO.md` (`js/senha.js`).
+- Toast não fica mais por cima do campo de mensagem (fica acima do compositor).
+- "Chats de" sem nome virou "Chats" + nome do repo como subtítulo (`index.html`,
+  `js/chats-lista.js`); "1 chat(s)" virou "1 chat" / "2 chats" (`js/painel-apis.js`).
+- "De volta ao repositório ." com nome vazio só aparece quando há repo
+  (`js/repos-menu.js`).
+- "Sem imagens" sem 🚫 vermelho; é uma opção neutra (`js/video.js`).
+- Voz padrão única: Mídia e Vídeo usam `VOZ_PADRAO` (Antonio), exportada de
+  `js/video.js` (`js/midia.js`).
+- Gaveta do Vídeo agrupada em **Conteúdo**, **Visual e som** e **Publicação**
+  (`.vgrupo`).
+- Botão "Pedir proteção" saiu do meio do parágrafo e virou botão próprio
+  (`js/armazem-chats.js`).
+- Botões principais de Vídeo e Mídia desabilitados mostram o motivo ao lado.
+
+## O que não mudou
+
+Fluxos, permissões, cotas, segurança, prévia isolada, ordem dos scripts, nomes,
+seletores e eventos. Não há tema claro nesta etapa; o app continua escuro.
+Ícones: SVG monocromático no nav e emoji no conteúdo, como antes — unificar é
+decisão pendente, não feita aqui.

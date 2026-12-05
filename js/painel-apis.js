@@ -333,6 +333,7 @@ function desenhaAjustes() {
   );
 
   const nch = chatPronto ? cacheChats.size : '…',
+    nchTxt = nch === '…' ? '…' : nch === 1 ? '1 chat' : nch + ' chats',
     prot =
       CHATPER === 'sim'
         ? 'ativa'
@@ -345,7 +346,7 @@ function desenhaAjustes() {
     'dados',
     '💾',
     'Dados e backup',
-    `${nch} chat(s) · proteção ${prot}`,
+    `${nchTxt} · proteção ${prot}`,
     juntaHtml(
       html`<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div>`,
       html`<b style="color:${CHATPER === 'sim' ? 'var(--g2)' : CHATPER === 'nao' ? '#f0b429' : 'inherit'}">`,
