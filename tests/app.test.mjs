@@ -19,6 +19,7 @@ import {
   slugOk,
   validaEntrada,
   executarOpenMeteo,
+  executarWikipedia,
   executarFreesound,
   limitesPublicosDO,
   gerarToken,
@@ -5123,8 +5124,9 @@ const reqCon = (path, method = 'GET', body, headers = {}) => new Request('https:
   ...(body === undefined ? {} : { body: JSON.stringify(body) })
 });
 test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada do adaptador', () => {
-  assert.deepEqual(Object.keys(CATALOGO), ['open-meteo', 'freesound']);
+  assert.deepEqual(Object.keys(CATALOGO), ['open-meteo', 'wikipedia', 'freesound']);
   assert.equal(CATALOGO.freesound.operacoes.buscar.publico, false);
+  assert.equal(CATALOGO.wikipedia.operacoes.resumo.publico, true);
   assert.equal(slugOk('meu-jogo-2026'), true);
   assert.equal(slugOk('../outro'), false);
   assert.equal(slugOk('x'), false);
@@ -5144,6 +5146,12 @@ test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada 
   assert.equal(validaEntrada('freesound', 'buscar', { q: 'mar', extra: 1 }), null);
   assert.equal(validaEntrada('freesound', 'previsao', { q: 'mar' }), null);
   assert.equal(validaEntrada('open-meteo', 'buscar', { q: 'mar' }), null);
+  assert.deepEqual(validaEntrada('wikipedia', 'resumo', { titulo: ' São Paulo ' }), { titulo: 'São Paulo' });
+  assert.equal(validaEntrada('wikipedia', 'resumo', { titulo: '' }), null);
+  assert.equal(validaEntrada('wikipedia', 'resumo', { titulo: 'x'.repeat(201) }), null);
+  assert.equal(validaEntrada('wikipedia', 'resumo', { titulo: 'Brasil', extra: 1 }), null);
+  assert.equal(validaEntrada('wikipedia', 'buscar', { titulo: 'Brasil' }), null);
+  assert.equal(validaEntrada('open-meteo', 'resumo', { titulo: 'Brasil' }), null);
 });
 test('conectores: sem KV não aprova nem executa; aprovação é explícita e pode ser revogada', async () => {
   assert.equal((await rotaConectores('conectores', reqCon('conectores'), {})).status, 503);
@@ -5288,6 +5296,91 @@ test('conectores: Freesound sem segredo no servidor responde 501 sem executar na
     }), env);
     assert.equal(r.status, 501);
     assert.match(await r.text(), /FREESOUND_API_KEY/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: adaptador Wikipédia usa host fixo, GET e normaliza o resumo sem vazar campos', async () => {
+  const original = globalThis.fetch;
+  let chamada;
+  globalThis.fetch = async (url, options) => {
+    chamada = { url: String(url), options };
+    return new Response(JSON.stringify({
+      type: 'standard', title: 'Brasil', description: 'país na América do Sul',
+      extract: 'O Brasil é o maior país da América do Sul.',
+      content_urls: {
+        desktop: { page: 'https://pt.wikipedia.org/wiki/Brasil' },
+        mobile: { page: 'https://pt.m.wikipedia.org/wiki/Brasil' }
+      },
+      thumbnail: { source: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/brasil.jpg' },
+      api_urls: { summary: 'https://pt.wikipedia.org/api/rest_v1/page/summary/Brasil' },
+      extract_html: '<p>O Brasil é o maior país.</p>'
+    }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
+    const aprovacao = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+      projeto: 'meu-jogo', conector: 'wikipedia', operacoes: ['resumo'], publico: true, origens: [origin]
+    }), env);
+    assert.equal(aprovacao.status, 200);
+    const token = (await aprovacao.json()).token;
+    assert.match(token, /^pk_/);
+    const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'wikipedia', operacao: 'resumo', entrada: { titulo: ' Brasil ' }
+    }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10', 'X-PocketCode-Token': token }), env);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.metadados.conector, 'wikipedia');
+    assert.deepEqual(j.dados, {
+      titulo: 'Brasil',
+      descricao: 'país na América do Sul',
+      resumo: 'O Brasil é o maior país da América do Sul.',
+      url: 'https://pt.wikipedia.org/wiki/Brasil',
+      miniatura: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/brasil.jpg',
+      desambiguacao: false
+    });
+    assert.ok(chamada.url.startsWith('https://pt.wikipedia.org/api/rest_v1/page/summary/Brasil'));
+    assert.equal(chamada.options.method, 'GET');
+    assert.equal(chamada.options.redirect, 'manual');
+    assert.ok(chamada.options.signal);
+    assert.doesNotMatch(JSON.stringify(j), /extract_html|api_urls|m\.wikipedia\.org/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: Wikipédia recusa redirecionamento externo, 404, limite e JSON inválido', async () => {
+  const original = globalThis.fetch;
+  const casos = [
+    [new Response(null, { status: 302, headers: { Location: 'https://evil.test/' } }), 'redirecionamento_recusado', 502],
+    [new Response('não existe', { status: 404, headers: { 'Content-Type': 'application/json' } }), 'nao_encontrado', 404],
+    [new Response('limite', { status: 429, headers: { 'Content-Type': 'application/json' } }), 'limite_do_servico', 502],
+    [new Response('falha', { status: 503, headers: { 'Content-Type': 'application/json' } }), 'servico_indisponivel', 502],
+    [new Response('texto', { status: 200, headers: { 'Content-Type': 'text/plain' } }), 'resposta_invalida', 502],
+    [new Response('{quebrado', { status: 200, headers: { 'Content-Type': 'application/json' } }), 'resposta_invalida', 502],
+    [new Response('{"sem":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }), 'resposta_invalida', 502]
+  ];
+  try {
+    for (const [resposta, erro, status] of casos) {
+      globalThis.fetch = async () => resposta;
+      const r = await executarWikipedia({ titulo: 'Brasil' });
+      assert.equal(r.erro, erro);
+      assert.equal(r.status, status);
+    }
+    /* Um redirecionamento para o mesmo host e caminho fixo (forma canônica do
+       título) é seguido uma vez; o segundo redirecionamento é recusado. */
+    let chamadas = 0;
+    globalThis.fetch = async url => {
+      chamadas++;
+      if (chamadas === 1) return new Response(null, { status: 301, headers: { Location: 'https://pt.wikipedia.org/api/rest_v1/page/summary/Brasil' } });
+      return new Response(JSON.stringify({ type: 'standard', title: 'Brasil', extract: 'Resumo.' }), { headers: { 'Content-Type': 'application/json' } });
+    };
+    const ok = await executarWikipedia({ titulo: 'brasil' });
+    assert.equal(ok.dados.titulo, 'Brasil');
+    assert.equal(ok.dados.resumo, 'Resumo.');
+    assert.equal(chamadas, 2);
   } finally {
     globalThis.fetch = original;
   }
