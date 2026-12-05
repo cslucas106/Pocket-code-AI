@@ -1,12 +1,15 @@
 /* Central de conectores: catálogo fechado, aprovações por projeto e execução somente no servidor.
-   A primeira implementação executável é Open-Meteo (somente leitura). Nenhuma URL, host ou segredo vem do projeto.
+   Implementações executáveis: Open-Meteo (somente leitura, público) e Freesound (somente leitura, privado).
+   Nenhuma URL, host ou segredo vem do projeto.
    O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão. */
 import { J } from './resposta.js';
+import { sonsDoFreesound } from './sons.js';
 
 const PREFIXO = 'grant:',
   MAX_BODY = 8192,
   MAX_RESPOSTA = 100_000,
   TEMPO = 8000,
+  TEMPO_FREESOUND = 15000,
   LIMITE_PROJETO_HORA = 20,
   LIMITE_IP_HORA = 10;
 
@@ -19,6 +22,16 @@ const CATALOGO = Object.freeze({
     estado: 'disponivel',
     operacoes: Object.freeze({
       previsao: Object.freeze({ escopo: 'ler', publico: true, descricao: 'Consultar previsão para latitude e longitude' })
+    })
+  }),
+  freesound: Object.freeze({
+    id: 'freesound',
+    nome: 'Freesound',
+    descricao: 'Buscar prévias de áudio CC0 ou CC BY para vídeos',
+    documentacao: 'https://freesound.org/docs/api/',
+    estado: 'disponivel',
+    operacoes: Object.freeze({
+      buscar: Object.freeze({ escopo: 'ler', publico: false, descricao: 'Buscar prévias de áudio por palavra-chave' })
     })
   })
 });
@@ -118,15 +131,25 @@ async function hashIp(ip) {
   return [...new Uint8Array(b)].slice(0, 12).map(x => x.toString(16).padStart(2, '0')).join('');
 }
 function validaEntrada(id, op, entrada) {
-  if (id !== 'open-meteo' || op !== 'previsao' || !entrada || typeof entrada !== 'object')
-    return null;
-  const latitude = Number(entrada.latitude), longitude = Number(entrada.longitude);
-  const dias = entrada.dias == null ? 3 : Number(entrada.dias);
-  if (Object.keys(entrada).some(k => !['latitude', 'longitude', 'dias'].includes(k))) return null;
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
-  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
-  if (!Number.isInteger(dias) || dias < 1 || dias > 7) return null;
-  return { latitude, longitude, dias };
+  if (!entrada || typeof entrada !== 'object') return null;
+  if (id === 'open-meteo' && op === 'previsao') {
+    const latitude = Number(entrada.latitude), longitude = Number(entrada.longitude);
+    const dias = entrada.dias == null ? 3 : Number(entrada.dias);
+    if (Object.keys(entrada).some(k => !['latitude', 'longitude', 'dias'].includes(k))) return null;
+    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) return null;
+    if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) return null;
+    if (!Number.isInteger(dias) || dias < 1 || dias > 7) return null;
+    return { latitude, longitude, dias };
+  }
+  if (id === 'freesound' && op === 'buscar') {
+    const q = typeof entrada.q === 'string' ? entrada.q.trim() : '';
+    const pagina = entrada.pagina == null ? 1 : Number(entrada.pagina);
+    if (Object.keys(entrada).some(k => !['q', 'pagina'].includes(k))) return null;
+    if (!q || q.length > 100) return null;
+    if (!Number.isInteger(pagina) || pagina < 1 || pagina > 20) return null;
+    return { q, pagina };
+  }
+  return null;
 }
 async function executarOpenMeteo(entrada) {
   const q = new URLSearchParams({
@@ -165,13 +188,49 @@ async function executarOpenMeteo(entrada) {
     }
   };
 }
-async function executar(kv, grant, op, entrada, request, publico) {
+/* Busca de prévias no Freesound com a chave do servidor (FREESOUND_API_KEY, nunca sai do servidor).
+   Reusa o filtro e a normalização de /api/sons: só prévias CC0/CC BY de 1 a 30 s, em cdn.freesound.org. */
+async function executarFreesound(entrada, env) {
+  const chave = String((env && env.FREESOUND_API_KEY) || '').trim();
+  if (!chave) return { erro: 'segredo_ausente', status: 501 };
+  const p = new URLSearchParams({
+    query: entrada.q,
+    filter: 'duration:[1 TO 30] license:("Creative Commons 0" OR "Attribution")',
+    fields: 'id,name,username,license,duration,previews,url',
+    page_size: '15',
+    page: String(entrada.pagina),
+    token: chave
+  });
+  const r = await fetch('https://freesound.org/apiv2/search/text/?' + p, {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TEMPO_FREESOUND),
+    headers: { Accept: 'application/json', 'User-Agent': 'pocketcode-ai/1.0 (sons para video)' }
+  });
+  if (r.status >= 300 && r.status < 400) return { erro: 'redirecionamento_recusado', status: 502 };
+  if (!r.ok) return { erro: r.status === 401 ? 'chave_recusada' : r.status === 429 ? 'limite_do_servico' : 'servico_indisponivel', status: 502 };
+  const tipo = r.headers.get('Content-Type') || '';
+  if (!/application\/json/i.test(tipo)) return { erro: 'resposta_invalida', status: 502 };
+  const texto = await textoLimitado(r, MAX_RESPOSTA);
+  if (texto === null) return { erro: 'resposta_muito_grande', status: 502 };
+  let j;
+  try { j = JSON.parse(texto); } catch { return { erro: 'resposta_invalida', status: 502 }; }
+  if (!j || typeof j !== 'object' || !Array.isArray(j.results)) return { erro: 'resposta_invalida', status: 502 };
+  return { dados: { sons: sonsDoFreesound(j), pagina: entrada.pagina, mais: !!j.next } };
+}
+async function executar(kv, grant, op, entrada, request, publico, env) {
   if (!grant || !Array.isArray(grant.operacoes) || !grant.operacoes.includes(op))
     return { error: 'Operação não aprovada para este projeto.' , status: 403 };
+  const adaptador = CATALOGO[grant.conector];
+  if (!adaptador || !Object.hasOwn(adaptador.operacoes, op))
+    return { error: 'Operação não disponível.', status: 400 };
   if (publico && grant.publico !== true) return { error: 'Acesso público não autorizado.', status: 403 };
-  if (op !== 'previsao') return { error: 'Operação não disponível.', status: 400 };
+  if (publico && adaptador.operacoes[op].publico !== true)
+    return { error: 'Operação não permite uso público.', status: 403 };
   const validada = validaEntrada(grant.conector, op, entrada);
-  if (!validada) return { error: 'Parâmetros inválidos. Informe latitude, longitude e dias entre 1 e 7.', status: 400 };
+  if (!validada) return { error: grant.conector === 'freesound'
+    ? 'Parâmetros inválidos. Informe o termo da busca (até 100 caracteres) e a página entre 1 e 20.'
+    : 'Parâmetros inválidos. Informe latitude, longitude e dias entre 1 e 7.', status: 400 };
   if (publico) {
     const ip = request.headers.get('CF-Connecting-IP') || '';
     const h = await hashIp(ip);
@@ -182,12 +241,22 @@ async function executar(kv, grant, op, entrada, request, publico) {
       return { error: 'Não consegui verificar os limites de uso agora. Tente novamente mais tarde.', status: 503 };
     }
   }
+  let r;
   try {
-    const r = await executarOpenMeteo(validada);
-    return r.erro ? { error: 'Não foi possível consultar a previsão (' + r.erro + ').', status: r.status } : { ok: true, dados: r.dados, metadados: { conector: 'open-meteo', operacao: op } };
+    r = grant.conector === 'freesound' ? await executarFreesound(validada, env) : await executarOpenMeteo(validada);
   } catch {
-    return { error: 'O serviço de previsão não respondeu no tempo esperado.', status: 502 };
+    return { error: grant.conector === 'freesound'
+      ? 'O Freesound não respondeu no tempo esperado.'
+      : 'O serviço de previsão não respondeu no tempo esperado.', status: 502 };
   }
+  if (r.erro) {
+    if (r.erro === 'segredo_ausente')
+      return { error: 'Falta o segredo FREESOUND_API_KEY no Cloudflare (Settings > Variables and Secrets).', status: 501 };
+    if (r.erro === 'chave_recusada')
+      return { error: 'O Freesound recusou a chave (confira o FREESOUND_API_KEY).', status: 502 };
+    return { error: 'Não foi possível ' + (grant.conector === 'freesound' ? 'buscar os sons' : 'consultar a previsão') + ' (' + r.erro + ').', status: r.status };
+  }
+  return { ok: true, dados: r.dados, metadados: { conector: grant.conector, operacao: op } };
 }
 async function rotaConectores(path, request, env) {
   const kv = env.CONNECTORS;
@@ -237,7 +306,7 @@ async function rotaConectores(path, request, env) {
     if (!b || !slugOk(b.projeto) || typeof b.operacao !== 'string') return J({ error: 'Pedido inválido.' }, 400);
     const g = await lerGrant(kv, b.projeto, b.conector);
     if (!g) return J({ error: 'Conector não aprovado para este projeto.' }, 403);
-    const r = await executar(kv, g, b.operacao, b.entrada, request, false);
+    const r = await executar(kv, g, b.operacao, b.entrada, request, false, env);
     return J(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status);
   }
   if (path === 'publico/conectores/executar' && request.method === 'OPTIONS') {
@@ -256,10 +325,10 @@ async function rotaConectores(path, request, env) {
     const g = await lerGrant(kv, b.projeto, b.conector);
     if (!g || g.publico !== true || !g.origens.includes(origin))
       return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, origemOk(origin) ? origin : 'null');
-    const r = await executar(kv, g, b.operacao, b.entrada, request, true);
+    const r = await executar(kv, g, b.operacao, b.entrada, request, true, env);
     return respostaPublica(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status, origin);
   }
   return null;
 }
 
-export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, rotaConectores };
+export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, rotaConectores };

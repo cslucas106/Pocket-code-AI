@@ -13,7 +13,7 @@ import { candidatosReserva } from '../js/central-ia.js';
 import { API_DESC_TXT, parseApiProposal } from '../js/apis-descoberta.js';
 import { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
-import { CATALOGO, origemOk, slugOk, validaEntrada, executarOpenMeteo, rotaConectores } from '../functions/_proxy/conectores.js';
+import { CATALOGO, origemOk, slugOk, validaEntrada, executarOpenMeteo, executarFreesound, rotaConectores } from '../functions/_proxy/conectores.js';
 import { onRequest } from '../functions/api/[[path]].js';
 
 
@@ -5110,7 +5110,8 @@ const reqCon = (path, method = 'GET', body, headers = {}) => new Request('https:
   ...(body === undefined ? {} : { body: JSON.stringify(body) })
 });
 test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada do adaptador', () => {
-  assert.deepEqual(Object.keys(CATALOGO), ['open-meteo']);
+  assert.deepEqual(Object.keys(CATALOGO), ['open-meteo', 'freesound']);
+  assert.equal(CATALOGO.freesound.operacoes.buscar.publico, false);
   assert.equal(slugOk('meu-jogo-2026'), true);
   assert.equal(slugOk('../outro'), false);
   assert.equal(slugOk('x'), false);
@@ -5121,6 +5122,15 @@ test('conectores: catálogo é fechado e valida projeto, origem HTTPS e entrada 
   assert.equal(validaEntrada('open-meteo', 'previsao', { latitude: 91, longitude: 0 }), null);
   assert.equal(validaEntrada('outro', 'previsao', { latitude: 0, longitude: 0 }), null);
   assert.equal(validaEntrada('open-meteo', 'previsao', { latitude: 0, longitude: 0, dias: 8 }), null);
+  assert.deepEqual(validaEntrada('freesound', 'buscar', { q: ' chuva ', pagina: 2 }), { q: 'chuva', pagina: 2 });
+  assert.deepEqual(validaEntrada('freesound', 'buscar', { q: 'mar' }), { q: 'mar', pagina: 1 });
+  assert.equal(validaEntrada('freesound', 'buscar', { q: '' }), null);
+  assert.equal(validaEntrada('freesound', 'buscar', { q: 'x'.repeat(101) }), null);
+  assert.equal(validaEntrada('freesound', 'buscar', { q: 'mar', pagina: 0 }), null);
+  assert.equal(validaEntrada('freesound', 'buscar', { q: 'mar', pagina: 21 }), null);
+  assert.equal(validaEntrada('freesound', 'buscar', { q: 'mar', extra: 1 }), null);
+  assert.equal(validaEntrada('freesound', 'previsao', { q: 'mar' }), null);
+  assert.equal(validaEntrada('open-meteo', 'buscar', { q: 'mar' }), null);
 });
 test('conectores: sem KV não aprova nem executa; aprovação é explícita e pode ser revogada', async () => {
   assert.equal((await rotaConectores('conectores', reqCon('conectores'), {})).status, 503);
@@ -5187,6 +5197,107 @@ test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue 
     assert.equal(chamada.options.redirect, 'manual');
     assert.ok(chamada.options.signal);
     assert.equal(JSON.stringify(j).includes('api.open-meteo.com'), false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: Freesound é somente privado — aprovação pública é recusada e a rota pública recusa', async () => {
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv, FREESOUND_API_KEY: 'fs-teste' };
+  let r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'freesound', operacoes: ['buscar'], publico: true, origens: ['https://meu-jogo.pages.dev']
+  }), env);
+  assert.equal(r.status, 403);
+  r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'freesound', operacoes: ['buscar'], publico: false, origens: []
+  }), env);
+  assert.equal(r.status, 200);
+  r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto: 'meu-jogo', conector: 'freesound', operacao: 'buscar', entrada: { q: 'chuva' }
+  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.10' }), env);
+  assert.equal(r.status, 403);
+  assert.notEqual(await kv.get('grant:meu-jogo:freesound'), null);
+});
+
+test('conectores: adaptador Freesound usa host fixo, chave no servidor e normaliza a resposta', async () => {
+  const original = globalThis.fetch;
+  let chamada;
+  globalThis.fetch = async (url, options) => {
+    chamada = { url: String(url), options };
+    return new Response(JSON.stringify({
+      count: 3, next: 'https://freesound.org/apiv2/search/text/?page=2',
+      results: [
+        { id: 1, name: 'Chuva leve', username: 'autor1', license: 'https://creativecommons.org/publicdomain/zero/1.0/', duration: 5, previews: { 'preview-hq-mp3': 'https://cdn.freesound.org/previews/1/123_456-hq.mp3' }, url: 'https://freesound.org/people/autor1/sounds/1/' },
+        { id: 2, name: 'Som comercial', username: 'autor2', license: 'https://creativecommons.org/licenses/by-nc/4.0/', duration: 5, previews: { 'preview-hq-mp3': 'https://cdn.freesound.org/previews/2/789_012-hq.mp3' }, url: 'https://freesound.org/people/autor2/sounds/2/' },
+        { id: 3, name: 'Som longo', username: 'autor3', license: 'https://creativecommons.org/publicdomain/zero/1.0/', duration: 60, previews: { 'preview-hq-mp3': 'https://cdn.freesound.org/previews/3/345_678-hq.mp3' }, url: 'https://freesound.org/people/autor3/sounds/3/' }
+      ]
+    }), { headers: { 'Content-Type': 'application/json' } });
+  };
+  try {
+    const kv = kvConectoresFalso(), env = { CONNECTORS: kv, FREESOUND_API_KEY: 'fs-teste' };
+    await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+      projeto: 'meu-jogo', conector: 'freesound', operacoes: ['buscar'], publico: false, origens: []
+    }), env);
+    const r = await rotaConectores('conectores/executar', reqCon('conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'freesound', operacao: 'buscar', entrada: { q: 'chuva' }
+    }), env);
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.equal(j.ok, true);
+    assert.equal(j.metadados.conector, 'freesound');
+    assert.equal(j.dados.sons.length, 1);
+    assert.equal(j.dados.sons[0].titulo, 'Chuva leve');
+    assert.equal(j.dados.sons[0].licenca, 'CC0');
+    assert.equal(j.dados.pagina, 1);
+    assert.equal(j.dados.mais, true);
+    assert.ok(chamada.url.startsWith('https://freesound.org/apiv2/search/text/?'));
+    assert.equal(chamada.options.method, 'GET');
+    assert.equal(chamada.options.redirect, 'manual');
+    assert.ok(chamada.options.signal);
+    assert.doesNotMatch(JSON.stringify(j), /fs-teste/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: Freesound sem segredo no servidor responde 501 sem executar nada', async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new Error('não deveria chamar o Freesound'); };
+    const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+    await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+      projeto: 'meu-jogo', conector: 'freesound', operacoes: ['buscar'], publico: false, origens: []
+    }), env);
+    const r = await rotaConectores('conectores/executar', reqCon('conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'freesound', operacao: 'buscar', entrada: { q: 'chuva' }
+    }), env);
+    assert.equal(r.status, 501);
+    assert.match(await r.text(), /FREESOUND_API_KEY/);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: Freesound recusa redirecionamento, chave recusada, limite e JSON inválido', async () => {
+  const original = globalThis.fetch;
+  const env = { FREESOUND_API_KEY: 'fs-teste' };
+  const casos = [
+    [new Response(null, { status: 302, headers: { Location: 'https://evil.test/' } }), 'redirecionamento_recusado'],
+    [new Response('nao', { status: 401, headers: { 'Content-Type': 'application/json' } }), 'chave_recusada'],
+    [new Response('limite', { status: 429, headers: { 'Content-Type': 'application/json' } }), 'limite_do_servico'],
+    [new Response('falha', { status: 503, headers: { 'Content-Type': 'application/json' } }), 'servico_indisponivel'],
+    [new Response('texto', { status: 200, headers: { 'Content-Type': 'text/plain' } }), 'resposta_invalida'],
+    [new Response('{quebrado', { status: 200, headers: { 'Content-Type': 'application/json' } }), 'resposta_invalida'],
+    [new Response('{"sem":true}', { status: 200, headers: { 'Content-Type': 'application/json' } }), 'resposta_invalida']
+  ];
+  try {
+    for (const [resposta, erro] of casos) {
+      globalThis.fetch = async () => resposta;
+      const r = await executarFreesound({ q: 'chuva', pagina: 1 }, env);
+      assert.equal(r.erro, erro);
+      assert.equal(r.status, 502);
+    }
+    assert.deepEqual(await executarFreesound({ q: 'chuva', pagina: 1 }, {}), { erro: 'segredo_ausente', status: 501 });
   } finally {
     globalThis.fetch = original;
   }
