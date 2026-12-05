@@ -92,7 +92,8 @@ export async function onRequest({ request, env, params }) {
         segredoSessao: estadoSegredo(env),
         senhaCurta: pw.length < 16,
         sessoes: !!env.LOCK,
-        conectores: !!env.CONNECTORS
+        conectores: !!env.CONNECTORS,
+        limiteAtomico: !!env.LIMITE_CONECTORES
       },
       200,
       novo
