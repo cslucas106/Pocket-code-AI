@@ -1,5 +1,6 @@
 /* Textos de boas-vindas e desenho do chat na tela (msgHtml, desenhaChat). */
 import { $, chatName, estado, html, juntaHtml } from './base.js';
+import { ic } from './icones.js';
 import { contLive } from './continuar-desfazer.js';
 import { actBtns, actBz } from './github-actions.js';
 import { ateBtns } from './ate-terminar.js';
@@ -42,10 +43,10 @@ const barraMsg = (m, i) =>
   html`<div class="mbar">${
     soCodigo(m)
       ? ''
-      : html`<button class="mbt" data-a="msgcopy" data-i="${i}" aria-label="Copiar a mensagem">📋 Copiar</button>`
+      : html`<button class="mbt" data-a="msgcopy" data-i="${i}" aria-label="Copiar a mensagem">${ic('copiar')} Copiar</button>`
   }${
     editavel(m)
-      ? html`<button class="mbt" data-a="msgedit" data-i="${i}"${estado.busy ? html` disabled` : ''}>✏️ Editar e reenviar</button>`
+      ? html`<button class="mbt" data-a="msgedit" data-i="${i}"${estado.busy ? html` disabled` : ''}>${ic('editar')} Editar e reenviar</button>`
       : ''
   }</div>`;
 function msgHtml(m, i, lastA) {

@@ -1,6 +1,7 @@
 /* Prévia isolada (iframe) e execução escondida: previewDoc, showPreview, hiddenRun, webBlocks, checkSet. */
 /* Prévia e Pull Requests */
-import { $, blocos, estado, gh, logErr, readFile, toast } from './base.js';
+import { $, blocos, estado, gh, html, logErr, readFile, toast } from './base.js';
+import { ic } from './icones.js';
 import { applyPairs, parsePatch } from './patch.js';
 import { siteUrl } from './entrega-projeto.js';
 const PVSHIM =
@@ -204,7 +205,7 @@ async function showPreview(files, pr) {
   estado.pvFiles = files;
   estado.pvPR = pr || null;
   $('#pve').classList.remove('on');
-  $('#pvcb').textContent = '🧾';
+  $('#pvcb').innerHTML = html`${ic('console')}`;
   $('#pvcb').hidden = false;
   $('#pvc').textContent = '';
   $('#pvt').textContent = 'Prévia · ' + f.path;

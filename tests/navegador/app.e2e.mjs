@@ -46,6 +46,19 @@ async function entra() {
   await pg.locator('#pwd-i').fill(SENHA);
   await pg.locator('#pwd-f button[type=submit]').click();
   await texto('#ready', 'Agente pronto');
+  /* a tela guiada do primeiro acesso cobre a interface inteira: fecha, como a pessoa faria.
+     Sem isso o clique seguinte não chega ao elemento (a guia intercepta o toque) e o teste
+     trava no limite de 30 s do Playwright — foi o que derrubou o CI do PR #50. */
+  const fecharGuia = pg.locator('#guia-fechar');
+  if (
+    await fecharGuia.waitFor({ state: 'visible', timeout: 5000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await fecharGuia.click();
+    await pg.locator('#guia').waitFor({ state: 'hidden', timeout: 5000 });
+  }
 }
 /* escolhe o repositório e a branch pelos menus do topo, como a pessoa faria */
 async function escolheRepo(repo = 'eu/app', br = 'main') {
@@ -162,7 +175,7 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
   assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'o card só aparece no fim');
   await respostaPronta();
   const card = pg.locator('.card', { hasText: 'index.html' }).last();
-  for (const b of ['👁 Ver prévia', '🔍 Ver mudanças', 'Fazer Commit na Branch', '🔀 Branch + PR'])
+  for (const b of ['Ver prévia', 'Ver mudanças', 'Fazer Commit na Branch', 'Branch + PR'])
     await card.getByRole('button', { name: b }).waitFor();
   const p = alvo.ia.pedidos[0];
   assert.match(
@@ -810,7 +823,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await texto('[data-v=aprovar]', 'ver o storyboard');
   await pg.locator('[data-v=aprovar]').click();
   /* 🎞️ storyboard primeiro: uma foto por cena com a narração dela; aprovar dispara o vídeo sem gravar o pedido de novo */
-  await texto('#vv', '🎞️ Storyboard', 20000);
+  await texto('#vv h3', 'Storyboard:', 20000);
   assert.equal(await pg.locator('#vv .vsbq img').count(), 4);
   await texto('#vv .vsbq', 'A meta está em 15%.');
   assert.equal(await pg.locator('[data-v=sbOuve]').count(), 3, 'a tela de fontes não tem narração');
@@ -1089,7 +1102,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   await texto('#vv .vs.ok', 'conferido na Wikipédia');
   await texto('#vv .vev', 'Crowley escreve O Livro da Lei');
   await texto('#vv .vev', 'Faz o que tu queres');
-  await texto('#vv', '📣 Texto para postar');
+  await texto('#vv', 'Texto para postar');
   assert.ok(await pg.locator('[data-v=aprovar]').isEnabled(), 'roteiro livre conferido');
   /* os anos aparecem sem ponto */
   assert.ok((await pg.locator('#vv .vev').first().innerText()).includes('1904'));

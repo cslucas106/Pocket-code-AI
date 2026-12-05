@@ -57,9 +57,9 @@ function pwaAsk(d, btn) {
   sheet(
     'Ícone de "' + d + '/"',
     [
-      { t: '🎨 Ícone automático', s: 'a inicial do título sobre um fundo colorido', k: 'a' },
+      { t: 'Ícone automático', s: 'a inicial do título sobre um fundo colorido', k: 'a' },
       {
-        t: '🖼 Escolher uma imagem',
+        t: 'Escolher uma imagem',
         s: 'foto ou logo do celular (vira quadrado, cortando o centro)',
         k: 'i'
       }

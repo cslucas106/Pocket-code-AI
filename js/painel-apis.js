@@ -18,6 +18,7 @@ import {
   tokExp,
   versaoTxt
 } from './base.js';
+import { ic } from './icones.js';
 import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem-chats.js';
 import { geradorTxt } from './imagens.js';
 import { skillsDaArvore } from './skills.js';
@@ -126,7 +127,7 @@ function telHtml() {
       ? cards
       : html`<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>`,
     html`<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${semReg}>⬇️ Exportar registros (.json)</button>`,
-    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>🗑 Limpar registros</button>`,
+    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>${ic('lixo')} Limpar registros</button>`,
     semReg ? html`<div class="btn-motivo">Sem registros para exportar ou limpar ainda.</div>` : ''
   );
 }
@@ -281,11 +282,11 @@ function desenhaAjustes() {
           ? html`<div class="hint">🧠 Reserva recomendada: <b>${sugestao.nome}</b> · <code>${sugestao.modelo}</code>. Base: ${sugestao.base}${sugestao.n ? ' · ' + sugestao.sucesso + '% de sucesso em ' + sugestao.n + ' resposta(s)' : ''}${sugestao.primeiroTexto != null ? ' · primeiro texto em ' + telSeg(sugestao.primeiroTexto) : ''}.</div>`
           : html`<div class="hint">🧠 Ainda não há outra IA com chave e modelo disponível para servir de reserva.</div>`;
       })(),
-      html`<div class="aj-bts"><button class="btn gh2" data-x="addai">➕ Adicionar outra IA</button>`,
+      html`<div class="aj-bts"><button class="btn gh2" data-x="addai">${ic('mais')} Adicionar outra IA</button>`,
       iaOk
         ? ia && ia.c
-          ? html`<button class="btn gh2" data-x="models" data-p="${prefs.prov}">✅ Testar modelos</button>`
-          : html`<button class="btn gh2" data-a="models" data-p="${prefs.prov}">✅ Testar modelos</button>`
+          ? html`<button class="btn gh2" data-x="models" data-p="${prefs.prov}">${ic('check')} Testar modelos</button>`
+          : html`<button class="btn gh2" data-a="models" data-p="${prefs.prov}">${ic('check')} Testar modelos</button>`
         : '',
       html`</div>`,
       html`<div class="hint">Outra IA: formatos OpenAI (DeepSeek, xAI, Mistral, Ollama…), Anthropic, Gemini e Cohere. `,
@@ -326,7 +327,7 @@ function desenhaAjustes() {
       ),
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
       html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
-      html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>📚 Skills</b>`,
+      html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>${ic('livro')} Skills</b>`,
       html`<small>${estado.free || !estado.repo ? 'minhas skills (valem em todos os modos)' : skillsDaArvore().length + ' neste repositório + minhas skills · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
       html`<small>${geradorTxt()}</small></span>${CHEV}</button>`
@@ -391,7 +392,7 @@ function desenhaAjustes() {
               'Correção automática pela IA',
               'Se a verificação falhar, manda o erro à IA sozinho (até 2 por branch; gasta cota).'
             ),
-            html`<button class="btn gh2" data-a="wfmake">📄 Criar workflow modelo</button>`
+            html`<button class="btn gh2" data-a="wfmake">${ic('arquivo')} Criar workflow modelo</button>`
           )
         : '',
       sub(
@@ -428,9 +429,9 @@ function desenhaAjustes() {
   );
 
   $('#st').innerHTML = juntaHtml(
-    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; `,
+    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><span><button class="aj-lk" data-a="guia">Ver guia de início</button><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; `,
     html`os chats continuam)">`,
-    html`↻ Atualizar app</button></div>`,
+    html`↻ Atualizar app</button></span></div>`,
     resumo,
     gIas,
     gCon,

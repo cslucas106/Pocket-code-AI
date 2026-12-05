@@ -1,5 +1,6 @@
 /* Interface do Modo Missão: alternância, cartão de plano e cancelamento. */
 import { estado, html, juntaHtml, prefs, salvar, toast } from './base.js';
+import { ic } from './icones.js';
 import { parseMissao } from './missao-plano.js';
 
 const missaoOn = () => !estado.free && !!estado.repo && !!estado.branch && prefs.missao === true;
@@ -8,7 +9,7 @@ function rMissao() {
   if (!b) return;
   const disponivel = !estado.free && !!estado.repo && !!estado.branch;
   b.disabled = !disponivel;
-  b.textContent = '🎯 Missão' + (prefs.missao === true ? ': ligada' : '');
+  b.innerHTML = html`${ic('alvo')} Missão${prefs.missao === true ? ': ligada' : ''}`;
   b.classList.toggle('on', prefs.missao === true);
   b.setAttribute('aria-pressed', prefs.missao === true ? 'true' : 'false');
   b.setAttribute('aria-label', disponivel
@@ -25,7 +26,7 @@ function missaoToggle() {
     prefs.ate = false;
     const ate = document.getElementById('ateb');
     if (ate) {
-      ate.textContent = '🔁 Até terminar';
+      ate.innerHTML = html`${ic('atualizar')} Até terminar`;
       ate.classList.remove('on');
       ate.setAttribute('aria-pressed', 'false');
     }

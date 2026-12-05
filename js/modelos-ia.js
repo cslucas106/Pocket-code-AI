@@ -362,7 +362,7 @@ async function pickModel(todos, expandido) {
   const n = paraTestar(k, list, inf).length;
   const items = [
     {
-      t: '💡 Como ler os nomes',
+      t: 'Como ler os nomes',
       s: 'a cota é uma estimativa pelo nome/tamanho · flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste',
       nop: 1
     },

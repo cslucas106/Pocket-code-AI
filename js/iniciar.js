@@ -9,6 +9,7 @@ import { desenhaChat } from './chat-render.js';
 import { desenhaListaChats } from './chats-lista.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 import { desenhaAjustes } from './painel-apis.js';
+import { mostraGuiaSePreciso } from './guia-inicio.js';
 desenhaCabecalho();
 desenhaArquivos();
 desenhaAjustes();
@@ -26,5 +27,9 @@ carregarChats().then(() => {
   if ($('#v-chats').classList.contains('on')) desenhaListaChats();
   desenhaAjustes();
   bkRemind();
-  chatProteger().then(() => desenhaAjustes());
+  chatProteger().then(() => {
+    desenhaAjustes();
+    /* tela guiada do primeiro acesso: só aparece se ainda não foi vista (a senha, quando pedida, já passou) */
+    mostraGuiaSePreciso();
+  });
 });

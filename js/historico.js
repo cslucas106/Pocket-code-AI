@@ -49,7 +49,7 @@ function menuCommit(c, repo, branch) {
   sheet(
     'Commit ' + sha.slice(0, 7),
     [
-      { t: '🔍 Comparar com a versão atual', s: 'ver o que muda em relação à branch ' + branch, comparar: 1 },
+      { t: 'Comparar com a versão atual', s: 'ver o que muda em relação à branch ' + branch, comparar: 1 },
       { t: '↩ Restaurar esta versão', s: 'cria um novo commit; não apaga o histórico', restaurar: 1 },
       { t: '↗ Abrir commit no GitHub', s: 'ver detalhes e arquivos no GitHub', github: 1 }
     ],

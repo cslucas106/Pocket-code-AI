@@ -34,17 +34,17 @@ function fileMenu(p) {
   sheet(
     p,
     [
-      { t: '✏️ Renomear / mover', s: 'muda o nome ou a pasta', k: 'ren' },
+      { t: 'Renomear / mover', s: 'muda o nome ou a pasta', k: 'ren' },
       {
-        t: '📝 Editar na mão',
+        t: 'Editar na mão',
         s: 'sem usar a IA, cria um commit na branch ' + estado.branch,
         k: 'edit'
       },
-      { t: '🗑 Apagar este arquivo', s: 'cria um commit na branch ' + estado.branch, k: 'del' },
+      { t: 'Apagar este arquivo', s: 'cria um commit na branch ' + estado.branch, k: 'del' },
       ...(dir
         ? [
             {
-              t: '🗑 Apagar a pasta ' + dir + '/',
+              t: 'Apagar a pasta ' + dir + '/',
               s: inDir.length + ' arquivo(s), inclui subpastas',
               k: 'deld'
             }

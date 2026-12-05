@@ -8,6 +8,7 @@
    - No modo Vídeo, as skills da pasta videos/ viram o "Estilo de direção" e as da pasta remotion/ são as que a IA segue quando
      escreve o código de uma cena animada (Remotion). */
 import { b64, estado, gh, html, juntaHtml, prefs, salvar, carregar, toast } from './base.js';
+import { ic } from './icones.js';
 import { PASTA_SKILLS, cabecalhoSkill, consertaCabecalho } from './skills.js';
 import { SKILLS_INICIAIS } from './skills-iniciais.js';
 
@@ -393,7 +394,7 @@ function skillNovaCard(/** @type {string} */ key, /** @type {string} */ path, ho
     html`<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div>`,
     hold || !ok
       ? ''
-      : html`<button class="btn gh" data-a="skillsalva" data-k="${key}">💾 Salvar em ${NOME_REPO}</button>`,
+      : html`<button class="btn gh" data-a="skillsalva" data-k="${key}">${ic('salvar')} Salvar em ${NOME_REPO}</button>`,
     html`</div>`
   );
 }

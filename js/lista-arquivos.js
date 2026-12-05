@@ -21,7 +21,7 @@ function desenhaArquivos() {
           ? html`<div class="em"><b>Sem resultados</b>Nenhum arquivo com “${$('#q').value}”.</div>`
           : juntaHtml(
               estado.treeCut
-                ? html`<div class="em">⚠️ Repositório muito grande: o GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
+                ? html`<div class="em"><b>Repositório muito grande</b>O GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
                 : '',
               a
                 .slice(0, 400)
@@ -34,7 +34,7 @@ function desenhaArquivos() {
                   )
                 ),
               a.length > 400
-                ? html`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`
+                ? html`<div class="em"><b>Mostrando 400 de ${a.length}</b>Refine a busca para ver o resto.</div>`
                 : ''
             );
   desenhaCabecalho();

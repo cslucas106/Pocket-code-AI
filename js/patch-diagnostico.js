@@ -2,6 +2,7 @@
 /* Etapa 2: quando o trecho não bate, o app mostra o MOTIVO (qual alteração, qual linha difere) e manda à IA o texto REAL de mais linhas ao redor,
    em até 3 tentativas: ±12 linhas, ±40 linhas e, por último, o arquivo inteiro. Cada tentativa respeita o limite de contexto (no máximo 1/4 dele em texto de apoio). */
 import { ctxLim, estado, html, juntaHtml, readFile, telMark, toast } from './base.js';
+import { ic } from './icones.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { patchesPreparados, applyPairs, findFuzzy, patchCard, assinaturaPatch } from './patch.js';
 import { abreAba } from './cabecalho-abas.js';
@@ -264,7 +265,7 @@ function fixMsg(path, m, src, pairs, lvl, d, key) {
 /* texto e botão do card quando o patch não bate */
 function failHtml(m, src, d, lvl, big, k) {
   if (!src || !d)
-    return html`<span style="color:var(--r)">${m}</span><button class="btn ai" data-pa="again" data-k="${k}">🔁 Pedir os trechos de novo</button>`;
+    return html`<span style="color:var(--r)">${m}</span><button class="btn ai" data-pa="again" data-k="${k}">${ic('atualizar')} Pedir os trechos de novo</button>`;
   const mot = d.items.map((it, n) => html`${n ? html`<br>` : ''}• ${motivoTxt(it)}`);
   const bate = d.okI.length
     ? html`<div class="hint">${d.okI.length > 1 ? 'Batem sem problema: alterações ' : 'Bate sem problema: alteração '}${d.okI.join(', ')}.</div>`
@@ -281,10 +282,10 @@ function failHtml(m, src, d, lvl, big, k) {
         : 'vou pedir o arquivo inteiro, porque os trechos não deram certo.';
   const lb =
     lvl === 1
-      ? '🔁 Pedir os trechos de novo'
+      ? html`${ic('atualizar')} Pedir os trechos de novo`
       : lvl === 2
-        ? '🔁 Pedir de novo, com mais contexto'
-        : '📄 Pedir o arquivo inteiro';
+        ? html`${ic('atualizar')} Pedir de novo, com mais contexto`
+        : html`${ic('arquivo')} Pedir o arquivo inteiro`;
   return juntaHtml(
     html`<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">`,
     html`${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div>`,

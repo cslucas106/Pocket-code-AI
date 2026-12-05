@@ -1,6 +1,7 @@
 /* Markdown: transforma o texto da IA em HTML, com os cards de arquivo, patch, repo e tarefas. */
 /* Markdown */
 import { $, blocos, bruto, esc, estado, html, juntaHtml } from './base.js';
+import { ic } from './icones.js';
 import { avisoSens } from './avisos-sensiveis.js';
 import { memCard, repoCard } from './cards-repo-projeto.js';
 import { ultimaRespostaIa } from './chat-render.js';
@@ -153,7 +154,7 @@ function blocoCodigo(info, code, nb, chave, hold) {
     longo
       ? html`<button class="cbmais" data-a="cbtog" data-w="${chave}" data-l="${linhas}" aria-expanded="${aberto}">${aberto ? 'Recolher ▲' : 'Mostrar tudo (' + linhas + ' linhas) ▼'}</button>`
       : '',
-    pv ? html`<button class="cbprev" data-a="cprev" data-n="${nb}">👁 Abrir prévia</button>` : '',
+    pv ? html`<button class="cbprev" data-a="cprev" data-n="${nb}">${ic('olho')} Abrir prévia</button>` : '',
     html`</div>`
   );
 }
@@ -334,14 +335,14 @@ function markdownParaHtml(t, mi) {
         pv = ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '');
       /* botões do card: 👁 só para HTML/CSS/JS; hold = resposta ainda chegando (true: ⏳; texto: no lugar dos botões) */
       const botaoPrevia = /\.(html?|css|m?js)$/i.test(path)
-        ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
+        ? html`<button class="btn ai" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
         : '';
       const botoes =
         hold ||
         juntaHtml(
-          html`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>`,
+          html`<button class="btn gh2" data-a="diff" data-k="${key}">${ic('busca')} Ver mudanças</button>`,
           html`<button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
-          html`<button class="btn gh2" data-a="pr" data-k="${key}">🔀 Branch + PR</button>`
+          html`<button class="btn gh2" data-a="pr" data-k="${key}">${ic('trocar')} Branch + PR</button>`
         );
       out.push(
         html`<div class="card"><div class="cp">${path}</div><pre>${pv}</pre>`,

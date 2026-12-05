@@ -1,5 +1,6 @@
 /* Site publicado, card de projeto novo e applyProject. */
 import { estado, gh, html, juntaHtml, logErr, toast } from './base.js';
+import { ic } from './icones.js';
 import { avisoSens, avisoTxt } from './avisos-sensiveis.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { pedeTexto, pergunta } from './dialogos.js';
@@ -139,15 +140,15 @@ function projCard(files, mi, h) {
 /* botões do card de projeto (vários arquivos); h = texto no lugar dos botões enquanto a resposta chega */
 function botoesProjeto(key, files, h) {
   const previa = files.some(f => /\.(html?|css|m?js)$/i.test(f.path))
-    ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>`
+    ? html`<button class="btn ai" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
     : '';
   return juntaHtml(
     previa,
     h ||
       juntaHtml(
-        html`<button class="btn gh2" data-a="diff" data-k="${key}">🔍 Ver mudanças</button>`,
+        html`<button class="btn gh2" data-a="diff" data-k="${key}">${ic('busca')} Ver mudanças</button>`,
         html`<button class="btn gh" data-a="pcommit" data-k="${key}">Enviar tudo num commit</button>`,
-        html`<button class="btn gh2" data-a="ppr" data-k="${key}">🔀 Branch + PR</button>`
+        html`<button class="btn gh2" data-a="ppr" data-k="${key}">${ic('trocar')} Branch + PR</button>`
       )
   );
 }

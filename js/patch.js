@@ -1,6 +1,7 @@
 /* Alterações em trechos (patch): leitura e aplicação. */
 /* Alterações em trechos (patch): a IA manda só o que muda */
 import { estado, html, juntaHtml } from './base.js';
+import { ic } from './icones.js';
 import { avisoSens } from './avisos-sensiveis.js';
 import { HOLD } from './entrega-projeto.js';
 const patchesPreparados = {};
@@ -123,11 +124,11 @@ function patchCard(key, path, pairs, raw, h) {
       ? h
       : pa
         ? juntaHtml(
-            html`${/\.(html?|css|m?js)$/i.test(path) ? html`<button class="btn ai" data-a="prev" data-k="${key}">👁 Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">`,
-            html`🔍 Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
-            html`<button class="btn gh2" data-a="pr" data-k="${key}">🔀 Branch + PR</button>`
+            html`${/\.(html?|css|m?js)$/i.test(path) ? html`<button class="btn ai" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>` : ''}<button class="btn gh2" data-a="diff" data-k="${key}">`,
+            html`${ic('busca')} Ver mudanças</button><button class="btn gh" data-a="commit" data-k="${key}">Fazer Commit na Branch</button>`,
+            html`<button class="btn gh2" data-a="pr" data-k="${key}">${ic('trocar')} Branch + PR</button>`
           )
-        : html`<button class="btn ai" data-a="patch" data-k="${key}">🔧 Preparar alteração</button>`,
+        : html`<button class="btn ai" data-a="patch" data-k="${key}">${ic('ferramenta')} Preparar alteração</button>`,
     html`</div>`
   );
 }

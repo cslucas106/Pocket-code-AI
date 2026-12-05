@@ -13,6 +13,7 @@ import {
   servidor,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { rAte } from './ate-terminar.js';
 import { rMissao } from './missao.js';
 import { rEquipe } from './equipe-agentes.js';
@@ -28,7 +29,7 @@ import { scrollEnd } from './markdown.js';
 import { desenhaAjustes } from './painel-apis.js';
 function desenhaCabecalho() {
   $('#repoT').textContent = estado.free
-    ? '💬 Chat livre'
+    ? 'Chat livre'
     : estado.repo
       ? estado.repo.split('/')[1] || estado.repo
       : 'Escolher Repo';
@@ -74,7 +75,7 @@ function desenhaCabecalho() {
     document.querySelectorAll('nav button[data-tab="files"]')
   ).forEach(b => (b.style.display = estado.free ? 'none' : ''));
   desenhaFixas();
-  /* no Chat livre os atalhos de código e o 🔁 não valem: ficam o 📐 Tamanho, os ⚡ comandos seus e as 📚 skills */
+  /* no Chat livre os atalhos de código e o Até terminar não valem: ficam o Tamanho, os comandos seus e as skills */
   $('#chips')
     .querySelectorAll('button')
     .forEach(x => {
@@ -145,7 +146,7 @@ $('#chips').onclick = e => {
 };
 function desenhaBotaoTamanho() {
   const z = $('#tamb');
-  z.textContent = '📐 Tamanho: ' + TAMS[tamAtual()].n;
+  z.innerHTML = html`${ic('expandir')} Tamanho: ${TAMS[tamAtual()].n}`;
   z.setAttribute('aria-label', 'Tamanho dos apps: ' + TAMS[tamAtual()].n + '. Toque para trocar');
 }
 /* botão 📐: escolhe o tamanho dos apps que a IA cria (tamanhos.js). Vale para os próximos pedidos. */

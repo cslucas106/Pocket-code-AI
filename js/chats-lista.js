@@ -183,15 +183,15 @@ function chatMenu(id) {
   sheet(
     c.name,
     [
-      { t: '✏️ Renomear', s: 'muda o nome deste chat', k: 'ren' },
-      { t: '🗑 Apagar este chat', s: 'apaga só as mensagens dele', k: 'del' },
+      { t: 'Renomear', s: 'muda o nome deste chat', k: 'ren' },
+      { t: 'Apagar este chat', s: 'apaga só as mensagens dele', k: 'del' },
       {
-        t: '📊 ' + (gastoCurto(gastoDe(chaveChat(donoDosChats(), id))) || 'Gasto: nada ainda'),
+        t: '' + (gastoCurto(gastoDe(chaveChat(donoDosChats(), id))) || 'Gasto: nada ainda'),
         s: gastoTxt(gastoDe(chaveChat(donoDosChats(), id))),
         nop: 1
       },
       {
-        t: '📝 Resumir no PROJETO.md',
+        t: 'Resumir no PROJETO.md',
         s: 'a IA propõe a atualização; você revisa por Pull Request',
         k: 'sum'
       }

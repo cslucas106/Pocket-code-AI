@@ -1,6 +1,7 @@
 /* Botões e eventos da prévia: preview, cprev, fechar, mensagens do iframe e "Pedir à IA para corrigir". */
 /* junta os .css/.js que a página usa e não vieram nesta resposta (previaCompleta, previa.js) e avisa de onde vieram */
 import { $, estado, html, logErr, toast } from './base.js';
+import { ic } from './icones.js';
 import { abreAba } from './cabecalho-abas.js';
 import { send } from './chat-envio.js';
 import { previaCompleta, showPreview } from './previa.js';
@@ -72,7 +73,7 @@ $('#pvsair').onclick = sairTelaCheia;
 $('#pvx').onclick = () => {
   inspetorAtivo = false;
   $('#pvi').setAttribute('aria-pressed', 'false');
-  $('#pvi').textContent = '🔍 Inspecionar';
+  $('#pvi').innerHTML = html`${ic('busca')} Inspecionar`;
   $('#pvw').classList.remove('inspecting');
   $('#pviw').classList.remove('on');
   $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
@@ -93,10 +94,10 @@ const CONSOLE_MAX = 200;
 const desenhaConsole = () => {
   const b = $('#pvcb'),
     n = estado.pvLog.length;
-  b.textContent = n ? '🧾 ' + n : '🧾';
+  b.innerHTML = html`${ic('console')}${n ? ' ' + n : ''}`;
   $('#pvc').innerHTML = n
     ? html`${estado.pvLog.map(x => html`<div class="${x.n}">${x.n === 'log' ? '' : x.n + ': '}${x.m}</div>`)}`
-    : html`<div class="em">Nada no console ainda (console.log, avisos e erros do app aparecem aqui).</div>`;
+    : html`<div class="em"><b>Nada no console ainda</b>Os console.log, avisos e erros do app aparecem aqui.</div>`;
 };
 $('#pvcb').onclick = () => {
   const on = !$('#pvc').classList.contains('on');
@@ -186,7 +187,7 @@ function mostraElementoInspecionado(d) {
 $('#pvi').onclick = () => {
   inspetorAtivo = !inspetorAtivo;
   $('#pvi').setAttribute('aria-pressed', String(inspetorAtivo));
-  $('#pvi').textContent = inspetorAtivo ? '✓ Toque em um elemento' : '🔍 Inspecionar';
+  $('#pvi').innerHTML = inspetorAtivo ? '✓ Toque em um elemento' : html`${ic('busca')} Inspecionar`;
   $('#pvw').classList.toggle('inspecting', inspetorAtivo);
   $('#pviw').classList.add('on');
   $('#pvf').contentWindow?.postMessage({ pciMode: inspetorAtivo }, '*');
@@ -195,7 +196,7 @@ $('#pvi').onclick = () => {
 $('#pvix').onclick = () => {
   inspetorAtivo = false;
   $('#pvi').setAttribute('aria-pressed', 'false');
-  $('#pvi').textContent = '🔍 Inspecionar';
+  $('#pvi').innerHTML = html`${ic('busca')} Inspecionar`;
   $('#pvw').classList.remove('inspecting');
   $('#pvf').contentWindow?.postMessage({ pciMode: false }, '*');
   $('#pviw').classList.remove('on');

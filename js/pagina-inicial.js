@@ -1,6 +1,7 @@
 /* Página inicial (lista de apps), GitHub Pages e menu Site. */
 /* Página inicial (lista de apps) */
 import { $, b64, estado, gh, html, logErr, readFile, toast } from './base.js';
+import { ic } from './icones.js';
 import { pergunta } from './dialogos.js';
 import { pagesBase } from './entrega-projeto.js';
 import { pwaPick } from './pwa-apps.js';
@@ -15,10 +16,10 @@ const newAppDir = paths =>
     .find(d => !estado.tree.some(f => f.path.startsWith(d + '/'))) || '';
 const pwaBtn = d =>
   d
-    ? html`<button class="btn gh2" data-a="pwa" data-d="${d}">📲 Tornar instalável no celular</button>`
+    ? html`<button class="btn gh2" data-a="pwa" data-d="${d}">${ic('celular')} Tornar instalável no celular</button>`
     : '';
 const homeBtn = d =>
-  d ? html`<button class="btn gh2" data-a="home">📋 Adicionar à página inicial</button>` : '';
+  d ? html`<button class="btn gh2" data-a="home">${ic('copiar')} Adicionar à página inicial</button>` : '';
 async function genHome(btn, auto, pre) {
   if (!estado.repo || !estado.branch) return toast('Escolha repositório e branch.');
   if (btn) btn.disabled = true;
@@ -139,8 +140,8 @@ function siteSheet() {
     [
       { t: 'Abrir site (raiz)', s: b, u: b },
       ...dirs.map(d => ({ t: 'Abrir ' + d + '/', s: b + d + '/', u: b + d + '/' })),
-      { t: '📋 Gerar página inicial', s: 'index.html na raiz com links dos apps', k: '_home' },
-      { t: '📲 Tornar um app instalável…', s: 'ícone e tela cheia no celular', k: '_pwa' },
+      { t: 'Gerar página inicial', s: 'index.html na raiz com links dos apps', k: '_home' },
+      { t: 'Tornar um app instalável…', s: 'ícone e tela cheia no celular', k: '_pwa' },
       { t: 'Ativar GitHub Pages', s: 'publica a branch ' + estado.branch, k: '_on' },
       { t: 'Ver status do Pages', s: '', k: '_st' }
     ],

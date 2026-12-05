@@ -7,12 +7,14 @@ import {
   donoDosChats,
   estado,
   historicoParaIa,
+  html,
   indiceChats,
   prefs,
   juntaHtml,
   salvar,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { apagaGasto } from './gasto.js';
 import { anunciaLeitorTela } from './acessibilidade.js';
 import { desenhaAnexos } from './anexos.js';
@@ -281,8 +283,8 @@ async function copiaMensagem(i, b) {
   if (!t) return;
   try {
     await navigator.clipboard.writeText(t);
-    b.textContent = '✅ Copiado';
-    setTimeout(() => (b.textContent = '📋 Copiar'), 1500);
+    b.innerHTML = html`${ic('check')} Copiado`;
+    setTimeout(() => (b.innerHTML = html`${ic('copiar')} Copiar`), 1500);
   } catch {
     toast('Não foi possível copiar');
   }

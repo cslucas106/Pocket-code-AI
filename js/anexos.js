@@ -119,18 +119,18 @@ $('#att').onclick = () =>
   sheet(
     'Anexar ou criar',
     [
-      { t: '🖼 Imagem para a IA ver', s: 'print, foto ou desenho (até 4)', k: 'img' },
+      { t: 'Imagem para a IA ver', s: 'print, foto ou desenho (até 4)', k: 'img' },
       ...(estado.free
         ? []
         : [
-            { t: '📂 Arquivos do repositório', s: 'escolher o que a IA vai ler', k: 'ctx' },
+            { t: 'Arquivos do repositório', s: 'escolher o que a IA vai ler', k: 'ctx' },
             {
-              t: '⬆️ Enviar arquivo para o repositório',
+              t: 'Enviar arquivo para o repositório',
               s: 'foto, ícone ou outro arquivo do celular',
               k: 'up'
             }
           ]),
-      { t: '🎨 Gerar imagem', s: 'com ' + geradorTxt() + ' (troque em Ajustes)', k: 'gerar' }
+      { t: 'Gerar imagem', s: 'com ' + geradorTxt() + ' (troque em Ajustes)', k: 'gerar' }
     ],
     i => {
       if (i.k === 'img') pickFile('image/*', true, addImgs);

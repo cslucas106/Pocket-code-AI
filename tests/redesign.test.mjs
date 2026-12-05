@@ -282,3 +282,152 @@ test('lote-pequeno: botões desabilitados mostram o motivo visível', () => {
   const s = ler('js/sheet.js');
   assert.match(s, /Marque ao menos um item para continuar/, 'confirmar seleção com motivo');
 });
+
+test('lote-completo: contador de letras da narração (Mídia > Voz)', () => {
+  const m = ler('js/midia.js');
+  assert.match(m, /const TEXTO_MAX = 3000/, 'limite continua 3000 letras');
+  assert.match(m, /id="mcontador"/, 'contador existe na tela de voz');
+  assert.match(m, /aria-live="polite"/, 'contador anunciado para leitor de tela');
+  assert.match(m, /function atualizaContador/, 'função que atualiza o contador');
+  assert.match(m, /toLocaleString\('pt-BR'\)/, 'contagem formatada em pt-BR (3.000)');
+  assert.match(m, /limite atingido/, 'aviso quando bate no limite');
+  assert.match(m, /TEXTO_MAX - 300/, 'aviso quando faltam 300 letras');
+  assert.match(m, /atualizaContador\(\);/, 'contador atualizado ao desenhar e ao digitar');
+  const c = ler('css/style.css');
+  assert.match(c, /\.mcont\{[^}]*text-align:right/, 'contador alinhado à direita');
+  assert.match(
+    c,
+    /\.mcont-aviso\{[^}]*color:var\(--warning\)/,
+    'perto do limite usa a cor de aviso'
+  );
+  assert.match(c, /\.mcont-limite\{[^}]*color:var\(--danger-text\)/, 'no limite usa a cor de erro');
+});
+
+test('lote-completo: tela guiada do primeiro acesso', () => {
+  const h = ler('index.html');
+  assert.match(
+    h,
+    /<div id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-t" hidden>/,
+    'tela guiada existe, escondida por padrão'
+  );
+  for (const modo of ['Código', 'Chat livre', 'Vídeo', 'Mídia'])
+    assert.ok(h.includes('<b>' + modo + '</b>'), 'guia explica o modo ' + modo);
+  assert.match(h, /id="guia-fechar">Começar a usar<\/button>/, 'botão para fechar o guia');
+  assert.match(
+    h,
+    /<script type="module" src="js\/guia-inicio\.js"><\/script>/,
+    'módulo do guia carregado'
+  );
+  assert.match(
+    h,
+    /guia-inicio\.js[\s\S]*iniciar\.js/,
+    'guia-inicio.js antes do iniciar.js (que liga o app)'
+  );
+  const g = ler('js/guia-inicio.js');
+  assert.match(g, /function mostraGuiaSePreciso/, 'mostra só no primeiro acesso');
+  assert.match(g, /prefs\.guiaVista = true/, 'fechar marca como vista');
+  assert.match(g, /salvar\('pf', prefs\)/, 'marca guardada nas preferências do aparelho');
+  const i = ler('js/iniciar.js');
+  assert.match(i, /mostraGuiaSePreciso\(\)/, 'boot chama o guia depois da senha');
+  const p = ler('js/painel-apis.js');
+  assert.match(p, /data-a="guia">Ver guia de início/, 'dá para reabrir em Ajustes');
+  const c = ler('css/style.css');
+  assert.match(c, /#guia\{[^}]*z-index:35/, 'guia abaixo da senha (z-index 40)');
+  assert.match(
+    c,
+    /\.guia-modos\{[^}]*grid-template-columns:1fr 1fr/,
+    'modos em grade de 2 colunas'
+  );
+  assert.match(
+    c,
+    /@media \(max-width:480px\)\{\.guia-modos\{grid-template-columns:1fr\}\}/,
+    'em tela estreita os modos empilham'
+  );
+  const e2e = ler('tests/navegador/app.e2e.mjs');
+  assert.match(
+    e2e,
+    /entra\(\)[\s\S]*?#guia-fechar[\s\S]*?#guia['"]\)\.waitFor\(\{ state: 'hidden'/,
+    'entra() fecha a tela guiada antes de tocar na interface (senão a guia intercepta o clique e o teste trava)'
+  );
+});
+
+test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () => {
+  const ic = ler('js/icones.js');
+  assert.match(ic, /const ic =/, 'ic() existe');
+  assert.match(ic, /aria-hidden="true" viewBox="0 0 24 24"/, 'SVG 24x24 com aria-hidden');
+  assert.match(ic, /stroke="currentColor" stroke-width="2"/, 'mesmo traço do nav');
+  assert.match(ic, /bruto\(/, 'ícone passa como HtmlSeguro (não é escapado em html``)');
+  // todo ícone usado existe; nenhum definido sem uso
+  const defs = new Set([...ic.matchAll(/^  ([a-z]+):/gm)].map(m => m[1]));
+  assert.ok(defs.size >= 20, 'biblioteca com os ícones usados');
+  const usados = new Set();
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js')))
+    for (const m of ler('js/' + f).matchAll(/ic\('([a-z]+)'\)/g)) usados.add(m[1]);
+  for (const u of usados) assert.ok(defs.has(u), 'ícone usado existe: ' + u);
+  for (const d of defs) assert.ok(usados.has(d), 'ícone definido é usado: ' + d);
+  // nenhum emoji pictórico em rótulo de botão ou título (só glifos de texto: ✓ ✕ ▶ ⏳ ↻ ⚠)
+  const pic = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+  const glifos = new Set([...'✓✕✖▶⏳↻⏹⚠⛶⬆⬇☑☐•…⎇★☆↩↗']);
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js'))) {
+    const src = ler('js/' + f);
+    src.split('\n').forEach((line, i) => {
+      if (!line.includes('<button') && !line.includes('<h3')) return;
+      for (const ch of line.match(pic) || [])
+        assert.ok(glifos.has(ch), `js/${f}:${i + 1} emoji em botão/título: ${ch}`);
+    });
+  }
+  // index.html: botões principais com SVG, sem emoji
+  const h = ler('index.html');
+  assert.match(h, /aria-label="Trocar o modo"><svg/, 'botão de modo com SVG');
+  assert.match(h, /<svg[^>]*>.*<\/svg> Limpar todos<\/button>/, 'Limpar todos com SVG');
+  assert.match(h, /id="pvi"[^>]*><svg/, 'Inspecionar com SVG');
+  assert.match(h, /id="edsv"[^>]*><svg/, 'Commit na branch com SVG');
+  assert.doesNotMatch(h, /🧑‍💻|🗑 Limpar|🔍 Inspecionar|💾 Commit/, 'sem emoji nos botões do HTML');
+  // sheet: títulos de opção só com texto (o emoji era decoração)
+  const linhas = ler('js/arquivos.js').split('\n');
+  assert.ok(
+    linhas.some(l => /t: 'Renomear \/ mover'/.test(l)),
+    'opção de sheet sem emoji'
+  );
+  // o que fica com emoji, de propósito e documentado: nome de opção e atalho de prompt
+  const v = ler('js/video.js');
+  assert.ok(v.includes("t: '🌊 Calma'"), 'nome da trilha mantém o emoji (é o nome da opção)');
+  assert.ok(v.includes("t: '🤖 IA decide'"), 'nome do efeito mantém o emoji');
+  assert.ok(ler('js/base.js').includes("'🐛 Revisar bugs"), 'atalho de prompt mantém o emoji');
+  const c = ler('css/style.css');
+  assert.match(c, /\.btn svg,.mbt svg,.lk svg/, 'tamanho do SVG nos botões');
+  assert.match(c, /\.mgok svg\{[^}]*width:14px/, 'selo da Galeria com SVG menor');
+  assert.match(ler('docs/design.md'), /## Ícones/, 'guia registra a regra dos ícones');
+});
+
+test('lote-completo: revisão dos motivos e estados vazios restantes', () => {
+  const s = ler('js/senha.js');
+  assert.match(s, /Nenhuma outra sessão para encerrar/, 'Encerrar todos os outros com motivo');
+  const a = ler('js/ate-terminar.js');
+  assert.match(
+    a,
+    /A IA está respondendo\. Aguarde para ver a prévia, aceitar ou fechar/,
+    'ações do PR com motivo enquanto a IA responde'
+  );
+  const g = ler('js/github-actions.js');
+  assert.match(
+    g,
+    /A IA está respondendo\. Aguarde para criar o workflow, pedir a correção ou rodar de novo/,
+    'ações do GitHub Actions com motivo enquanto a IA responde'
+  );
+  const v = ler('js/video.js');
+  assert.match(v, /desligado: o vídeo não tem fontes nem aviso/, 'Falar as fontes diz por que está desligado');
+  assert.match(v, /<b>Nada aqui ainda<\/b>O vídeo pronto aparece aqui/, 'Vídeos: estado vazio com título');
+  assert.match(
+    v,
+    /<b>Nada aqui ainda<\/b>O storyboard aparece aqui quando for gerado/,
+    'Storyboard: estado vazio com título'
+  );
+  const sh = ler('js/sheet.js');
+  assert.match(sh, /<b>Nada encontrado<\/b>Nenhum item com esse filtro/, 'sheet: vazio com título');
+  const p = ler('js/previa-eventos.js');
+  assert.match(p, /<b>Nada no console ainda<\/b>/, 'console: vazio com título');
+  const l = ler('js/lista-arquivos.js');
+  assert.match(l, /<b>Repositório muito grande<\/b>/, 'aviso de repo grande com título');
+  assert.match(l, /<b>Mostrando 400 de/, 'limite de 400 arquivos com título');
+});

@@ -128,8 +128,8 @@ function prMenu(p) {
   sheet(
     'PR #' + p.number + ' · ' + p.head.ref,
     [
-      { t: '👁 Ver prévia', s: 'abre o app desta branch aqui, sem publicar', k: 'v' },
-      { t: '✅ Aceitar (merge) e apagar branch', s: 'as mudanças entram em ' + p.base.ref, k: 'm' },
+      { t: 'Ver prévia', s: 'abre o app desta branch aqui, sem publicar', k: 'v' },
+      { t: 'Aceitar (merge) e apagar branch', s: 'as mudanças entram em ' + p.base.ref, k: 'm' },
       ...(prefs.act === false
         ? []
         : [
@@ -143,7 +143,7 @@ function prMenu(p) {
             }
           ]),
       { t: '↗ Abrir no GitHub', s: p.html_url, k: 'o' },
-      { t: '✖ Fechar sem aceitar', s: 'a branch continua existindo', k: 'c' }
+      { t: 'Fechar sem aceitar', s: 'a branch continua existindo', k: 'c' }
     ],
     i => {
       if (i.k === 'v') previewPR(p);

@@ -16,6 +16,7 @@ import {
   versaoTxt,
   b64
 } from './base.js';
+import { ic } from './icones.js';
 import { geradorImagem, pedeImagem } from './imagens.js';
 import { pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
@@ -344,8 +345,8 @@ function telaPedido() {
     semFinal = !o.mostrarFontes && !(o.livre && o.avisoIA);
   return juntaHtml(
     html`<div id="vaviso">${avisoRepo()}</div>`,
-    html`<div class="sec"><h3>🎬 Que vídeo você quer?</h3>
-<label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, '📊 Com dados públicos', !o.livre)}${chip('livre', 1, '✍️ Roteiro livre', o.livre && !o.semConf)}${chip('semconf', 1, '🚀 Sem conferência', o.livre && o.semConf)}</div>
+    html`<div class="sec"><h3>${ic('video')} Que vídeo você quer?</h3>
+<label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, html`${ic('grafico')} Com dados públicos`, !o.livre)}${chip('livre', 1, html`${ic('editar')} Roteiro livre`, o.livre && !o.semConf)}${chip('semconf', 1, html`${ic('foguete')} Sem conferência`, o.livre && o.semConf)}</div>
 <textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
     o.semConf
       ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, com números e fatos que ela conhece. O app não busca fontes nem trava por falta de fonte ou de número na tabela. Confira você mesmo o que o vídeo afirma. O aviso de "texto escrito com IA" no fim continua ligado (dá para desligar em Final do vídeo).</div>`
@@ -426,7 +427,7 @@ function telaPedido() {
       'Efeitos sonoros',
       nomeEfeitos(o.efeitos),
       juntaHtml(
-        html`<div class="vcs">${chip('efeitos', 0, 'Sem efeitos', o.efeitos === false)}${chip('efeitos', o.efeitos || 'ia', '🔊 Com efeitos', o.efeitos !== false)}</div>`,
+        html`<div class="vcs">${chip('efeitos', 0, 'Sem efeitos', o.efeitos === false)}${chip('efeitos', o.efeitos || 'ia', html`${ic('som')} Com efeitos`, o.efeitos !== false)}</div>`,
         o.efeitos !== false
           ? juntaHtml(
               html`<label>Estilo dos efeitos</label>`,
@@ -504,7 +505,10 @@ function telaPedido() {
           'falarFontes',
           o.falarFontes && !semFinal,
           'Falar as fontes',
-          'a voz lê as fontes' + (o.livre ? ' (e o aviso de IA)' : '') + ' na tela final',
+          'a voz lê as fontes' +
+            (o.livre ? ' (e o aviso de IA)' : '') +
+            ' na tela final' +
+            (semFinal ? ' — desligado: o vídeo não tem fontes nem aviso' : ''),
           semFinal
         ),
         o.livre
@@ -531,7 +535,7 @@ function telaPedido() {
       'Cenas animadas pela IA',
       o.animacoes ? '🧪 Pode criar' : 'Só cenas do app',
       juntaHtml(
-        html`<div class="vcs">${chip('animacoes', 0, 'Só cenas do app', !o.animacoes)}${chip('animacoes', 1, '🧪 Pode criar', o.animacoes)}</div>`,
+        html`<div class="vcs">${chip('animacoes', 0, 'Só cenas do app', !o.animacoes)}${chip('animacoes', 1, html`${ic('teste')} Pode criar`, o.animacoes)}</div>`,
         o.animacoes ? html`<div id="vremotion">${remotionHtml()}</div>` : '',
         o.animacoes
           ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>`
@@ -543,7 +547,7 @@ function telaPedido() {
       'Antes do vídeo',
       o.storyboard ? '🎞️ Com storyboard' : 'Sem storyboard',
       juntaHtml(
-        html`<div class="vcs">${chip('storyboard', 0, 'Gerar sem storyboard', !o.storyboard)}${chip('storyboard', 1, '🎞️ Gerar com storyboard', o.storyboard)}</div>`,
+        html`<div class="vcs">${chip('storyboard', 0, 'Gerar sem storyboard', !o.storyboard)}${chip('storyboard', 1, html`${ic('filme')} Gerar com storyboard`, o.storyboard)}</div>`,
         o.storyboard
           ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>`
           : ''
@@ -554,7 +558,7 @@ function telaPedido() {
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
     html`</div>
-<button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}`,
+<button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? html`${ic('editar')} Escrever o roteiro` : html`${ic('busca')} Buscar dados e escrever roteiro`}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
@@ -585,7 +589,7 @@ function estiloHtml() {
 
 /* ➕ Nova e 🗑 Excluir skill de uma pasta do minhas-skills (videos = direção, remotion = cenas animadas) */
 const botoesSkill = (/** @type {string} */ area) =>
-  html`<div class="vcs"><button class="vc" data-v="skadd" data-area="${area}">➕ Nova skill</button><button class="vc" data-v="skdel" data-area="${area}">🗑 Excluir skill</button></div>`;
+  html`<div class="vcs"><button class="vc" data-v="skadd" data-area="${area}">${ic('mais')} Nova skill</button><button class="vc" data-v="skdel" data-area="${area}">${ic('lixo')} Excluir skill</button></div>`;
 
 /* 🎞️ Remotion: as skills da pasta remotion/ do minhas-skills. A escolhida vai junto quando a IA escreve o código de uma cena animada. */
 function remotionHtml() {
@@ -622,7 +626,7 @@ function linhaDado(/** @type {any} */ d) {
   const st = d.manual ? 'manual' : d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
   const selo =
     st === 'manual'
-      ? html`<span class="vs conta">✍️ informado por você</span> <button class="lk vmini" data-v="tiraManual" data-id="${d.id}">remover</button>`
+      ? html`<span class="vs conta">${ic('editar')} informado por você</span> <button class="lk vmini" data-v="tiraManual" data-id="${d.id}">remover</button>`
       : st === 'conta'
         ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
         : st === 'ok'
@@ -704,8 +708,8 @@ const minhasEmUso = () =>
 function minhaFotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
   const m = c.minhaFoto;
   return m
-    ? html`<div class="vfoto"><img src="${m.miniatura}" alt="Sua imagem na cena ${i + 1}" loading="lazy"><div class="hint">🖼️ Sua imagem${MINHAS.has(m.id) ? '' : ' (perdida: reabra o app e escolha de novo)'}</div></div><div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">🖼️ Trocar minha imagem</button><button class="lk vmini" data-v="minhaTira" data-i="${i}">✖ Tirar</button></div>`
-    : html`<div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">🖼️ Usar minha imagem</button></div>`;
+    ? html`<div class="vfoto"><img src="${m.miniatura}" alt="Sua imagem na cena ${i + 1}" loading="lazy"><div class="hint">${ic('imagem')} Sua imagem${MINHAS.has(m.id) ? '' : ' (perdida: reabra o app e escolha de novo)'}</div></div><div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">${ic('imagem')} Trocar minha imagem</button><button class="lk vmini" data-v="minhaTira" data-i="${i}">✖ Tirar</button></div>`
+    : html`<div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">${ic('imagem')} Usar minha imagem</button></div>`;
 }
 
 /* 📷 foto da cena (Commons): miniatura, crédito e trocar/tirar */
@@ -723,7 +727,7 @@ function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
         : '',
     aberta
       ? buscaFotoHtml(i)
-      : html`<div class="vcs"><button class="lk vmini" data-v="fotoAbre" data-i="${i}">${f ? '🔎 Trocar foto' : '🔎 Procurar foto'}</button>${f ? html`<button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button>` : ''}</div>`
+      : html`<div class="vcs"><button class="lk vmini" data-v="fotoAbre" data-i="${i}">${f ? html`${ic('busca')} Trocar foto` : html`${ic('busca')} Procurar foto`}</button>${f ? html`<button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button>` : ''}</div>`
   );
 }
 function buscaFotoHtml(/** @type {number} */ i) {
@@ -732,7 +736,7 @@ function buscaFotoHtml(/** @type {number} */ i) {
     atual = (V.pedido && (V.pedido.cenas || [])[i]) || {},
     nomeFonte = (fontes.find(x => x.id === B.fonte) || fontes[0]).nome;
   return html`<div class="vbusca" role="group" aria-label="Buscar foto para a cena ${i + 1}">
-<div class="vbusca-l"><input type="search" id="vfq" value="${B.termo}" placeholder="Ex.: caju, cashew fruit" aria-label="O que procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="fotoBusca">🔎</button></div>
+<div class="vbusca-l"><input type="search" id="vfq" value="${B.termo}" placeholder="Ex.: caju, cashew fruit" aria-label="O que procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="fotoBusca">${ic('busca')}</button></div>
 <div class="vcs">${fontes.map(x => html`<button class="vc${B.fonte === x.id ? ' on' : ''}" data-v="fotoFonte" data-x="${x.id}" aria-pressed="${B.fonte === x.id}">${x.nome}</button>`)}</div>
 ${servidor.pixabay ? '' : html`<div class="hint">Pixabay: ponha o segredo PIXABAY_API_KEY no Cloudflare para buscar lá também.</div>`}
 <div class="hint">Dica: em inglês costuma achar mais (ex.: "cashew fruit").${B.fonte === 'nasa' ? ' NASA: espaço, planetas, foguetes e a Terra vista de cima.' : ''}</div>
@@ -820,25 +824,25 @@ function somDaCena(/** @type {any} */ c, /** @type {number} */ i) {
       (/** @type {any} */ x) => x && x.som
     ).length;
     return n < 3 && ['titulo', 'texto', 'lista', 'linhaTempo'].includes(c.tipo)
-      ? html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">🔊 Pôr som de ambiente</button></div>`
+      ? html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">${ic('som')} Pôr som de ambiente</button></div>`
       : '';
   }
   return juntaHtml(
     s
-      ? html`<div class="vsom"><button class="vc vsom-p" data-v="somOuve" data-u="${s.url}" aria-label="Ouvir o som ${s.titulo || ''}">▶</button><div class="hint">🔊 <a href="${s.pagina}" target="_blank" rel="noopener noreferrer">${s.titulo || 'som'}</a> · ${s.autor} · ${s.licenca} · Freesound${s.duracao ? ' · ' + segTxt(s.duracao) : ''}</div></div>`
+      ? html`<div class="vsom"><button class="vc vsom-p" data-v="somOuve" data-u="${s.url}" aria-label="Ouvir o som ${s.titulo || ''}">▶</button><div class="hint">${ic('som')} <a href="${s.pagina}" target="_blank" rel="noopener noreferrer">${s.titulo || 'som'}</a> · ${s.autor} · ${s.licenca} · Freesound${s.duracao ? ' · ' + segTxt(s.duracao) : ''}</div></div>`
       : c.somBusca
         ? html`<div class="hint">🔊 Sem som para "${c.somBusca}".</div>`
         : '',
     aberta
       ? buscaSomHtml(i)
-      : html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">${s ? '🔎 Trocar som' : '🔎 Procurar som'}</button>${s ? html`<button class="lk vmini" data-v="somTira" data-i="${i}">✖ Sem som</button>` : ''}</div>`
+      : html`<div class="vcs"><button class="lk vmini" data-v="somAbre" data-i="${i}">${s ? html`${ic('busca')} Trocar som` : html`${ic('busca')} Procurar som`}</button>${s ? html`<button class="lk vmini" data-v="somTira" data-i="${i}">✖ Sem som</button>` : ''}</div>`
   );
 }
 function buscaSomHtml(/** @type {number} */ i) {
   const B = V.buscaSom,
     atual = (V.pedido && (V.pedido.cenas || [])[i]) || {};
   return html`<div class="vbusca" role="group" aria-label="Buscar som para a cena ${i + 1}">
-<div class="vbusca-l"><input type="search" id="vsq" value="${B.termo}" placeholder="Ex.: rain, ocean waves" aria-label="Que som procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="somBusca">🔎</button></div>
+<div class="vbusca-l"><input type="search" id="vsq" value="${B.termo}" placeholder="Ex.: rain, ocean waves" aria-label="Que som procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="somBusca">${ic('busca')}</button></div>
 <div class="hint">Em inglês acha mais (ex.: "heavy rain", "crowd cheering"). Só sons de 1 a 30 s, com licença CC0 ou CC BY.</div>
 ${
   B.carregando && !(B.lista || []).length
@@ -903,7 +907,7 @@ function formManual() {
     numero = false
   ) =>
     html`<label for="${id}">${rotulo}</label><input type="text" id="${id}" placeholder="${ph}" value="${v || ''}"${numero ? ' inputmode="decimal"' : ''} autocomplete="off">`;
-  return html`<div class="sec vform"><h3>✍️ Informar um dado</h3>
+  return html`<div class="sec vform"><h3>${ic('editar')} Informar um dado</h3>
 ${campo('mfR', 'O que é', 'Ex.: População do Recife em 2025', f.rotulo)}
 ${campo('mfV', 'Valor (só o número)', 'Ex.: 1.488.920 ou 6,5', f.valor, true)}
 ${campo('mfU', 'Unidade (opcional)', 'Ex.: habitantes, %, R$', f.unidade)}
@@ -919,15 +923,15 @@ function telaGanchos(/** @type {any} */ p, /** @type {any[]} */ dados) {
   const g = V.ganchos || [],
     c0 = (p.cenas || [])[0];
   if (g.length < 2 || !c0 || c0.tipo !== 'titulo') return '';
-  return html`<div class="sec"><h3>🪝 Escolha a abertura</h3><p class="hint">A IA propôs ${g.length} começos para o vídeo. Toque no que prende mais a atenção.</p>${g.map(
+  return html`<div class="sec"><h3>${ic('alvo')} Escolha a abertura</h3><p class="hint">A IA propôs ${g.length} começos para o vídeo. Toque no que prende mais a atenção.</p>${g.map(
     (/** @type {any} */ x, /** @type {number} */ i) => {
       const on = c0.titulo === x.titulo && c0.narracao === x.narracao;
       const fora = numerosDoTexto([x.titulo, x.subtitulo, x.narracao].join(' · ')).some(
         n => !bateComTabela(n, dados)
       );
-      return html`<button class="vgancho${on ? ' on' : ''}" data-v="gancho" data-i="${i}" aria-pressed="${on}"><b>${on ? '✅ ' : ''}${x.titulo || 'Abertura ' + (i + 1)}</b>${
+      return html`<button class="vgancho${on ? ' on' : ''}" data-v="gancho" data-i="${i}" aria-pressed="${on}"><b>${on ? html`${ic('check')} ` : ''}${x.titulo || 'Abertura ' + (i + 1)}</b>${
         x.subtitulo ? html`<small>${x.subtitulo}</small>` : ''
-      }<span>🗣️ ${x.narracao}</span>${fora ? html`<span class="vs mal">tem número fora da tabela</span>` : ''}</button>`;
+      }<span>${ic('chat')} ${x.narracao}</span>${fora ? html`<span class="vs mal">tem número fora da tabela</span>` : ''}</button>`;
     }
   )}</div>`;
 }
@@ -938,7 +942,7 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? '🚀 Sem conferência' : '✍️ Roteiro livre'}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
       opcoes().legenda
     )
       .replace(/^\S+\s/, '')
@@ -964,15 +968,15 @@ function telaRevisao() {
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
-            html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''} <button class="lk vmini" data-v="manual" data-i="${i}">✍️ Eu tenho esse dado</button></li>`
+            html`<li>${f.o_que || f}${f.motivo ? html` <span class="wm">(${f.motivo})</span>` : ''} <button class="lk vmini" data-v="manual" data-i="${i}">${ic('editar')} Eu tenho esse dado</button></li>`
         )}</ul>Nada foi inventado. Você pode seguir sem isso, pedir outra busca ou informar o dado (com a fonte).
 <div class="vcs"><button class="lk" data-v="faltaOk">Seguir sem isso</button>${p.livre ? '' : html`<button class="lk" data-v="outraFonte">Procurar em outra fonte</button>`}</div></div>`
       : '',
     V.form ? formManual() : '',
     telaGanchos(p, dados),
-    html`<div class="sec"><h3>📊 Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}
-<button class="lk" data-v="manual" data-i="-1">➕ Adicionar um dado meu</button></div>`,
-    html`<div class="sec"><h3>🎞️ Roteiro (${(p.cenas || []).length} cenas)</h3>${(
+    html`<div class="sec"><h3>${ic('grafico')} Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}
+<button class="lk" data-v="manual" data-i="-1">${ic('mais')} Adicionar um dado meu</button></div>`,
+    html`<div class="sec"><h3>${ic('filme')} Roteiro (${(p.cenas || []).length} cenas)</h3>${(
       p.cenas || []
     ).map(
       (
@@ -984,14 +988,14 @@ ${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(
       }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
     )}</div>`,
     p.post
-      ? html`<div class="sec"><h3>📣 Texto para postar</h3><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">Vai junto do vídeo no Release (post.txt), com as fontes, e a capa (capa.jpg).</div></div>`
+      ? html`<div class="sec"><h3>${ic('anuncio')} Texto para postar</h3><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">Vai junto do vídeo no Release (post.txt), com as fontes, e a capa (capa.jpg).</div></div>`
       : '',
     (V.erros || []).length
       ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
-<button class="btn ai" data-v="corrigir">🔧 Corrigir com a IA</button>`
+<button class="btn ai" data-v="corrigir">${ic('ferramenta')} Corrigir com a IA</button>`
       : '',
-    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${opcoes().storyboard ? '✅ Aprovar e ver o storyboard' : '✅ Aprovar e gerar o vídeo'}</button>
-<button class="btn gh2" data-v="mudar">✏️ Pedir uma mudança à IA</button>
+    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${opcoes().storyboard ? html`${ic('check')} Aprovar e ver o storyboard` : html`${ic('check')} Aprovar e gerar o vídeo`}</button>
+<button class="btn gh2" data-v="mudar">${ic('editar')} Pedir uma mudança à IA</button>
 <button class="btn gh2" data-v="recomecar">Recomeçar</button>`,
     pode
       ? ''
@@ -1003,7 +1007,7 @@ function telaGerando() {
   const passos = V.passos || [];
   const seg = V.t0 ? Math.round((Date.now() - V.t0) / 1000) : 0;
   return juntaHtml(
-    html`<div class="sec"><h3>⚙️ ${V.prefixo === 'storyboard' ? 'Fazendo o storyboard' : 'Gerando'} no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns ${V.prefixo === 'storyboard' ? '1 a 2' : '3 a 6'} minutos</div>
+    html`<div class="sec"><h3>${ic('ajustes')} ${V.prefixo === 'storyboard' ? 'Fazendo o storyboard' : 'Gerando'} no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns ${V.prefixo === 'storyboard' ? '1 a 2' : '3 a 6'} minutos</div>
 <ol class="vpassos">${
       passos.length
         ? passos
@@ -1083,12 +1087,12 @@ function kitPostar(/** @type {any} */ r) {
   /* sem post no pedido e sem post.txt no Release: a pessoa desligou o post, o kit fica só com a capa */
   const semPost = ped && !ped.post && !post;
   return juntaHtml(
-    html`<div class="sec"><h3>${semPost ? '🖼️ Capa' : '📣 Kit para postar'}</h3>`,
+    html`<div class="sec"><h3>${semPost ? html`${ic('imagem')} Capa` : html`${ic('anuncio')} Kit para postar`}</h3>`,
     capa
       ? html`<img class="vcapa" src="${capa.browser_download_url}" alt="Capa do vídeo" loading="lazy">`
       : '',
     texto
-      ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">📋 Copiar texto do post</button>`
+      ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">${ic('copiar')} Copiar texto do post</button>`
       : ped
         ? post
           ? html`<p class="hint">O texto está no post.txt, logo abaixo.</p>`
@@ -1108,7 +1112,7 @@ function kitPostar(/** @type {any} */ r) {
 
 function telaPronto() {
   const r = V.rel;
-  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O vídeo pronto aparece aqui.</p>`;
   const v = arquivo(r, 'video.mp4'),
     a = arquivo(r, 'narracao.mp3');
   const arqs = [
@@ -1121,7 +1125,7 @@ function telaPronto() {
     .map(([n, t]) => [arquivo(r, n), t])
     .filter(([x]) => x);
   return juntaHtml(
-    html`<div class="sec"><h3>✅ ${r.name || 'Pronto'}</h3>`,
+    html`<div class="sec"><h3>${ic('check')} ${r.name || 'Pronto'}</h3>`,
     v
       ? html`<video class="vplay" controls playsinline preload="metadata" src="${v.browser_download_url}"></video>`
       : a
@@ -1136,34 +1140,34 @@ function telaPronto() {
     )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir o Release no GitHub</a></div>`,
     kitPostar(r),
     V.pedido && v
-      ? html`<button class="btn gh2" data-v="trocaVoz">🔁 Gerar de novo com outra voz</button>`
+      ? html`<button class="btn gh2" data-v="trocaVoz">${ic('atualizar')} Gerar de novo com outra voz</button>`
       : '',
-    html`<button class="btn ai" data-v="novo">🎬 Novo vídeo</button>`,
-    html`<button class="btn gh2 perigo" data-v="apagaRel">🗑 Excluir ${r.tag_name && r.tag_name.startsWith('voz-') ? 'esta narração' : 'este vídeo'}</button>`
+    html`<button class="btn ai" data-v="novo">${ic('video')} Novo vídeo</button>`,
+    html`<button class="btn gh2 perigo" data-v="apagaRel">${ic('lixo')} Excluir ${r.tag_name && r.tag_name.startsWith('voz-') ? 'esta narração' : 'este vídeo'}</button>`
   );
 }
 
 /* 🎞️ Storyboard: uma foto de cada cena + a narração (Release storyboard-*), antes de gastar o render do vídeo inteiro */
 function telaStoryboard() {
   const r = V.rel;
-  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O storyboard aparece aqui quando for gerado.</p>`;
   const p = V.enviado || V.pedido || { cenas: [] },
     l = storyboardDoRelease(r),
     a = arquivo(r, 'narracao.mp3');
   return juntaHtml(
-    html`<div class="sec"><h3>🎞️ Storyboard: ${p.titulo || V.nome}</h3><div class="hint">Uma foto de cada cena (meia resolução, sem a legenda) e a narração. Toque em ▶ para ouvir a narração de uma cena. Se estiver bom, gere o vídeo inteiro (uns 3 a 6 minutos).</div>`,
+    html`<div class="sec"><h3>${ic('filme')} Storyboard: ${p.titulo || V.nome}</h3><div class="hint">Uma foto de cada cena (meia resolução, sem a legenda) e a narração. Toque em ▶ para ouvir a narração de uma cena. Se estiver bom, gere o vídeo inteiro (uns 3 a 6 minutos).</div>`,
     a
       ? html`<audio id="vsbAudio" class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio>`
       : '',
     l.length
       ? html`<div class="vsb">${l.map((/** @type {any} */ q) => {
           const c = q.tipo === 'fontes' ? null : (p.cenas || [])[q.n - 1];
-          return html`<div class="vsbq"><img src="${q.url}" alt="Foto da cena ${q.n}" loading="lazy"><div><div class="vct">${q.tipo === 'fontes' ? 'Fim · Fontes' : q.n + ' · ' + (TIPO_NOME[q.tipo] || q.tipo)}</div>${q.aviso ? html`<div class="warn">🧪 A animação não funcionou e virou texto: ${q.aviso}</div>` : ''}${c ? html`<div class="hint">🗣️ ${c.narracao || ''}</div>` : ''}${a && c ? html`<button class="lk" data-v="sbOuve" data-t="${q.inicio}" data-f="${q.fim}">▶ Ouvir esta cena</button>` : ''}</div></div>`;
+          return html`<div class="vsbq"><img src="${q.url}" alt="Foto da cena ${q.n}" loading="lazy"><div><div class="vct">${q.tipo === 'fontes' ? 'Fim · Fontes' : q.n + ' · ' + (TIPO_NOME[q.tipo] || q.tipo)}</div>${q.aviso ? html`<div class="warn">${ic('teste')} A animação não funcionou e virou texto: ${q.aviso}</div>` : ''}${c ? html`<div class="hint">${ic('chat')} ${c.narracao || ''}</div>` : ''}${a && c ? html`<button class="lk" data-v="sbOuve" data-t="${q.inicio}" data-f="${q.fim}">▶ Ouvir esta cena</button>` : ''}</div></div>`;
         })}</div>`
       : html`<div class="warn">Não achei as fotos deste storyboard.</div>`,
     html`<a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub</a></div>`,
-    html`<button class="btn gh" data-v="sbAprova">✅ Ficou bom: gerar o vídeo</button>
-<button class="btn gh2" data-v="sbMuda">✏️ Mudar o roteiro</button>
+    html`<button class="btn gh" data-v="sbAprova">${ic('check')} Ficou bom: gerar o vídeo</button>
+<button class="btn gh2" data-v="sbMuda">${ic('editar')} Mudar o roteiro</button>
 <button class="btn gh2" data-v="recomecar">Recomeçar</button>`
   );
 }
@@ -1172,8 +1176,8 @@ function telaErro() {
   return juntaHtml(
     html`<div class="warn vmal"><b>Não deu certo.</b><br>${V.msg || 'Erro desconhecido.'}</div>`,
     V.semDados
-      ? html`<div class="sec"><h3>✍️ Que tal um roteiro livre?</h3><div class="hint">Esse tema não tem números nas fontes públicas (filosofia, história, dicas…). No roteiro livre a IA escreve sem buscar estatísticas, os anos podem ser conferidos na Wikipédia e o vídeo avisa no final que o texto foi escrito com IA.</div></div>
-<button class="btn ai" data-v="livreAgora">✍️ Fazer como roteiro livre</button>`
+      ? html`<div class="sec"><h3>${ic('editar')} Que tal um roteiro livre?</h3><div class="hint">Esse tema não tem números nas fontes públicas (filosofia, história, dicas…). No roteiro livre a IA escreve sem buscar estatísticas, os anos podem ser conferidos na Wikipédia e o vídeo avisa no final que o texto foi escrito com IA.</div></div>
+<button class="btn ai" data-v="livreAgora">${ic('editar')} Fazer como roteiro livre</button>`
       : '',
     V.run && !V.rel
       ? html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
@@ -2166,8 +2170,8 @@ async function cliqueVideo(/** @type {Event} */ e) {
     const t = /** @type {HTMLTextAreaElement|null} */ ($('#vpost'));
     try {
       await navigator.clipboard.writeText(t ? t.value : '');
-      b.textContent = '✅ Copiado';
-      setTimeout(() => (b.textContent = '📋 Copiar texto do post'), 1500);
+      b.innerHTML = html`${ic('check')} Copiado`;
+      setTimeout(() => (b.innerHTML = html`${ic('copiar')} Copiar texto do post`), 1500);
     } catch {
       toast('Não foi possível copiar. Toque e segure no texto para selecionar.');
     }
@@ -2280,10 +2284,10 @@ async function desenhaListaVideos() {
       ? juntaHtml(
           rs.map(
             (/** @type {any} */ r, /** @type {number} */ i) =>
-              html`<div class="vlrow"><button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${String(r.name || r.tag_name).replace(/^🎙️\s*/, '')}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">🗑</button></div>`
+              html`<div class="vlrow"><button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? html`${ic('mic')}` : html`${ic('video')}`} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`
           )
         )
-      : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">🎬 Criar um vídeo</button></div>`;
+      : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">${ic('video')} Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
       const alvo = /** @type {HTMLElement} */ (e.target);
       if (alvo.closest('[data-vc]')) return abreVideoAba('video');
@@ -2318,14 +2322,14 @@ function desenhaFontes() {
   $('#vf').innerHTML = juntaHtml(
     html`<p class="hint">A IA só pode buscar números nestas fontes. O app confere se cada valor aparece mesmo na resposta da fonte, e o vídeo mostra todas as fontes no final.</p>`,
     formFonte
-      ? html`<div class="sec vform"><h3>➕ ${formFonte.id ? 'Editar fonte' : 'Adicionar fonte'}</h3>
+      ? html`<div class="sec vform"><h3>${ic('mais')} ${formFonte.id ? 'Editar fonte' : 'Adicionar fonte'}</h3>
 ${campo('ffN', 'Nome', 'Ex.: Prefeitura de São Paulo · dados abertos', formFonte.nome)}
 ${campo('ffH', 'Domínio (ou um endereço do site)', 'Ex.: dados.prefeitura.sp.gov.br', formFonte.host)}
 ${campo('ffO', 'O que tem lá', 'Ex.: ônibus, escolas e saúde da cidade, em JSON', formFonte.oque)}
 ${campo('ffE', 'Exemplo de endereço que devolve dados (https)', 'https://…', formFonte.exemplo)}
 <p class="hint">A fonte precisa responder sem chave (pública). Ela entra no catálogo da IA quando o domínio estiver liberado no Cloudflare (veja abaixo).</p>
 <div class="vcs"><button class="btn gh" data-vf="salva">Salvar fonte</button><button class="btn gh2" data-vf="cancela">Cancelar</button></div></div>`
-      : html`<button class="btn gh2" data-vf="nova">➕ Adicionar fonte</button>`,
+      : html`<button class="btn gh2" data-vf="nova">${ic('mais')} Adicionar fonte</button>`,
     faltam.length
       ? html`<div class="warn"><b>Falta liberar no Cloudflare:</b> ${faltam.join(', ')}<br>No Cloudflare: <i>Workers e Pages → o projeto do app → Configurações → Variáveis e segredos → Adicionar</i>, nome <code>DADOS_HOSTS</code>, valor <code>${[
           ...(servidor.dadosHosts || []).filter(x => x),
@@ -2333,10 +2337,10 @@ ${campo('ffE', 'Exemplo de endereço que devolve dados (https)', 'https://…', 
         ].join(
           ', '
         )}</code> (tipo Texto). Depois faça um novo deploy (ou rode a aba Actions do app). Até lá, a IA não vê essas fontes.
-<div class="vcs"><button class="lk" data-vf="copiaHosts" data-x="${[...(servidor.dadosHosts || []), ...faltam].join(', ')}">📋 Copiar o valor</button></div></div>`
+<div class="vcs"><button class="lk" data-vf="copiaHosts" data-x="${[...(servidor.dadosHosts || []), ...faltam].join(', ')}">${ic('copiar')} Copiar o valor</button></div></div>`
       : '',
     extras.map(
-      f => html`<div class="sec"><div class="vdr"><h3>${f.nome}</h3><span><button class="lk" data-vf="edita" data-id="${f.id}">✏️</button><button class="vdel" data-vf="apaga" data-id="${f.id}" aria-label="Apagar a fonte ${f.nome}">🗑</button></span></div><div>${f.oque}</div>
+      f => html`<div class="sec"><div class="vdr"><h3>${f.nome}</h3><span><button class="lk" data-vf="edita" data-id="${f.id}">${ic('editar')}</button><button class="vdel" data-vf="apaga" data-id="${f.id}" aria-label="Apagar a fonte ${f.nome}">${ic('lixo')}</button></span></div><div>${f.oque}</div>
 <div class="hint">${f.host} · ${hostLiberado(f.host) ? html`<span class="vs ok">✓ liberada no Cloudflare</span>` : html`<span class="vs mal">⚠ falta DADOS_HOSTS</span>`}</div>${
         f.exemplos.length ? html`<div class="hint"><code>${f.exemplos[0][1]}</code></div>` : ''
       }</div>`
@@ -2410,11 +2414,11 @@ async function desenhaAjustesVideo() {
   const vel = prefs.vVel || '+0%';
   $('#vs').innerHTML =
     html`<div class="aj-top"><h2>Ajustes <small class="aj-ver">${versaoTxt()}</small></h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova)">↻ Atualizar app</button></div>
-<div class="sec"><h3>📁 Repositório dos vídeos</h3>
+<div class="sec"><h3>${ic('pasta')} Repositório dos vídeos</h3>
 <input type="text" id="vrepo" aria-label="Repositório dos vídeos (dono/nome)" value="${prefs.vRepo || r}" placeholder="dono/meus-videos" autocapitalize="off" autocomplete="off" spellcheck="false">
 <div class="vcs"><button class="lk" data-vs="salvaRepo">Salvar</button><button class="lk" data-vs="confere">Conferir</button></div>
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
-<div class="sec"><h3>🎙️ Voz padrão</h3><div class="vcs">${VOZES.map(
+<div class="sec"><h3>${ic('mic')} Voz padrão</h3><div class="vcs">${VOZES.map(
       v =>
         html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === v}">${NOMES_VOZ[v]}</button>`
     )}</div>
@@ -2422,7 +2426,7 @@ async function desenhaAjustesVideo() {
       x =>
         html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
     )}</div></div>
-<button class="btn gh2" data-vs="gerais">⚙️ Ajustes gerais do app (IAs, senha, GitHub)</button>`;
+<button class="btn gh2" data-vs="gerais">${ic('ajustes')} Ajustes gerais do app (IAs, senha, GitHub)</button>`;
 }
 async function cliqueAjustesVideo(/** @type {Event} */ e) {
   const b = /** @type {HTMLElement|null} */ (
