@@ -1,7 +1,9 @@
 /* Central de conectores: catálogo fechado, aprovações por projeto e execução somente no servidor.
    Implementações executáveis: Open-Meteo (somente leitura, público) e Freesound (somente leitura, privado).
    Nenhuma URL, host ou segredo vem do projeto.
-   O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão. */
+   O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão.
+   Limite público: Durable Object LIMITE_CONECTORES (um por projeto, atômico) quando o
+   binding existe; sem ele, o limite por KV (melhor esforço), como antes. */
 import { J } from './resposta.js';
 import { sonsDoFreesound } from './sons.js';
 
@@ -105,6 +107,25 @@ async function limitesPublicos(kv, projeto, ipHash) {
     kv.put(chaveIp, String(totalIp + 1), { expirationTtl: 3600 })
   ]);
   return true;
+}
+/* Limite público atômico via Durable Object (um por projeto, em do-limite/): o objeto
+   verifica as duas cotas e incrementa numa só operação, sem a condição de corrida do
+   KV. Qualquer falha do objeto (inclusive cota gratuita esgotada) lança erro e o
+   chamador falha fechado com 503 — nunca cai de volta para o KV em silêncio. */
+async function limitesPublicosDO(env, projeto, ipHash) {
+  const id = env.LIMITE_CONECTORES.idFromName('projeto:' + projeto);
+  const stub = env.LIMITE_CONECTORES.get(id);
+  const r = await stub.fetch(
+    new Request('https://limite/consumir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ipHash })
+    })
+  );
+  if (!r.ok) throw new Error('limite indisponível');
+  const j = await r.json();
+  if (!j || typeof j.permitido !== 'boolean') throw new Error('limite inválido');
+  return j.permitido;
 }
 async function textoLimitado(response, maximo) {
   if (!response.body) return '';
@@ -235,7 +256,10 @@ async function executar(kv, grant, op, entrada, request, publico, env) {
     const ip = request.headers.get('CF-Connecting-IP') || '';
     const h = await hashIp(ip);
     try {
-      if (!(await limitesPublicos(kv, grant.projeto, h)))
+      const permitido = env.LIMITE_CONECTORES
+        ? await limitesPublicosDO(env, grant.projeto, h)
+        : await limitesPublicos(kv, grant.projeto, h);
+      if (!permitido)
         return { error: 'Limite temporário de consultas atingido. Tente novamente mais tarde.', status: 429 };
     } catch {
       return { error: 'Não consegui verificar os limites de uso agora. Tente novamente mais tarde.', status: 503 };
@@ -331,4 +355,4 @@ async function rotaConectores(path, request, env) {
   return null;
 }
 
-export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, rotaConectores };
+export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, limitesPublicosDO, rotaConectores };

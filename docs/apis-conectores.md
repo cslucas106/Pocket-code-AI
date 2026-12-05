@@ -253,7 +253,7 @@ if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
 console.log(resultado.dados);
 ```
 
-**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico (20 consultas por projeto/hora e 10 por IP/hora). Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas. É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite público é 20 consultas por projeto/hora e 10 por IP/hora. Com o binding `LIMITE_CONECTORES` configurado, o limite é atômico (Durable Object, passo 2 pós-Projeto 2); sem ele, o limite por KV é de melhor esforço e não é atômico. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes (a limitação atômica já existe quando o binding `LIMITE_CONECTORES` está configurado). É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
 
 ### Adaptador Open-Meteo
 
@@ -277,6 +277,8 @@ console.log(resultado.dados);
 
 Crie um namespace KV dedicado e associe-o ao Pages com o nome de binding exatamente `CONNECTORS`. Ele deve ser separado de `LOCK`, que guarda sessões e tentativas de senha. Sem esse binding, a Central responde 503, mas o restante do PocketCode continua funcionando. A gestão visual está em **Ajustes → Central de APIs → Gerenciar aprovações**. O binding é uma configuração do Cloudflare: um commit no GitHub não cria nem associa esse recurso automaticamente.
 
+**Limite atômico (opcional, passo 2):** publique o Worker em `do-limite/` uma vez (`cd do-limite && npx wrangler deploy`) e ligue o namespace ao Pages com o binding exatamente `LIMITE_CONECTORES` (**Workers & Pages → pocket-code-ai → Settings → Bindings → Add → Durable Object**, Production e Preview). Sem esse binding, o gateway público continua no limite por KV (melhor esforço); com ele, as cotas passam a ser atômicas e Ajustes mostra "limite atômico ativo". Detalhes e custo no plano gratuito em `do-limite/README.md`.
+
 A expansão para outros adaptadores e a configuração segura de credenciais não fazem parte da primeira entrega. Não cadastre segredos em projetos nem tente liberar conectores que não estejam no catálogo executável.
 
 
@@ -291,11 +293,11 @@ Cobertura adicionada nesta etapa:
 - bloqueio de rotas privadas sem sessão e separação do endpoint público, que continua exigindo concessão e origem exata;
 - falhas do serviço externo: redirecionamento, HTTP 429/5xx, MIME incorreto, JSON inválido, resposta sem os campos esperados, resposta acima de 100 KB e falha de rede/timeout;
 - limites públicos de 20 chamadas por projeto/hora e 10 por IP/hora, inclusive quando uma cota já está esgotada;
-- falha fechada com 503 se o KV não puder verificar os limites.
+- falha fechada com 503 se o KV ou o Durable Object não puder verificar os limites.
 
 A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em vez de carregar o corpo inteiro antes de conferir o tamanho. A verificação das duas cotas lê ambos os contadores antes de gravar, para não consumir a cota de IP quando a cota do projeto já estiver esgotada.
 
-**Limitação mantida:** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Portanto, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito ao Open-Meteo, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
+**Limitação mantida (só sem o binding `LIMITE_CONECTORES`):** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Sem o Durable Object, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito ao Open-Meteo, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
 
 **Resultado da Parte 4:** a PR #44 foi integrada à `main`. O workflow #417 terminou com sucesso: 204 testes automatizados passaram, a checagem de sintaxe, TypeScript e formatação passou, e o Playwright no navegador também passou. O deploy foi pulado nessa execução de PR; a publicação de produção ocorre pelo workflow da `main` após a integração.
 
@@ -372,13 +374,17 @@ Os objetos `current` e `daily` contêm somente os campos normalizados pelo adapt
 | 400 | Entrada, projeto, operação ou corpo inválido | IDs, coordenadas, dias (1–7) e formato JSON |
 | 401 | Sessão ausente ou inválida em rota privada | Entrar novamente no PocketCode |
 | 403 | Conector/operação não aprovada ou origem não autorizada | Concessão, modo público e origem HTTPS exata |
-| 429 | Cota de melhor esforço atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
+| 429 | Cota atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
 | 501 | Segredo do conector ausente no servidor | Conferir `FREESOUND_API_KEY` no Cloudflare (Settings → Variables and Secrets) |
 | 502 | Serviço externo indisponível ou resposta recusada | Tentar novamente mais tarde; não repetir em laço |
-| 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare |
+| 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare (e o `LIMITE_CONECTORES`, se o limite atômico estiver ligado) |
 
-Os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a autenticação de visitantes nem a uma proteção forte contra abuso concorrente. Para tráfego público relevante, será necessária uma camada de limitação atômica e identidade de visitante antes de ampliar o acesso.
+Sem o binding `LIMITE_CONECTORES`, os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a autenticação de visitantes nem a uma proteção forte contra abuso concorrente. Para tráfego público relevante, será necessária uma camada de limitação atômica e identidade de visitante antes de ampliar o acesso.
+
+### Passo 2 — limite atômico com Durable Object
+
+Um Durable Object por projeto (`LimiteConectores`, em `do-limite/src/index.js`) guarda o contador do projeto e o contador de cada IP na mesma janela fixa de 1 hora, com verificação e incremento numa só operação — sem a condição de corrida do KV. As cotas não mudam: 20 por projeto/hora e 10 por IP/hora. O gateway usa o objeto só quando o binding `LIMITE_CONECTORES` existe; sem ele, continua no limite por KV, e Ajustes mostra "limite por KV (melhor esforço)". Se o objeto falhar (inclusive por cota gratuita esgotada), o gateway falha fechado com 503 — nunca volta para o KV em silêncio. O objeto é publicado à parte, uma vez só (`cd do-limite && npx wrangler deploy`), e o binding é criado no painel (veja "Configuração do Cloudflare" acima e `do-limite/README.md`). Custo no plano gratuito, conferido em 05/12/2026: 100.000 requisições/dia, 13.000 GB-s/dia, 5 milhões de leituras e 100.000 escritas SQLite/dia, 5 GB no total — muito acima do uso esperado (uma chamada ao objeto por execução pública).
 
 ### Estado final do Projeto 2
 
-As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); outros conectores, armazenamento de credenciais de terceiros, autenticação de visitantes e limites atômicos exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.
+As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); a **limitação atômica** chegou no passo 2 pós-Projeto 2 (Durable Object, opcional por binding). Outros conectores, armazenamento de credenciais de terceiros e autenticação de visitantes exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.

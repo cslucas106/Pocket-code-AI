@@ -1,0 +1,13 @@
+# Worker do Durable Object do limite público da Central de APIs.
+# Deploy à parte, uma vez só: `cd do-limite && npx wrangler deploy`.
+# Depois ligue o namespace ao Pages com o binding LIMITE_CONECTORES (veja README.md).
+name = "pocket-code-limite"
+main = "src/index.js"
+compatibility_date = "2026-12-05"
+
+[durable_objects]
+bindings = [{ name = "LIMITE", class_name = "LimiteConectores" }]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LimiteConectores"]
