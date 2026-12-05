@@ -66,6 +66,10 @@ function desenhaListaChats() {
     return;
   }
   estado.listaChats = indiceChats(donoDosChats());
+  if (!estado.listaChats.list.length) {
+    el.innerHTML = html`<div class="em"><b>Nenhum chat ainda</b>Crie o primeiro para conversar com a IA.<button class="btn gh" data-a="newchat">+ Novo chat</button></div>`;
+    return;
+  }
   if (q.trim()) {
     const achados = estado.listaChats.list.flatMap(c => {
       const r = buscaNoChat(chatLer(chaveChat(donoDosChats(), c.id)) || [], q);

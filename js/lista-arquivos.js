@@ -6,13 +6,20 @@ import { siteSheet } from './pagina-inicial.js';
 function desenhaArquivos() {
   const q = $('#q').value.toLowerCase(),
     a = estado.tree.filter(f => f.path.toLowerCase().includes(q));
+  /* título da seção (index.html): quantos arquivos a lista tem */
+  $('#arqN').textContent =
+    estado.free || !estado.repo || !estado.tree.length
+      ? ''
+      : estado.tree.length + (estado.tree.length === 1 ? ' arquivo' : ' arquivos');
   $('#fl').innerHTML = estado.free
-    ? html`<div class="em">No Chat livre não há arquivos. Escolha um repositório no topo para usar esta aba.</div>`
+    ? html`<div class="em"><b>Sem arquivos aqui</b>No Chat livre não há arquivos. Escolha um repositório no topo para usar esta aba.</div>`
     : !estado.repo
-      ? html`<div class="em">Escolha um repositório no topo para listar os arquivos.</div>`
+      ? html`<div class="em"><b>Sem repositório</b>Escolha um repositório no topo para listar os arquivos.</div>`
       : !estado.tree.length
-        ? html`<div class="em">Nenhum arquivo carregado.</div>`
-        : juntaHtml(
+        ? html`<div class="em"><b>Nenhum arquivo</b>A lista está vazia ou ainda não carregou. Toque em ↻ para recarregar.</div>`
+        : !a.length
+          ? html`<div class="em"><b>Sem resultados</b>Nenhum arquivo com “${$('#q').value}”.</div>`
+          : juntaHtml(
             estado.treeCut
               ? html`<div class="em">⚠️ Repositório muito grande: o GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
               : '',

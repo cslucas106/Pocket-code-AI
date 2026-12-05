@@ -2277,9 +2277,10 @@ async function desenhaListaVideos() {
               html`<div class="vlrow"><button class="it" data-vl="${i}"><span>${r.tag_name.startsWith('voz-') ? '🎙️' : '🎬'} ${String(r.name || r.tag_name).replace(/^🎙️\s*/, '')}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">🗑</button></div>`
           )
         )
-      : html`<p class="em">Nenhum vídeo ainda. Crie o primeiro na aba Criar.</p>`;
+      : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">🎬 Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
       const alvo = /** @type {HTMLElement} */ (e.target);
+      if (alvo.closest('[data-vc]')) return abreVideoAba('video');
       const del = /** @type {HTMLButtonElement|null} */ (alvo.closest('[data-vdel]'));
       if (del) {
         if (await excluiRelease(rs[Number(del.dataset.vdel)], del)) desenhaListaVideos();
