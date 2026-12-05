@@ -89,7 +89,8 @@ function telaVoz() {
     srt = rel && arquivo(rel, 'legendas.srt');
   return juntaHtml(
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
-<div class="hint">Até ${TEXTO_MAX} letras. Vozes do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
+<div class="hint mcont" id="mcontador" aria-live="polite"></div>
+<div class="hint">Vozes do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
 <div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
 <label>Voz</label><div class="vcs">${VOZES.map(
       x =>
@@ -148,6 +149,23 @@ async function retomaVoz() {
   }
 }
 
+/* Contador de letras da narração: "X / 3.000"; avisa quando faltam 300 letras e quando bate no limite
+   (o campo já trava em TEXTO_MAX, então "passar do limite" é chegar nele). */
+function atualizaContador() {
+  const t = $('#mtexto'),
+    c = $('#mcontador');
+  if (!t || !c) return;
+  const n = t.value.length;
+  c.textContent =
+    n.toLocaleString('pt-BR') +
+    ' / ' +
+    TEXTO_MAX.toLocaleString('pt-BR') +
+    ' letras' +
+    (n >= TEXTO_MAX ? ' — limite atingido' : '');
+  c.classList.toggle('mcont-aviso', n >= TEXTO_MAX - 300 && n < TEXTO_MAX);
+  c.classList.toggle('mcont-limite', n >= TEXTO_MAX);
+}
+
 function desenhaMidia() {
   const el = $('#mm');
   if (!el) return;
@@ -157,6 +175,7 @@ function desenhaMidia() {
     html`<div class="vabas" role="group" aria-label="Tipo de mídia">${abaBtn('img', '🖼️ Imagem')}${abaBtn('voz', '🎙️ Voz')}</div>`,
     M.aba === 'voz' ? telaVoz() : telaImagem()
   );
+  atualizaContador();
 }
 
 /* abre uma aba do modo Mídia (na de Criar, já deixa na sub-aba certa: imagem ou voz) */
@@ -492,6 +511,7 @@ $('#mm').addEventListener('click', cliqueMidia);
 $('#mm').addEventListener('input', () => {
   leCampos();
   guarda();
+  atualizaContador();
 });
 if (M.voz.fase === 'gerando' && !M.voz.run) M.voz.fase = '';
 

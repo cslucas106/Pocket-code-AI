@@ -120,6 +120,10 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .em b{display:block;font-size:17px;font-weight:600;color:var(--text);margin-bottom:4px}
 .btn-motivo{display:block;font-size:12px;color:var(--muted);text-align:center;margin:2px 10px 8px}
 .btn-motivo:empty{display:none}
+/* Contador de letras da narração (Mídia > Voz): à direita, avisa perto do limite e quando bate nele */
+.mcont{text-align:right}
+.mcont-aviso{color:var(--warning)}
+.mcont-limite{color:var(--danger-text);font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 th{color:var(--muted);font-size:12px;font-weight:600}

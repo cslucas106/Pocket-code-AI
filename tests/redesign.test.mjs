@@ -282,3 +282,23 @@ test('lote-pequeno: botões desabilitados mostram o motivo visível', () => {
   const s = ler('js/sheet.js');
   assert.match(s, /Marque ao menos um item para continuar/, 'confirmar seleção com motivo');
 });
+
+test('lote-completo: contador de letras da narração (Mídia > Voz)', () => {
+  const m = ler('js/midia.js');
+  assert.match(m, /const TEXTO_MAX = 3000/, 'limite continua 3000 letras');
+  assert.match(m, /id="mcontador"/, 'contador existe na tela de voz');
+  assert.match(m, /aria-live="polite"/, 'contador anunciado para leitor de tela');
+  assert.match(m, /function atualizaContador/, 'função que atualiza o contador');
+  assert.match(m, /toLocaleString\('pt-BR'\)/, 'contagem formatada em pt-BR (3.000)');
+  assert.match(m, /limite atingido/, 'aviso quando bate no limite');
+  assert.match(m, /TEXTO_MAX - 300/, 'aviso quando faltam 300 letras');
+  assert.match(m, /atualizaContador\(\);/, 'contador atualizado ao desenhar e ao digitar');
+  const c = ler('css/style.css');
+  assert.match(c, /\.mcont\{[^}]*text-align:right/, 'contador alinhado à direita');
+  assert.match(c, /\.mcont-aviso\{[^}]*color:var\(--warning\)/, 'perto do limite usa a cor de aviso');
+  assert.match(
+    c,
+    /\.mcont-limite\{[^}]*color:var\(--danger-text\)/,
+    'no limite usa a cor de erro'
+  );
+});
