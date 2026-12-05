@@ -188,3 +188,18 @@ test('validacao-ao-vivo: títulos de seção e estados vazios com ação', () =>
   assert.match(m, /data-m="galeria"/, 'Mídia: ação Abrir a Galeria');
   assert.match(m, /Nenhuma narração pronta/, 'Mídia: voz sem narração tem estado vazio');
 });
+
+test('lote-pequeno: alvos de toque restantes com 44px', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /\.mbt\{[^}]*min-height:44px/, '.mbt com 44px');
+  assert.match(c, /\.cbmais\{[^}]*min-height:44px/, '.cbmais com 44px');
+  assert.match(c, /\.aj-acts \.aj-lk\{[^}]*min-height:44px/, 'ações do provedor com 44px');
+  assert.match(c, /details summary\{[^}]*min-height:44px/, 'summary de details com 44px');
+  assert.match(
+    c,
+    /#pvw:fullscreen #pvsair[^}]*width:44px;height:44px/,
+    'sair da tela cheia com 44px'
+  );
+  assert.match(c, /\.pvigrid input\{[^}]*min-height:44px/, 'inputs do inspetor com 44px');
+  assert.match(c, /\.vvol input\{[^}]*height:44px/, 'slider de volume com 44px');
+});
