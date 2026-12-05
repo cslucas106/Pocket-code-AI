@@ -7,6 +7,7 @@ import {
   esc,
   html,
   juntaHtml,
+  loadCfg,
   logErr,
   prefs,
   salvar,
@@ -290,6 +291,20 @@ function resumoFinal(/** @type {any} */ o) {
 
 function telaPedido() {
   const o = opcoes();
+  /* o botão principal depende da configuração do servidor (/api/config, assíncrona em loadCfg):
+     na primeira tela o servidor ainda é {ai:{}, ok:null} — não é "sem chave", é "ainda não chegou".
+     Sem distinguir, o botão nascia desabilitado com o motivo errado e só mudava ao navegar e voltar.
+     O redesenho quando a configuração chega já existe (loadCfg → desenhaCabecalho → cabecalhoModo);
+     aqui o motivo passa a dizer o estado real, e a falha de carga ganha um "Tentar de novo". */
+  const cfgPronta = servidor.ok === true,
+    temIA = cfgPronta && !!servidor.ai[prefs.prov],
+    motivoMontar = !cfgPronta
+      ? servidor.ok === false
+        ? 'Não consegui carregar a configuração do servidor.'
+        : 'Carregando a configuração do servidor…'
+      : servidor.locked
+        ? 'Entre com a senha do app (aba Ajustes, linha Conexão) para liberar os provedores de IA.'
+        : 'Sem provedor de IA com chave: configure um em Ajustes para continuar.';
   const nomesFontes = fontesTodas()
     .map(f => f.nome.split(' ·')[0].split(' (')[0])
     .filter((x, i, a) => a.indexOf(x) === i)
@@ -535,7 +550,7 @@ function telaPedido() {
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
     html`</div>
-<button class="btn gh" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${servidor.ai[prefs.prov] ? '' : html`<div class="btn-motivo">Sem provedor de IA com chave: configure um em Ajustes para continuar.</div>`}`,
+<button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''
@@ -1853,6 +1868,10 @@ async function cliqueVideo(/** @type {Event} */ e) {
     return desenhaVideo();
   }
   if (a === 'testaTrilha') return testaTrilha();
+  if (a === 'recarregarCfg') {
+    await loadCfg();
+    return desenhaVideo();
+  }
   if (a === 'montar') return montar();
   if (a === 'livreAgora') {
     V.o.livre = true;
