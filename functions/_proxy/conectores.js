@@ -1,5 +1,6 @@
 /* Central de conectores: catálogo fechado, aprovações por projeto e execução somente no servidor.
-   Implementações executáveis: Open-Meteo (somente leitura, público) e Freesound (somente leitura, privado).
+   Implementações executáveis: Open-Meteo (somente leitura, público), Wikipédia (somente leitura,
+   público) e Freesound (somente leitura, privado).
    Nenhuma URL, host ou segredo vem do projeto.
    O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão.
    Limite público: Durable Object LIMITE_CONECTORES (um por projeto, atômico) quando o
@@ -69,6 +70,16 @@ const CATALOGO = Object.freeze({
     estado: 'disponivel',
     operacoes: Object.freeze({
       previsao: Object.freeze({ escopo: 'ler', publico: true, descricao: 'Consultar previsão para latitude e longitude' })
+    })
+  }),
+  wikipedia: Object.freeze({
+    id: 'wikipedia',
+    nome: 'Wikipédia',
+    descricao: 'Resumo de artigo da Wikipédia em português',
+    documentacao: 'https://www.mediawiki.org/wiki/Wikimedia_REST_API',
+    estado: 'disponivel',
+    operacoes: Object.freeze({
+      resumo: Object.freeze({ escopo: 'ler', publico: true, descricao: 'Consultar o resumo de um artigo da Wikipédia em português' })
     })
   }),
   freesound: Object.freeze({
@@ -207,6 +218,12 @@ function validaEntrada(id, op, entrada) {
     if (!Number.isInteger(dias) || dias < 1 || dias > 7) return null;
     return { latitude, longitude, dias };
   }
+  if (id === 'wikipedia' && op === 'resumo') {
+    const titulo = typeof entrada.titulo === 'string' ? entrada.titulo.trim() : '';
+    if (Object.keys(entrada).some(k => k !== 'titulo')) return null;
+    if (!titulo || titulo.length > 200) return null;
+    return { titulo };
+  }
   if (id === 'freesound' && op === 'buscar') {
     const q = typeof entrada.q === 'string' ? entrada.q.trim() : '';
     const pagina = entrada.pagina == null ? 1 : Number(entrada.pagina);
@@ -254,6 +271,51 @@ async function executarOpenMeteo(entrada) {
     }
   };
 }
+/* Resumo de artigo da Wikipédia em português (REST API, sem chave, somente leitura).
+   A API redireciona títulos para a forma canônica (ex.: "brasil" → "Brasil"); o
+   adaptador segue no máximo um redirecionamento, e só para o mesmo host e caminho
+   fixo — qualquer outro destino é recusado como nos demais adaptadores. */
+async function executarWikipedia(entrada) {
+  const titulo = encodeURIComponent(entrada.titulo.replaceAll(' ', '_'));
+  const url = 'https://pt.wikipedia.org/api/rest_v1/page/summary/' + titulo;
+  const opcoes = {
+    method: 'GET',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(TEMPO),
+    headers: { Accept: 'application/json', 'User-Agent': 'pocketcode-ai/1.0 (resumo wikipedia)' }
+  };
+  let r = await fetch(url, opcoes);
+  if (r.status >= 300 && r.status < 400) {
+    const destino = r.headers.get('Location') || '';
+    if (!destino.startsWith('https://pt.wikipedia.org/api/rest_v1/page/summary/'))
+      return { erro: 'redirecionamento_recusado', status: 502 };
+    r = await fetch(destino, opcoes);
+  }
+  if (r.status >= 300 && r.status < 400) return { erro: 'redirecionamento_recusado', status: 502 };
+  if (r.status === 404) return { erro: 'nao_encontrado', status: 404 };
+  if (!r.ok) return { erro: r.status === 429 ? 'limite_do_servico' : 'servico_indisponivel', status: 502 };
+  const tipo = r.headers.get('Content-Type') || '';
+  if (!/application\/json/i.test(tipo)) return { erro: 'resposta_invalida', status: 502 };
+  const texto = await textoLimitado(r, MAX_RESPOSTA);
+  if (texto === null) return { erro: 'resposta_muito_grande', status: 502 };
+  let j;
+  try { j = JSON.parse(texto); } catch { return { erro: 'resposta_invalida', status: 502 }; }
+  if (!j || typeof j !== 'object' || typeof j.extract !== 'string' || !j.extract.trim() || typeof j.title !== 'string')
+    return { erro: 'resposta_invalida', status: 502 };
+  const pagina = j.content_urls && j.content_urls.desktop && typeof j.content_urls.desktop.page === 'string'
+    ? j.content_urls.desktop.page : '';
+  const miniatura = j.thumbnail && typeof j.thumbnail.source === 'string' ? j.thumbnail.source : '';
+  return {
+    dados: {
+      titulo: j.title,
+      descricao: typeof j.description === 'string' ? j.description : null,
+      resumo: j.extract,
+      ...(pagina.startsWith('https://pt.wikipedia.org/wiki/') ? { url: pagina } : {}),
+      ...(miniatura.startsWith('https://upload.wikimedia.org/') ? { miniatura } : {}),
+      desambiguacao: j.type === 'disambiguation'
+    }
+  };
+}
 /* Busca de prévias no Freesound com a chave do servidor (FREESOUND_API_KEY, nunca sai do servidor).
    Reusa o filtro e a normalização de /api/sons: só prévias CC0/CC BY de 1 a 30 s, em cdn.freesound.org. */
 async function executarFreesound(entrada, env) {
@@ -296,6 +358,8 @@ async function executar(kv, grant, op, entrada, request, publico, env) {
   const validada = validaEntrada(grant.conector, op, entrada);
   if (!validada) return { error: grant.conector === 'freesound'
     ? 'Parâmetros inválidos. Informe o termo da busca (até 100 caracteres) e a página entre 1 e 20.'
+    : grant.conector === 'wikipedia'
+    ? 'Parâmetros inválidos. Informe o título do artigo (até 200 caracteres).'
     : 'Parâmetros inválidos. Informe latitude, longitude e dias entre 1 e 7.', status: 400 };
   if (publico) {
     const ip = request.headers.get('CF-Connecting-IP') || '';
@@ -310,20 +374,28 @@ async function executar(kv, grant, op, entrada, request, publico, env) {
       return { error: 'Não consegui verificar os limites de uso agora. Tente novamente mais tarde.', status: 503 };
     }
   }
+  const nomeAcao = grant.conector === 'freesound' ? 'buscar os sons'
+    : grant.conector === 'wikipedia' ? 'resumir o artigo' : 'consultar a previsão';
   let r;
   try {
-    r = grant.conector === 'freesound' ? await executarFreesound(validada, env) : await executarOpenMeteo(validada);
+    r = grant.conector === 'freesound' ? await executarFreesound(validada, env)
+      : grant.conector === 'wikipedia' ? await executarWikipedia(validada)
+      : await executarOpenMeteo(validada);
   } catch {
     return { error: grant.conector === 'freesound'
       ? 'O Freesound não respondeu no tempo esperado.'
+      : grant.conector === 'wikipedia'
+      ? 'A Wikipédia não respondeu no tempo esperado.'
       : 'O serviço de previsão não respondeu no tempo esperado.', status: 502 };
   }
   if (r.erro) {
+    if (r.erro === 'nao_encontrado')
+      return { error: 'Artigo não encontrado na Wikipédia em português.', status: 404 };
     if (r.erro === 'segredo_ausente')
       return { error: 'Falta o segredo FREESOUND_API_KEY no Cloudflare (Settings > Variables and Secrets).', status: 501 };
     if (r.erro === 'chave_recusada')
       return { error: 'O Freesound recusou a chave (confira o FREESOUND_API_KEY).', status: 502 };
-    return { error: 'Não foi possível ' + (grant.conector === 'freesound' ? 'buscar os sons' : 'consultar a previsão') + ' (' + r.erro + ').', status: r.status };
+    return { error: 'Não foi possível ' + nomeAcao + ' (' + r.erro + ').', status: r.status };
   }
   return { ok: true, dados: r.dados, metadados: { conector: grant.conector, operacao: op } };
 }
@@ -441,4 +513,4 @@ async function rotaConectores(path, request, env) {
   return null;
 }
 
-export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, limitesPublicosDO, gerarToken, hashToken, tokenConfere, rotaConectores };
+export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarWikipedia, executarFreesound, limitesPublicosDO, gerarToken, hashToken, tokenConfere, rotaConectores };
