@@ -203,3 +203,18 @@ test('lote-pequeno: alvos de toque restantes com 44px', () => {
   assert.match(c, /\.pvigrid input\{[^}]*min-height:44px/, 'inputs do inspetor com 44px');
   assert.match(c, /\.vvol input\{[^}]*height:44px/, 'slider de volume com 44px');
 });
+
+test('lote-pequeno: campos principais com 16px (sem zoom do iOS ao focar)', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /textarea,input,select\{font-size:16px\}/, 'compositor e campos com 16px');
+  assert.match(
+    c,
+    /#edta\{[^}]*font:13px\/1\.45 var\(--mono\)/,
+    'editor de código mantém 13px mono, de propósito'
+  );
+  assert.match(
+    c,
+    /\.dlg-ta\{[^}]*font:14px\/1\.45 var\(--mono\)/,
+    'textarea de diálogo mantém 14px mono, de propósito'
+  );
+});

@@ -20,6 +20,9 @@ body{display:flex;justify-content:center}
 #app{max-width:720px;border-left:1px solid var(--border);border-right:1px solid var(--border)}
 #app{display:flex;flex-direction:column;height:100%;width:100%;overflow:hidden}
 button,input,textarea{font:inherit;color:inherit}
+/* campos com 16px: o iOS dá zoom ao focar campo menor que 16px (o body é 15px).
+   #edta e .dlg-ta mantêm o mono pequeno de editor, de propósito, com regra própria mais específica. */
+textarea,input,select{font-size:16px}
 button{cursor:pointer;border:0;background:none}
 header{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));background:var(--c);border-bottom:1px solid var(--b);border-top:3px solid var(--mode-code)}
 body[data-modo=codigo] header{border-top-color:var(--mode-code)}
