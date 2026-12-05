@@ -220,7 +220,7 @@ O objeto contém `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `rec
 
 ## 12. Integração e execução — Parte 3 (primeira entrega)
 
-A Parte 3 entregou uma primeira implementação incremental do gateway, mantendo o catálogo fechado. A versão executável atual inclui apenas **Open-Meteo**, operação `previsao`, com escopo `ler`. Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
+A Parte 3 entregou uma primeira implementação incremental do gateway, mantendo o catálogo fechado. A versão executável atual inclui **Open-Meteo**, operação `previsao`, com escopo `ler`, e **Freesound**, operação `buscar`, com escopo `ler` e **somente privada** (passo 1 pós-Projeto 2). Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
 
 ### Aprovação por projeto
 
@@ -253,7 +253,7 @@ if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
 console.log(resultado.dados);
 ```
 
-**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico (20 consultas por projeto/hora e 10 por IP/hora). Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas.
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite por KV é de melhor esforço e não é atômico (20 consultas por projeto/hora e 10 por IP/hora). Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes e limitação atômica adequadas. É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
 
 ### Adaptador Open-Meteo
 
@@ -262,6 +262,16 @@ console.log(resultado.dados);
 - Método GET, timeout de 8 segundos, `redirect: manual`, resposta JSON limitada a 100 KB.
 - Não aceita URL, host, método, cabeçalho, chave ou escopo enviados pelo projeto.
 - Resposta normalizada com localização, fuso, condições atuais e previsão diária.
+
+### Adaptador Freesound (somente privado)
+
+- Host fixo: `https://freesound.org/apiv2/search/text/`.
+- Entrada: termo da busca `q` (1 a 100 caracteres) e página `pagina` de 1 a 20 (padrão 1).
+- Método GET, timeout de 15 segundos, `redirect: manual`, resposta JSON limitada a 100 KB.
+- Usa o segredo `FREESOUND_API_KEY` do Cloudflare (Settings → Variables and Secrets), lido só no servidor. Sem ele, a execução responde 501; a chave nunca vai para o projeto nem para a resposta.
+- Reusa o filtro e a normalização de `/api/sons`: só prévias MP3 de 1 a 30 segundos, com licença CC0 ou CC BY, hospedadas em `cdn.freesound.org`. A resposta devolve `{ sons: [{ url, pagina, autor, licenca, titulo, duracao, fonte }], pagina, mais }`.
+- Não aceita URL, host, método, cabeçalho, chave ou escopo enviados pelo projeto.
+- A operação `buscar` tem `publico: false` no catálogo: aprovar com `publico: true` é recusado (403) e a rota pública recusa a execução (403). O uso é pela rota privada `/api/conectores/executar`, com sessão do PocketCode.
 
 ### Configuração do Cloudflare
 
@@ -301,7 +311,7 @@ A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em ve
 6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas.
 7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV.
 
-O catálogo executável atual apresenta somente **Open-Meteo → previsão**. Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
+O catálogo executável atual apresenta **Open-Meteo → previsão** (público, sem chave) e **Freesound → buscar** (somente privado, com chave no servidor). Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
 
 ### Chamada privada
 
@@ -363,6 +373,7 @@ Os objetos `current` e `daily` contêm somente os campos normalizados pelo adapt
 | 401 | Sessão ausente ou inválida em rota privada | Entrar novamente no PocketCode |
 | 403 | Conector/operação não aprovada ou origem não autorizada | Concessão, modo público e origem HTTPS exata |
 | 429 | Cota de melhor esforço atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
+| 501 | Segredo do conector ausente no servidor | Conferir `FREESOUND_API_KEY` no Cloudflare (Settings → Variables and Secrets) |
 | 502 | Serviço externo indisponível ou resposta recusada | Tentar novamente mais tarde; não repetir em laço |
 | 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare |
 
@@ -370,4 +381,4 @@ Os limites em Workers KV não são atômicos e podem sofrer atraso de propagaç�
 
 ### Estado final do Projeto 2
 
-As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador executável**; outros conectores, armazenamento de credenciais de terceiros, autenticação de visitantes e limites atômicos exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.
+As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); outros conectores, armazenamento de credenciais de terceiros, autenticação de visitantes e limites atômicos exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.

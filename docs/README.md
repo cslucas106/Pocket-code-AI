@@ -18,6 +18,6 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 
 ## Estado atual da Central de APIs
 
-As cinco partes do Projeto 2 foram concluídas no escopo incremental documentado. O único adaptador executável disponível é Open-Meteo, somente leitura e sem chave. Outros conectores, armazenamento de credenciais, autenticação de visitantes e limitação atômica exigem implementação e revisão próprias; não são capacidades implícitas desta entrega.
+As cinco partes do Projeto 2 foram concluídas no escopo incremental documentado. O adaptador público disponível é Open-Meteo, somente leitura e sem chave; o Freesound é o segundo adaptador executável, somente privado e com chave no servidor. Outros conectores, armazenamento de credenciais, autenticação de visitantes e limitação atômica exigem implementação e revisão próprias; não são capacidades implícitas desta entrega.
 
 O que mudou em cada versão está no [CHANGELOG](../CHANGELOG.md).
