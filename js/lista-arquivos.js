@@ -20,23 +20,23 @@ function desenhaArquivos() {
         : !a.length
           ? html`<div class="em"><b>Sem resultados</b>Nenhum arquivo com “${$('#q').value}”.</div>`
           : juntaHtml(
-            estado.treeCut
-              ? html`<div class="em">⚠️ Repositório muito grande: o GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
-              : '',
-            a
-              .slice(0, 400)
-              .map(f =>
-                juntaHtml(
-                  html`<label class="fi"><input type="checkbox" data-p="${f.path}" aria-label="Enviar ${f.path} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>`,
-                  html`<span class="fn">${f.path}</span><small>${f.size ? Math.max(1, Math.round(f.size / 1024)) + 'k' : ''}</small>`,
-                  html`<button class="mn" data-a="fmenu" data-p="${f.path}" aria-label="Opções de ${f.path}">`,
-                  html`⋯</button></label>`
-                )
-              ),
-            a.length > 400
-              ? html`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`
-              : ''
-          );
+              estado.treeCut
+                ? html`<div class="em">⚠️ Repositório muito grande: o GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
+                : '',
+              a
+                .slice(0, 400)
+                .map(f =>
+                  juntaHtml(
+                    html`<label class="fi"><input type="checkbox" data-p="${f.path}" aria-label="Enviar ${f.path} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>`,
+                    html`<span class="fn">${f.path}</span><small>${f.size ? Math.max(1, Math.round(f.size / 1024)) + 'k' : ''}</small>`,
+                    html`<button class="mn" data-a="fmenu" data-p="${f.path}" aria-label="Opções de ${f.path}">`,
+                    html`⋯</button></label>`
+                  )
+                ),
+              a.length > 400
+                ? html`<div class="em">Mostrando 400 de ${a.length}. Refine a busca.</div>`
+                : ''
+            );
   desenhaCabecalho();
 }
 $('#q').oninput = desenhaArquivos;

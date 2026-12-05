@@ -350,8 +350,8 @@ function telaPedido() {
     o.semConf
       ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, com números e fatos que ela conhece. O app não busca fontes nem trava por falta de fonte ou de número na tabela. Confira você mesmo o que o vídeo afirma. O aviso de "texto escrito com IA" no fim continua ligado (dá para desligar em Final do vídeo).</div>`
       : o.livre
-      ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
-      : '',
+        ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
+        : '',
     html`<div class="vsecs"><div class="vgrupo">Conteúdo</div>`,
     secao(
       'modelo',
@@ -466,23 +466,27 @@ function telaPedido() {
       ? o.semConf
         ? ''
         : secao(
-          'datas',
-          'Datas',
-          o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
-          escolha(
-            'wiki',
-            [
-              { v: 0, t: 'Sem datas exatas', s: 'a IA fala em séculos e décadas, sem anos exatos' },
-              {
-                v: 1,
-                t: '📖 Conferir na Wikipédia',
-                s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
-              }
-            ],
-            o.wiki ? 1 : 0,
-            'datas'
+            'datas',
+            'Datas',
+            o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
+            escolha(
+              'wiki',
+              [
+                {
+                  v: 0,
+                  t: 'Sem datas exatas',
+                  s: 'a IA fala em séculos e décadas, sem anos exatos'
+                },
+                {
+                  v: 1,
+                  t: '📖 Conferir na Wikipédia',
+                  s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
+                }
+              ],
+              o.wiki ? 1 : 0,
+              'datas'
+            )
           )
-        )
       : '',
     html`<div class="vgrupo">Publicação</div>`,
     secao(
@@ -650,7 +654,6 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
     )}</ol>`;
   return '';
 }
-
 
 /* 🖼️ Imagens do próprio usuário: o arquivo é reduzido no aparelho (lado maior 1600 px, JPEG) e fica só na memória (MINHAS);
    a cena guarda só { id, miniatura }. Ao gerar, vira videos/<nome>/fundos/foto-N.jpg com cena.imagem (nome que o GitHub já aceita). */
@@ -1370,7 +1373,10 @@ async function corrigir(/** @type {string} */ instrucao) {
       }
       V.pedido = { ...V.pedido, cenas: novas };
       if (perdeu)
-        toast(`${perdeu} imagem(ns) sua(s) saíram porque a IA mudou a cena. Coloque de novo.`, 8000);
+        toast(
+          `${perdeu} imagem(ns) sua(s) saíram porque a IA mudou a cena. Coloque de novo.`,
+          8000
+        );
     }
     if ((r.ganchos || []).length) V.ganchos = r.ganchos;
     if (r.faltando.length) {

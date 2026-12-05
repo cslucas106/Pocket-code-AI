@@ -160,7 +160,8 @@ function desenhaMidia() {
 }
 
 /* abre uma aba do modo Mídia (na de Criar, já deixa na sub-aba certa: imagem ou voz) */
-async function abreMidiaAba(/** @type {string} */ n, /** @type {string} */ [aba]) {
+/** @param {string} n @param {string} [aba] */
+async function abreMidiaAba(n, aba) {
   if (aba) {
     M.aba = aba;
     guarda();
