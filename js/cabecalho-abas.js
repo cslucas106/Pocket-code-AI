@@ -85,6 +85,18 @@ function desenhaCabecalho() {
   ctxInfo();
   rMissao();
   rEquipe();
+  /* Missão e Equipe desabilitados mostram o motivo visível abaixo dos atalhos (padrão .btn-motivo):
+     no chip só cabe o nome, e o motivo estava só no nome acessível. No Chat livre os chips somem,
+     e o motivo some junto (vazio some com .btn-motivo:empty). */
+  const cm = $('#chips-motivo');
+  if (cm)
+    cm.textContent = estado.free
+      ? ''
+      : !estado.repo || !estado.branch
+        ? '🎯 Missão e 🤝 Equipe de agentes precisam de um repositório e uma branch do GitHub.'
+        : !servidor.github
+          ? '🤝 Equipe de agentes precisa do GitHub conectado (veja Ajustes).'
+          : '';
   ganchos.cabecalhoModo();
 }
 $('#brT').onclick = e => {
