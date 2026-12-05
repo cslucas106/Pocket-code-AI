@@ -995,7 +995,7 @@ ${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(
 <button class="btn gh2" data-v="recomecar">Recomeçar</button>`,
     pode
       ? ''
-      : html`<p class="hint vcentro">${pendente ? 'Resolva o aviso "Não achei" para liberar.' : 'Corrija os problemas para liberar.'}</p>`
+      : html`<div class="btn-motivo">${pendente ? 'Resolva o aviso "Não achei" para liberar.' : 'Corrija os problemas para liberar.'}</div>`
   );
 }
 

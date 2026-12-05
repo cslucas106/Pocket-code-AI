@@ -126,7 +126,8 @@ function telHtml() {
       ? cards
       : html`<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>`,
     html`<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${semReg}>⬇️ Exportar registros (.json)</button>`,
-    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>🗑 Limpar registros</button>`
+    html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>🗑 Limpar registros</button>`,
+    semReg ? html`<div class="btn-motivo">Sem registros para exportar ou limpar ainda.</div>` : ''
   );
 }
 /* Peças da aba Ajustes.
@@ -234,7 +235,7 @@ function desenhaAjustes() {
   const conTxt = off
     ? offMsg()
     : servidor.protected
-      ? 'Protegida por senha' + (servidor.session ? ' · sessão ativa' : '')
+      ? 'Protegida por senha' + (servidor.session ? ' · sessão ativa' : ' · sem sessão')
       : 'Sem senha: defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy';
   const conOk = off ? false : servidor.protected && !segr ? true : 'av';
   const modAtivo = ia ? prefs.models[prefs.prov] || ia.m : '';
@@ -248,7 +249,7 @@ function desenhaAjustes() {
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
     html`${tokExp()}
 <div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>`,
-    html`<small>${ia ? ia.n + (iaOk ? '' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
+    html`<small>${ia ? ia.n + (iaOk ? ' · com chave' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
     html`</div></div>`
   );
 

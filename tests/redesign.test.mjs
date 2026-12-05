@@ -188,3 +188,97 @@ test('validacao-ao-vivo: títulos de seção e estados vazios com ação', () =>
   assert.match(m, /data-m="galeria"/, 'Mídia: ação Abrir a Galeria');
   assert.match(m, /Nenhuma narração pronta/, 'Mídia: voz sem narração tem estado vazio');
 });
+
+test('lote-pequeno: alvos de toque restantes com 44px', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /\.mbt\{[^}]*min-height:44px/, '.mbt com 44px');
+  assert.match(c, /\.cbmais\{[^}]*min-height:44px/, '.cbmais com 44px');
+  assert.match(c, /\.aj-acts \.aj-lk\{[^}]*min-height:44px/, 'ações do provedor com 44px');
+  assert.match(c, /details summary\{[^}]*min-height:44px/, 'summary de details com 44px');
+  assert.match(
+    c,
+    /#pvw:fullscreen #pvsair[^}]*width:44px;height:44px/,
+    'sair da tela cheia com 44px'
+  );
+  assert.match(c, /\.pvigrid input\{[^}]*min-height:44px/, 'inputs do inspetor com 44px');
+  assert.match(c, /\.vvol input\{[^}]*height:44px/, 'slider de volume com 44px');
+});
+
+test('lote-pequeno: campos principais com 16px (sem zoom do iOS ao focar)', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /textarea,input,select\{font-size:16px\}/, 'compositor e campos com 16px');
+  assert.match(
+    c,
+    /#edta\{[^}]*font:13px\/1\.45 var\(--mono\)/,
+    'editor de código mantém 13px mono, de propósito'
+  );
+  assert.match(
+    c,
+    /\.dlg-ta\{[^}]*font:14px\/1\.45 var\(--mono\)/,
+    'textarea de diálogo mantém 14px mono, de propósito'
+  );
+});
+
+test('lote-pequeno: seletor de modelo visível também no modo Mídia', () => {
+  const c = ler('css/style.css');
+  assert.doesNotMatch(
+    c,
+    /body\[data-modo=midia\] \.pill\{display:none\}/,
+    'pill não é escondido em Mídia'
+  );
+  assert.match(
+    c,
+    /body\[data-modo=midia\] \.pill,body\[data-modo=midia\] \.rb\{border-color:var\(--mode-media\)\}/,
+    'pill com a cor do modo Mídia, como no Vídeo'
+  );
+});
+
+test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Ajustes', () => {
+  const h = ler('index.html');
+  assert.match(
+    h,
+    /<small><span id="pv"><\/span><span id="pv-ok"><\/span><\/small>/,
+    'pill com linha de provedor e de chave'
+  );
+  const cb = ler('js/cabecalho-abas.js');
+  assert.match(cb, /SEM CHAVE/, 'sem chave vira texto no cabeçalho');
+  assert.match(cb, /COM CHAVE/, 'com chave vira texto no cabeçalho');
+  assert.match(cb, /\(sem chave\)/, 'nome acessível do pill avisa sem chave');
+  const c = ler('css/style.css');
+  assert.match(
+    c,
+    /@media \(max-width:559px\)\{#pv-ok\{display:none\}\}/,
+    '"COM CHAVE" some em tela estreita para o modelo não sumir'
+  );
+  const p = ler('js/painel-apis.js');
+  assert.match(p, /· com chave/, 'IA ativa diz com chave');
+  assert.match(p, /· sem sessão/, 'Conexão diz quando não há sessão');
+});
+
+test('lote-pequeno: botões desabilitados mostram o motivo visível', () => {
+  const h = ler('index.html');
+  assert.match(h, /<div class="btn-motivo" id="snd-motivo"><\/div>/, 'motivo abaixo do compositor');
+  const e = ler('js/chat-envio.js');
+  assert.match(e, /snd-motivo/, 'Enviar mostra o motivo enquanto a IA responde');
+  assert.match(e, /A IA está respondendo\. Toque em ⏹ para parar\./, 'motivo do Enviar');
+  const im = ler('js/imagens.js');
+  assert.match(im, /Gerando a imagem…/, 'Enviar mostra o motivo enquanto a imagem é gerada');
+  const r = ler('js/chat-render.js');
+  assert.match(
+    r,
+    /A IA está respondendo\. Aguarde para continuar\./,
+    'Continuar resposta com motivo'
+  );
+  const m = ler('js/midia.js');
+  assert.match(m, /btn-motivo.*Falta configurar um gerador de imagens/, 'Gerar imagem com motivo');
+  const v = ler('js/video.js');
+  assert.match(v, /btn-motivo.*Resolva o aviso/, 'Aprovar com motivo');
+  const p = ler('js/painel-apis.js');
+  assert.match(
+    p,
+    /Sem registros para exportar ou limpar ainda/,
+    'exportar/limpar registros com motivo'
+  );
+  const s = ler('js/sheet.js');
+  assert.match(s, /Marque ao menos um item para continuar/, 'confirmar seleção com motivo');
+});

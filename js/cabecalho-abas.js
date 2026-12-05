@@ -33,11 +33,19 @@ function desenhaCabecalho() {
       ? estado.repo.split('/')[1] || estado.repo
       : 'Escolher Repo';
   $('#brT').textContent = estado.free ? 'sem GitHub' : '⎇ ' + (estado.branch || 'sem branch');
-  $('#pv').textContent = (PROV[prefs.prov] || { n: 'IA' }).n.toUpperCase();
+  /* bolinha com texto ao lado (não só a cor): sem chave, a linha do provedor vira o aviso;
+     com chave, o "COM CHAVE" some em tela estreita para o nome do modelo não sumir (CSS #pv-ok). */
+  const temChave = !!servidor.ai[prefs.prov];
+  $('#pv').textContent = temChave ? (PROV[prefs.prov] || { n: 'IA' }).n.toUpperCase() : 'SEM CHAVE';
+  $('#pv-ok').textContent = temChave ? ' · COM CHAVE' : '';
   $('#pm').textContent = model();
   $('#pill').setAttribute(
     'aria-label',
-    'Trocar a IA e o modelo. Agora: ' + (PROV[prefs.prov] || { n: 'IA' }).n + ', ' + model()
+    'Trocar a IA e o modelo. Agora: ' +
+      (PROV[prefs.prov] || { n: 'IA' }).n +
+      ', ' +
+      model() +
+      (temChave ? '' : ' (sem chave)')
   );
   $('#repoBtn').setAttribute(
     'aria-label',
@@ -48,7 +56,7 @@ function desenhaCabecalho() {
           ', ' +
           (estado.branch ? 'branch ' + estado.branch : 'sem branch')
   );
-  $('#pdot').className = 'dot' + (servidor.ai[prefs.prov] ? ' ok' : '');
+  $('#pdot').className = 'dot' + (temChave ? ' ok' : '');
   const n = estado.ctx.length;
   $('#cn').textContent = estado.free ? '' : '• ' + n + ' arq. no contexto';
   $('#ready').textContent =

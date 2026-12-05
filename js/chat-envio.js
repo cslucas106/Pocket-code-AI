@@ -246,11 +246,14 @@ function swChat() {
   estado.live = '';
   desenhaChat();
 }
-/* botão de enviar vira ⏹ (parar) enquanto o chat trabalha */
+/* botão de enviar vira ⏹ (parar) enquanto o chat trabalha; o motivo fica visível abaixo do
+   compositor (padrão .btn-motivo): enquanto a IA responde não dá para enviar outra mensagem */
 let botaoEnviarOriginal = null;
 function setStop(on) {
   anunciaLeitorTela(on ? 'A IA está respondendo.' : 'Resposta concluída.');
   const b = $('#snd');
+  const motivo = $('#snd-motivo');
+  if (motivo) motivo.textContent = on ? 'A IA está respondendo. Toque em ⏹ para parar.' : '';
   if (botaoEnviarOriginal === null)
     botaoEnviarOriginal = [b.innerHTML, b.getAttribute('aria-label')];
   b.disabled = false;

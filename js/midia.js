@@ -77,7 +77,7 @@ function telaImagem() {
         : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.<button class="btn gh2" data-m="galeria">🖼️ Abrir a Galeria</button></div>`,
     servidor.image || servidor.imageGemini
       ? ''
-      : html`<p class="hint vcentro">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</p>`
+      : html`<div class="btn-motivo">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</div>`
   );
 }
 

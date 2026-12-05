@@ -242,6 +242,9 @@ async function geraImagem() {
   estado.chat.push({ role: 'user', content: 'Gerar imagem: ' + p });
   estado.busy = true;
   $('#snd').disabled = true;
+  /* Enviar desabilitado enquanto a imagem é gerada: o motivo fica visível abaixo do compositor */
+  const motivo = $('#snd-motivo');
+  if (motivo) motivo.textContent = 'Gerando a imagem…';
   desenhaChat();
   try {
     let j;
@@ -269,6 +272,7 @@ async function geraImagem() {
   }
   estado.busy = false;
   $('#snd').disabled = false;
+  if (motivo) motivo.textContent = '';
   saveChat();
   desenhaChat();
 }
