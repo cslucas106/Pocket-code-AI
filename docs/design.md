@@ -114,9 +114,12 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
   `! aviso`. Cor nunca é o único indicador de estado.
 - **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`
-  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), acima do nav, do compositor
-  e da linha de atalhos (`bottom: 184px` + safe-area — nav + compositor + atalhos
-  somam ~174 px; a 150 px o toast cobria os atalhos ao trocar de modo).
+  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), **no topo, abaixo do
+  cabeçalho**. A posição vem da altura real do `header`, medida em `toast()` com
+  `getBoundingClientRect().bottom + 8` — nunca de um valor fixo: o rodapé (nav +
+  compositor + atalhos) muda de altura por modo, e o valor fixo (`bottom: 184px`
+  do PR #48) cobria os atalhos ao trocar de modo. O CSS tem só um `top` de
+  reserva (`68px + safe-area`, a altura do cabeçalho com os botões de 44 px).
 - **Estado vazio** (`.em`): título 17 px semibold + texto 13 px `--muted` + ação
   primária quando houver.
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.

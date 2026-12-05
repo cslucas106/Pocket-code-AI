@@ -496,12 +496,20 @@ const milTxt = n =>
     : n >= 1000
       ? (Math.round(n / 100) / 10).toLocaleString('pt-BR') + ' mil'
       : String(n);
-/* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
-/** aviso rápido no rodapé @param {string} m @param {number} [ms] @param {string} [tipo] 'ok' | 'erro' | 'aviso' */
+/* aviso rápido no topo (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
+/** aviso rápido no topo, abaixo do cabeçalho @param {string} m @param {number} [ms] @param {string} [tipo] 'ok' | 'erro' | 'aviso' */
 function toast(m, ms = 3200, tipo = '') {
   const t = $('#toast');
   $('#toast-t').textContent = m;
   t.className = tipo === 'ok' ? 'ok' : tipo === 'erro' ? 'erro' : tipo === 'aviso' ? 'aviso' : '';
+  /* topo, abaixo do cabeçalho: a posição vem da altura real do header (que varia com a
+     safe-area e com o conteúdo), nunca de um valor fixo — o rodapé (nav + compositor +
+     atalhos) muda de altura por modo, e o valor fixo de 184px cobria os atalhos ao trocar
+     de modo (o PR #48 só subiu alguns px e não resolveu). */
+  const cab = document.querySelector('header');
+  t.style.top =
+    (cab && cab.getBoundingClientRect ? Math.round(cab.getBoundingClientRect().bottom) + 8 : 68) +
+    'px';
   t.style.display = 'block';
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.style.display = 'none'), ms);

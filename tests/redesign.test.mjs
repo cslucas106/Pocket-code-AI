@@ -135,8 +135,15 @@ test('validacao-ao-vivo: cabeçalho com respiro, atalhos rolam por dentro e toas
   assert.match(c, /\.bar input\{[^}]*min-width:0/, 'busca da barra cabe na largura');
   assert.match(
     c,
-    /#toast\{[^}]*bottom:calc\(184px \+ env\(safe-area-inset-bottom\)\)/,
-    'toast acima do nav, do compositor e dos atalhos'
+    /#toast\{[^}]*top:calc\(68px \+ env\(safe-area-inset-top\)\)/,
+    'toast no topo, abaixo do cabeçalho (não cobre nav, compositor nem atalhos)'
+  );
+  assert.doesNotMatch(c, /#toast\{[^}]*bottom:calc\(184px/, 'sem o valor fixo de 184px no rodapé');
+  const base = ler('js/base.js');
+  assert.match(
+    base,
+    /getBoundingClientRect\(\)\.bottom\) \+ 8/,
+    'toast mede a altura real do cabeçalho em vez de usar valor fixo'
   );
 });
 

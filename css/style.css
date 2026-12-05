@@ -150,7 +150,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stro
 #sh-l{overflow-y:auto;margin-top:8px}
 .it{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;padding:12px 6px;border-bottom:1px solid var(--b);font:13px var(--mono)}
 .it small{color:var(--m)}.it.off{opacity:.45}
-#toast{position:fixed;left:50%;bottom:calc(184px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:30;display:none;max-width:90%}
+#toast{position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translateX(-50%);background:#000d;border:1px solid var(--b);border-radius:8px;padding:8px 14px;font-size:13px;z-index:30;display:none;max-width:90%}
 #toast.ok{border-color:var(--brand);color:var(--success)}
 #toast.erro{border-color:var(--danger);color:var(--danger-text)}
 #toast.aviso{border-color:var(--warning);color:var(--warning-text)}
