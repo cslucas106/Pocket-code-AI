@@ -13,7 +13,17 @@ import { candidatosReserva } from '../js/central-ia.js';
 import { API_DESC_TXT, parseApiProposal } from '../js/apis-descoberta.js';
 import { ADAPTADORES_JOGOS, arquivosAusentes, motorJogoTxt } from '../js/motores-jogos.js';
 import { PHASER_SKILL } from '../js/skills-iniciais.js';
-import { CATALOGO, origemOk, slugOk, validaEntrada, executarOpenMeteo, executarFreesound, rotaConectores } from '../functions/_proxy/conectores.js';
+import {
+  CATALOGO,
+  origemOk,
+  slugOk,
+  validaEntrada,
+  executarOpenMeteo,
+  executarFreesound,
+  limitesPublicosDO,
+  rotaConectores
+} from '../functions/_proxy/conectores.js';
+import { LimiteConectores } from '../do-limite/src/index.js';
 import { onRequest } from '../functions/api/[[path]].js';
 
 
@@ -5560,6 +5570,153 @@ test('Parte 4: falha no KV durante a verificação de cotas falha fechada com 50
     assert.equal(r.status, 503);
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+/* ---------- Central de conectores: limite público atômico (Durable Object, Passo 2) ---------- */
+const armazenamentoDoFalso = estado => ({
+  async get(k) { return estado[k] ?? undefined; },
+  async put(k, v) { estado[k] = v; },
+  async delete(k) { delete estado[k]; }
+});
+// Namespace falso que imita o runtime: um objeto por nome, um pedido por vez.
+const doLimiteFalso = () => {
+  const objetos = new Map();
+  return {
+    objetos,
+    idFromName(nome) { return nome; },
+    get(id) {
+      if (!objetos.has(id)) objetos.set(id, { estado: {}, vez: Promise.resolve() });
+      const obj = objetos.get(id);
+      return {
+        fetch: request => {
+          const trabalho = obj.vez.then(() =>
+            new LimiteConectores({ storage: armazenamentoDoFalso(obj.estado) }).fetch(request));
+          obj.vez = trabalho.then(() => undefined, () => undefined);
+          return trabalho;
+        }
+      };
+    }
+  };
+};
+const doLimiteFalha = () => ({
+  idFromName(nome) { return nome; },
+  get() { return { fetch: async () => { throw new Error('DO fora do ar'); } }; }
+});
+let doAtualTeste;
+const executaPublicoDoTeste = (projeto, ip, entrada = { latitude: -3.7, longitude: -38.5 }) =>
+  rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto, conector: 'open-meteo', operacao: 'previsao', entrada
+  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': ip }), { CONNECTORS: kvAtualTeste, LIMITE_CONECTORES: doAtualTeste });
+
+test('conectores: classe LimiteConectores aplica as duas cotas e reseta a janela de 1 h', async () => {
+  const estado = {};
+  const ctx = () => ({ storage: armazenamentoDoFalso(estado) });
+  const consumir = async ipHash =>
+    (await new LimiteConectores(ctx()).fetch(new Request('https://limite/consumir', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ipHash })
+    }))).json();
+  const ip = 'a'.repeat(24);
+  for (let i = 0; i < 10; i++) assert.equal((await consumir(ip)).permitido, true);
+  assert.equal((await consumir(ip)).permitido, false);
+  assert.equal((await consumir('b'.repeat(24))).permitido, true);
+  const erro = await new LimiteConectores(ctx()).fetch(new Request('https://limite/consumir', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ipHash: 'curto' })
+  }));
+  assert.equal(erro.status, 400);
+  estado.janela.inicio = Date.now() - 3600_001;
+  const depois = await consumir(ip);
+  assert.equal(depois.permitido, true);
+  assert.equal(depois.totalProjeto, 1);
+  assert.equal(depois.totalIp, 1);
+});
+
+test('conectores: gateway público usa o DO quando o binding existe (cotas 20/projeto e 10/IP)', async () => {
+  const original = globalThis.fetch;
+  kvAtualTeste = kvConectoresFalso();
+  doAtualTeste = doLimiteFalso();
+  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  try {
+    globalThis.fetch = async () => respostaMeteoTeste();
+    for (let i = 0; i < 10; i++) assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.40')).status, 200);
+    assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.40')).status, 429);
+    for (let i = 0; i < 10; i++) {
+      const ip = '192.0.2.' + (50 + i);
+      assert.equal((await executaPublicoDoTeste('meu-jogo', ip)).status, 200);
+    }
+    assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.60')).status, 429);
+    assert.equal(kvAtualTeste.dados.size, 1, 'o DO não deve gravar cotas no KV');
+  } finally {
+    globalThis.fetch = original;
+    kvAtualTeste = null;
+    doAtualTeste = null;
+  }
+});
+
+test('conectores: cota esgotada no DO não consome o contador da outra dimensão', async () => {
+  const original = globalThis.fetch;
+  kvAtualTeste = kvConectoresFalso();
+  doAtualTeste = doLimiteFalso();
+  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  try {
+    globalThis.fetch = async () => respostaMeteoTeste();
+    for (let i = 0; i < 20; i++) assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.' + (70 + i))).status, 200);
+    assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.99')).status, 429);
+    const janela = doAtualTeste.objetos.get('projeto:meu-jogo').estado.janela;
+    assert.equal(janela.totalProjeto, 20);
+    assert.equal(Object.keys(janela.porIp).length, 20, 'o IP recusado não ganha contador');
+  } finally {
+    globalThis.fetch = original;
+    kvAtualTeste = null;
+    doAtualTeste = null;
+  }
+});
+
+test('conectores: rajada concorrente no DO não passa da cota do projeto', async () => {
+  const original = globalThis.fetch;
+  kvAtualTeste = kvConectoresFalso();
+  doAtualTeste = doLimiteFalso();
+  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  try {
+    globalThis.fetch = async () => respostaMeteoTeste();
+    const resultados = await Promise.all(Array.from({ length: 30 }, (_, i) =>
+      executaPublicoDoTeste('meu-jogo', '192.0.2.' + (100 + i))));
+    assert.equal(resultados.filter(r => r.status === 200).length, 20);
+    assert.equal(resultados.filter(r => r.status === 429).length, 10);
+  } finally {
+    globalThis.fetch = original;
+    kvAtualTeste = null;
+    doAtualTeste = null;
+  }
+});
+
+test('conectores: falha do Durable Object falha fechada com 503', async () => {
+  const kv = kvConectoresFalso();
+  await grantConectorTeste(kv, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => { throw new Error('não deveria chamar a API'); };
+    const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao',
+      entrada: { latitude: 0, longitude: 0 }
+    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.62' }), { CONNECTORS: kv, LIMITE_CONECTORES: doLimiteFalha() });
+    assert.equal(r.status, 503);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: sem o binding DO o gateway continua no limite por KV', async () => {
+  const original = globalThis.fetch;
+  kvAtualTeste = kvConectoresFalso();
+  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  try {
+    globalThis.fetch = async () => respostaMeteoTeste();
+    for (let i = 0; i < 10; i++) assert.equal((await executaPublicoTeste('meu-jogo', '192.0.2.40')).status, 200);
+    assert.equal((await executaPublicoTeste('meu-jogo', '192.0.2.40')).status, 429);
+  } finally {
+    globalThis.fetch = original;
+    kvAtualTeste = null;
   }
 });
 
