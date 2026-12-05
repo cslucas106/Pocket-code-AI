@@ -218,3 +218,17 @@ test('lote-pequeno: campos principais com 16px (sem zoom do iOS ao focar)', () =
     'textarea de diálogo mantém 14px mono, de propósito'
   );
 });
+
+test('lote-pequeno: seletor de modelo visível também no modo Mídia', () => {
+  const c = ler('css/style.css');
+  assert.doesNotMatch(
+    c,
+    /body\[data-modo=midia\] \.pill\{display:none\}/,
+    'pill não é escondido em Mídia'
+  );
+  assert.match(
+    c,
+    /body\[data-modo=midia\] \.pill,body\[data-modo=midia\] \.rb\{border-color:var\(--mode-media\)\}/,
+    'pill com a cor do modo Mídia, como no Vídeo'
+  );
+});

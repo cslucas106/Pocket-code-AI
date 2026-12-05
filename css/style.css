@@ -30,7 +30,7 @@ body[data-modo=livre] header{border-top-color:var(--mode-chat)}
 body[data-modo=video] header{border-top-color:var(--mode-video)}
 body[data-modo=midia] header{border-top-color:var(--mode-media)}
 body[data-modo=video] .pill,body[data-modo=video] .rb{border-color:var(--mode-video)}
-body[data-modo=midia] .rb{border-color:var(--mode-media)}
+body[data-modo=midia] .pill,body[data-modo=midia] .rb{border-color:var(--mode-media)}
 .rb,.pill{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;border-radius:12px;padding:6px 10px;text-align:left}
 .rb{flex:1.2;background:var(--bg);border:1px solid var(--b)}
 .pill{flex:1;border:1px solid var(--i);background:#6366f122}
@@ -302,7 +302,6 @@ details[open]>summary>.aj-chev{transform:rotate(90deg)}
 .mb{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--b);background:var(--bg);font-size:22px;line-height:1}
 nav button[data-m]{display:none}
 body[data-modo=codigo] nav button[data-m~=codigo],body[data-modo=livre] nav button[data-m~=livre],body[data-modo=video] nav button[data-m~=video],body[data-modo=midia] nav button[data-m~=midia]{display:flex}
-body[data-modo=midia] .pill{display:none}
 /* Vídeo e Mídia (video.js, midia.js) */
 #vv textarea,#mm textarea{width:100%;max-height:none}
 .vcs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
