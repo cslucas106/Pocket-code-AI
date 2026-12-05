@@ -6,6 +6,7 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 |---|---|
 | `POST /api/login` | corpo `{password}`. Senha certa: devolve `{ok:true}` e o cookie de sessão `pc_session` (`HttpOnly; Secure; SameSite=Strict; Path=/api`, 30 dias, assinado com HMAC-SHA256 pela chave de `chaveSessao(env, pw)`: `SESSION_SECRET` + `APP_PASSWORD` quando `SESSION_SECRET` tem 32+ caracteres (assim um cookie copiado não permite adivinhar a senha offline), ou só `APP_PASSWORD` se não houver segredo; trocar um dos dois no Cloudflare encerra todas as sessões). Errada: 401. Conta no limite de tentativas (KV `LOCK`) |
 | `POST /api/logout` | apaga o cookie de sessão (e, com o KV `LOCK`, a sessão `sess:<id>`) |
+| `GET /api/uso` | neurons do Workers AI gastos hoje (dia UTC), lidos da API de análises da Cloudflare (GraphQL). Exige os segredos `CF_ACCOUNT_ID` e `CF_ANALYTICS_TOKEN` (permissão *Account Analytics: Read*); sem eles devolve um aviso dizendo o que falta. Só leitura (uso.js, tela em uso-cf.js). |
 | `GET /api/sessoes` | aparelhos conectados: `{kv, antiga, sessoes:[{id, criada, uso, aparelho, pais, atual}]}`; sem KV `{kv:false}` (senha.js: `sessoesHtml`) |
 | `POST /api/sessoes/encerrar` | `{id}`: apaga `sess:<id>`; se for a própria, apaga também o cookie (`minha:true`) |
 | `POST /api/sessoes/outras` | apaga todas as `sess:*` menos a atual e grava `sess-corte` (cookies do formato antigo, sem id, criados antes dela ou no mesmo milissegundo deixam de valer) |

@@ -67,5 +67,5 @@ No Chat livre, peça um HTML autocontido e prefira formas procedurais ou recurso
 - Caminhos montados dinamicamente, recursos externos e carregamento condicionado a eventos podem escapar da análise estática.
 - O teste declarativo verifica somente os cenários que foram descritos; não prova diversão, equilíbrio ou ausência de todos os bugs.
 - A checagem de publicação procura dependências estáticas conhecidas. O teste final no site publicado continua sendo manual.
-- O fluxo atual não copia automaticamente arquivos entre dois repositórios. Se o destino for `meus-apps`, selecione esse repositório antes de enviar e mantenha o jogo numa pasta própria.
+- O envio de um jogo reconhecido grava sempre em `cslucas106/meus-apps` (`REPO_JOGOS`, `js/projetos-destino.js`), numa pasta própria criada pelo app, e copia os recursos locais da pasta de origem; o repositório selecionado é só a origem de leitura. O destino é fixo de propósito, para que um jogo não caia por acidente no repositório do próprio PocketCode. Em um fork, troque `REPO_JOGOS` pelo seu repositório.
 - Canvas 2D e Three.js podem ser pedidos explicitamente. Para motores sem adaptador, como Godot ou Unity, o PocketCode deve explicar a limitação em vez de fingir suporte.
