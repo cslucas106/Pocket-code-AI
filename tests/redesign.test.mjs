@@ -500,3 +500,22 @@ test('validacao-1390: "Gerar narração" só fica verde com texto', () => {
   );
   assert.match(m, /btn-motivo.*Conecte o GitHub em Ajustes/, 'motivo do GitHub mantido');
 });
+
+test('validacao-1390: troca de modo avisa com um só toast, igual nos 4 modos', () => {
+  const m = ler('js/modos.js');
+  assert.match(
+    m,
+    /if \(novo !== antes\) toast\(MODOS\[novo\]\.ic \+ ' Modo ' \+ MODOS\[novo\]\.n, 4000\);/,
+    'um só toast de troca de modo, mesmo texto-padrão e mesma duração (~4s)'
+  );
+  assert.doesNotMatch(
+    m,
+    /novo === 'midia'.*toast|toast.*midia/i,
+    'sem toast só para a Mídia (ou só para um modo): a chamada é única'
+  );
+  assert.match(
+    m,
+    /if \(estado\.busy\) return toast\('Espere a IA terminar antes de trocar de modo\.'\);/,
+    'troca bloqueada enquanto a IA responde continua avisando'
+  );
+});

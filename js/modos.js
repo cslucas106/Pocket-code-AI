@@ -78,6 +78,9 @@ function trocaModo(/** @type {string} */ novo) {
   aplica();
   if (novo === 'codigo' || novo === 'livre') ganchos.desenhaCabecalho();
   abreAba(MODOS[modo].aba);
+  /* um só aviso de troca de modo, igual nos 4 modos (antes, nenhum modo avisava:
+     a validação ao vivo esperava o toast e o da Mídia não aparecia) */
+  if (novo !== antes) toast(MODOS[novo].ic + ' Modo ' + MODOS[novo].n, 4000);
 }
 
 function abreModos() {

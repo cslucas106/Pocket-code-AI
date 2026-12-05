@@ -197,6 +197,31 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - Títulos de seção em Arquivos (com contador) e Fontes; estados vazios padronizados
   (`.em` com título + ação) em Chats, Arquivos, Vídeos, Galeria e Mídia.
 
+### Correções da validação ao vivo da v1.39.0 (branch `fix/validacao-ao-vivo-1390`)
+
+Referências: `VoltAgent/awesome-design-md` — Claude (`primary-disabled`, token
+próprio de desabilitado em vez de `opacity` sobre a marca), v0 (`button-send-disabled`,
+seta sem fill enquanto o campo está vazio), Replit e Perplexity (botão de envio
+neutro antes de haver texto).
+
+- Toast no topo, abaixo do cabeçalho: a posição vem da altura real do `header`
+  medida em `toast()` — o valor fixo de 184 px no rodapé cobria a fileira de
+  atalhos ao trocar de modo, e só subir alguns px (PR #48) não resolveu. Um só
+  toast, mesma posição, duração e variantes `ok` / `erro` / `aviso` para todo o app.
+- Atalhos do Código com snap obrigatório (`scroll-snap-type: x mandatory`) e
+  `scroll-padding: 0 10px`: a rolagem nunca para no meio de um botão e o último
+  entra inteiro; o fade na borda direita continua.
+- Campo de mensagem sem barra de rolagem enquanto vazio: `#ta` com
+  `overflow-y: hidden`; `grow()` só liga `auto` quando o texto passa do teto de 140 px.
+- Enviar e "Gerar narração" sem fill `--brand` com o campo vazio: usam a superfície
+  `--disabled` com seta/rótulo `--muted` e só ficam verdes quando há texto. O
+  `.btn-motivo` continua para os outros motivos.
+- Troca de modo com um só toast, igual nos 4 modos (`trocaModo()`): antes nenhum
+  modo avisava, e a validação esperava o aviso ao ir para a Mídia. Texto-padrão
+  por modo (`🧑‍💻 Modo Código`, `💬 Modo Chat livre`, `🎬 Modo Vídeo`,
+  `🎨 Modo Mídia`), duração de 4 s; não avisa quando o modo não muda nem quando
+  a troca é bloqueada (nesse caso o aviso é o de "Espere a IA terminar").
+
 ## O que não mudou
 
 Fluxos, permissões, cotas, segurança, prévia isolada, ordem dos scripts, nomes,
