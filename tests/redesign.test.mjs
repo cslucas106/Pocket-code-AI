@@ -443,3 +443,40 @@ test('lote-completo: revisão dos motivos e estados vazios restantes', () => {
   assert.match(l, /<b>Repositório muito grande<\/b>/, 'aviso de repo grande com título');
   assert.match(l, /<b>Mostrando 400 de/, 'limite de 400 arquivos com título');
 });
+
+test('validacao-1390: token --disabled, campo sem rolagem vazio e Enviar só verde com texto', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /--disabled:#1a2438/, 'token --disabled próprio (superfície, texto --muted)');
+  assert.match(
+    c,
+    /\.btn:disabled\{[^}]*background:var\(--disabled\);color:var\(--muted\)/,
+    'botão desabilitado usa o token, não opacity sobre a marca'
+  );
+  assert.doesNotMatch(c, /\.btn:disabled\{opacity:\.5\}/, 'sem opacity .5 no botão desabilitado');
+  assert.match(
+    c,
+    /\.send\.vazio\{background:var\(--disabled\);color:var\(--muted\)\}/,
+    'Enviar vazio sem fill --brand (superfície desabilitada, seta --muted)'
+  );
+  assert.match(c, /#ta\{overflow-y:hidden\}/, 'campo sem rolagem enquanto vazio');
+  const e = ler('js/chat-envio.js');
+  assert.match(
+    e,
+    /t\.style\.overflowY = t\.scrollHeight > 140 \? 'auto' : 'hidden'/,
+    'grow() só mostra a rolagem quando o texto passa do teto'
+  );
+  assert.match(
+    e,
+    /if \(!t\.value\) t\.style\.height = 'auto';/,
+    'campo vazio volta a uma linha (o placeholder não infla a altura)'
+  );
+  assert.match(e, /function pintaEnviar\(\)/, 'pintaEnviar() existe');
+  assert.match(
+    e,
+    /b\.classList\.toggle\('vazio', !\$\('#ta'\)\.value\.trim\(\)\)/,
+    'Enviar fica vazio quando o campo não tem texto'
+  );
+  assert.match(e, /b\.classList\.remove\('vazio'\)/, '⏹ fica verde mesmo com o campo vazio');
+  const h = ler('index.html');
+  assert.match(h, /<button class="send vazio" id="snd"/, 'Enviar nasce vazio (campo vazio)');
+});

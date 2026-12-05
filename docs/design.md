@@ -23,6 +23,7 @@ e a prévia isolada com fundo branco.
 | `--surface` | `#131a2a` | Cartões, seções, cabeçalho, nav |
 | `--surface-2` | `#1a2438` | Superfície elevada / hover de lista |
 | `--surface-3` | `#1c2740` | Diálogos, sheet, prévia |
+| `--disabled` | `#1a2438` | Superfície de controle desabilitado ou vazio (mesmo tom de `--surface-2`); texto `--muted` — nunca `opacity` sobre a marca |
 | `--border` | `#2b3a55` | Bordas padrão |
 | `--border-strong` | `#3d4f6e` | Bordas de campo em repouso |
 | `--text` | `#e6edf3` | Texto principal (15,85:1 sobre `--bg`, AAA) |
@@ -101,10 +102,19 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   **Destrutivo:** borda `--danger`, texto `--danger-text`; sólido só para a ação final.
   A seleção de tipo de vídeo (`.vc.on`) continua laranja: é o acento do modo
   Vídeo, não a ação principal; o mesmo vale para o ciano da Mídia (`.vaba.on`).
-- **Desabilitado:** opacidade 0,5 **mais** o motivo visível ao lado/abaixo
+- **Desabilitado:** superfície `--disabled` **+** texto `--muted`, sem `opacity` por
+  cima da cor da marca (cf. Claude `primary-disabled`) — vale para `.btn:disabled`,
+  `.send:disabled` e `.send.vazio`. O motivo continua visível ao lado/abaixo
   (`.btn-motivo`, 12 px, `--muted`) — nunca desabilitado sem explicação.
 - **Campo:** fundo `--surface`, borda `--border-strong`, raio 12 px, altura mínima
-  44 px; foco: borda `--accent` **+ outline de 2 px** — o foco nunca é anulado.
+  44 px; auto-grow até 140 px, sem barra de rolagem enquanto o texto cabe
+  (`#ta` com `overflow-y: hidden`; `grow()` só liga `auto` acima do teto) e
+  voltando a uma linha quando vazio (o placeholder longo não infla a altura);
+  foco: borda `--accent` **+ outline de 2 px** — o foco nunca é anulado.
+- **Enviar:** só fica verde (`--brand`) quando há texto no campo; vazio, usa
+  `--disabled` com a seta em `--muted` (`.send.vazio`, como v0/Replit/Perplexity
+  fazem). O botão continua clicável e `send()` ignora o vazio; enquanto a IA
+  responde ele vira ⏹ verde, com o motivo em `#snd-motivo`.
 - **Toque:** mínimo **44 × 44 px** para todo alvo (chips, `.lk`, `✕` da miniatura,
   fechar do toast, botão de modo do cabeçalho). A área visual pode ser menor; a
   área de toque, não.

@@ -1,5 +1,6 @@
 :root{
 --bg:#0b1220;--surface:#131a2a;--surface-2:#1a2438;--surface-3:#1c2740;
+--disabled:#1a2438;/* superfície de controle desabilitado ou vazio (mesmo tom de --surface-2; texto --muted) — cf. Claude primary-disabled: cor própria, não opacity sobre a marca */
 --border:#2b3a55;--border-strong:#3d4f6e;
 --text:#e6edf3;--muted:#9aa7b8;
 --brand:#10b981;--brand-ink:#0b1220;--brand-soft:#10b9811f;--brand-solid:#10b981;
@@ -88,7 +89,7 @@ a{color:#58a6ff}
 .btn.gh{background:var(--brand);color:var(--brand-ink)}
 .btn.gh2{border:1px solid var(--g2);color:var(--g2)}
 .btn.ai{background:var(--accent-strong);color:#fff}
-.btn:disabled{opacity:.5}
+.btn:disabled{background:var(--disabled);color:var(--muted);border-color:var(--border);opacity:1}
 .dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
 details pre{border-bottom:1px solid var(--b)}
 .chips{display:flex;gap:8px;overflow-x:auto;min-width:0;scroll-snap-type:x mandatory;scroll-padding:0 10px;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent);mask-image:linear-gradient(to right,#000 92%,transparent)}
@@ -100,9 +101,11 @@ details pre{border-bottom:1px solid var(--b)}
 .att.mic.gravando{border-color:var(--r);background:#f8514922}
 .att.mic.gravando svg{stroke:var(--r)}
 textarea{flex:1;resize:none;max-height:140px;background:var(--c);border:1px solid var(--b);border-radius:12px;padding:10px 12px;outline:none;min-height:44px}
+#ta{overflow-y:hidden}/* a rolagem só aparece quando o texto passa do teto (grow() liga overflow-y:auto) */
 textarea:focus,input:focus{border-color:var(--i)}
 .send{flex:none;width:48px;height:44px;border-radius:12px;background:var(--brand);color:var(--brand-ink);font-size:18px}
-.send:disabled{opacity:.5}
+.send:disabled{background:var(--disabled);color:var(--muted);opacity:1}
+.send.vazio{background:var(--disabled);color:var(--muted)}/* sem texto, Enviar não fica verde (v0/Replit/Perplexity) */
 mark{background:#f0b42955;color:inherit;border-radius:3px}
 input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;outline:none}
 .bar input{flex:1;min-width:0}
