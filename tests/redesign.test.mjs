@@ -480,3 +480,23 @@ test('validacao-1390: token --disabled, campo sem rolagem vazio e Enviar só ver
   const h = ler('index.html');
   assert.match(h, /<button class="send vazio" id="snd"/, 'Enviar nasce vazio (campo vazio)');
 });
+
+test('validacao-1390: "Gerar narração" só fica verde com texto', () => {
+  const m = ler('js/midia.js');
+  assert.match(
+    m,
+    /const semTexto = !String\(v\.texto \|\| ''\)\.trim\(\)/,
+    'narração sabe quando o texto está vazio'
+  );
+  assert.match(
+    m,
+    /data-m="narra"\$\{!servidor\.github \|\| semTexto \? ' disabled' : ''\}/,
+    'narração desabilitada sem texto (ou sem GitHub)'
+  );
+  assert.match(
+    m,
+    /const b = \$\('#mm \[data-m="narra"\]'\);\n\s*if \(b\) b\.disabled = !String\(M\.voz\.texto \|\| ''\)\.trim\(\) \|\| !servidor\.github;/,
+    'botão de narração atualizado ao digitar'
+  );
+  assert.match(m, /btn-motivo.*Conecte o GitHub em Ajustes/, 'motivo do GitHub mantido');
+});

@@ -114,7 +114,10 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - **Enviar:** só fica verde (`--brand`) quando há texto no campo; vazio, usa
   `--disabled` com a seta em `--muted` (`.send.vazio`, como v0/Replit/Perplexity
   fazem). O botão continua clicável e `send()` ignora o vazio; enquanto a IA
-  responde ele vira ⏹ verde, com o motivo em `#snd-motivo`.
+  responde ele vira ⏹ verde, com o motivo em `#snd-motivo`. O mesmo vale para
+  **"Gerar narração"** (Mídia > Voz): sem texto, desabilitado com `--disabled`;
+  o motivo do GitHub continua em `.btn-motivo` e o estado vazio (`.em`) explica
+  que é para escrever o texto.
 - **Toque:** mínimo **44 × 44 px** para todo alvo (chips, `.lk`, `✕` da miniatura,
   fechar do toast, botão de modo do cabeçalho). A área visual pode ser menor; a
   área de toque, não.
