@@ -5475,6 +5475,7 @@ test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da 
   assert.match(arquitetura, /conectores\.js/);
   assert.match(guia, /binding `CONNECTORS`/);
   assert.match(changelog, /## 1\.37\.0/);
+  assert.match(changelog, /## 1\.38\.0/);
   assert.match(leiame, /Projeto 2 — Central inteligente de APIs[\s\S]*5\. \*\*Documentação e acabamento — concluída\*\*/);
-  assert.match(base, /const VERSAO = '1\.37\.0'/);
+  assert.match(base, /const VERSAO = '1\.38\.0'/);
 });

@@ -1,6 +1,6 @@
-## Em desenvolvimento — Redesign visual (branch `redesign-peppin`, não publicado)
+## 1.38.0 — 05/12/2026
 
-> Trabalho em andamento, em PR para revisão. Nada aqui está na `main` nem publicado.
+> Redesign visual publicado na `main` (PR #46, merge `b2baf05`). Versão visível do app atualizada para 1.38.0.
 
 ### Identidade visual — Opção B, Estúdio criativo (Etapas 2 e 3)
 - Novos tokens em `css/style.css`: fundo azulado `#0b1220`, superfície `#131a2a`, verde-água `#10b981` como marca com texto escuro, índigo como apoio, semânticas nomeadas e cores discretas por modo; aliases legados (`--c`, `--b`, `--t`, `--m`, `--g`, `--g2`, `--i`, `--r`) mantidos para compatibilidade.
