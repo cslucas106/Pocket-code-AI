@@ -130,13 +130,25 @@ test('validacao-ao-vivo: cabeçalho com respiro, atalhos rolam por dentro e toas
     'sem declarações de cabeçalho órfãs fora de regra'
   );
   assert.match(c, /\.chips\{[^}]*min-width:0/, 'atalhos cabem na largura (rolam por dentro)');
-  assert.match(c, /\.chips\{[^}]*scroll-snap-type:x proximity/, 'atalhos com snap');
+  assert.match(c, /\.chips\{[^}]*scroll-snap-type:x mandatory/, 'atalhos com snap obrigatório');
+  assert.match(
+    c,
+    /\.chips\{[^}]*scroll-padding:0 10px/,
+    'atalhos com scroll-padding à direita (o último botão entra inteiro)'
+  );
   assert.match(c, /\.prev\{[^}]*min-width:0/, 'miniaturas rolam por dentro');
   assert.match(c, /\.bar input\{[^}]*min-width:0/, 'busca da barra cabe na largura');
   assert.match(
     c,
-    /#toast\{[^}]*bottom:calc\(184px \+ env\(safe-area-inset-bottom\)\)/,
-    'toast acima do nav, do compositor e dos atalhos'
+    /#toast\{[^}]*top:calc\(68px \+ env\(safe-area-inset-top\)\)/,
+    'toast no topo, abaixo do cabeçalho (não cobre nav, compositor nem atalhos)'
+  );
+  assert.doesNotMatch(c, /#toast\{[^}]*bottom:calc\(184px/, 'sem o valor fixo de 184px no rodapé');
+  const base = ler('js/base.js');
+  assert.match(
+    base,
+    /getBoundingClientRect\(\)\.bottom\) \+ 8/,
+    'toast mede a altura real do cabeçalho em vez de usar valor fixo'
   );
 });
 
@@ -430,4 +442,80 @@ test('lote-completo: revisão dos motivos e estados vazios restantes', () => {
   const l = ler('js/lista-arquivos.js');
   assert.match(l, /<b>Repositório muito grande<\/b>/, 'aviso de repo grande com título');
   assert.match(l, /<b>Mostrando 400 de/, 'limite de 400 arquivos com título');
+});
+
+test('validacao-1390: token --disabled, campo sem rolagem vazio e Enviar só verde com texto', () => {
+  const c = ler('css/style.css');
+  assert.match(c, /--disabled:#1a2438/, 'token --disabled próprio (superfície, texto --muted)');
+  assert.match(
+    c,
+    /\.btn:disabled\{[^}]*background:var\(--disabled\);color:var\(--muted\)/,
+    'botão desabilitado usa o token, não opacity sobre a marca'
+  );
+  assert.doesNotMatch(c, /\.btn:disabled\{opacity:\.5\}/, 'sem opacity .5 no botão desabilitado');
+  assert.match(
+    c,
+    /\.send\.vazio\{background:var\(--disabled\);color:var\(--muted\)\}/,
+    'Enviar vazio sem fill --brand (superfície desabilitada, seta --muted)'
+  );
+  assert.match(c, /#ta\{overflow-y:hidden\}/, 'campo sem rolagem enquanto vazio');
+  const e = ler('js/chat-envio.js');
+  assert.match(
+    e,
+    /t\.style\.overflowY = t\.scrollHeight > 140 \? 'auto' : 'hidden'/,
+    'grow() só mostra a rolagem quando o texto passa do teto'
+  );
+  assert.match(
+    e,
+    /if \(!t\.value\) t\.style\.height = 'auto';/,
+    'campo vazio volta a uma linha (o placeholder não infla a altura)'
+  );
+  assert.match(e, /function pintaEnviar\(\)/, 'pintaEnviar() existe');
+  assert.match(
+    e,
+    /b\.classList\.toggle\('vazio', !\$\('#ta'\)\.value\.trim\(\)\)/,
+    'Enviar fica vazio quando o campo não tem texto'
+  );
+  assert.match(e, /b\.classList\.remove\('vazio'\)/, '⏹ fica verde mesmo com o campo vazio');
+  const h = ler('index.html');
+  assert.match(h, /<button class="send vazio" id="snd"/, 'Enviar nasce vazio (campo vazio)');
+});
+
+test('validacao-1390: "Gerar narração" só fica verde com texto', () => {
+  const m = ler('js/midia.js');
+  assert.match(
+    m,
+    /const semTexto = !String\(v\.texto \|\| ''\)\.trim\(\)/,
+    'narração sabe quando o texto está vazio'
+  );
+  assert.match(
+    m,
+    /data-m="narra"\$\{!servidor\.github \|\| semTexto \? ' disabled' : ''\}/,
+    'narração desabilitada sem texto (ou sem GitHub)'
+  );
+  assert.match(
+    m,
+    /const b = \$\('#mm \[data-m="narra"\]'\);\n\s*if \(b\) b\.disabled = !String\(M\.voz\.texto \|\| ''\)\.trim\(\) \|\| !servidor\.github;/,
+    'botão de narração atualizado ao digitar'
+  );
+  assert.match(m, /btn-motivo.*Conecte o GitHub em Ajustes/, 'motivo do GitHub mantido');
+});
+
+test('validacao-1390: troca de modo avisa com um só toast, igual nos 4 modos', () => {
+  const m = ler('js/modos.js');
+  assert.match(
+    m,
+    /if \(novo !== antes\) toast\(MODOS\[novo\]\.ic \+ ' Modo ' \+ MODOS\[novo\]\.n, 4000\);/,
+    'um só toast de troca de modo, mesmo texto-padrão e mesma duração (~4s)'
+  );
+  assert.doesNotMatch(
+    m,
+    /novo === 'midia'.*toast|toast.*midia/i,
+    'sem toast só para a Mídia (ou só para um modo): a chamada é única'
+  );
+  assert.match(
+    m,
+    /if \(estado\.busy\) return toast\('Espere a IA terminar antes de trocar de modo\.'\);/,
+    'troca bloqueada enquanto a IA responde continua avisando'
+  );
 });

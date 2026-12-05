@@ -197,20 +197,31 @@ test('prévia isolada: transfere um recurso binário e cria o blob dentro do ifr
   await pg.evaluate(() => {
     window.__assetTestResult = undefined;
     window.addEventListener('message', ev => {
-      if (ev.data && typeof ev.data.assetTestResult === 'boolean') window.__assetTestResult = ev.data.assetTestResult;
+      if (ev.data && typeof ev.data.assetTestResult === 'boolean')
+        window.__assetTestResult = ev.data.assetTestResult;
     });
     const frame = document.createElement('iframe');
     frame.id = 'teste-asset-iframe';
     frame.setAttribute('sandbox', 'allow-scripts');
-    frame.addEventListener('load', () => {
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"></svg>';
-      const html = '<!doctype html><html><head><!--PC_ASSETS--></head><body><img id="local" src="assets/test.svg"><script>addEventListener("load",()=>parent.postMessage({assetTestResult:!!document.querySelector("#local").naturalWidth},"*"));</script></body></html>';
-      frame.contentWindow.postMessage({
-        pcdoc: html,
-        pcassets: [{ path: 'game/assets/test.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }],
-        pcbase: 'https://pocketcode.invalid/game/'
-      }, '*');
-    }, { once: true });
+    frame.addEventListener(
+      'load',
+      () => {
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12"></svg>';
+        const html =
+          '<!doctype html><html><head><!--PC_ASSETS--></head><body><img id="local" src="assets/test.svg"><script>addEventListener("load",()=>parent.postMessage({assetTestResult:!!document.querySelector("#local").naturalWidth},"*"));</script></body></html>';
+        frame.contentWindow.postMessage(
+          {
+            pcdoc: html,
+            pcassets: [
+              { path: 'game/assets/test.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }
+            ],
+            pcbase: 'https://pocketcode.invalid/game/'
+          },
+          '*'
+        );
+      },
+      { once: true }
+    );
     frame.src = '/previa-quadro.html';
     document.body.appendChild(frame);
   });
@@ -222,7 +233,12 @@ test('Phaser: Modo Código recebe a mesma seleção de motor e skill do Chat liv
   await escolheRepo();
   alvo.ia.fila.push('Vou estruturar o jogo com Phaser e separar as cenas e os controles.');
   await envia('Crie um jogo de plataforma para celular');
-  await ate(async () => alvo.ia.pedidos.length === 1 && !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')), 'resposta com instruções Phaser');
+  await ate(
+    async () =>
+      alvo.ia.pedidos.length === 1 &&
+      !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')),
+    'resposta com instruções Phaser'
+  );
   const sistema = JSON.stringify(alvo.ia.pedidos[0].systemInstruction);
   assert.match(sistema, /Phaser 3\.90\.0/);
   assert.match(sistema, /Modo Código/);
@@ -239,21 +255,45 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
     objetivo: 'Organizar o painel do aplicativo',
     premissas: ['Preservar os dados existentes'],
     etapas: [
-      { titulo: 'Inspecionar', descricao: 'Ler os módulos envolvidos', criterio: 'Dependências identificadas' },
-      { titulo: 'Implementar', descricao: 'Fazer a mudança em partes pequenas', criterio: 'Testes existentes e novos aprovados' }
+      {
+        titulo: 'Inspecionar',
+        descricao: 'Ler os módulos envolvidos',
+        criterio: 'Dependências identificadas'
+      },
+      {
+        titulo: 'Implementar',
+        descricao: 'Fazer a mudança em partes pequenas',
+        criterio: 'Testes existentes e novos aprovados'
+      }
     ]
   };
   const fence = String.fromCharCode(96).repeat(3);
   alvo.ia.fila.push(
-    'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence + '\n' +
-      fence + 'file:index.html\n<h1>Não deve ser enviado</h1>\n' + fence
+    'Plano preparado.\n' +
+      fence +
+      'missao\n' +
+      JSON.stringify(plano) +
+      '\n' +
+      fence +
+      '\n' +
+      fence +
+      'file:index.html\n<h1>Não deve ser enviado</h1>\n' +
+      fence
   );
   await envia('Organize o painel do aplicativo');
   await pg.locator('[data-a=missao-cancelar]').waitFor({ timeout: 8000 });
   await texto('#msgs', 'Aguardando sua aprovação');
   await texto('#msgs', 'A fase de planejamento não aceita alterações.');
-  assert.equal(await pg.locator('button[data-a=commit]').count(), 0, 'arquivo entregue fora do plano não ganha botão de commit');
-  assert.equal(await pg.locator('button[data-a=pr]').count(), 0, 'arquivo entregue fora do plano não ganha botão de PR');
+  assert.equal(
+    await pg.locator('button[data-a=commit]').count(),
+    0,
+    'arquivo entregue fora do plano não ganha botão de commit'
+  );
+  assert.equal(
+    await pg.locator('button[data-a=pr]').count(),
+    0,
+    'arquivo entregue fora do plano não ganha botão de PR'
+  );
   assert.match(JSON.stringify(alvo.ia.pedidos[0]), /FASE DE PLANEJAMENTO/);
   assert.doesNotMatch(JSON.stringify(alvo.ia.pedidos[0]), /EXECUÇÃO AUTORIZADA/);
   assert.equal(alvo.ia.pedidos.length, 1, 'a fase de planejamento faz apenas uma chamada');
@@ -272,17 +312,32 @@ test('modo missão: aprovação executa o plano em branch própria e abre Pull R
     objetivo: 'Atualizar a página inicial',
     premissas: [],
     etapas: [
-      { titulo: 'Criar atualização', descricao: 'Atualizar o título da página inicial', criterio: 'O novo título aparece no HTML' },
-      { titulo: 'Conferir entrega', descricao: 'Revisar a alteração enviada', criterio: 'A branch contém a página atualizada' }
+      {
+        titulo: 'Criar atualização',
+        descricao: 'Atualizar o título da página inicial',
+        criterio: 'O novo título aparece no HTML'
+      },
+      {
+        titulo: 'Conferir entrega',
+        descricao: 'Revisar a alteração enviada',
+        criterio: 'A branch contém a página atualizada'
+      }
     ]
   };
   const fence = String.fromCharCode(96).repeat(3);
   const planoIa = 'Plano preparado.\n' + fence + 'missao\n' + JSON.stringify(plano) + '\n' + fence;
   const primeira =
-    fence + 'tarefas\n[>] Atualizar a página inicial\n[ ] Conferir entrega\n' + fence + '\n' +
-    fence + 'file:index.html\n<!doctype html>\n<html><body><h1>Missão concluída</h1></body></html>\n' + fence;
+    fence +
+    'tarefas\n[>] Atualizar a página inicial\n[ ] Conferir entrega\n' +
+    fence +
+    '\n' +
+    fence +
+    'file:index.html\n<!doctype html>\n<html><body><h1>Missão concluída</h1></body></html>\n' +
+    fence;
   const final =
-    fence + 'tarefas\n[x] Atualizar a página inicial\n[x] Conferir entrega\n' + fence +
+    fence +
+    'tarefas\n[x] Atualizar a página inicial\n[x] Conferir entrega\n' +
+    fence +
     '\nTudo conferido.\n✅ TAREFA CONCLUÍDA';
   alvo.ia.fila.push(planoIa, primeira, final);
   await envia('Atualize a página inicial');
@@ -294,7 +349,11 @@ test('modo missão: aprovação executa o plano em branch própria e abre Pull R
   assert.notEqual(br, 'main', 'a execução usa uma branch separada');
   assert.match(alvo.github.arvoreDe(br)['index.html'], /Missão concluída/);
   assert.match(JSON.stringify(alvo.ia.pedidos[1].systemInstruction), /EXECUÇÃO AUTORIZADA/);
-  assert.match(JSON.stringify(alvo.ia.pedidos[2].systemInstruction), /EXECUÇÃO AUTORIZADA/, 'o plano continua no contexto das rodadas seguintes');
+  assert.match(
+    JSON.stringify(alvo.ia.pedidos[2].systemInstruction),
+    /EXECUÇÃO AUTORIZADA/,
+    'o plano continua no contexto das rodadas seguintes'
+  );
   assert.equal(alvo.github.pulls[0].state, 'open');
 });
 test('equipe híbrida: a IA sugere papéis, a pessoa ajusta e os especialistas são chamados separadamente', async () => {
@@ -315,8 +374,17 @@ test('equipe híbrida: a IA sugere papéis, a pessoa ajusta e os especialistas s
   await dlgEquipe.locator('button[type=submit]').click();
   await texto('#equipeb', '2');
   await envia('Corrigir bug e adicionar testes');
-  await ate(async () => alvo.ia.pedidos.length >= 4 && !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')), 'resposta da equipe');
-  assert.equal(alvo.ia.pedidos.length, 4, 'uma sugestão, dois especialistas e a resposta principal');
+  await ate(
+    async () =>
+      alvo.ia.pedidos.length >= 4 &&
+      !(await pg.locator('#snd').evaluate(b => b.dataset.stop === '1')),
+    'resposta da equipe'
+  );
+  assert.equal(
+    alvo.ia.pedidos.length,
+    4,
+    'uma sugestão, dois especialistas e a resposta principal'
+  );
   assert.match(JSON.stringify(alvo.ia.pedidos[1]), /ESPECIALISTA ARQUITETO/);
   assert.match(JSON.stringify(alvo.ia.pedidos[2]), /ESPECIALISTA DESENVOLVEDOR/);
   assert.match(JSON.stringify(alvo.ia.pedidos[3]), /RELATÓRIOS DA EQUIPE/);
@@ -357,10 +425,18 @@ test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "
   assert.match(await itens.first().textContent(), /vazio/);
   assert.match(await itens.first().textContent(), /aberto/);
   await pg.locator('nav [data-tab=chat]').click();
-  assert.equal(await pg.locator('#msgs', { hasText: 'Primeira conversa' }).count(), 0, 'o chat novo está vazio');
+  assert.equal(
+    await pg.locator('#msgs', { hasText: 'Primeira conversa' }).count(),
+    0,
+    'o chat novo está vazio'
+  );
   await pg.reload();
   await pg.locator('nav [data-tab=chats]').click();
-  assert.equal(await pg.locator('#cl [data-a=openchat]').count(), 1, 'continua assim depois de recarregar');
+  assert.equal(
+    await pg.locator('#cl [data-a=openchat]').count(),
+    1,
+    'continua assim depois de recarregar'
+  );
 });
 
 test('comandos: um chip só (⚡ Comandos); a lista fica em ordem alfabética e favoritar põe o comando na frente', async () => {
@@ -380,10 +456,16 @@ test('comandos: um chip só (⚡ Comandos); a lista fica em ordem alfabética e 
   });
   await pg.reload();
   await texto('#ready', 'Agente pronto');
-  assert.equal(await pg.locator('#chips .cmd').count(), 1, 'só o chip ⚡ Comandos, sem um chip por comando');
+  assert.equal(
+    await pg.locator('#chips .cmd').count(),
+    1,
+    'só o chip ⚡ Comandos, sem um chip por comando'
+  );
   assert.match(await pg.locator('#chips .cmd').textContent(), /Comandos/);
   const nomes = async () =>
-    (await pg.locator('#sh-l .it b').allTextContents()).filter(t => t.startsWith('/') || t.startsWith('⭐'));
+    (await pg.locator('#sh-l .it b').allTextContents()).filter(
+      t => t.startsWith('/') || t.startsWith('⭐')
+    );
   await pg.locator('#cmdsb').click();
   assert.deepEqual(await nomes(), ['/dados', '/erro', '/som'], 'ordem alfabética');
   await pg.locator('#sh-l .it', { hasText: '/som' }).click();
@@ -392,9 +474,17 @@ test('comandos: um chip só (⚡ Comandos); a lista fica em ordem alfabética e 
   await pg.locator('#ta').fill('');
   await pg.locator('#cmdsb').click();
   await pg.locator('#sh-l .it', { hasText: '/som' }).click();
-  await pg.locator('.dlg').last().getByRole('button', { name: /Favoritar/ }).click();
+  await pg
+    .locator('.dlg')
+    .last()
+    .getByRole('button', { name: /Favoritar/ })
+    .click();
   await pg.locator('#sh-l .it').first().waitFor();
-  assert.deepEqual(await nomes(), ['⭐ /som', '/dados', '/erro'], 'favorito na frente, o resto em ordem');
+  assert.deepEqual(
+    await nomes(),
+    ['⭐ /som', '/dados', '/erro'],
+    'favorito na frente, o resto em ordem'
+  );
 });
 
 test('commit na branch e desfazer: o GitHub muda e volta', async () => {
@@ -516,16 +606,25 @@ test('inspetor visual: seleciona elemento e aplica estilos temporários na prév
   await pg.locator('#pvi').click();
   await pg.frameLocator('#pvf').locator('h1', { hasText: 'Olá mundo' }).click();
   await pg.locator('#pvitag').getByText('<h1>').waitFor();
-  await pg.locator('#pvicolor').evaluate(el => { el.value = '#ff0000'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  const corAplicada = await pg.frameLocator('#pvf').locator('h1').evaluate(el => new Promise(resolve => {
-    const inicio = Date.now();
-    const verificar = () => {
-      if (getComputedStyle(el).color === 'rgb(255, 0, 0)') return resolve(true);
-      if (Date.now() - inicio > 2500) return resolve(false);
-      setTimeout(verificar, 25);
-    };
-    verificar();
-  }));
+  await pg.locator('#pvicolor').evaluate(el => {
+    el.value = '#ff0000';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const corAplicada = await pg
+    .frameLocator('#pvf')
+    .locator('h1')
+    .evaluate(
+      el =>
+        new Promise(resolve => {
+          const inicio = Date.now();
+          const verificar = () => {
+            if (getComputedStyle(el).color === 'rgb(255, 0, 0)') return resolve(true);
+            if (Date.now() - inicio > 2500) return resolve(false);
+            setTimeout(verificar, 25);
+          };
+          verificar();
+        })
+    );
   assert.equal(corAplicada, true, 'a cor deve mudar na prévia isolada');
   await pg.locator('#pvireset').click();
   await pg.locator('#pvix').click();
@@ -537,9 +636,18 @@ test('autoverificação funcional: executa ações declarativas na prévia isola
   await escolheRepo();
   alvo.ia.fila.push(
     'Pronto.\n```file:index.html\n<!doctype html><html><head><title>Teste</title></head><body>\n<button data-testid="adicionar">Adicionar</button><p data-testid="total">0</p>\n<script>document.querySelector("[data-testid=adicionar]").addEventListener("click",()=>document.querySelector("[data-testid=total]").textContent="1")</script>\n</body></html>\n```\n' +
-    '```testes\n' +
-    JSON.stringify({versao:1,testes:[{nome:'Adicionar item',passos:[{acao:'clicar',seletor:'[data-testid=adicionar]'}],verificar:[{tipo:'texto',seletor:'[data-testid=total]',igual:'1'}]}]}) +
-    '\n```\nPronto para testar.'
+      '```testes\n' +
+      JSON.stringify({
+        versao: 1,
+        testes: [
+          {
+            nome: 'Adicionar item',
+            passos: [{ acao: 'clicar', seletor: '[data-testid=adicionar]' }],
+            verificar: [{ tipo: 'texto', seletor: '[data-testid=total]', igual: '1' }]
+          }
+        ]
+      }) +
+      '\n```\nPronto para testar.'
   );
   await envia('Crie um contador simples com botão');
   await respostaPronta();
@@ -548,17 +656,36 @@ test('autoverificação funcional: executa ações declarativas na prévia isola
 test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, colisão e corpos na prévia isolada', async () => {
   await entra();
   await escolheRepo();
-  const contrato = {versao:1,testes:[
-    {nome:'Jogo Arena: controles, recurso e colisão',passos:[
-      {acao:'toque',x:0.5,y:0.5},{acao:'aguardar',ms:30},{acao:'pressionar',seletor:'@jogo',valor:'ArrowRight'},{acao:'aguardar',ms:30}
-    ],verificar:[
-      {tipo:'phaser'},{tipo:'cena',igual:'Arena'},{tipo:'recurso',categoria:'textura',chave:'player'},
-      {tipo:'dado',chave:'colisoes',igual:1},{tipo:'objetos',nome:'player',igual:1},
-      {tipo:'corpos',igual:1},{tipo:'posicao',nome:'player',eixo:'x',minimo:39,maximo:41}
-    ]},
-    {nome:'Transição para a cena de vitória',passos:[{acao:'toque',x:0.95,y:0.5}],verificar:[{tipo:'cena',igual:'Victory'}]}
-  ]};
-  const jogo = '<!doctype html><html><head></head><body><script>' +
+  const contrato = {
+    versao: 1,
+    testes: [
+      {
+        nome: 'Jogo Arena: controles, recurso e colisão',
+        passos: [
+          { acao: 'toque', x: 0.5, y: 0.5 },
+          { acao: 'aguardar', ms: 30 },
+          { acao: 'pressionar', seletor: '@jogo', valor: 'ArrowRight' },
+          { acao: 'aguardar', ms: 30 }
+        ],
+        verificar: [
+          { tipo: 'phaser' },
+          { tipo: 'cena', igual: 'Arena' },
+          { tipo: 'recurso', categoria: 'textura', chave: 'player' },
+          { tipo: 'dado', chave: 'colisoes', igual: 1 },
+          { tipo: 'objetos', nome: 'player', igual: 1 },
+          { tipo: 'corpos', igual: 1 },
+          { tipo: 'posicao', nome: 'player', eixo: 'x', minimo: 39, maximo: 41 }
+        ]
+      },
+      {
+        nome: 'Transição para a cena de vitória',
+        passos: [{ acao: 'toque', x: 0.95, y: 0.5 }],
+        verificar: [{ tipo: 'cena', igual: 'Victory' }]
+      }
+    ]
+  };
+  const jogo =
+    '<!doctype html><html><head></head><body><script>' +
     'const canvas=document.createElement("canvas");canvas.width=320;canvas.height=240;document.body.appendChild(canvas);' +
     'const dados=new Map([["colisoes",0]]),player={name:"player",x:0,y:20};' +
     'const cena={sys:{settings:{key:"Arena"}},data:{get:k=>dados.get(k),set:(k,v)=>dados.set(k,v)},children:{list:[player]},physics:{world:{bodies:{entries:[{enable:true}]}}}};' +
@@ -566,10 +693,16 @@ test('autoverificação Phaser: testa boot, cena, toque, teclado, posição, col
     'canvas.addEventListener("pointerdown",ev=>{if(ev.clientX-canvas.getBoundingClientRect().left>canvas.width*0.8){activeScenes=[vitoria];return}player.x=20;dados.set("colisoes",1)});' +
     'window.addEventListener("keydown",e=>{if(e.key==="ArrowRight")player.x=40});' +
     '</script></body></html>';
-  alvo.ia.fila.push('Pronto.\n```file:index.html\n'+jogo+'\n```\n```testes\n'+JSON.stringify(contrato)+'\n```');
+  alvo.ia.fila.push(
+    'Pronto.\n```file:index.html\n' +
+      jogo +
+      '\n```\n```testes\n' +
+      JSON.stringify(contrato) +
+      '\n```'
+  );
   await envia('Crie um jogo Phaser com movimento e colisão');
   await respostaPronta();
-  await texto('#msgs','2 teste(s) funcional(is) aprovado(s)',12000);
+  await texto('#msgs', '2 teste(s) funcional(is) aprovado(s)', 12000);
 });
 test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho', async () => {
   await entra();
@@ -589,10 +722,13 @@ test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho',
   await texto('.st', 'Jogo publicado em meus-apps');
   await texto('.st', 'jogo-phaser');
   assert.ok('jogo-phaser/index.html' in alvo.github.meusApps.arvoreDe('main'));
-  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')).sort(), ['README.md', 'index.html', 'js/app.js']);
+  assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')).sort(), [
+    'README.md',
+    'index.html',
+    'js/app.js'
+  ]);
   assert.ok(
-    alvo.github.pedidos
-      .filter(p => p.caminho.startsWith('repos/eu/app') && p.metodo !== 'GET')
+    alvo.github.pedidos.filter(p => p.caminho.startsWith('repos/eu/app') && p.metodo !== 'GET')
       .length === 0,
     'o repositório de origem não deve receber operações de escrita'
   );
@@ -978,9 +1114,7 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   const falhaNaConsultaDaExecucao = () =>
     pg.waitForEvent('requestfailed', {
       predicate: req =>
-        /\/api\/github\/repos\/[^/]+\/[^/]+\/actions\/runs\/\d+$/.test(
-          new URL(req.url()).pathname
-        ),
+        /\/api\/github\/repos\/[^/]+\/[^/]+\/actions\/runs\/\d+$/.test(new URL(req.url()).pathname),
       timeout: 15000
     });
   const primeiraFalha = falhaNaConsultaDaExecucao();
@@ -1011,6 +1145,120 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   /* Ajustes do Vídeo/Mídia também têm ↻ Atualizar app */
   await pg.locator('nav button[data-tab=vset]').click();
   assert.ok(await pg.locator('#vs [data-a=reload]').isVisible());
+});
+
+test('validacao-1390: toast no topo, atalhos com snap, campo sem rolagem, Enviar e narração sem verde vazio', async () => {
+  alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
+  await entra();
+  /* achado 5: um só toast de troca de modo, igual nos 4 modos — inclusive Mídia */
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await toast('🎨 Modo Mídia');
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Código' }).click();
+  await toast('🧑‍💻 Modo Código');
+  /* achado 1: o toast fica abaixo do cabeçalho e não cobre os atalhos */
+  const pos = await pg.evaluate(() => {
+    const t = document.querySelector('#toast').getBoundingClientRect();
+    const h = document.querySelector('header').getBoundingClientRect();
+    const c = document.querySelector('#chips').getBoundingClientRect();
+    return { topo: t.top, base: t.bottom, cabecalho: h.bottom, atalhos: c.top };
+  });
+  assert.ok(pos.topo >= pos.cabecalho + 4, 'toast abaixo do cabeçalho: ' + JSON.stringify(pos));
+  assert.ok(pos.base <= pos.atalhos, 'toast não cobre os atalhos: ' + JSON.stringify(pos));
+  /* achado 2: a rolagem dos atalhos nunca para no meio de um botão e o último entra inteiro */
+  const snap = await pg.evaluate(async () => {
+    const c = document.querySelector('#chips');
+    const medePrimeiro = () => {
+      const cr = c.getBoundingClientRect();
+      const vis = [...c.querySelectorAll('button')]
+        .filter(b => b.offsetParent !== null)
+        .filter(b => {
+          const r = b.getBoundingClientRect();
+          return r.right > cr.left + 1 && r.left < cr.right - 1;
+        });
+      return vis.length ? vis[0].getBoundingClientRect().left - cr.left : null;
+    };
+    c.scrollLeft = 40;
+    await new Promise(r => setTimeout(r, 500));
+    const aposRolagem = medePrimeiro();
+    c.scrollLeft = c.scrollWidth;
+    await new Promise(r => setTimeout(r, 500));
+    const cr = c.getBoundingClientRect();
+    const btns = [...c.querySelectorAll('button')].filter(b => b.offsetParent !== null);
+    const ultimo = btns[btns.length - 1].getBoundingClientRect();
+    return { aposRolagem, ultimoDireita: ultimo.right, bordaDireita: cr.right };
+  });
+  assert.ok(
+    Math.abs(snap.aposRolagem - 10) <= 2,
+    'rolagem para no início de um botão, nunca no meio: ' + snap.aposRolagem
+  );
+  assert.ok(
+    snap.ultimoDireita <= snap.bordaDireita - 8,
+    'último botão entra inteiro no fim da rolagem: ' + JSON.stringify(snap)
+  );
+  /* achados 3 e 4: campo vazio sem rolagem e Enviar sem verde */
+  const campo = await pg.evaluate(() => {
+    const t = document.querySelector('#ta');
+    const s = document.querySelector('#snd');
+    const cs = getComputedStyle(s);
+    return {
+      vazio: s.classList.contains('vazio'),
+      fundo: cs.backgroundColor,
+      rolagem: getComputedStyle(t).overflowY,
+      altura: t.clientHeight
+    };
+  });
+  assert.equal(campo.vazio, true, 'Enviar nasce vazio');
+  assert.equal(campo.fundo, 'rgb(26, 36, 56)', 'Enviar vazio sem verde: ' + campo.fundo);
+  assert.equal(campo.rolagem, 'hidden', 'campo sem rolagem enquanto vazio');
+  assert.equal(campo.altura, 44, 'campo vazio com uma linha: ' + campo.altura);
+  await pg.locator('#ta').fill('oi');
+  const cheio = await pg.evaluate(() => {
+    const s = document.querySelector('#snd');
+    const cs = getComputedStyle(s);
+    return { vazio: s.classList.contains('vazio'), fundo: cs.backgroundColor };
+  });
+  assert.equal(cheio.vazio, false, 'Enviar com texto deixa de ser vazio');
+  assert.equal(cheio.fundo, 'rgb(16, 185, 129)', 'Enviar com texto fica verde: ' + cheio.fundo);
+  await pg.locator('#ta').fill('');
+  assert.equal(
+    await pg.locator('#snd').evaluate(b => b.classList.contains('vazio')),
+    true,
+    'Enviar volta a ser vazio ao limpar o campo'
+  );
+  assert.equal(
+    await pg.locator('#ta').evaluate(t => t.clientHeight),
+    44,
+    'campo volta a uma linha ao limpar'
+  );
+  /* achado 4 (Mídia): "Gerar narração" desabilitado sem texto, verde com texto */
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('[data-m=aba][data-x=voz]').click();
+  const narraVazio = await pg.evaluate(() => {
+    const b = document.querySelector('[data-m="narra"]');
+    const cs = getComputedStyle(b);
+    return { desabilitado: b.disabled, fundo: cs.backgroundColor };
+  });
+  assert.equal(narraVazio.desabilitado, true, 'Gerar narração desabilitado com o texto vazio');
+  assert.equal(
+    narraVazio.fundo,
+    'rgb(26, 36, 56)',
+    'Gerar narração vazio sem verde: ' + narraVazio.fundo
+  );
+  await pg.locator('#mtexto').fill('Olá, mundo.');
+  const narraCheio = await pg.evaluate(() => {
+    const b = document.querySelector('[data-m="narra"]');
+    const cs = getComputedStyle(b);
+    return { desabilitado: b.disabled, fundo: cs.backgroundColor };
+  });
+  assert.equal(narraCheio.desabilitado, false, 'Gerar narração habilitado com texto');
+  assert.equal(
+    narraCheio.fundo,
+    'rgb(16, 185, 129)',
+    'Gerar narração com texto fica verde: ' + narraCheio.fundo
+  );
 });
 
 test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na Wikipédia, linha do tempo e aviso', async () => {
@@ -1455,7 +1703,6 @@ test('📚 skills: criar pasta nova e adicionar uma skill escrita à mão (vai p
     /^Crie uma skill na pasta musica-ambiente chamada piano que ensine a: $/
   );
 });
-
 
 test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar respeita o cancelamento', async () => {
   await entra();

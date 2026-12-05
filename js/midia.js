@@ -88,6 +88,9 @@ function telaVoz() {
   const rel = v.rel,
     mp3 = rel && arquivo(rel, 'narracao.mp3'),
     srt = rel && arquivo(rel, 'legendas.srt');
+  /* "Gerar narração" só fica verde com texto (v0/Replit/Perplexity): vazio, desabilitado
+     com o token --disabled (.btn:disabled). O motivo do GitHub continua em .btn-motivo. */
+  const semTexto = !String(v.texto || '').trim();
   return juntaHtml(
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
 <div class="hint mcont" id="mcontador" aria-live="polite"></div>
@@ -104,7 +107,7 @@ function telaVoz() {
             : html`<button class="btn ai" data-m="seguir">Continuar acompanhando</button>`
         }`
       : juntaHtml(
-          html`<button class="btn gh" data-m="narra"${servidor.github ? '' : ' disabled'}>${ic('mic')} Gerar narração</button>`,
+          html`<button class="btn gh" data-m="narra"${!servidor.github || semTexto ? ' disabled' : ''}>${ic('mic')} Gerar narração</button>`,
           servidor.github
             ? ''
             : html`<div class="btn-motivo">Conecte o GitHub em Ajustes para gerar narrações.</div>`
@@ -513,6 +516,9 @@ $('#mm').addEventListener('input', () => {
   leCampos();
   guarda();
   atualizaContador();
+  /* "Gerar narração" acompanha o texto ao digitar: sem texto, desabilitado */
+  const b = $('#mm [data-m="narra"]');
+  if (b) b.disabled = !String(M.voz.texto || '').trim() || !servidor.github;
 });
 if (M.voz.fase === 'gerando' && !M.voz.run) M.voz.fase = '';
 

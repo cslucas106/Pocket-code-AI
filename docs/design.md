@@ -23,6 +23,7 @@ e a prévia isolada com fundo branco.
 | `--surface` | `#131a2a` | Cartões, seções, cabeçalho, nav |
 | `--surface-2` | `#1a2438` | Superfície elevada / hover de lista |
 | `--surface-3` | `#1c2740` | Diálogos, sheet, prévia |
+| `--disabled` | `#1a2438` | Superfície de controle desabilitado ou vazio (mesmo tom de `--surface-2`); texto `--muted` — nunca `opacity` sobre a marca |
 | `--border` | `#2b3a55` | Bordas padrão |
 | `--border-strong` | `#3d4f6e` | Bordas de campo em repouso |
 | `--text` | `#e6edf3` | Texto principal (15,85:1 sobre `--bg`, AAA) |
@@ -101,22 +102,39 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   **Destrutivo:** borda `--danger`, texto `--danger-text`; sólido só para a ação final.
   A seleção de tipo de vídeo (`.vc.on`) continua laranja: é o acento do modo
   Vídeo, não a ação principal; o mesmo vale para o ciano da Mídia (`.vaba.on`).
-- **Desabilitado:** opacidade 0,5 **mais** o motivo visível ao lado/abaixo
+- **Desabilitado:** superfície `--disabled` **+** texto `--muted`, sem `opacity` por
+  cima da cor da marca (cf. Claude `primary-disabled`) — vale para `.btn:disabled`,
+  `.send:disabled` e `.send.vazio`. O motivo continua visível ao lado/abaixo
   (`.btn-motivo`, 12 px, `--muted`) — nunca desabilitado sem explicação.
 - **Campo:** fundo `--surface`, borda `--border-strong`, raio 12 px, altura mínima
-  44 px; foco: borda `--accent` **+ outline de 2 px** — o foco nunca é anulado.
+  44 px; auto-grow até 140 px, sem barra de rolagem enquanto o texto cabe
+  (`#ta` com `overflow-y: hidden`; `grow()` só liga `auto` acima do teto) e
+  voltando a uma linha quando vazio (o placeholder longo não infla a altura);
+  foco: borda `--accent` **+ outline de 2 px** — o foco nunca é anulado.
+- **Enviar:** só fica verde (`--brand`) quando há texto no campo; vazio, usa
+  `--disabled` com a seta em `--muted` (`.send.vazio`, como v0/Replit/Perplexity
+  fazem). O botão continua clicável e `send()` ignora o vazio; enquanto a IA
+  responde ele vira ⏹ verde, com o motivo em `#snd-motivo`. O mesmo vale para
+  **"Gerar narração"** (Mídia > Voz): sem texto, desabilitado com `--disabled`;
+  o motivo do GitHub continua em `.btn-motivo` e o estado vazio (`.em`) explica
+  que é para escrever o texto.
 - **Toque:** mínimo **44 × 44 px** para todo alvo (chips, `.lk`, `✕` da miniatura,
   fechar do toast, botão de modo do cabeçalho). A área visual pode ser menor; a
   área de toque, não.
 - **Feedback de toque:** `:active` com fundo `--surface-2` e escala 0,98.
 - **Chips:** altura 44 px, rolagem horizontal com fade na borda direita indicando
-  que há mais.
+  que há mais. O snap é obrigatório (`scroll-snap-type: x mandatory`) e alinha o
+  início do botão (`scroll-snap-align: start`), então a rolagem nunca para no
+  meio de um botão; `scroll-padding: 0 10px` deixa o último botão entrar inteiro.
 - **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
   `! aviso`. Cor nunca é o único indicador de estado.
 - **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`
-  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), acima do nav, do compositor
-  e da linha de atalhos (`bottom: 184px` + safe-area — nav + compositor + atalhos
-  somam ~174 px; a 150 px o toast cobria os atalhos ao trocar de modo).
+  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), **no topo, abaixo do
+  cabeçalho**. A posição vem da altura real do `header`, medida em `toast()` com
+  `getBoundingClientRect().bottom + 8` — nunca de um valor fixo: o rodapé (nav +
+  compositor + atalhos) muda de altura por modo, e o valor fixo (`bottom: 184px`
+  do PR #48) cobria os atalhos ao trocar de modo. O CSS tem só um `top` de
+  reserva (`68px + safe-area`, a altura do cabeçalho com os botões de 44 px).
 - **Estado vazio** (`.em`): título 17 px semibold + texto 13 px `--muted` + ação
   primária quando houver.
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
@@ -178,6 +196,31 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   configuração chega já existia (`loadCfg` → `desenhaCabecalho` → `cabecalhoModo`).
 - Títulos de seção em Arquivos (com contador) e Fontes; estados vazios padronizados
   (`.em` com título + ação) em Chats, Arquivos, Vídeos, Galeria e Mídia.
+
+### Correções da validação ao vivo da v1.39.0 (branch `fix/validacao-ao-vivo-1390`)
+
+Referências: `VoltAgent/awesome-design-md` — Claude (`primary-disabled`, token
+próprio de desabilitado em vez de `opacity` sobre a marca), v0 (`button-send-disabled`,
+seta sem fill enquanto o campo está vazio), Replit e Perplexity (botão de envio
+neutro antes de haver texto).
+
+- Toast no topo, abaixo do cabeçalho: a posição vem da altura real do `header`
+  medida em `toast()` — o valor fixo de 184 px no rodapé cobria a fileira de
+  atalhos ao trocar de modo, e só subir alguns px (PR #48) não resolveu. Um só
+  toast, mesma posição, duração e variantes `ok` / `erro` / `aviso` para todo o app.
+- Atalhos do Código com snap obrigatório (`scroll-snap-type: x mandatory`) e
+  `scroll-padding: 0 10px`: a rolagem nunca para no meio de um botão e o último
+  entra inteiro; o fade na borda direita continua.
+- Campo de mensagem sem barra de rolagem enquanto vazio: `#ta` com
+  `overflow-y: hidden`; `grow()` só liga `auto` quando o texto passa do teto de 140 px.
+- Enviar e "Gerar narração" sem fill `--brand` com o campo vazio: usam a superfície
+  `--disabled` com seta/rótulo `--muted` e só ficam verdes quando há texto. O
+  `.btn-motivo` continua para os outros motivos.
+- Troca de modo com um só toast, igual nos 4 modos (`trocaModo()`): antes nenhum
+  modo avisava, e a validação esperava o aviso ao ir para a Mídia. Texto-padrão
+  por modo (`🧑‍💻 Modo Código`, `💬 Modo Chat livre`, `🎬 Modo Vídeo`,
+  `🎨 Modo Mídia`), duração de 4 s; não avisa quando o modo não muda nem quando
+  a troca é bloqueada (nesse caso o aviso é o de "Espere a IA terminar").
 
 ## O que não mudou
 

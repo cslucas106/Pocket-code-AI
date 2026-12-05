@@ -222,8 +222,24 @@ async function executaMissao(i) {
 $('#snd').onclick = () => ($('#snd').dataset.stop ? stopAi() : send());
 function grow() {
   const t = $('#ta');
-  t.style.height = 'auto';
-  t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+  /* vazio, volta a uma linha: o placeholder longo quebra em 2 linhas e inflava o
+     scrollHeight, então o campo ficava com 68 px (e com barra de rolagem) sem texto */
+  if (!t.value) t.style.height = 'auto';
+  else {
+    t.style.height = 'auto';
+    t.style.height = Math.min(t.scrollHeight, 140) + 'px';
+  }
+  /* sem rolagem enquanto o texto cabe: a barra aparecia até com o campo vazio, porque a
+     altura medida inclui o padding e o arredondamento deixava 1 px de sobra */
+  t.style.overflowY = t.scrollHeight > 140 ? 'auto' : 'hidden';
+  pintaEnviar();
+}
+/* Enviar só fica verde quando há texto (v0/Replit/Perplexity): vazio, usa a superfície
+   desabilitada com a seta em --muted. O botão continua clicável e send() ignora o vazio. */
+function pintaEnviar() {
+  const b = $('#snd');
+  if (!b || b.dataset.stop) return;
+  b.classList.toggle('vazio', !$('#ta').value.trim());
 }
 $('#ta').oninput = grow;
 $('#clr').onclick = async () => {
@@ -263,10 +279,12 @@ function setStop(on) {
   if (on) {
     b.setAttribute('aria-label', 'Parar');
     b.dataset.stop = '1';
+    b.classList.remove('vazio'); /* ⏹ fica verde mesmo com o campo vazio */
   } else {
     if (botaoEnviarOriginal[1] === null) b.removeAttribute('aria-label');
     else b.setAttribute('aria-label', botaoEnviarOriginal[1]);
     delete b.dataset.stop;
+    pintaEnviar();
   }
 }
 /* texto que o 📋 Copiar leva: o da IA em Markdown (sem o raciocínio <think>), o meu como eu escrevi */
