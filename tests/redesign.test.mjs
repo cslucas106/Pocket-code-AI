@@ -164,7 +164,11 @@ test('validacao-ao-vivo: botões principais com a marca e motivo de Missão/Equi
   assert.match(v, /recarregarCfg/, 'montar com Tentar de novo quando a configuração falha');
   assert.match(v, /Entre com a senha do app/, 'montar distingue falta de login de falta de chave');
   const m = ler('js/midia.js');
-  assert.match(m, /<button class="btn gh" data-m="gera"/, 'Gerar imagem com a marca');
+  assert.match(
+    m,
+    /<button class="btn gh\$\{semPrompt \? ' vazio' : ''\}" data-m="gera"/,
+    'Gerar imagem com a marca (sem verde com prompt vazio)'
+  );
   assert.match(m, /<button class="btn gh" data-m="narra"/, 'Gerar narração com a marca');
   const c = ler('css/style.css');
   assert.match(
@@ -517,5 +521,35 @@ test('validacao-1390: troca de modo avisa com um só toast, igual nos 4 modos', 
     m,
     /if \(estado\.busy\) return toast\('Espere a IA terminar antes de trocar de modo\.'\);/,
     'troca bloqueada enquanto a IA responde continua avisando'
+  );
+});
+
+test('validacao-1390: "Gerar imagem" só fica verde com prompt', () => {
+  const c = ler('css/style.css');
+  assert.match(
+    c,
+    /\.btn\.vazio\{background:var\(--disabled\);color:var\(--muted\)/,
+    '"Gerar imagem" vazio sem fill --brand (superfície desabilitada, rótulo --muted)'
+  );
+  const m = ler('js/midia.js');
+  assert.match(
+    m,
+    /const semPrompt = !String\(M\.prompt \|\| ''\)\.trim\(\)/,
+    'imagem sabe quando o prompt está vazio'
+  );
+  assert.match(
+    m,
+    /<button class="btn gh\$\{semPrompt \? ' vazio' : ''\}" data-m="gera"/,
+    '"Gerar imagem" nasce sem verde com prompt vazio'
+  );
+  assert.match(
+    m,
+    /const g = \$\('#mm \[data-m="gera"\]'\);\n\s*if \(g\) g\.classList\.toggle\('vazio', !String\(M\.prompt \|\| ''\)\.trim\(\)\);/,
+    'botão de imagem atualizado ao digitar'
+  );
+  assert.match(
+    m,
+    /if \(!p\) return toast\('Descreva a imagem primeiro\.'\);/,
+    'toque com prompt vazio continua avisando com toast'
   );
 });

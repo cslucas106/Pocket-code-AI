@@ -67,10 +67,13 @@ function abaBtn(/** @type {string} */ k, /** @type {string} */ t) {
 }
 
 function telaImagem() {
+  /* "Gerar imagem" só fica verde com prompt (v0/Replit/Perplexity): vazio, sem fill
+     --brand (.btn.vazio). Continua clicável e avisa com toast, como antes. */
+  const semPrompt = !String(M.prompt || '').trim();
   return juntaHtml(
     html`<div class="sec"><div class="vdr"><span><small class="hint">Gerador</small><br><b>${geradorTxt()}</b></span><button class="lk" data-m="gerador">Trocar</button></div>
 <textarea id="mprompt" rows="3" aria-label="Descreva a imagem" placeholder="Descreva a imagem (em inglês costuma ficar melhor)">${M.prompt || ''}</textarea></div>
-<button class="btn gh" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : html`${ic('paleta')} Gerar imagem`}</button>`,
+<button class="btn gh${semPrompt ? ' vazio' : ''}" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : html`${ic('paleta')} Gerar imagem`}</button>`,
     ultima
       ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
       : ocupado
@@ -519,6 +522,9 @@ $('#mm').addEventListener('input', () => {
   /* "Gerar narração" acompanha o texto ao digitar: sem texto, desabilitado */
   const b = $('#mm [data-m="narra"]');
   if (b) b.disabled = !String(M.voz.texto || '').trim() || !servidor.github;
+  /* "Gerar imagem" acompanha o prompt ao digitar: sem prompt, sem verde */
+  const g = $('#mm [data-m="gera"]');
+  if (g) g.classList.toggle('vazio', !String(M.prompt || '').trim());
 });
 if (M.voz.fase === 'gerando' && !M.voz.run) M.voz.fase = '';
 

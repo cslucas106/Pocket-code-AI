@@ -90,6 +90,7 @@ a{color:#58a6ff}
 .btn.gh2{border:1px solid var(--g2);color:var(--g2)}
 .btn.ai{background:var(--accent-strong);color:#fff}
 .btn:disabled{background:var(--disabled);color:var(--muted);border-color:var(--border);opacity:1}
+.btn.vazio{background:var(--disabled);color:var(--muted);border-color:var(--border)}/* sem prompt, "Gerar imagem" não fica verde (v0/Replit/Perplexity); continua clicável e avisa com toast */
 .dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
 details pre{border-bottom:1px solid var(--b)}
 .chips{display:flex;gap:8px;overflow-x:auto;min-width:0;scroll-snap-type:x mandatory;scroll-padding:0 10px;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent);mask-image:linear-gradient(to right,#000 92%,transparent)}
