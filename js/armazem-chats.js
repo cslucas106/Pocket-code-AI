@@ -297,8 +297,8 @@ function chatProtHtml() {
   if (CHATPER === 'nao')
     return juntaHtml(
       html` Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; `,
-      html`instalar o app na tela inicial costuma liberar a proteção). <button class="lk" data-a="proteger">`,
-      html`Pedir proteção</button>`
+      html`instalar o app na tela inicial costuma liberar a proteção).`,
+      html`<div class="aj-bts"><button class="btn gh2" data-a="proteger">Pedir proteção</button></div>`
     );
   if (CHATPER === 'sem') return ' Proteção: este navegador não oferece (faça backups).';
   return '';

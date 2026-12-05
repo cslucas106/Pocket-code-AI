@@ -27,7 +27,7 @@ import {
 import { escolhe, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { VOZES } from './video-regras.js';
-import { NOMES_VOZ, excluiRelease } from './video.js';
+import { NOMES_VOZ, VOZ_PADRAO, excluiRelease } from './video.js';
 import {
   WF_VOZ,
   acompanha,
@@ -81,7 +81,7 @@ function telaImagem() {
 
 function telaVoz() {
   const v = M.voz;
-  const voz = v.voz || prefs.vVoz || VOZES[0];
+  const voz = v.voz || prefs.vVoz || VOZ_PADRAO;
   const rel = v.rel,
     mp3 = rel && arquivo(rel, 'narracao.mp3'),
     srt = rel && arquivo(rel, 'legendas.srt');
@@ -99,7 +99,12 @@ function telaVoz() {
             ? ''
             : html`<button class="btn ai" data-m="seguir">Continuar acompanhando</button>`
         }`
-      : html`<button class="btn ai" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
+      : juntaHtml(
+          html`<button class="btn ai" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
+          servidor.github
+            ? ''
+            : html`<div class="btn-motivo">Conecte o GitHub em Ajustes para gerar narrações.</div>`
+        ),
     v.fase === 'erro' ? html`<div class="warn vmal">${v.msg}</div>` : '',
     v.fase === 'erro' && v.run && !v.rel && !ocupado
       ? html`<button class="btn gh2" data-m="seguir">Continuar acompanhando</button>`
@@ -222,7 +227,7 @@ async function narra() {
         tipo: 'voz',
         titulo,
         texto,
-        voz: v.voz || prefs.vVoz || VOZES[0],
+        voz: v.voz || prefs.vVoz || VOZ_PADRAO,
         velocidade: prefs.vVel || '+0%'
       },
       v.ramo
