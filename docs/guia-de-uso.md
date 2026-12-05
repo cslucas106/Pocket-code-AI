@@ -208,7 +208,7 @@ Skills são manuais em Markdown que ensinam a IA a trabalhar do seu jeito. Ficam
 4. Leia o resumo e confirme. A IA não aprova nem conecta serviços por conta própria.
 5. Use **Ver aprovações** para conferir e **Revogar conector** para retirar a autorização.
 
-O catálogo executável atual oferece **Open-Meteo → previsão**, sem chave e somente leitura, e **Freesound → buscar**, somente privado e com chave no servidor. A integração publicada usa o gateway do PocketCode; não coloque chaves no código do jogo. A configuração do KV `CONNECTORS` é feita no painel do Cloudflare e deve ser separada do KV `LOCK`. Se a Central mostrar indisponibilidade (503), confira esse binding. Os contratos e exemplos completos estão em [Central inteligente de APIs](apis-conectores.md).
+O catálogo executável atual oferece **Open-Meteo → previsão**, sem chave e somente leitura, **Wikipédia → resumo**, sem chave e somente leitura, e **Freesound → buscar**, somente privado e com chave no servidor. A integração publicada usa o gateway do PocketCode; não coloque chaves no código do jogo. A configuração do KV `CONNECTORS` é feita no painel do Cloudflare e deve ser separada do KV `LOCK`. Se a Central mostrar indisponibilidade (503), confira esse binding. Os contratos e exemplos completos estão em [Central inteligente de APIs](apis-conectores.md).
 
 **Escolher um bom modelo:** abra o menu de modelos e toque em **✅ Testar todos**. Modelos com ✅ responderam; *sem cota no último teste* indica que a cota grátis acabou ou não existe para aquele modelo.
 

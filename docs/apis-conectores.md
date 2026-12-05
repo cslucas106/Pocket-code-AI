@@ -220,7 +220,7 @@ O objeto contém `versao: 1`, `necessidade`, `categoria`, `opcoes` (1 a 3), `rec
 
 ## 12. Integração e execução — Parte 3 (primeira entrega)
 
-A Parte 3 entregou uma primeira implementação incremental do gateway, mantendo o catálogo fechado. A versão executável atual inclui **Open-Meteo**, operação `previsao`, com escopo `ler`, e **Freesound**, operação `buscar`, com escopo `ler` e **somente privada** (passo 1 pós-Projeto 2). Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
+A Parte 3 entregou uma primeira implementação incremental do gateway, mantendo o catálogo fechado. A versão executável atual inclui **Open-Meteo**, operação `previsao`, com escopo `ler`, **Wikipédia**, operação `resumo`, com escopo `ler` e **pública** (passo 4 pós-Projeto 2), e **Freesound**, operação `buscar`, com escopo `ler` e **somente privada** (passo 1 pós-Projeto 2). Não se trata de um executor genérico de URLs: o host, o método, os campos aceitos e os limites são definidos no adaptador do servidor.
 
 ### Aprovação por projeto
 
@@ -256,7 +256,7 @@ if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
 console.log(resultado.dados);
 ```
 
-**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. Por isso o gateway público exige também o token de visitante por projeto (Passo 3), além do limite público de 20 consultas por projeto/hora e 10 por IP/hora. Com o binding `LIMITE_CONECTORES` configurado, o limite é atômico (Durable Object, passo 2 pós-Projeto 2); sem ele, o limite por KV é de melhor esforço e não é atômico. O token fica no código do projeto publicado, então quem lê esse código pode copiá-lo — ele só vale junto com a origem exata aprovada e a cota, e pode ser invalidado a qualquer momento girando o token ou revogando a concessão. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes (a limitação atômica já existe quando o binding `LIMITE_CONECTORES` está configurado). É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. Por isso o gateway público exige também o token de visitante por projeto (Passo 3), além do limite público de 20 consultas por projeto/hora e 10 por IP/hora. Com o binding `LIMITE_CONECTORES` configurado, o limite é atômico (Durable Object, passo 2 pós-Projeto 2); sem ele, o limite por KV é de melhor esforço e não é atômico. O token fica no código do projeto publicado, então quem lê esse código pode copiá-lo — ele só vale junto com a origem exata aprovada e a cota, e pode ser invalidado a qualquer momento girando o token ou revogando a concessão. Por isso, nesta versão o gateway público só permite Open-Meteo e Wikipédia, que não usam segredo e oferecem consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes (a limitação atômica já existe quando o binding `LIMITE_CONECTORES` está configurado). É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
 
 ### Adaptador Open-Meteo
 
@@ -265,6 +265,15 @@ console.log(resultado.dados);
 - Método GET, timeout de 8 segundos, `redirect: manual`, resposta JSON limitada a 100 KB.
 - Não aceita URL, host, método, cabeçalho, chave ou escopo enviados pelo projeto.
 - Resposta normalizada com localização, fuso, condições atuais e previsão diária.
+
+### Adaptador Wikipédia (público)
+
+- Host fixo: `https://pt.wikipedia.org/api/rest_v1/page/summary/` (somente leitura, sem chave).
+- Entrada: título do artigo `titulo` (1 a 200 caracteres).
+- Método GET, timeout de 8 segundos, `redirect: manual`, resposta JSON limitada a 100 KB.
+- A API redireciona o título para a forma canônica (ex.: "brasil" → "Brasil"); o adaptador segue no máximo um redirecionamento, e só para o mesmo host e caminho fixo — qualquer outro destino é recusado.
+- Resposta normalizada com `{ titulo, descricao, resumo, url, miniatura, desambiguacao }`: só esses campos chegam ao projeto — `url` só quando aponta para `https://pt.wikipedia.org/wiki/` e `miniatura` só quando aponta para `https://upload.wikimedia.org/`. Artigo inexistente responde 404 ("Artigo não encontrado na Wikipédia em português").
+- Não aceita URL, host, método, cabeçalho, chave ou escopo enviados pelo projeto.
 
 ### Adaptador Freesound (somente privado)
 
@@ -300,7 +309,7 @@ Cobertura adicionada nesta etapa:
 
 A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em vez de carregar o corpo inteiro antes de conferir o tamanho. A verificação das duas cotas lê ambos os contadores antes de gravar, para não consumir a cota de IP quando a cota do projeto já estiver esgotada.
 
-**Limitação mantida (só sem o binding `LIMITE_CONECTORES`):** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Sem o Durable Object, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito ao Open-Meteo, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
+**Limitação mantida (só sem o binding `LIMITE_CONECTORES`):** Workers KV é eventualmente consistente e não fornece incremento atômico neste fluxo. Sem o Durable Object, as cotas continuam sendo controles de melhor esforço, não uma barreira contra concorrência ou abuso avançado. O gateway público continua restrito a Open-Meteo e Wikipédia, sem segredo e somente leitura. Não liberar outros conectores públicos nesta etapa.
 
 **Resultado da Parte 4:** a PR #44 foi integrada à `main`. O workflow #417 terminou com sucesso: 204 testes automatizados passaram, a checagem de sintaxe, TypeScript e formatação passou, e o Playwright no navegador também passou. O deploy foi pulado nessa execução de PR; a publicação de produção ocorre pelo workflow da `main` após a integração.
 
@@ -316,7 +325,7 @@ A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em ve
 6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas. Se o acesso for público, a aprovação gera um **token de visitante** (Passo 3), mostrado uma única vez: copie para o código do projeto publicado, no cabeçalho `X-PocketCode-Token`. Reaprovar um projeto público preserva o token existente.
 7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV. Para trocar o token sem revogar a concessão, use **Gerar ou rotacionar token**: o token anterior deixa de valer e o novo aparece uma única vez.
 
-O catálogo executável atual apresenta **Open-Meteo → previsão** (público, sem chave) e **Freesound → buscar** (somente privado, com chave no servidor). Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
+O catálogo executável atual apresenta **Open-Meteo → previsão** (público, sem chave), **Wikipédia → resumo** (público, sem chave) e **Freesound → buscar** (somente privado, com chave no servidor). Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
 
 ### Chamada privada
 
@@ -400,4 +409,4 @@ Concessões públicas aprovadas antes do Passo 3 não têm token e continuam fun
 
 ### Estado final do Projeto 2
 
-As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); a **limitação atômica** chegou no passo 2 pós-Projeto 2 (Durable Object, opcional por binding) e a **identidade de visitante** no passo 3 (token por projeto, revogável, conferido junto com origem exata e cota atômica). Outros conectores e o armazenamento de credenciais de terceiros exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.
+As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo e Wikipédia são os adaptadores públicos** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); a **limitação atômica** chegou no passo 2 pós-Projeto 2 (Durable Object, opcional por binding), a **identidade de visitante** no passo 3 (token por projeto, revogável, conferido junto com origem exata e cota atômica) e a **Wikipédia como segundo adaptador público** no passo 4 (somente leitura, sem chave, resumo de artigo em português). Outros conectores e o armazenamento de credenciais de terceiros exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.

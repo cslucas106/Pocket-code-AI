@@ -7,6 +7,11 @@
 - **Decisão registrada**: token por projeto em vez de Cloudflare Turnstile — o Turnstile prova navegador real, mas não amarra a chamada ao projeto, não dá revogação por projeto e exige widget e segredo novo; o token identifica o projeto, é revogável e não precisa de serviço externo nem muda a experiência do projeto publicado. O token fica no código do projeto publicado, então não é segredo de API: só vale com origem exata e cota.
 - **Compatibilidade**: concessões públicas aprovadas antes deste passo não têm token e continuam funcionando só com origem e cota, até o dono gerar um; a tela Ver aprovações mostra quais estão sem token.
 
+> Central de APIs, Passo 4: segundo adaptador público, Wikipédia. Em revisão; sem mudança de versão.
+
+- **Wikipédia como segundo adaptador público** (`resumo`, somente leitura, sem chave): resumo de artigo da Wikipédia em português (`pt.wikipedia.org/api/rest_v1/page/summary/`), host fixo, GET, timeout de 8 s, resposta limitada a 100 KB e normalizada para `{ titulo, descricao, resumo, url, miniatura, desambiguacao }` — a API redireciona o título para a forma canônica e o adaptador segue no máximo um redirecionamento para o mesmo host e caminho fixo. Artigo inexistente responde 404. O gateway público confere token + origem exata + cota atômica, como no Open-Meteo.
+- **Documentação atualizada** para o novo catálogo (Open-Meteo e Wikipédia públicos, Freesound privado) em `docs/apis-conectores.md`, `docs/proxy.md`, `docs/README.md`, `docs/continuar.md`, `docs/guia-de-uso.md`, `GUIA-COMPLETO.md`, `ARQUITETURA.md` e `CHATGPT-LEIAME.md`.
+
 ## 1.39.0 — 05/12/2026
 
 > Lote completo do PR #50, prints do Até terminar no README e no Guia (PR #51) e documentação atualizada pelo Lucas direto na `main`.
