@@ -2,6 +2,7 @@
 /* Criar repositório pedindo à IA */
 /* Card da memória do projeto: só Pull Request (nunca commit direto). Reaproveita commitDoCard(k,'pr') e showDiff(k) */
 import { estado, exitFree, gh, html, juntaHtml, loadTree, salvar, toast } from './base.js';
+import { ic } from './icones.js';
 import { mostraStatusCard } from './commit-pr.js';
 import { HOLD } from './entrega-projeto.js';
 import { swChat } from './chat-envio.js';
@@ -16,7 +17,7 @@ function memCard(key, code, h) {
   return juntaHtml(
     html`<div class="card"><div class="cp">📝 Memória do projeto · PROJETO.md</div><pre>${pv}</pre>`,
     html`<div class="st" id="s-${key}">${estado.statusCards[key] || ''}</div><button class="btn gh2" data-a="diff" data-k="${key}">`,
-    html`🔍 Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button>`,
+    html`${ic('busca')} Ver mudanças</button><button class="btn gh" data-a="pr" data-k="${key}">Abrir Pull Request</button>`,
     html`</div>`
   );
 }

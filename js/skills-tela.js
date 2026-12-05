@@ -11,6 +11,7 @@ import {
   salvar,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { abreSkills, yamlTexto } from './skills.js';
@@ -43,10 +44,10 @@ function desenhaFixas() {
   ch.querySelectorAll('.skp, #skb').forEach(b => b.remove());
   const d = document.createElement('div');
   d.innerHTML = juntaHtml(
-    html`<button id="skb" data-a="skillsel" aria-label="Fixar uma skill neste chat">📚 Skill${fx.length ? ' · ' + fx.length : ''}</button>`,
+    html`<button id="skb" data-a="skillsel" aria-label="Fixar uma skill neste chat">${ic('livro')} Skill${fx.length ? ' · ' + fx.length : ''}</button>`,
     fx.map(
       p =>
-        html`<button class="skp" data-a="skilltira" data-p="${p}" aria-label="Tirar a skill ${nomeCurto(p)} deste chat">📚 ${nomeCurto(p)} ✕</button>`
+        html`<button class="skp" data-a="skilltira" data-p="${p}" aria-label="Tirar a skill ${nomeCurto(p)} deste chat">${ic('livro')} ${nomeCurto(p)} ✕</button>`
     )
   );
   const depois = ($('#tamb') || {}).nextSibling || null;
@@ -64,13 +65,13 @@ function tiraFixa(/** @type {string} */ p) {
 /* ---------- 📚 Skill: escolhe a área e depois a skill (fixa ou tira) ---------- */
 const temRepo = (/** @type {any} */ c) => c && c.existe;
 async function escolheSkill(ver = false) {
-  sheet('📚 Minhas skills', [{ t: 'Carregando…', nop: 1 }], () => {});
+  sheet('Minhas skills', [{ t: 'Carregando…', nop: 1 }], () => {});
   const c = await carregaCentral();
   if (!temRepo(c)) return semRepo(c);
   const fx = fixas(),
     areas = [...new Set([...AREAS.map(a => a.id), ...c.lista.map(s => s.area)])];
   sheet(
-    ver ? '📚 Minhas skills (' + c.repo + ')' : '📚 Fixar skill neste chat',
+    ver ? 'Minhas skills (' + c.repo + ')' : 'Fixar skill neste chat',
     [
       ...areas
         .map(id => {
@@ -90,20 +91,20 @@ async function escolheSkill(ver = false) {
         ? []
         : [
             {
-              t: '✨ Pôr as skills iniciais',
+              t: 'Pôr as skills iniciais',
               s: 'jogos (Three.js, canvas, toque), vídeos, sites e design',
               k: '_ini'
             }
           ]),
-      { t: '➕ Adicionar skill', s: 'escolha a pasta; você escreve ou a IA escreve', k: '_add' },
+      { t: 'Adicionar skill', s: 'escolha a pasta; você escreve ou a IA escreve', k: '_add' },
       {
-        t: '📁 Criar pasta',
+        t: 'Criar pasta',
         s: 'uma área nova (ex.: música, estudos) com a primeira skill',
         k: '_pasta'
       },
-      { t: '🤖 Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
+      { t: 'Criar skill com a IA', s: 'escreve o pedido na caixa de mensagem', k: '_nova' },
       ...(c.lista.length
-        ? [{ t: '🗑 Excluir skill', s: 'apaga do ' + NOME_REPO + ' (no GitHub)', k: '_del' }]
+        ? [{ t: 'Excluir skill', s: 'apaga do ' + NOME_REPO + ' (no GitHub)', k: '_del' }]
         : []),
       {
         t: '↻ Atualizar a lista',
@@ -139,13 +140,13 @@ function abreArea(/** @type {string} */ id, ver = false) {
       a.emoji + ' ' + a.nome + (ver ? '' : ' · toque para fixar ou tirar'),
       [
         ...l.map(s => ({
-          t: (fx.includes(s.path) ? '✓ ' : '') + '📚 ' + s.nome,
+          t: (fx.includes(s.path) ? '✓ ' : '') + s.nome,
           s: s.descricao || s.path,
           k: s.path
         })),
-        { t: '➕ Adicionar skill aqui', s: 'na pasta ' + id + '/', k: '_add' },
+        { t: 'Adicionar skill aqui', s: 'na pasta ' + id + '/', k: '_add' },
         ...(l.length
-          ? [{ t: '🗑 Excluir skill desta pasta', s: 'apaga do ' + NOME_REPO, k: '_del' }]
+          ? [{ t: 'Excluir skill desta pasta', s: 'apaga do ' + NOME_REPO, k: '_del' }]
           : [])
       ],
       (/** @type {any} */ i) => {
@@ -187,7 +188,7 @@ function semRepo(/** @type {any} */ c) {
         nop: 1
       },
       {
-        t: '✨ Criar ' + NOME_REPO + ' (privado)',
+        t: 'Criar ' + NOME_REPO + ' (privado)',
         s: 'já vem com skills de jogos (Three.js, canvas, toque), vídeos, sites e design',
         k: '_cria'
       },
@@ -196,7 +197,7 @@ function semRepo(/** @type {any} */ c) {
         s: 'se não achar, libere o repositório no token do GitHub',
         k: '_rel'
       },
-      { t: '✏️ Usar outro repositório', s: 'dono/nome de um que já existe', k: '_outro' }
+      { t: 'Usar outro repositório', s: 'dono/nome de um que já existe', k: '_outro' }
     ],
     async (/** @type {any} */ i) => {
       if (i.k === '_outro') return trocaRepo();
@@ -424,7 +425,7 @@ async function abreTodasSkills() {
         k: '_repo',
         nop: estado.free || !estado.repo ? 1 : 0
       },
-      { t: '✏️ Trocar o repositório das minhas skills', s: r || '—', k: '_outro' }
+      { t: 'Trocar o repositório das minhas skills', s: r || '—', k: '_outro' }
     ],
     (/** @type {any} */ i) => {
       if (i.k === '_central') return escolheSkill(true);

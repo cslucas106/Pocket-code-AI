@@ -295,21 +295,29 @@ test('lote-completo: contador de letras da narração (Mídia > Voz)', () => {
   assert.match(m, /atualizaContador\(\);/, 'contador atualizado ao desenhar e ao digitar');
   const c = ler('css/style.css');
   assert.match(c, /\.mcont\{[^}]*text-align:right/, 'contador alinhado à direita');
-  assert.match(c, /\.mcont-aviso\{[^}]*color:var\(--warning\)/, 'perto do limite usa a cor de aviso');
   assert.match(
     c,
-    /\.mcont-limite\{[^}]*color:var\(--danger-text\)/,
-    'no limite usa a cor de erro'
+    /\.mcont-aviso\{[^}]*color:var\(--warning\)/,
+    'perto do limite usa a cor de aviso'
   );
+  assert.match(c, /\.mcont-limite\{[^}]*color:var\(--danger-text\)/, 'no limite usa a cor de erro');
 });
 
 test('lote-completo: tela guiada do primeiro acesso', () => {
   const h = ler('index.html');
-  assert.match(h, /<div id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-t" hidden>/, 'tela guiada existe, escondida por padrão');
+  assert.match(
+    h,
+    /<div id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-t" hidden>/,
+    'tela guiada existe, escondida por padrão'
+  );
   for (const modo of ['Código', 'Chat livre', 'Vídeo', 'Mídia'])
     assert.ok(h.includes('<b>' + modo + '</b>'), 'guia explica o modo ' + modo);
   assert.match(h, /id="guia-fechar">Começar a usar<\/button>/, 'botão para fechar o guia');
-  assert.match(h, /<script type="module" src="js\/guia-inicio\.js"><\/script>/, 'módulo do guia carregado');
+  assert.match(
+    h,
+    /<script type="module" src="js\/guia-inicio\.js"><\/script>/,
+    'módulo do guia carregado'
+  );
   assert.match(
     h,
     /guia-inicio\.js[\s\S]*iniciar\.js/,
@@ -325,10 +333,64 @@ test('lote-completo: tela guiada do primeiro acesso', () => {
   assert.match(p, /data-a="guia">Ver guia de início/, 'dá para reabrir em Ajustes');
   const c = ler('css/style.css');
   assert.match(c, /#guia\{[^}]*z-index:35/, 'guia abaixo da senha (z-index 40)');
-  assert.match(c, /\.guia-modos\{[^}]*grid-template-columns:1fr 1fr/, 'modos em grade de 2 colunas');
+  assert.match(
+    c,
+    /\.guia-modos\{[^}]*grid-template-columns:1fr 1fr/,
+    'modos em grade de 2 colunas'
+  );
   assert.match(
     c,
     /@media \(max-width:480px\)\{\.guia-modos\{grid-template-columns:1fr\}\}/,
     'em tela estreita os modos empilham'
   );
 });
+
+test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () => {
+  const ic = ler('js/icones.js');
+  assert.match(ic, /const ic =/, 'ic() existe');
+  assert.match(ic, /aria-hidden="true" viewBox="0 0 24 24"/, 'SVG 24x24 com aria-hidden');
+  assert.match(ic, /stroke="currentColor" stroke-width="2"/, 'mesmo traço do nav');
+  assert.match(ic, /bruto\(/, 'ícone passa como HtmlSeguro (não é escapado em html``)');
+  // todo ícone usado existe; nenhum definido sem uso
+  const defs = new Set([...ic.matchAll(/^  ([a-z]+):/gm)].map(m => m[1]));
+  assert.ok(defs.size >= 20, 'biblioteca com os ícones usados');
+  const usados = new Set();
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js')))
+    for (const m of ler('js/' + f).matchAll(/ic\('([a-z]+)'\)/g)) usados.add(m[1]);
+  for (const u of usados) assert.ok(defs.has(u), 'ícone usado existe: ' + u);
+  for (const d of defs) assert.ok(usados.has(d), 'ícone definido é usado: ' + d);
+  // nenhum emoji pictórico em rótulo de botão ou título (só glifos de texto: ✓ ✕ ▶ ⏳ ↻ ⚠)
+  const pic = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u;
+  const glifos = new Set([...'✓✕✖▶⏳↻⏹⚠⛶⬆⬇☑☐•…⎇★☆↩↗']);
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js'))) {
+    const src = ler('js/' + f);
+    src.split('\n').forEach((line, i) => {
+      if (!line.includes('<button') && !line.includes('<h3')) return;
+      for (const ch of line.match(pic) || [])
+        assert.ok(glifos.has(ch), `js/${f}:${i + 1} emoji em botão/título: ${ch}`);
+    });
+  }
+  // index.html: botões principais com SVG, sem emoji
+  const h = ler('index.html');
+  assert.match(h, /aria-label="Trocar o modo"><svg/, 'botão de modo com SVG');
+  assert.match(h, /<svg[^>]*>.*<\/svg> Limpar todos<\/button>/, 'Limpar todos com SVG');
+  assert.match(h, /id="pvi"[^>]*><svg/, 'Inspecionar com SVG');
+  assert.match(h, /id="edsv"[^>]*><svg/, 'Commit na branch com SVG');
+  assert.doesNotMatch(h, /🧑‍💻|🗑 Limpar|🔍 Inspecionar|💾 Commit/, 'sem emoji nos botões do HTML');
+  // sheet: títulos de opção só com texto (o emoji era decoração)
+  const linhas = ler('js/arquivos.js').split('\n');
+  assert.ok(
+    linhas.some(l => /t: 'Renomear \/ mover'/.test(l)),
+    'opção de sheet sem emoji'
+  );
+  // o que fica com emoji, de propósito e documentado: nome de opção e atalho de prompt
+  const v = ler('js/video.js');
+  assert.ok(v.includes("t: '🌊 Calma'"), 'nome da trilha mantém o emoji (é o nome da opção)');
+  assert.ok(v.includes("t: '🤖 IA decide'"), 'nome do efeito mantém o emoji');
+  assert.ok(ler('js/base.js').includes("'🐛 Revisar bugs"), 'atalho de prompt mantém o emoji');
+  const c = ler('css/style.css');
+  assert.match(c, /\.btn svg,.mbt svg,.lk svg/, 'tamanho do SVG nos botões');
+  assert.match(c, /\.mgok svg\{[^}]*width:14px/, 'selo da Galeria com SVG menor');
+  assert.match(ler('docs/design.md'), /## Ícones/, 'guia registra a regra dos ícones');
+});
+

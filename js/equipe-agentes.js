@@ -1,5 +1,6 @@
 /* Equipe híbrida: a IA sugere especialistas, a pessoa escolhe e cada papel recebe uma chamada independente. */
-import { $, estado, logErr, prefs, salvar, servidor, toast } from './base.js';
+import { $, estado, html, logErr, prefs, salvar, servidor, toast } from './base.js';
+import { ic } from './icones.js';
 import { marca } from './dialogos.js';
 import { pedeIa } from './chamada-ia.js';
 
@@ -53,7 +54,7 @@ function rEquipe() {
   const ids = normalizaAgentes(prefs.equipeAgentes);
   const disponivel = !estado.free && !!estado.repo && !!estado.branch && !!servidor.github;
   b.disabled = !disponivel;
-  b.textContent = '🤝 Equipe' + (ids.length ? ': ' + ids.length : '');
+  b.innerHTML = html`${ic('equipe')} Equipe${ids.length ? ': ' + ids.length : ''}`;
   b.classList.toggle('on', ids.length > 0);
   b.setAttribute('aria-pressed', ids.length ? 'true' : 'false');
   b.setAttribute('aria-label', disponivel

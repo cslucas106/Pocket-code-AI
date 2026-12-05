@@ -122,6 +122,20 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
   **Erro:** borda `--danger`, texto `--danger-text`, ação "Tentar de novo".
 
+## Ícones
+
+- **Interface:** SVG monocromático (`js/icones.js`, `ic('nome')`), mesmo traço do
+  nav (24×24, traço 2, `currentColor`). Botão, aba, chip, título de seção e
+  controle só com ícone usam `ic()`; o tamanho vem do CSS (20 px, 24 px no botão
+  de modo, 14 px no selo ☁️ da Galeria). Opções de sheet (janela de escolha) são
+  só texto + subtítulo, sem ícone.
+- **Glifos de texto:** `✓` `✕` `✖` `▶` `⏳` `↻` `⏹` `⚠` `⬆` `⬇` continuam como
+  texto (são os selos do guia: `✓ pronto`, `⏳ aguardando`, `✕ erro`, `! aviso`).
+- **Emoji fica só em conteúdo:** texto da IA e do usuário, nomes de opções
+  (tema, música, legenda e efeito do Vídeo, e os atalhos de prompt `CHIPS`),
+  nomes de skills, toasts e hints. O emoji faz parte do nome da opção — trocar
+  por SVG mudaria o nome que a IA e os resumos usam.
+
 ## Correções visuais entregues com o Redesign
 
 - Diálogo de senha explica que sem ela o app não abre e aponta o passo de
@@ -169,5 +183,3 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 
 Fluxos, permissões, cotas, segurança, prévia isolada, ordem dos scripts, nomes,
 seletores e eventos. Não há tema claro nesta etapa; o app continua escuro.
-Ícones: SVG monocromático no nav e emoji no conteúdo, como antes — unificar é
-decisão pendente, não feita aqui.

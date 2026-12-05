@@ -15,6 +15,7 @@ import {
   salvar,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { sheet } from './sheet.js';
 import { saveChat } from './armazem-chats.js';
 import { mostraStatusCard } from './commit-pr.js';
@@ -175,7 +176,7 @@ function escolheGerador(depois) {
         k: 'cloudflare'
       },
       {
-        t: '✏️ Outro modelo de imagem do Gemini…',
+        t: 'Outro modelo de imagem do Gemini…',
         s: 'ex.: gemini-2.5-flash-image',
         k: 'modelo',
         nop: !servidor.imageGemini
@@ -293,7 +294,7 @@ function cardImagem(m) {
   return juntaHtml(
     html`<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${g.p}" style="width:100%;display:block;border-radius:8px">`,
     html`<div class="st" id="s-${m.gimg}">${estado.statusCards[m.gimg] || ''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">`,
-    html`⬇️ Baixar</button>${estado.free ? '' : html`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">💾 Salvar no repositório</button>`}</div>`
+    html`⬇️ Baixar</button>${estado.free ? '' : html`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">${ic('salvar')} Salvar no repositório</button>`}</div>`
   );
 }
 const extensaoImagem = g => (g.mime === 'image/png' ? '.png' : '.jpg');

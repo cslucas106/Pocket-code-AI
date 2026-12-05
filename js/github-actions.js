@@ -16,6 +16,7 @@ import {
   servidor,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { saveChat } from './armazem-chats.js';
 import { stopped } from './leitura-auto.js';
 import { desenhaCabecalho, abreAba } from './cabecalho-abas.js';
@@ -149,12 +150,14 @@ function actBtns(m) {
     a.url && /^https:\/\/github\.com\//.test(a.url)
       ? html`<div class="hint"><a href="${a.url}" target="_blank" rel="noopener">↗ Ver no GitHub</a></div>`
       : '',
-    a.mk ? html`<button class="btn gh" data-a="wfmake"${d}>📄 Criar workflow modelo</button>` : '',
+    a.mk
+      ? html`<button class="btn gh" data-a="wfmake"${d}>${ic('arquivo')} Criar workflow modelo</button>`
+      : '',
     a.end && a.fail && a.run && a.br
-      ? html`<button class="btn ai" data-a="actfix" data-run="${a.run}" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>🔧 Pedir à IA para corrigir</button>`
+      ? html`<button class="btn ai" data-a="actfix" data-run="${a.run}" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>${ic('ferramenta')} Pedir à IA para corrigir</button>`
       : '',
     a.old
-      ? html`<button class="btn gh" data-a="wfmake"${d}>📄 Atualizar workflow (para rodar testes)</button>`
+      ? html`<button class="btn gh" data-a="wfmake"${d}>${ic('arquivo')} Atualizar workflow (para rodar testes)</button>`
       : '',
     a.end && a.br && !a.mk
       ? html`<button class="btn gh2" data-a="actrun" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>▶ Rodar de novo</button>`
@@ -183,16 +186,16 @@ const actErr = (m, br) =>
 /* resultado de uma execução: passos (✅/❌), final do log do job que falhou (até ACTLOG caracteres, terminando no último ##[error]) e as últimas 12 linhas dele */
 async function actReport(id) {
   const js = (await (await gh(`/repos/${estado.repo}/actions/runs/${id}/jobs`)).json()).jobs || [];
-  const ic = c =>
+  const icConclusao = c =>
     c === 'success' ? '✅' : c === 'failure' ? '❌' : c === 'skipped' ? '⏭' : c ? '⚠️' : '…';
   const steps =
     js
       .flatMap(j =>
         (j.steps || [])
           .filter(s => !/^(Set up job|Complete job|Post )/.test(s.name))
-          .map(s => ic(s.conclusion) + ' ' + s.name)
+          .map(s => icConclusao(s.conclusion) + ' ' + s.name)
       )
-      .join('\n') || js.map(j => ic(j.conclusion) + ' ' + j.name).join('\n');
+      .join('\n') || js.map(j => icConclusao(j.conclusion) + ' ' + j.name).join('\n');
   let log = '',
     short = '';
   const fj = js.find(j => j.conclusion === 'failure');

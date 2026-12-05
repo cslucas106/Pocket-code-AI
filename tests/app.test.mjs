@@ -813,7 +813,8 @@ const HTML_A_MAO = {
   'skills-iniciais.js': 4, // textos das skills que vão para o minhas-skills (citam <script> e <meta>)
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
-  'tamanhos.js': 1 // texto para a IA
+  'tamanhos.js': 1, // texto para a IA
+  'icones.js': 35 // caminhos SVG fixos da interface (nunca vêm de texto da IA, do GitHub ou do usuário)
 };
 const ESC_PERMITIDO = { 'base.js': 1, 'markdown.js': 1 };
 test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora dos casos conhecidos', () => {
@@ -1440,12 +1441,13 @@ test('failHtml: card do patch que não bate escapa o motivo e põe a chave do ca
     'failHtml("x", __src, diagPatch(__src, [{a:"nada <b>", n:"y"}, {a:"linha 1", n:"z"}]), 1, false, "4_1")'
   );
   assert.match(h, /Não consegui aplicar a alteração/);
-  assert.match(h, /data-pa="again" data-k="4_1">🔁 Pedir os trechos de novo</);
+  assert.match(h, /data-pa="again" data-k="4_1"><svg/);
+  assert.match(h, /Pedir os trechos de novo<\/button>/);
   assert.match(h, /Bate sem problema: alteração 2\./);
   assert.ok(!/<b>"|nada <b>/.test(h), 'o texto da IA não vira HTML');
   assert.equal(
     run(F, 'failHtml("erro <i>", "", null, 0, false, "k")'),
-    '<span style="color:var(--r)">erro &lt;i&gt;</span><button class="btn ai" data-pa="again" data-k="k">🔁 Pedir os trechos de novo</button>'
+    '<span style="color:var(--r)">erro &lt;i&gt;</span><button class="btn ai" data-pa="again" data-k="k"><svg aria-hidden="true" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g></svg> Pedir os trechos de novo</button>'
   );
 });
 test('html``: escapa cada valor; aninhado, listas e bruto() entram como HTML', () => {

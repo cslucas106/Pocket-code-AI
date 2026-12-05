@@ -2,6 +2,7 @@
    Só há UM chip, ⚡ Comandos, que abre a lista (favoritos primeiro, cada grupo em ordem alfabética) para usar, favoritar, editar e apagar.
    Os comandos também funcionam digitados: "/deploy" ou "/deploy mais detalhes" no começo da mensagem vira o texto do comando (+ o resto). */
 import { $, html, juntaHtml, prefs, salvar, toast } from './base.js';
+import { ic } from './icones.js';
 import { escolhe, pedeTexto, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import { grow } from './chat-envio.js';
@@ -48,7 +49,7 @@ function desenhaComandos() {
   ch.querySelectorAll('.cmd').forEach(b => b.remove());
   const ref = document.getElementById('ateb'),
     frag = document.createElement('div');
-  frag.innerHTML = html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: usar, favoritar, criar, editar ou apagar">⚡ ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`;
+  frag.innerHTML = html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: usar, favoritar, criar, editar ou apagar">${ic('raio')} ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`;
   const after = ref && ref.nextSibling;
   [...frag.children].forEach(b => ch.insertBefore(b, after || null));
 }
@@ -92,9 +93,9 @@ async function novo(base) {
 function menu() {
   const a = ordenados();
   sheet(
-    '⚡ Meus comandos',
+    'Meus comandos',
     [
-      { t: '➕ Novo comando', s: 'nome + texto que vai para a IA', k: '+' },
+      { t: 'Novo comando', s: 'nome + texto que vai para a IA', k: '+' },
       ...a.map(c => ({
         t: (c.f === true ? '⭐ ' : '') + '/' + c.n,
         s: c.t.length > 70 ? c.t.slice(0, 70) + '…' : c.t,

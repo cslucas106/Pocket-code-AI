@@ -118,12 +118,12 @@ async function abreSkills() {
   sheet(
     'Skills de ' + (estado.repo.split('/')[1] || estado.repo),
     [
-      ...l.map(s => ({ t: '📚 ' + s.nome, s: s.descricao || s.path, k: s.path })),
+      ...l.map(s => ({ t: '' + s.nome, s: s.descricao || s.path, k: s.path })),
       ...(l.length
         ? []
         : [{ t: 'Nenhuma skill ainda', s: 'ficam em ' + PASTA_SKILLS + 'nome.md', nop: 1 }]),
       {
-        t: '➕ Criar skill com a IA',
+        t: 'Criar skill com a IA',
         s: 'escreve o pedido na caixa de mensagem para você completar',
         k: '_nova'
       }

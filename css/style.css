@@ -118,6 +118,10 @@ input[type=text],input[type=search]{width:100%;background:var(--bg);border:1px s
 .fi small{color:var(--m);font-family:var(--mono)}
 .em{color:var(--muted);text-align:center;padding:24px 16px;border:1px dashed var(--border-strong);border-radius:var(--raio-m);margin:12px 0}
 .em b{display:block;font-size:17px;font-weight:600;color:var(--text);margin-bottom:4px}
+/* Ícones de interface (js/icones.js): SVG monocromático, mesmo traço do nav (20 px; 24 px no botão de modo) */
+.btn svg,.mbt svg,.lk svg,.vaba svg,.vc svg,.aj-lk svg,.chips svg,.vdel svg,.pvihead svg,h3 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-4px}
+.mgok svg{width:14px;height:14px;vertical-align:-2px}
+.mb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .btn-motivo{display:block;font-size:12px;color:var(--muted);text-align:center;margin:2px 10px 8px}
 .btn-motivo:empty{display:none}
 /* Contador de letras da narração (Mídia > Voz): à direita, avisa perto do limite e quando bate nele */

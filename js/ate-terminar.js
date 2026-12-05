@@ -18,6 +18,7 @@ import {
   servidor,
   toast
 } from './base.js';
+import { ic } from './icones.js';
 import { sensivel } from './avisos-sensiveis.js';
 import { pedeIa } from './chamada-ia.js';
 import { onLive } from './chat-envio.js';
@@ -432,7 +433,7 @@ function ateBtns(m, i) {
     : 'PR #' + p.n;
   const padrao = juntaHtml(
     html`<div>${link} · <code>${p.br}</code></div>`,
-    html`<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>👁 Ver prévia</button>`,
+    html`<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>${ic('olho')} Ver prévia</button>`,
     html`<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>`,
     html`<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>`,
     actBtn(p.br, p.ps)
@@ -444,7 +445,7 @@ function rAte() {
   const b = document.getElementById('ateb');
   if (!b) return;
   const on = prefs.ate === true;
-  b.textContent = '🔁 Até terminar' + (on ? ': ligado' : '');
+  b.innerHTML = html`${ic('atualizar')} Até terminar${on ? ': ligado' : ''}`;
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
 }
@@ -454,7 +455,7 @@ function ateToggle() {
     prefs.missao = false;
     const b = document.getElementById('missaob');
     if (b) {
-      b.textContent = '🎯 Missão';
+      b.innerHTML = html`${ic('alvo')} Missão`;
       b.classList.remove('on');
       b.setAttribute('aria-pressed', 'false');
     }
