@@ -343,6 +343,12 @@ test('lote-completo: tela guiada do primeiro acesso', () => {
     /@media \(max-width:480px\)\{\.guia-modos\{grid-template-columns:1fr\}\}/,
     'em tela estreita os modos empilham'
   );
+  const e2e = ler('tests/navegador/app.e2e.mjs');
+  assert.match(
+    e2e,
+    /entra\(\)[\s\S]*?#guia-fechar[\s\S]*?#guia['"]\)\.waitFor\(\{ state: 'hidden'/,
+    'entra() fecha a tela guiada antes de tocar na interface (senão a guia intercepta o clique e o teste trava)'
+  );
 });
 
 test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () => {
