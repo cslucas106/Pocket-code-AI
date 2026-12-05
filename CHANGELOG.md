@@ -1,3 +1,12 @@
+## Não publicado (após 1.39.0)
+
+> Central de APIs, Passo 3: identidade de visitante por token de projeto. Em revisão; sem mudança de versão.
+
+- **Token de visitante por projeto**: a aprovação pública gera um token (`pk_...`, 32 bytes aleatórios), guardado só como hash SHA-256 na concessão e devolvido uma única vez. O projeto publicado envia o token no cabeçalho `X-PocketCode-Token`; o gateway confere token + origem exata + cota atômica (20 por projeto/hora e 10 por IP/hora, sem mudança). Token inválido não consome cota.
+- **Rotação e revogação na tela de gestão** (Ajustes → Central de APIs → Gerenciar aprovações → Gerar ou rotacionar token; rota privada `POST /api/conectores/token`): girar o token invalida o anterior e o novo aparece uma só vez; revogar a concessão revoga o token junto. Reaprovar um projeto público preserva o token; aprovar como privado limpa o token.
+- **Decisão registrada**: token por projeto em vez de Cloudflare Turnstile — o Turnstile prova navegador real, mas não amarra a chamada ao projeto, não dá revogação por projeto e exige widget e segredo novo; o token identifica o projeto, é revogável e não precisa de serviço externo nem muda a experiência do projeto publicado. O token fica no código do projeto publicado, então não é segredo de API: só vale com origem exata e cota.
+- **Compatibilidade**: concessões públicas aprovadas antes deste passo não têm token e continuam funcionando só com origem e cota, até o dono gerar um; a tela Ver aprovações mostra quais estão sem token.
+
 ## 1.39.0 — 05/12/2026
 
 > Lote completo do PR #50, prints do Até terminar no README e no Guia (PR #51) e documentação atualizada pelo Lucas direto na `main`.
