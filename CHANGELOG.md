@@ -1,16 +1,47 @@
-## Não publicado (após 1.39.0)
+## 1.40.0 — 05/12/2026
 
-> Central de APIs, Passo 3: identidade de visitante por token de projeto. Em revisão; sem mudança de versão.
+> Correções da validação ao vivo da 1.39.0 (PR #53) e Central de APIs, Passos 1 a 4 (PRs #54 a #57). Versão visível do app atualizada para 1.40.0.
+
+### Correções da validação ao vivo da 1.39.0 (PR #53, merge `2c78303`)
+
+- **Toast no topo**: saiu do rodapé e foi para o topo, abaixo do cabeçalho, com a posição medida a partir da altura real do `header` — o `bottom: 184px` do PR #48 não bastou porque o rodapé muda de altura por modo. Um só toast, mesma posição, duração e variantes `ok`/`erro`/`aviso`.
+- **Atalhos sem corte**: snap obrigatório alinha o início do botão e `scroll-padding` faz o último botão entrar inteiro; o fade continua.
+- **Campo de mensagem sem barra vazio**: `#ta` com `overflow-y: hidden`; o campo cresce com o texto e só liga a rolagem acima de 140 px.
+- **Enviar e "Gerar narração" sem verde com o campo vazio**: usam a superfície `--disabled` com seta/rótulo `--muted` e só ficam verdes com texto, como v0, Replit e Perplexity. O `.btn-motivo` continua para os outros motivos.
+- **Toast de troca de modo nos 4 modos**: na verdade nenhum modo avisava — `trocaModo()` nunca chamava `toast()`; agora há uma só chamada, igual nos 4 modos, mesma duração (~4 s).
+- **Token `--disabled` próprio** (superfície + texto `--muted`, cf. Claude) em vez de só `opacity` por cima da cor da marca.
+- **Referências**: repositório `VoltAgent/awesome-design-md` (134 `DESIGN.md` de marcas populares), que confirmou a direção da Opção B e deu o padrão para os achados (botão desbotado com campo vazio, toast padronizado, snap alinhado).
+- Testes locais: 229/229 unitários e 35/35 no navegador.
+
+### "Gerar imagem" só verde com prompt (commit direto na `main`, `e074b16`)
+
+- O mesmo padrão do PR #53 aplicado ao botão "Gerar imagem" (Mídia), que ficava verde com o prompt vazio e só avisava com toast ao tocar. Com o campo vazio ele fica apagado e continua avisando com o toast se for tocado.
+- Testes locais: 230/230 unitários e 35/35 no navegador.
+
+### Central de APIs, Passo 1: adaptador Freesound somente privado (PR #54, merge `0093367`)
+
+- **Freesound como segundo adaptador do catálogo** (`buscar`, somente leitura, `publico: false`): busca de prévias de áudio reutilizando a rota `/api/sons` e a chave `FREESOUND_API_KEY` que já vive no servidor; a rota pública recusa a operação. Sem ela, o servidor responde 501. A chave nunca sai do servidor.
+- Testes locais: 234/234 unitários e 35/35 no navegador.
+
+### Central de APIs, Passo 2: limitação pública atômica com Durable Object (PR #55, merge `cf727fb`)
+
+- **Novo Worker `do-limite/`** (classe `LimiteConectores`, um objeto por projeto): verificação e incremento do contador numa só operação, sem a condição de corrida do KV. Cotas inalteradas (20 por projeto/hora e 10 por IP/hora). Sem o binding, o gateway continua no limite por KV (melhor esforço); falha do DO falha fechada com 503.
+- **Binding `LIMITE_CONECTORES`** criado no projeto `pocket-code-ai` (Production e Preview) via conector Cloudflare, sem precisar do painel; o Worker `pocket-code-limite` foi publicado antes do merge. Ajustes → Central de APIs mostra "limite atômico ativo" quando o binding está valendo.
+- Testes locais: 240/240 unitários e 35/35 no navegador, incluindo rajada concorrente de 30 execuções paralelas (exatamente 20 OK e 10 com 429).
+
+### Central de APIs, Passo 3: identidade de visitante por token de projeto (PR #56, merge `7138a87`)
 
 - **Token de visitante por projeto**: a aprovação pública gera um token (`pk_...`, 32 bytes aleatórios), guardado só como hash SHA-256 na concessão e devolvido uma única vez. O projeto publicado envia o token no cabeçalho `X-PocketCode-Token`; o gateway confere token + origem exata + cota atômica (20 por projeto/hora e 10 por IP/hora, sem mudança). Token inválido não consome cota.
 - **Rotação e revogação na tela de gestão** (Ajustes → Central de APIs → Gerenciar aprovações → Gerar ou rotacionar token; rota privada `POST /api/conectores/token`): girar o token invalida o anterior e o novo aparece uma só vez; revogar a concessão revoga o token junto. Reaprovar um projeto público preserva o token; aprovar como privado limpa o token.
 - **Decisão registrada**: token por projeto em vez de Cloudflare Turnstile — o Turnstile prova navegador real, mas não amarra a chamada ao projeto, não dá revogação por projeto e exige widget e segredo novo; o token identifica o projeto, é revogável e não precisa de serviço externo nem muda a experiência do projeto publicado. O token fica no código do projeto publicado, então não é segredo de API: só vale com origem exata e cota.
 - **Compatibilidade**: concessões públicas aprovadas antes deste passo não têm token e continuam funcionando só com origem e cota, até o dono gerar um; a tela Ver aprovações mostra quais estão sem token.
+- Testes locais: 249/249 unitários e 35/35 no navegador.
 
-> Central de APIs, Passo 4: segundo adaptador público, Wikipédia. Em revisão; sem mudança de versão.
+### Central de APIs, Passo 4: segundo adaptador público, Wikipédia (PR #57, merge `e08045d`)
 
 - **Wikipédia como segundo adaptador público** (`resumo`, somente leitura, sem chave): resumo de artigo da Wikipédia em português (`pt.wikipedia.org/api/rest_v1/page/summary/`), host fixo, GET, timeout de 8 s, resposta limitada a 100 KB e normalizada para `{ titulo, descricao, resumo, url, miniatura, desambiguacao }` — a API redireciona o título para a forma canônica e o adaptador segue no máximo um redirecionamento para o mesmo host e caminho fixo. Artigo inexistente responde 404. O gateway público confere token + origem exata + cota atômica, como no Open-Meteo.
 - **Documentação atualizada** para o novo catálogo (Open-Meteo e Wikipédia públicos, Freesound privado) em `docs/apis-conectores.md`, `docs/proxy.md`, `docs/README.md`, `docs/continuar.md`, `docs/guia-de-uso.md`, `GUIA-COMPLETO.md`, `ARQUITETURA.md` e `CHATGPT-LEIAME.md`.
+- Testes locais: 251/251 unitários e 35/35 no navegador.
 
 ## 1.39.0 — 05/12/2026
 
