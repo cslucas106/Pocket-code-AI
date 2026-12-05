@@ -110,7 +110,9 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   área de toque, não.
 - **Feedback de toque:** `:active` com fundo `--surface-2` e escala 0,98.
 - **Chips:** altura 44 px, rolagem horizontal com fade na borda direita indicando
-  que há mais.
+  que há mais. O snap é obrigatório (`scroll-snap-type: x mandatory`) e alinha o
+  início do botão (`scroll-snap-align: start`), então a rolagem nunca para no
+  meio de um botão; `scroll-padding: 0 10px` deixa o último botão entrar inteiro.
 - **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
   `! aviso`. Cor nunca é o único indicador de estado.
 - **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`

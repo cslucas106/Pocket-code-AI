@@ -91,7 +91,7 @@ a{color:#58a6ff}
 .btn:disabled{opacity:.5}
 .dt{padding:10px;font:13px var(--mono);border-bottom:1px solid var(--b);cursor:pointer;overflow-wrap:anywhere}
 details pre{border-bottom:1px solid var(--b)}
-.chips{display:flex;gap:8px;overflow-x:auto;min-width:0;scroll-snap-type:x proximity;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent);mask-image:linear-gradient(to right,#000 92%,transparent)}
+.chips{display:flex;gap:8px;overflow-x:auto;min-width:0;scroll-snap-type:x mandatory;scroll-padding:0 10px;padding:8px 10px 0;border-top:1px solid var(--b);background:var(--bg);-webkit-mask-image:linear-gradient(to right,#000 92%,transparent);mask-image:linear-gradient(to right,#000 92%,transparent)}
 .chips button{flex:none;border:1px solid var(--b);border-radius:10px;padding:9px 12px;font-size:14px;background:var(--c);white-space:nowrap;min-height:44px;scroll-snap-align:start}
 .comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;background:var(--bg)}
 .att{flex:none;width:44px;height:44px;border:1px solid var(--b);border-radius:12px;display:grid;place-items:center;background:var(--c)}

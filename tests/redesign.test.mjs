@@ -130,7 +130,12 @@ test('validacao-ao-vivo: cabeçalho com respiro, atalhos rolam por dentro e toas
     'sem declarações de cabeçalho órfãs fora de regra'
   );
   assert.match(c, /\.chips\{[^}]*min-width:0/, 'atalhos cabem na largura (rolam por dentro)');
-  assert.match(c, /\.chips\{[^}]*scroll-snap-type:x proximity/, 'atalhos com snap');
+  assert.match(c, /\.chips\{[^}]*scroll-snap-type:x mandatory/, 'atalhos com snap obrigatório');
+  assert.match(
+    c,
+    /\.chips\{[^}]*scroll-padding:0 10px/,
+    'atalhos com scroll-padding à direita (o último botão entra inteiro)'
+  );
   assert.match(c, /\.prev\{[^}]*min-width:0/, 'miniaturas rolam por dentro');
   assert.match(c, /\.bar input\{[^}]*min-width:0/, 'busca da barra cabe na largura');
   assert.match(
