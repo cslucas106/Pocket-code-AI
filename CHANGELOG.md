@@ -1,3 +1,25 @@
+## Em desenvolvimento — Redesign visual (branch `redesign-peppin`, não publicado)
+
+> Trabalho em andamento, em PR para revisão. Nada aqui está na `main` nem publicado.
+
+### Identidade visual — Opção B, Estúdio criativo (Etapas 2 e 3)
+- Novos tokens em `css/style.css`: fundo azulado `#0b1220`, superfície `#131a2a`, verde-água `#10b981` como marca com texto escuro, índigo como apoio, semânticas nomeadas e cores discretas por modo; aliases legados (`--c`, `--b`, `--t`, `--m`, `--g`, `--g2`, `--i`, `--r`) mantidos para compatibilidade.
+- Tipografia com escala 12/13/15/17/20 px, sem textos abaixo de 12 px e sem meios-pixels; título de seção com 17 px.
+- Alvos de toque com mínimo de 44 px, resposta visual ao toque, foco visível nunca anulado, `prefers-reduced-motion` desligando todas as animações e largura máxima de 720 px no desktop.
+- Toast com variantes de sucesso/erro/aviso e posição acima do compositor; estado vazio padronizado; botão desabilitado sempre com o motivo visível; estilos de tabela, `select` e `:invalid`.
+
+### Telas (Etapa 4)
+- Código e Chat livre: título "Chats" sem "de" vazio, botão Site com nome acessível, diálogo de senha com explicação, toast "De volta ao repositório" só com nome.
+- Vídeo: gaveta agrupada em Conteúdo, Visual e som e Publicação; "Sem imagens" sem vermelho; botão principal desabilitado com motivo.
+- Mídia: voz padrão única (Antonio, `VOZ_PADRAO`) nas telas de Vídeo e Mídia; botão de narração desabilitado com motivo.
+- Ajustes: plural de chats corrigido ("1 chat" / "2 chats"); botão "Pedir proteção" fora do parágrafo.
+
+### Testes e documentação (Etapas 6 e 7)
+- Novos testes em `tests/redesign.test.mjs` cobrindo tokens, tipografia, toque, foco, toast e as correções acima.
+- Guia visual em `docs/design.md`; `ARQUITETURA.md` e `docs/README.md` atualizados.
+- Correção pré-existente: o teste "Projeto 2 Parte 5" falhava na `main` porque a reescrita do `CHATGPT-LEIAME.md` tinha apagado o status do Projeto 2; a seção foi restaurada com o estado real (5 partes concluídas), sem mudar o teste.
+- Testes locais: 214/214 passaram (205 existentes + 9 do redesign); TypeScript sem erros; `node --check` em todos os `js/*.js`.
+
 ## 1.37.0 — 04/12/2026
 
 ### Projeto 2 — Parte 5: documentação e acabamento

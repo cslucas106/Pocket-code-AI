@@ -11,6 +11,7 @@ Como o PocketCode funciona por dentro, dividido por assunto. Para instalar e con
 | [motores-jogos.md](motores-jogos.md) | seleção do Phaser, tecnologias alternativas e contrato dos futuros adaptadores de jogos |
 | [exemplos-phaser.md](exemplos-phaser.md) | exemplos de pedidos prontos para Chat livre e Modo Código, prévia, testes e publicação de jogos Phaser |
 | [codigo.md](codigo.md) | o que há em cada arquivo e pasta, como os módulos se ligam, convenções de nomes, tipos e formatação |
+| [design.md](design.md) | a identidade visual: tokens, tipografia, componentes e convenções do Redesign |
 | [proxy.md](proxy.md) | as rotas do servidor (`/api/*`), login, sessões e aparelhos conectados |
 | [apis-conectores.md](apis-conectores.md) | catálogo, descoberta assistida, aprovação, execução, segurança, limites e exemplos práticos da Central Inteligente de APIs |
 | [guia-de-uso.md](guia-de-uso.md) | o uso do app passo a passo, a solução de problemas e como pedir ajuda a uma IA |
