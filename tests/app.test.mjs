@@ -21,6 +21,9 @@ import {
   executarOpenMeteo,
   executarFreesound,
   limitesPublicosDO,
+  gerarToken,
+  hashToken,
+  tokenConfere,
   rotaConectores
 } from '../functions/_proxy/conectores.js';
 import { LimiteConectores } from '../do-limite/src/index.js';
@@ -5162,9 +5165,10 @@ test('conectores: sem KV não aprova nem executa; aprovação é explícita e po
 test('conectores: uso público exige aprovação, origem exata e não aceita parâmetros fora do contrato', async () => {
   const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
   const origin = 'https://meu-jogo.pages.dev';
-  await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+  const aprovacao = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
   }), env);
+  const token = (await aprovacao.json()).token;
   let r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: 'https://outro.pages.dev' }), env);
   assert.equal(r.status, 403);
   r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: origin }), env);
@@ -5172,11 +5176,11 @@ test('conectores: uso público exige aprovação, origem exata e não aceita par
   assert.equal(r.headers.get('Access-Control-Allow-Origin'), origin);
   r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 91, longitude: 0 }
-  }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10' }), env);
+  }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10', 'X-PocketCode-Token': token }), env);
   assert.equal(r.status, 400);
   r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 0, longitude: 0 }
-  }, { Origin: 'https://outro.pages.dev', 'CF-Connecting-IP': '192.0.2.10' }), env);
+  }, { Origin: 'https://outro.pages.dev', 'CF-Connecting-IP': '192.0.2.10', 'X-PocketCode-Token': token }), env);
   assert.equal(r.status, 403);
 });
 test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue redirecionamento', async () => {
@@ -5192,12 +5196,13 @@ test('conectores: adaptador Open-Meteo usa host fixo, GET, timeout e não segue 
   };
   try {
     const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
-    await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    const aprovacao = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: [origin]
     }), env);
+    const token = (await aprovacao.json()).token;
     const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: -3.7, longitude: -38.5, dias: 1 }
-    }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10' }), env);
+    }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.10', 'X-PocketCode-Token': token }), env);
     assert.equal(r.status, 200);
     const j = await r.json();
     assert.equal(j.ok, true);
@@ -5340,8 +5345,21 @@ const respostaMeteoTeste = () => new Response(JSON.stringify({
 const executaPublicoTeste = (projeto, ip, entrada = { latitude: -3.7, longitude: -38.5 }) =>
   rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto, conector: 'open-meteo', operacao: 'previsao', entrada
-  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': ip }), { CONNECTORS: kvAtualTeste });
+  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': ip, 'X-PocketCode-Token': tokenAtualTeste }), { CONNECTORS: kvAtualTeste });
 let kvAtualTeste;
+/* Passo 3: a aprovação pública gera o token de visitante; os testes guardam o token
+   da concessão atual aqui e o enviam no cabeçalho, como um projeto publicado. */
+let tokenAtualTeste = null;
+const aprovaPublicoTokenTeste = async kv => {
+  const r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'],
+    publico: true, origens: ['https://meu-jogo.pages.dev']
+  }), { CONNECTORS: kv });
+  assert.equal(r.status, 200);
+  tokenAtualTeste = (await r.json()).token;
+  assert.match(tokenAtualTeste, /^pk_/);
+  return tokenAtualTeste;
+};
 
 test('Parte 4: aprovação rejeita campos extras, operações desconhecidas e origens inseguras', async () => {
   const kv = kvConectoresFalso();
@@ -5466,7 +5484,7 @@ test('Parte 4: rota privada não autenticada é bloqueada pelo roteador real', a
 test('Parte 4: endpoint público continua separado da autenticação do PocketCode e exige origem aprovada', async () => {
   const original = globalThis.fetch;
   const kv = kvConectoresFalso();
-  await grantConectorTeste(kv, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kv);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     const r = await onRequest({
@@ -5474,7 +5492,7 @@ test('Parte 4: endpoint público continua separado da autenticação do PocketCo
         method: 'POST',
         headers: {
           'Content-Type': 'application/json', Origin: 'https://meu-jogo.pages.dev',
-          'CF-Connecting-IP': '192.0.2.30'
+          'CF-Connecting-IP': '192.0.2.30', 'X-PocketCode-Token': tokenAtualTeste
         },
         body: JSON.stringify({
           projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao',
@@ -5506,21 +5524,21 @@ test('Parte 4: endpoint público continua separado da autenticação do PocketCo
 test('Parte 4: cota de 10 chamadas por IP/hora é aplicada', async () => {
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     for (let i = 0; i < 10; i++) assert.equal((await executaPublicoTeste('meu-jogo', '192.0.2.40')).status, 200);
     assert.equal((await executaPublicoTeste('meu-jogo', '192.0.2.40')).status, 429);
   } finally {
     globalThis.fetch = original;
-    kvAtualTeste = null;
+    tokenAtualTeste = null;
   }
 });
 
 test('Parte 4: cota de 20 chamadas por projeto/hora é aplicada entre IPs', async () => {
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     for (let i = 0; i < 20; i++) {
@@ -5531,12 +5549,13 @@ test('Parte 4: cota de 20 chamadas por projeto/hora é aplicada entre IPs', asyn
   } finally {
     globalThis.fetch = original;
     kvAtualTeste = null;
+    tokenAtualTeste = null;
   }
 });
 
 test('Parte 4: cota esgotada não consome o contador da outra dimensão', async () => {
   const kv = kvConectoresFalso();
-  await grantConectorTeste(kv, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kv);
   kv.dados.set('rate:project:meu-jogo', '20');
   const original = globalThis.fetch;
   try {
@@ -5544,17 +5563,18 @@ test('Parte 4: cota esgotada não consome o contador da outra dimensão', async 
     const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao',
       entrada: { latitude: 0, longitude: 0 }
-    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.61' }), { CONNECTORS: kv });
+    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.61', 'X-PocketCode-Token': tokenAtualTeste }), { CONNECTORS: kv });
     assert.equal(r.status, 429);
     assert.equal([...kv.dados.keys()].some(k => k.startsWith('rate:ip:meu-jogo:')), false);
   } finally {
     globalThis.fetch = original;
+    tokenAtualTeste = null;
   }
 });
 
 test('Parte 4: falha no KV durante a verificação de cotas falha fechada com 503', async () => {
   const kv = kvConectoresFalso();
-  await grantConectorTeste(kv, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kv);
   const get = kv.get.bind(kv);
   kv.get = async key => {
     if (key.startsWith('rate:')) throw new Error('falha interna');
@@ -5566,10 +5586,11 @@ test('Parte 4: falha no KV durante a verificação de cotas falha fechada com 50
     const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao',
       entrada: { latitude: 0, longitude: 0 }
-    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.62' }), { CONNECTORS: kv });
+    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.62', 'X-PocketCode-Token': tokenAtualTeste }), { CONNECTORS: kv });
     assert.equal(r.status, 503);
   } finally {
     globalThis.fetch = original;
+    tokenAtualTeste = null;
   }
 });
 
@@ -5607,7 +5628,7 @@ let doAtualTeste;
 const executaPublicoDoTeste = (projeto, ip, entrada = { latitude: -3.7, longitude: -38.5 }) =>
   rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
     projeto, conector: 'open-meteo', operacao: 'previsao', entrada
-  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': ip }), { CONNECTORS: kvAtualTeste, LIMITE_CONECTORES: doAtualTeste });
+  }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': ip, 'X-PocketCode-Token': tokenAtualTeste }), { CONNECTORS: kvAtualTeste, LIMITE_CONECTORES: doAtualTeste });
 
 test('conectores: classe LimiteConectores aplica as duas cotas e reseta a janela de 1 h', async () => {
   const estado = {};
@@ -5635,7 +5656,7 @@ test('conectores: gateway público usa o DO quando o binding existe (cotas 20/pr
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
   doAtualTeste = doLimiteFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     for (let i = 0; i < 10; i++) assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.40')).status, 200);
@@ -5650,6 +5671,7 @@ test('conectores: gateway público usa o DO quando o binding existe (cotas 20/pr
     globalThis.fetch = original;
     kvAtualTeste = null;
     doAtualTeste = null;
+    tokenAtualTeste = null;
   }
 });
 
@@ -5657,7 +5679,7 @@ test('conectores: cota esgotada no DO não consome o contador da outra dimensão
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
   doAtualTeste = doLimiteFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     for (let i = 0; i < 20; i++) assert.equal((await executaPublicoDoTeste('meu-jogo', '192.0.2.' + (70 + i))).status, 200);
@@ -5669,6 +5691,7 @@ test('conectores: cota esgotada no DO não consome o contador da outra dimensão
     globalThis.fetch = original;
     kvAtualTeste = null;
     doAtualTeste = null;
+    tokenAtualTeste = null;
   }
 });
 
@@ -5676,7 +5699,7 @@ test('conectores: rajada concorrente no DO não passa da cota do projeto', async
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
   doAtualTeste = doLimiteFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     const resultados = await Promise.all(Array.from({ length: 30 }, (_, i) =>
@@ -5687,29 +5710,31 @@ test('conectores: rajada concorrente no DO não passa da cota do projeto', async
     globalThis.fetch = original;
     kvAtualTeste = null;
     doAtualTeste = null;
+    tokenAtualTeste = null;
   }
 });
 
 test('conectores: falha do Durable Object falha fechada com 503', async () => {
   const kv = kvConectoresFalso();
-  await grantConectorTeste(kv, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kv);
   const original = globalThis.fetch;
   try {
     globalThis.fetch = async () => { throw new Error('não deveria chamar a API'); };
     const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
       projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao',
       entrada: { latitude: 0, longitude: 0 }
-    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.62' }), { CONNECTORS: kv, LIMITE_CONECTORES: doLimiteFalha() });
+    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.62', 'X-PocketCode-Token': tokenAtualTeste }), { CONNECTORS: kv, LIMITE_CONECTORES: doLimiteFalha() });
     assert.equal(r.status, 503);
   } finally {
     globalThis.fetch = original;
+    tokenAtualTeste = null;
   }
 });
 
 test('conectores: sem o binding DO o gateway continua no limite por KV', async () => {
   const original = globalThis.fetch;
   kvAtualTeste = kvConectoresFalso();
-  await grantConectorTeste(kvAtualTeste, { publico: true, origens: ['https://meu-jogo.pages.dev'] });
+  await aprovaPublicoTokenTeste(kvAtualTeste);
   try {
     globalThis.fetch = async () => respostaMeteoTeste();
     for (let i = 0; i < 10; i++) assert.equal((await executaPublicoTeste('meu-jogo', '192.0.2.40')).status, 200);
@@ -5717,7 +5742,181 @@ test('conectores: sem o binding DO o gateway continua no limite por KV', async (
   } finally {
     globalThis.fetch = original;
     kvAtualTeste = null;
+    tokenAtualTeste = null;
   }
+});
+
+
+/* ---------- Central de conectores: identidade de visitante (token por projeto, Passo 3) ---------- */
+test('conectores: token de visitante tem formato próprio, é único e só o hash é conferido', async () => {
+  const a = await gerarToken(), b = await gerarToken();
+  assert.match(a, /^pk_[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(a, b);
+  const hash = await hashToken(a);
+  assert.match(hash, /^[0-9a-f]{64}$/);
+  assert.notEqual(hash, a);
+  assert.equal(await tokenConfere(a, hash), true);
+  assert.equal(await tokenConfere(b, hash), false);
+  assert.equal(await tokenConfere('', hash), false);
+  assert.equal(await tokenConfere(a, ''), false);
+  assert.equal(await tokenConfere(a, null), false);
+});
+
+test('conectores: aprovação pública gera o token e o devolve uma só vez; a lista não vaza o hash', async () => {
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  const r = await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: true, origens: ['https://meu-jogo.pages.dev']
+  }), env);
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.match(j.token, /^pk_/);
+  assert.equal(j.grant.temToken, true);
+  assert.ok(j.grant.tokenCriadoEm);
+  assert.equal('tokenHash' in j.grant, false);
+  const guardado = JSON.parse(await kv.get('grant:meu-jogo:open-meteo'));
+  assert.match(guardado.tokenHash, /^[0-9a-f]{64}$/);
+  assert.equal(JSON.stringify(guardado).includes(j.token), false, 'o token bruto nunca fica no KV');
+  const lista = await (await rotaConectores('conectores', reqCon('conectores'), env)).json();
+  assert.equal(lista.grants.length, 1);
+  assert.equal(lista.grants[0].temToken, true);
+  assert.equal(lista.grants[0].tokenCriadoEm, j.grant.tokenCriadoEm);
+  assert.equal('tokenHash' in lista.grants[0], false);
+  assert.equal('token' in lista.grants[0], false);
+  assert.doesNotMatch(JSON.stringify(lista), new RegExp(j.token.slice(3, 13)));
+});
+
+test('conectores: aprovação privada não cria token; reaprovar pública preserva e reaprovar privada limpa', async () => {
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  const aprovar = (publico) => rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico, origens: publico ? ['https://meu-jogo.pages.dev'] : []
+  }), env);
+  let j = await (await aprovar(false)).json();
+  assert.equal(j.token, undefined);
+  assert.equal(j.grant.temToken, false);
+  assert.equal(j.grant.tokenCriadoEm, null);
+  j = await (await aprovar(true)).json();
+  assert.match(j.token, /^pk_/);
+  const hash1 = JSON.parse(await kv.get('grant:meu-jogo:open-meteo')).tokenHash;
+  j = await (await aprovar(true)).json();
+  assert.equal(j.token, undefined, 'reaprovar não mostra o token de novo');
+  assert.equal(j.grant.temToken, true);
+  assert.equal(JSON.parse(await kv.get('grant:meu-jogo:open-meteo')).tokenHash, hash1, 'reaprovar preserva o token');
+  j = await (await aprovar(false)).json();
+  assert.equal(j.token, undefined);
+  assert.equal(j.grant.temToken, false);
+  assert.equal('tokenHash' in JSON.parse(await kv.get('grant:meu-jogo:open-meteo')), false);
+});
+
+test('conectores: gateway público exige o token da concessão e recusa sem consumir cota', async () => {
+  const original = globalThis.fetch;
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
+  const token = await aprovaPublicoTokenTeste(kv);
+  const chama = (headers = {}) => rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 0, longitude: 0 }
+  }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.70', ...headers }), env);
+  try {
+    globalThis.fetch = async () => { throw new Error('não deveria chamar a API'); };
+    let r = await chama();
+    assert.equal(r.status, 403);
+    assert.match(await r.text(), /Token de visitante inválido/);
+    r = await chama({ 'X-PocketCode-Token': 'pk_token-errado' });
+    assert.equal(r.status, 403);
+    assert.equal([...kv.dados.keys()].some(k => k.startsWith('rate:')), false, 'token inválido não consome cota');
+    globalThis.fetch = async () => respostaMeteoTeste();
+    r = await chama({ 'X-PocketCode-Token': token });
+    assert.equal(r.status, 200);
+    assert.equal(await kv.get('rate:project:meu-jogo'), '1');
+  } finally {
+    globalThis.fetch = original;
+    tokenAtualTeste = null;
+  }
+});
+
+test('conectores: concessão pública antiga sem token continua valendo só com origem e cota', async () => {
+  const original = globalThis.fetch;
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  /* Concessão como era antes do Passo 3: sem tokenHash no KV. */
+  await kv.put('grant:meu-jogo:open-meteo', JSON.stringify({
+    projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'],
+    publico: true, origens: ['https://meu-jogo.pages.dev'], aprovadoEm: '2026-12-05T06:00:00.000Z'
+  }));
+  try {
+    globalThis.fetch = async () => respostaMeteoTeste();
+    const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+      projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 0, longitude: 0 }
+    }, { Origin: 'https://meu-jogo.pages.dev', 'CF-Connecting-IP': '192.0.2.71' }), env);
+    assert.equal(r.status, 200);
+    const lista = await (await rotaConectores('conectores', reqCon('conectores'), env)).json();
+    assert.equal(lista.grants[0].temToken, false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('conectores: rotação invalida o token antigo e o novo funciona; rota exige concessão pública', async () => {
+  const original = globalThis.fetch;
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv }, origin = 'https://meu-jogo.pages.dev';
+  const antigo = await aprovaPublicoTokenTeste(kv);
+  const gira = (body) => rotaConectores('conectores/token', reqCon('conectores/token', 'POST', body), env);
+  const chama = token => rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar', 'POST', {
+    projeto: 'meu-jogo', conector: 'open-meteo', operacao: 'previsao', entrada: { latitude: 0, longitude: 0 }
+  }, { Origin: origin, 'CF-Connecting-IP': '192.0.2.72', 'X-PocketCode-Token': token }), env);
+  try {
+    let r = await gira({ projeto: 'projeto-inexistente', conector: 'open-meteo' });
+    assert.equal(r.status, 404);
+    r = await gira({ projeto: 'meu-jogo', conector: 'open-meteo', extra: 1 });
+    assert.equal(r.status, 400);
+    r = await gira({ projeto: 'meu-jogo', conector: 'open-meteo' });
+    assert.equal(r.status, 200);
+    const novo = (await r.json()).token;
+    assert.match(novo, /^pk_/);
+    assert.notEqual(novo, antigo);
+    assert.equal(await hashToken(novo), JSON.parse(await kv.get('grant:meu-jogo:open-meteo')).tokenHash);
+    globalThis.fetch = async () => respostaMeteoTeste();
+    assert.equal((await chama(antigo)).status, 403, 'o token antigo deixa de valer');
+    assert.equal((await chama(novo)).status, 200);
+    await rotaConectores('conectores/aprovar', reqCon('conectores/aprovar', 'POST', {
+      projeto: 'meu-jogo', conector: 'open-meteo', operacoes: ['previsao'], publico: false, origens: []
+    }), env);
+    r = await gira({ projeto: 'meu-jogo', conector: 'open-meteo' });
+    assert.equal(r.status, 403, 'concessão privada não tem token para girar');
+  } finally {
+    globalThis.fetch = original;
+    tokenAtualTeste = null;
+  }
+});
+
+test('conectores: preflight libera o cabeçalho do token de visitante', async () => {
+  const kv = kvConectoresFalso(), env = { CONNECTORS: kv };
+  await aprovaPublicoTokenTeste(kv);
+  const r = await rotaConectores('publico/conectores/executar', reqCon('publico/conectores/executar?projeto=meu-jogo&conector=open-meteo', 'OPTIONS', undefined, { Origin: 'https://meu-jogo.pages.dev' }), env);
+  assert.equal(r.status, 204);
+  assert.match(r.headers.get('Access-Control-Allow-Headers'), /X-PocketCode-Token/);
+  tokenAtualTeste = null;
+});
+
+test('conectores: tela de gestão oferece gerar e rotacionar o token e mostra o aviso de uso único', () => {
+  const ui = ler('js/conectores-ui.js');
+  assert.match(ui, /Gerar ou rotacionar token/);
+  assert.match(ui, /pedido\('\/token'/);
+  assert.match(ui, /X-PocketCode-Token/);
+  assert.match(ui, /não será mostrado de novo/);
+  assert.match(ui, /temToken/);
+  assert.match(ler('js/painel-apis.js'), /token de visitante por projeto/);
+});
+
+test('Passo 3: guias documentam o token de visitante e a decisão contra o Turnstile', () => {
+  const api = ler('docs/apis-conectores.md');
+  const proxy = ler('docs/proxy.md');
+  const continuar = ler('docs/continuar.md');
+  assert.match(api, /Passo 3/);
+  assert.match(api, /token de visitante/);
+  assert.match(api, /Turnstile/);
+  assert.match(api, /X-PocketCode-Token/);
+  assert.match(api, /POST \/api\/conectores\/token/);
+  assert.match(proxy, /POST \/api\/conectores\/token/);
+  assert.match(proxy, /X-PocketCode-Token/);
+  assert.match(continuar, /token de visitante/);
 });
 
 
