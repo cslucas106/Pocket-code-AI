@@ -1,3 +1,24 @@
+## 1.39.0 — 05/12/2026
+
+> Lote completo do PR #50, prints do Até terminar no README e no Guia (PR #51) e documentação atualizada pelo Lucas direto na `main`.
+
+### Lote completo (PR #50, merge `e772fae`)
+- **Contador da narração** (Mídia > Voz): mostra `X / 3.000 letras` ao lado do campo, atualizando ao digitar; amarelo quando faltam 300 letras e vermelho com "limite atingido" no teto (o campo já travava em 3.000).
+- **Tela guiada do primeiro acesso**: primeira tela com os 4 modos (Código, Chat livre, Vídeo, Mídia) e o básico para começar, com botão "Começar a usar". Aparece uma vez, depois da senha; fechar grava `prefs.guiaVista` e não mostra de novo; reabre em Ajustes ("Ver guia de início").
+- **Ícones unificados em SVG**: 33 ícones monocromáticos no mesmo traço do nav (`js/icones.js`); emoji fica só onde faz parte do nome do conteúdo (nomes de opções, atalhos de prompt, skills, toasts e hints).
+- **Motivos e estados vazios**: "Encerrar todos os outros" ganha motivo quando não há outra sessão; ações do PR do Até terminar e do GitHub Actions mostram o motivo enquanto a IA responde; estados vazios sem título passam ao padrão `.em`.
+- **Correção do CI na mesma branch** (commit `6ca2acf`): a tela guiada cobria a interface após o login e travava os testes de navegador (18 falhas de ~30 s cada, trabalho cancelado aos 10 minutos); o `entra()` dos testes agora fecha a guia, e 3 textos de teste usavam emojis que os ícones SVG substituíram. Testes locais: 226/226 unitários e 34/34 no navegador.
+
+### README e Guia com prints (PR #51, merge `0ac5b9e7`)
+- Nova seção "Até terminar" no README, com 2 prints, e 3 prints inline no GUIA-COMPLETO (chip ligado, tarefas ao vivo e card final do PR).
+- `tests/navegador/capturas.mjs` com 3 cenas novas do Até terminar (repo e IA falsos, nada real) e regeneração dos 4 prints existentes com o visual atual (Opção B + PR #50).
+
+### Documentação corrigida pelo Lucas direto na `main` (`13d694a`, `81e4276`)
+- README e GUIA-COMPLETO passaram a documentar funcionalidades que já existiam e faltavam na documentação: Modo Missão, Equipe híbrida de agentes, Histórico de commits, Inspetor visual da prévia, anexos e edição sem IA, guia de início, conforto no celular e dados e acesso.
+- Registrado o destino fixo de jogos em `cslucas106/meus-apps` (constante `REPO_JOGOS`, `js/projetos-destino.js`): jogos reconhecidos nunca são gravados no repositório selecionado, de propósito; em fork, troque a constante pelo próprio repositório.
+- Registrada a rota `GET /api/uso` (neurons do Workers AI gastos hoje) e os segredos `CF_ACCOUNT_ID` e `CF_ANALYTICS_TOKEN`, e o KV `CONNECTORS` nos bindings da Central de APIs.
+- Testes locais: 226/226 passaram; TypeScript sem erros; `node --check` em todos os `js/*.js`.
+
 ## 1.38.0 — 05/12/2026
 
 > Redesign visual publicado na `main` (PR #46, merge `b2baf05`). Versão visível do app atualizada para 1.38.0.
