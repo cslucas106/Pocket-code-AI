@@ -230,7 +230,7 @@ Rotas privadas (`GET /api/conectores`, `POST /api/conectores/aprovar`, `POST /ap
 
 ### Projetos publicados
 
-O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do PocketCode. A chamada leva somente o ID do projeto, o ID do conector, a operação e a entrada pública. Não leva chave, token nem credencial. O gateway verifica a concessão, o `Origin` exato, se a operação está explicitamente liberada para uso público e os limites por projeto/IP. O preflight `OPTIONS` usa `?projeto=<slug>&conector=<id>` e a mesma verificação de origem.
+O projeto publicado chama `POST /api/publico/conectores/executar` no domínio do PocketCode. A chamada leva somente o ID do projeto, o ID do conector, a operação e a entrada pública, mais o token de visitante no cabeçalho `X-PocketCode-Token` (Passo 3: o token é gerado na aprovação e guardado no código do projeto publicado; sem ele, o gateway recusa a execução quando a concessão tem um token). Não leva chave, token de API nem outra credencial. O gateway verifica a concessão, o `Origin` exato, o token, se a operação está explicitamente liberada para uso público e os limites por projeto/IP. O preflight `OPTIONS` usa `?projeto=<slug>&conector=<id>` e a mesma verificação de origem.
 
 Exemplo mínimo no projeto publicado (substitua o domínio pelo endereço real do seu PocketCode e os valores pelo projeto aprovado):
 
@@ -239,7 +239,10 @@ const resposta = await fetch(
   'https://SEU-POCKETCODE.pages.dev/api/publico/conectores/executar?projeto=meu-jogo&conector=open-meteo',
   {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-PocketCode-Token': 'pk_COLE-AQUI-O-TOKEN-GERADO-NA-APROVACAO'
+    },
     body: JSON.stringify({
       projeto: 'meu-jogo',
       conector: 'open-meteo',
@@ -253,7 +256,7 @@ if (!resposta.ok) throw new Error(resultado.error || 'Falha na integração');
 console.log(resultado.dados);
 ```
 
-**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. O limite público é 20 consultas por projeto/hora e 10 por IP/hora. Com o binding `LIMITE_CONECTORES` configurado, o limite é atômico (Durable Object, passo 2 pós-Projeto 2); sem ele, o limite por KV é de melhor esforço e não é atômico. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes (a limitação atômica já existe quando o binding `LIMITE_CONECTORES` está configurado). É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
+**Limite importante:** `Origin` e CORS não são autenticação; clientes fora do navegador podem forjar esse cabeçalho. Por isso o gateway público exige também o token de visitante por projeto (Passo 3), além do limite público de 20 consultas por projeto/hora e 10 por IP/hora. Com o binding `LIMITE_CONECTORES` configurado, o limite é atômico (Durable Object, passo 2 pós-Projeto 2); sem ele, o limite por KV é de melhor esforço e não é atômico. O token fica no código do projeto publicado, então quem lê esse código pode copiá-lo — ele só vale junto com a origem exata aprovada e a cota, e pode ser invalidado a qualquer momento girando o token ou revogando a concessão. Por isso, nesta versão o gateway público só permite Open-Meteo, que não usa segredo e oferece consulta somente de leitura. Conectores com credenciais, custos, dados privados ou escrita devem permanecer privados até existir autenticação de visitantes (a limitação atômica já existe quando o binding `LIMITE_CONECTORES` está configurado). É o caso do Freesound: ele usa o segredo `FREESOUND_API_KEY` e nasce com `publico: false` no catálogo — a aprovação pública é recusada e a rota pública recusa a execução.
 
 ### Adaptador Open-Meteo
 
@@ -310,8 +313,8 @@ A leitura da resposta externa é interrompida assim que ultrapassa 100 KB, em ve
 3. Informe um identificador estável do projeto (*slug*): somente letras minúsculas, números e hífens, começando e terminando com letra ou número (3 a 50 caracteres). Use exatamente o mesmo identificador nas chamadas.
 4. Escolha um conector do catálogo e marque somente as operações necessárias.
 5. Escolha **privado** ou **público**. O modo privado exige uma sessão autenticada do PocketCode. O modo público exige pelo menos uma origem HTTPS exata do site publicado (por exemplo, `https://usuario.github.io`), sem caminho, barra final, curingas ou porta personalizada.
-6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas.
-7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV.
+6. Confira o resumo e confirme **Aprovar conector**. A aprovação não cria credenciais e não instala bibliotecas no projeto; ela autoriza somente o conector e as operações selecionadas. Se o acesso for público, a aprovação gera um **token de visitante** (Passo 3), mostrado uma única vez: copie para o código do projeto publicado, no cabeçalho `X-PocketCode-Token`. Reaprovar um projeto público preserva o token existente.
+7. Para conferir ou remover autorizações, use **Ver aprovações** ou **Revogar conector**. A revogação exige escolher o projeto e o conector e impede novas execuções depois da propagação do KV. Para trocar o token sem revogar a concessão, use **Gerar ou rotacionar token**: o token anterior deixa de valer e o novo aparece uma única vez.
 
 O catálogo executável atual apresenta **Open-Meteo → previsão** (público, sem chave) e **Freesound → buscar** (somente privado, com chave no servidor). Não há tela de cadastro de chaves de API nesta versão, e nenhum segredo deve ser incluído no código do projeto.
 
@@ -373,18 +376,28 @@ Os objetos `current` e `daily` contêm somente os campos normalizados pelo adapt
 |---|---|---|
 | 400 | Entrada, projeto, operação ou corpo inválido | IDs, coordenadas, dias (1–7) e formato JSON |
 | 401 | Sessão ausente ou inválida em rota privada | Entrar novamente no PocketCode |
-| 403 | Conector/operação não aprovada ou origem não autorizada | Concessão, modo público e origem HTTPS exata |
+| 403 | Conector/operação não aprovada, origem não autorizada ou token de visitante inválido/ausente | Concessão, modo público, origem HTTPS exata e o token gerado na aprovação (cabeçalho `X-PocketCode-Token`) |
 | 429 | Cota atingida | Aguardar a janela de uso; 20 por projeto/hora e 10 por IP/hora |
 | 501 | Segredo do conector ausente no servidor | Conferir `FREESOUND_API_KEY` no Cloudflare (Settings → Variables and Secrets) |
 | 502 | Serviço externo indisponível ou resposta recusada | Tentar novamente mais tarde; não repetir em laço |
 | 503 | KV ausente/indisponível ou limite impossível de verificar | Conferir o binding `CONNECTORS` no Cloudflare (e o `LIMITE_CONECTORES`, se o limite atômico estiver ligado) |
 
-Sem o binding `LIMITE_CONECTORES`, os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a autenticação de visitantes nem a uma proteção forte contra abuso concorrente. Para tráfego público relevante, será necessária uma camada de limitação atômica e identidade de visitante antes de ampliar o acesso.
+Sem o binding `LIMITE_CONECTORES`, os limites em Workers KV não são atômicos e podem sofrer atraso de propagação. Eles reduzem uso acidental, mas não equivalem a uma proteção forte contra abuso concorrente. A identidade de visitante já existe (token por projeto, passo 3); para tráfego público relevante, ligue o limite atômico antes de ampliar o acesso.
 
 ### Passo 2 — limite atômico com Durable Object
 
 Um Durable Object por projeto (`LimiteConectores`, em `do-limite/src/index.js`) guarda o contador do projeto e o contador de cada IP na mesma janela fixa de 1 hora, com verificação e incremento numa só operação — sem a condição de corrida do KV. As cotas não mudam: 20 por projeto/hora e 10 por IP/hora. O gateway usa o objeto só quando o binding `LIMITE_CONECTORES` existe; sem ele, continua no limite por KV, e Ajustes mostra "limite por KV (melhor esforço)". Se o objeto falhar (inclusive por cota gratuita esgotada), o gateway falha fechado com 503 — nunca volta para o KV em silêncio. O objeto é publicado à parte, uma vez só (`cd do-limite && npx wrangler deploy`), e o binding é criado no painel (veja "Configuração do Cloudflare" acima e `do-limite/README.md`). Custo no plano gratuito, conferido em 05/12/2026: 100.000 requisições/dia, 13.000 GB-s/dia, 5 milhões de leituras e 100.000 escritas SQLite/dia, 5 GB no total — muito acima do uso esperado (uma chamada ao objeto por execução pública).
 
+### Passo 3 — identidade de visitante (token por projeto)
+
+Cada concessão pública tem um token de visitante próprio, gerado na aprovação: `pk_` seguido de 32 bytes aleatórios em base64url. O projeto publicado envia o token no cabeçalho `X-PocketCode-Token` de cada chamada; o gateway confere token + origem exata + cota atômica (20 por projeto/hora e 10 por IP/hora, sem mudança). O servidor guarda só o hash SHA-256 do token na concessão, nunca o valor bruto, e a lista de concessões devolve só `temToken` e a data de criação — o token bruto aparece uma única vez, na aprovação ou na rotação, e depois não pode ser recuperado: se perder, gire um novo.
+
+Rotação e revogação ficam na tela de gestão (**Ajustes → Central de APIs → Gerenciar aprovações → Gerar ou rotacionar token**, rota privada `POST /api/conectores/token`). Girar o token invalida o anterior (após a propagação do KV) e o projeto publicado para até o código ser atualizado. Revogar a concessão revoga o token junto. Não existe "remover token": sem ele, a concessão voltaria ao modo antigo, só com origem e cota. Reaprovar um projeto público preserva o token; aprovar como privado limpa o token.
+
+Concessões públicas aprovadas antes do Passo 3 não têm token e continuam funcionando só com origem e cota, até o dono gerar um na tela de gestão — nada quebra na publicação. A tela **Ver aprovações** mostra quais concessões públicas ainda estão sem token.
+
+**Decisão: token por projeto, não Cloudflare Turnstile.** O Turnstile (gratuito, sem login) prova que a chamada veio de um navegador real, mas não amarra a chamada a um projeto, não dá revogação por projeto e exige um widget com sitekey em cada projeto publicado, com um segredo novo (`TURNSTILE_SECRET_KEY`) para o servidor verificar — além de atrito de desafio e latência a cada uso, e de um navegador sem interface (headless) ainda passar no desafio. O token resolve o problema certo para o PocketCode: identifica o projeto, é revogável por projeto, não precisa de serviço externo, segredo novo, widget nem mudança de experiência no projeto publicado, e funciona com a chamada `fetch` atual (um cabeçalho a mais). A limitação honesta é a mesma nos dois: o token fica no código do projeto publicado e quem lê o código pode copiá-lo — por isso ele não é um segredo de API e só vale combinado com origem exata e cota atômica. Com o token, o pré-requisito final para abrir um adaptador público novo (Wikipédia) está cumprido; a abertura em si é outro passo, com revisão própria.
+
 ### Estado final do Projeto 2
 
-As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); a **limitação atômica** chegou no passo 2 pós-Projeto 2 (Durable Object, opcional por binding). Outros conectores, armazenamento de credenciais de terceiros e autenticação de visitantes exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.
+As cinco partes planejadas foram entregues: catálogo/contrato, descoberta assistida, primeira integração controlada, testes/validação e documentação/acabamento. O escopo entregue é deliberadamente incremental: **Open-Meteo é o único adaptador público** e **Freesound é o segundo adaptador executável, somente privado** (passo 1 pós-Projeto 2); a **limitação atômica** chegou no passo 2 pós-Projeto 2 (Durable Object, opcional por binding) e a **identidade de visitante** no passo 3 (token por projeto, revogável, conferido junto com origem exata e cota atômica). Outros conectores e o armazenamento de credenciais de terceiros exigem implementação própria, revisão de segurança e testes antes de qualquer liberação. A IA pode analisar e recomendar, mas não conecta serviços nem concede permissões sem aprovação humana.

@@ -370,7 +370,7 @@ function desenhaAjustes() {
           (servidor.limiteAtomico ? ' · limite atômico ativo' : ' · limite por KV (melhor esforço)')
       : 'precisa configurar KV CONNECTORS',
     juntaHtml(
-      html`<div class="hint">Aprove conectores por projeto, escolha operações e decida se o uso será privado ou público. Nesta versão, Open-Meteo é a primeira integração disponível; conectores com segredos e escrita continuam bloqueados no gateway público.</div>`,
+      html`<div class="hint">Aprove conectores por projeto, escolha operações e decida se o uso será privado ou público. Projetos publicados usam um token de visitante por projeto, gerado na aprovação. Nesta versão, Open-Meteo é a primeira integração disponível; conectores com segredos e escrita continuam bloqueados no gateway público.</div>`,
       html`<button class="btn gh2" data-a="conectores" style="width:100%">Gerenciar aprovações</button>`
     )
   );

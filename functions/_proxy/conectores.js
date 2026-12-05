@@ -3,7 +3,14 @@
    Nenhuma URL, host ou segredo vem do projeto.
    O KV CONNECTORS guarda concessões; sem ele, a central fecha por padrão.
    Limite público: Durable Object LIMITE_CONECTORES (um por projeto, atômico) quando o
-   binding existe; sem ele, o limite por KV (melhor esforço), como antes. */
+   binding existe; sem ele, o limite por KV (melhor esforço), como antes.
+   Identidade de visitante (Passo 3): cada concessão pública tem um token por projeto
+   (`pk_...`), gerado na aprovação e guardado só como hash SHA-256 no KV. O projeto
+   publicado envia o token no cabeçalho X-PocketCode-Token; o gateway confere token +
+   origem exata + cota atômica. O token não é segredo de API: é uma credencial de
+   projeto, revogável — girar o token invalida o anterior e revogar a concessão
+   bloqueia tudo. Concessões públicas aprovadas antes do Passo 3 não têm token e
+   continuam valendo só com origem + cota, até o dono gerar um na tela de gestão. */
 import { J } from './resposta.js';
 import { sonsDoFreesound } from './sons.js';
 
@@ -13,7 +20,45 @@ const PREFIXO = 'grant:',
   TEMPO = 8000,
   TEMPO_FREESOUND = 15000,
   LIMITE_PROJETO_HORA = 20,
-  LIMITE_IP_HORA = 10;
+  LIMITE_IP_HORA = 10,
+  TOKEN_PREFIXO = 'pk_',
+  TOKEN_BYTES = 32;
+
+/* Token de visitante: 32 bytes aleatórios em base64url com prefixo `pk_`.
+   O valor bruto nunca é guardado nem registrado: o KV guarda só o hash SHA-256
+   (`tokenHash`) e a data de criação (`tokenCriadoEm`). */
+async function gerarToken() {
+  const bytes = new Uint8Array(TOKEN_BYTES);
+  crypto.getRandomValues(bytes);
+  const base64 = btoa(String.fromCharCode(...bytes));
+  return TOKEN_PREFIXO + base64.replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+async function hashToken(token) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+/* Comparação em tempo constante entre dois hashes hexadecimais do mesmo tamanho. */
+function hashIgual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function tokenConfere(token, hash) {
+  if (typeof token !== 'string' || !token || !hash) return false;
+  return hashIgual(await hashToken(token), hash);
+}
+/* Visão da concessão que pode ir ao navegador: nunca inclui o hash do token. */
+const grantPublico = g => ({
+  projeto: g.projeto,
+  conector: g.conector,
+  operacoes: g.operacoes,
+  publico: g.publico,
+  origens: g.origens,
+  aprovadoEm: g.aprovadoEm,
+  temToken: !!g.tokenHash,
+  tokenCriadoEm: g.tokenCriadoEm || null
+});
 
 const CATALOGO = Object.freeze({
   'open-meteo': Object.freeze({
@@ -86,7 +131,7 @@ function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-PocketCode-Token',
     'Access-Control-Max-Age': '600',
     Vary: 'Origin'
   };
@@ -291,7 +336,7 @@ async function rotaConectores(path, request, env) {
       const lista = await kv.list({ prefix: PREFIXO, limit: 100 });
       for (const item of lista.keys) {
         const g = await lerGrant(kv, ...item.name.slice(PREFIXO.length).split(':'));
-        if (g) grants.push({ projeto: g.projeto, conector: g.conector, operacoes: g.operacoes, publico: g.publico, origens: g.origens, aprovadoEm: g.aprovadoEm });
+        if (g) grants.push(grantPublico(g));
       }
     } catch {
       return J({ error: 'Não consegui ler as aprovações agora.' }, 503);
@@ -314,9 +359,24 @@ async function rotaConectores(path, request, env) {
       origens: [...new Set(b.origens)],
       aprovadoEm: new Date().toISOString()
     };
+    /* Concessão pública ganha um token de visitante. Reaprovar preserva o token
+       existente (o projeto publicado não quebra); só gera um novo quando não há
+       nenhum. Concessão privada não tem token: o acesso privado usa a sessão. */
+    let token = null;
+    if (g.publico) {
+      const anterior = await lerGrant(kv, g.projeto, g.conector);
+      if (anterior && anterior.tokenHash) {
+        g.tokenHash = anterior.tokenHash;
+        g.tokenCriadoEm = anterior.tokenCriadoEm;
+      } else {
+        token = await gerarToken();
+        g.tokenHash = await hashToken(token);
+        g.tokenCriadoEm = new Date().toISOString();
+      }
+    }
     try { await kv.put(grantKey(g.projeto, g.conector), JSON.stringify(g)); }
     catch { return J({ error: 'Não consegui salvar a aprovação. Nenhuma permissão foi concedida.' }, 503); }
-    return J({ ok: true, grant: g }, 200);
+    return J({ ok: true, grant: grantPublico(g), ...(token ? { token } : {}) }, 200);
   }
   if (path === 'conectores/revogar' && request.method === 'POST') {
     const b = await jsonBody(request);
@@ -324,6 +384,24 @@ async function rotaConectores(path, request, env) {
     try { await kv.delete(grantKey(b.projeto, b.conector)); }
     catch { return J({ error: 'Não consegui revogar agora.' }, 503); }
     return J({ ok: true, revogado: true }, 200);
+  }
+  /* Gira o token de visitante de uma concessão pública: o token anterior deixa de
+     valer na hora (após a propagação do KV) e o novo só aparece nesta resposta.
+     Revogar a concessão também revoga o token; não há "remover token" — sem ele a
+     concessão voltaria ao modo antigo, só com origem e cota. */
+  if (path === 'conectores/token' && request.method === 'POST') {
+    const b = await jsonBody(request);
+    if (!b || Object.keys(b).some(k => !['projeto', 'conector'].includes(k)) || !slugOk(b.projeto) || !Object.hasOwn(CATALOGO, b.conector))
+      return J({ error: 'Projeto ou conector inválido.' }, 400);
+    const g = await lerGrant(kv, b.projeto, b.conector);
+    if (!g) return J({ error: 'Concessão não encontrada.' }, 404);
+    if (g.publico !== true) return J({ error: 'O token de visitante só existe para concessões públicas.' }, 403);
+    const token = await gerarToken();
+    g.tokenHash = await hashToken(token);
+    g.tokenCriadoEm = new Date().toISOString();
+    try { await kv.put(grantKey(g.projeto, g.conector), JSON.stringify(g)); }
+    catch { return J({ error: 'Não consegui gerar o token agora.' }, 503); }
+    return J({ ok: true, token }, 200);
   }
   if (path === 'conectores/executar' && request.method === 'POST') {
     const b = await jsonBody(request);
@@ -349,10 +427,18 @@ async function rotaConectores(path, request, env) {
     const g = await lerGrant(kv, b.projeto, b.conector);
     if (!g || g.publico !== true || !g.origens.includes(origin))
       return respostaPublica({ error: 'Projeto, conector ou origem não autorizados.' }, 403, origemOk(origin) ? origin : 'null');
+    /* Token de visitante: só vale junto com a origem exata e a cota atômica.
+       Concessão sem token (aprovada antes do Passo 3) segue só com origem e cota.
+       Token errado não consome cota: a conferência vem antes da execução. */
+    if (g.tokenHash) {
+      const apresentado = request.headers.get('X-PocketCode-Token') || '';
+      if (!await tokenConfere(apresentado, g.tokenHash))
+        return respostaPublica({ error: 'Token de visitante inválido.' }, 403, origin);
+    }
     const r = await executar(kv, g, b.operacao, b.entrada, request, true, env);
     return respostaPublica(r.ok ? r : { error: r.error }, r.ok ? 200 : r.status, origin);
   }
   return null;
 }
 
-export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, limitesPublicosDO, rotaConectores };
+export { CATALOGO, slugOk, origemOk, validaEntrada, executarOpenMeteo, executarFreesound, limitesPublicosDO, gerarToken, hashToken, tokenConfere, rotaConectores };
