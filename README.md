@@ -58,6 +58,11 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **📚 Skills**: manuais que ensinam a IA a trabalhar do seu jeito, num repositório central (`minhas-skills`) que vale em todos os modos.
 - **Site**: GitHub Pages com página inicial dos apps e apps instaláveis (PWA com modo offline).
 - **Jogos com Phaser 3.90.0**: motor padrão para pedidos de jogos sem motor especificado, com geração no Chat livre e Modo Código, prévia isolada, autoverificação declarativa e conferência de dependências para publicação no GitHub Pages.
+- **Histórico de commits**: no menu da branch, **🕘 Histórico de commits** lista os 40 mais recentes; cada versão pode ser aberta no GitHub, comparada com a branch atual ou restaurada (a restauração cria um novo commit, sem apagar nada).
+- **🔍 Inspetor visual da prévia**: toque num elemento da página gerada, ajuste cor, fonte, espaçamento, arredondamento e largura só na prévia, e use **Pedir alteração à IA** para ela aplicar nos arquivos. Nada é enviado ao GitHub automaticamente.
+- **Edição sem IA e anexos**: **editar arquivo na mão**, renomear e apagar arquivos; pelo **＋**, mandar imagem para a IA ver, escolher os arquivos que ela lê, **enviar arquivo do celular para o repositório** e gerar imagem.
+- **Conforto no celular**: botão **📐 Tamanho** dos apps (Celular, Tela cheia, Retrato 9:16, Paisagem 16:9 ou Livre), prévia em **⛶ tela cheia**, **🧾 console** do app gerado, busca nas mensagens, **📊 gasto por chat** (tokens aproximados) e tela de **guia de início** no primeiro acesso (reaberta em *Ajustes → Ver guia de início*).
+- **Dados e acesso**: backup dos chats com lembrete, **painel de teste das IAs** (tempo, erros e cortes por modelo, só no aparelho), **🔐 aparelhos conectados** (encerrar um ou todos os outros, com o KV `LOCK`) e **uso do Workers AI** do dia em *Ajustes → Avançado*.
 
 ### Estúdio de vídeo
 - **Com dados públicos**: a IA busca somente em fontes liberadas (IBGE, Banco Central, Banco Mundial, Câmara, Senado, Open-Meteo, Wikipédia…); os números precisam aparecer nas respostas das fontes e na tabela, com origem e data.
@@ -135,7 +140,8 @@ O passo a passo completo, as permissões do token e os recursos opcionais estão
 | `PIXABAY_API_KEY` | opcional | Busca de fotos no Pixabay (modo Vídeo). |
 | `FREESOUND_API_KEY` | opcional | Sons de ambiente (modo Vídeo). |
 | `CUSTOM_HOSTS`, `DADOS_HOSTS`, `VIDEOS_REPO` | se precisar | Domínios extras de IA, fontes de dados extras e outro repositório de vídeos (tipo *Texto*). |
-| KV `LOCK`, Workers AI `AI` | recomendado | *Bindings*: limite de tentativas de senha e aparelhos conectados; geração de imagens. |
+| KV `LOCK`, KV `CONNECTORS`, Workers AI `AI` | recomendado | *Bindings*: `LOCK` = limite de tentativas de senha e aparelhos conectados; `CONNECTORS` (namespace separado) = aprovações da Central de APIs (sem ele a Central responde 503); `AI` = geração de imagens. |
+| `CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` | opcional | Mostram em *Ajustes → Avançado* quantos neurons do Workers AI você gastou hoje. O token precisa da permissão *Account Analytics: Read* (não serve o token do Pages nem o da IA). |
 
 Depois de criar ou trocar um segredo, faça **Retry deployment**: o valor novo só vale numa publicação nova.
 
@@ -154,6 +160,7 @@ Detalhes e ameaças consideradas: [GUIA-COMPLETO.md → Segurança](GUIA-COMPLET
 - Depende das cotas gratuitas de cada provedor; quando acabam, a IA responde com erro de cota até o dia virar ou até você trocar de modelo.
 - Os testes funcionais dependem de a IA fornecer um contrato válido e de seletores CSS que identifiquem os controles. Eles cobrem somente os cenários declarados; não provam que todos os fluxos funcionam, não avaliam se o visual corresponde ao pedido e não substituem testes manuais ou testes específicos mais completos. Sem contrato, o app informa que o comportamento não foi verificado.
 - O render de vídeo leva de 3 a 6 minutos no GitHub Actions e exige o repositório `meus-videos` público.
+- **Jogos vão sempre para o `meus-apps`**: de propósito, jogos reconhecidos pelo app (Phaser, ou Canvas 2D/Three.js com código de jogo) nunca são gravados no repositório selecionado, para que um jogo não caia por acidente no repositório do próprio PocketCode. O destino é fixo em `REPO_JOGOS` (`js/projetos-destino.js`, hoje `cslucas106/meus-apps`). Quem fizer fork deve trocar essa constante pelo próprio `dono/meus-apps`; senão o envio falha por falta de acesso.
 - Imagens geradas, chats e preferências ficam no navegador: limpar os dados do site apaga tudo que não estiver no backup.
 
 Lista completa: [GUIA-COMPLETO.md → Limitações conhecidas](GUIA-COMPLETO.md#limitações-conhecidas).
