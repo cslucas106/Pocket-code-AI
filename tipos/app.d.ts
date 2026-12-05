@@ -114,6 +114,8 @@ declare global {
     ate?: boolean;
     /** modo 🎯 Missão: planejar antes de executar */
     missao?: boolean;
+    /** tela guiada do primeiro acesso já vista (não aparece de novo) */
+    guiaVista?: boolean;
     /** ids dos especialistas selecionados na equipe híbrida */
     equipeAgentes?: string[];
     /** tamanho dos apps gerados (📐) */

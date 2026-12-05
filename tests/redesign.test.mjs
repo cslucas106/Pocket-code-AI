@@ -302,3 +302,33 @@ test('lote-completo: contador de letras da narração (Mídia > Voz)', () => {
     'no limite usa a cor de erro'
   );
 });
+
+test('lote-completo: tela guiada do primeiro acesso', () => {
+  const h = ler('index.html');
+  assert.match(h, /<div id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-t" hidden>/, 'tela guiada existe, escondida por padrão');
+  for (const modo of ['Código', 'Chat livre', 'Vídeo', 'Mídia'])
+    assert.ok(h.includes('<b>' + modo + '</b>'), 'guia explica o modo ' + modo);
+  assert.match(h, /id="guia-fechar">Começar a usar<\/button>/, 'botão para fechar o guia');
+  assert.match(h, /<script type="module" src="js\/guia-inicio\.js"><\/script>/, 'módulo do guia carregado');
+  assert.match(
+    h,
+    /guia-inicio\.js[\s\S]*iniciar\.js/,
+    'guia-inicio.js antes do iniciar.js (que liga o app)'
+  );
+  const g = ler('js/guia-inicio.js');
+  assert.match(g, /function mostraGuiaSePreciso/, 'mostra só no primeiro acesso');
+  assert.match(g, /prefs\.guiaVista = true/, 'fechar marca como vista');
+  assert.match(g, /salvar\('pf', prefs\)/, 'marca guardada nas preferências do aparelho');
+  const i = ler('js/iniciar.js');
+  assert.match(i, /mostraGuiaSePreciso\(\)/, 'boot chama o guia depois da senha');
+  const p = ler('js/painel-apis.js');
+  assert.match(p, /data-a="guia">Ver guia de início/, 'dá para reabrir em Ajustes');
+  const c = ler('css/style.css');
+  assert.match(c, /#guia\{[^}]*z-index:35/, 'guia abaixo da senha (z-index 40)');
+  assert.match(c, /\.guia-modos\{[^}]*grid-template-columns:1fr 1fr/, 'modos em grade de 2 colunas');
+  assert.match(
+    c,
+    /@media \(max-width:480px\)\{\.guia-modos\{grid-template-columns:1fr\}\}/,
+    'em tela estreita os modos empilham'
+  );
+});

@@ -428,9 +428,9 @@ function desenhaAjustes() {
   );
 
   $('#st').innerHTML = juntaHtml(
-    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; `,
+    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><span><button class="aj-lk" data-a="guia">Ver guia de início</button><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; `,
     html`os chats continuam)">`,
-    html`↻ Atualizar app</button></div>`,
+    html`↻ Atualizar app</button></span></div>`,
     resumo,
     gIas,
     gCon,
