@@ -39,6 +39,9 @@ body[data-modo=midia] .pill,body[data-modo=midia] .rb{border-color:var(--mode-me
 .tx b,.tx em,.tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tx b{font-size:14px}.tx em{font:italic 0 var(--mono);font-style:normal;font-family:var(--mono);font-size:12px;color:var(--g2)}
 .pill .tx small{font-size:12px;font-weight:700;color:#a5b4fc;letter-spacing:.04em}
+/* "· COM CHAVE" some em tela estreita: o nome do modelo não pode sumir do cabeçalho.
+   Sem chave, o aviso fica na própria linha do provedor (#pv vira "SEM CHAVE") e continua visível. */
+@media (max-width:559px){#pv-ok{display:none}}
 .pill .tx b{font-family:var(--mono);font-size:12px;font-weight:500}
 .chev{flex:none;width:16px;height:16px;fill:none;stroke:var(--m);stroke-width:2}
 .dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--m)}

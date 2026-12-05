@@ -234,7 +234,7 @@ function desenhaAjustes() {
   const conTxt = off
     ? offMsg()
     : servidor.protected
-      ? 'Protegida por senha' + (servidor.session ? ' · sessão ativa' : '')
+      ? 'Protegida por senha' + (servidor.session ? ' · sessão ativa' : ' · sem sessão')
       : 'Sem senha: defina o segredo APP_PASSWORD no Cloudflare e faça novo deploy';
   const conOk = off ? false : servidor.protected && !segr ? true : 'av';
   const modAtivo = ia ? prefs.models[prefs.prov] || ia.m : '';
@@ -248,7 +248,7 @@ function desenhaAjustes() {
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
     html`${tokExp()}
 <div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>`,
-    html`<small>${ia ? ia.n + (iaOk ? '' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
+    html`<small>${ia ? ia.n + (iaOk ? ' · com chave' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
     html`</div></div>`
   );
 

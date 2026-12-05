@@ -232,3 +232,25 @@ test('lote-pequeno: seletor de modelo visível também no modo Mídia', () => {
     'pill com a cor do modo Mídia, como no Vídeo'
   );
 });
+
+test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Ajustes', () => {
+  const h = ler('index.html');
+  assert.match(
+    h,
+    /<small><span id="pv"><\/span><span id="pv-ok"><\/span><\/small>/,
+    'pill com linha de provedor e de chave'
+  );
+  const cb = ler('js/cabecalho-abas.js');
+  assert.match(cb, /SEM CHAVE/, 'sem chave vira texto no cabeçalho');
+  assert.match(cb, /COM CHAVE/, 'com chave vira texto no cabeçalho');
+  assert.match(cb, /\(sem chave\)/, 'nome acessível do pill avisa sem chave');
+  const c = ler('css/style.css');
+  assert.match(
+    c,
+    /@media \(max-width:559px\)\{#pv-ok\{display:none\}\}/,
+    '"COM CHAVE" some em tela estreita para o modelo não sumir'
+  );
+  const p = ler('js/painel-apis.js');
+  assert.match(p, /· com chave/, 'IA ativa diz com chave');
+  assert.match(p, /· sem sessão/, 'Conexão diz quando não há sessão');
+});
