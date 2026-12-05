@@ -1,5 +1,6 @@
-/* Gera as capturas de tela do README (docs/img/*.png) com o app de verdade num Chrome de celular.
+/* Gera as capturas de tela do README e do GUIA-COMPLETO (docs/img/*.png) com o app de verdade num Chrome de celular.
    Usa o mesmo servidor dos testes no navegador (proxy de verdade; GitHub e Gemini de mentira), então nada real aparece nas imagens.
+   São 7 imagens: arquivos, chat, ate-chip, ate-tarefas, ate-pr, ajustes e video.
    Rodar: PLAYWRIGHT_MODULE=... node tests/navegador/capturas.mjs   (CHROME_PATH opcional, como nos testes) */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,18 @@ try {
   await pg.locator('#pwd-i').fill(SENHA);
   await pg.locator('#pwd-f button[type=submit]').click();
   await pg.locator('#ready', { hasText: 'Agente pronto' }).waitFor();
+  /* a tela guiada do primeiro acesso cobre a interface inteira: fecha, como a pessoa faria.
+     Sem isso o clique seguinte não chega ao elemento (a guia intercepta o toque). */
+  const fecharGuia = pg.locator('#guia-fechar');
+  if (
+    await fecharGuia.waitFor({ state: 'visible', timeout: 5000 }).then(
+      () => true,
+      () => false
+    )
+  ) {
+    await fecharGuia.click();
+    await pg.locator('#guia').waitFor({ state: 'hidden', timeout: 5000 });
+  }
   await pg.locator('#repoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'voce/meu-jogo' }).click();
   await pg.locator('#sh-l .it b', { hasText: /^main$/ }).click();
@@ -70,6 +83,56 @@ try {
   });
   await pg.waitForTimeout(300);
   await pg.screenshot({ path: path.join(DEST, 'chat.png') });
+
+  /* modo 🔁 Até terminar: chip ligado, rodada com a lista de tarefas e o card final do PR.
+     A IA falsa entrega o placar na rodada 1 e conclui na rodada 2, sem arquivos. */
+  await pg.locator('#ateb').click();
+  await pg.locator('#ateb', { hasText: 'ligado' }).waitFor();
+  /* o chip fica cortado na borda direita da fileira (que rola e tem scroll-snap: rolar só o bastante
+     volta ao ponto anterior). Rola até a borda esquerda dele ficar na borda da fileira, que é um ponto de snap. */
+  await pg.evaluate(() => {
+    const c = document.getElementById('chips'),
+      b = document.getElementById('ateb');
+    if (c && b) c.scrollLeft += b.getBoundingClientRect().left - c.getBoundingClientRect().left;
+  });
+  await pg.waitForTimeout(400);
+  await pg.locator('#toast-x').click();
+  await pg.screenshot({ path: path.join(DEST, 'ate-chip.png') });
+
+  const fence = '```';
+  alvo.ia.espera = 150; /* devagar, para fotografar a lista de tarefas enquanto a resposta chega */
+  alvo.ia.fila.push(
+    fence +
+      'tarefas\n[>] Colocar o placar no jogo\n[ ] Conferir a entrega\n' +
+      fence +
+      '\n' +
+      fence +
+      'file:jogo.js\nlet pontos = 0;\nconst placar = document.createElement("div");\nplacar.id = "placar";\ndocument.body.append(placar);\n\nfunction pular() {\n  pontos++;\n  placar.textContent = "Pontos: " + pontos;\n}\n' +
+      fence,
+    fence +
+      'tarefas\n[x] Colocar o placar no jogo\n[x] Conferir a entrega\n' +
+      fence +
+      '\nPlacar no canto da tela e conferido na prévia.\n✅ TAREFA CONCLUÍDA'
+  );
+  await pg.locator('#ta').fill('Coloque um placar de pontos no jogo');
+  await pg.locator('#snd').click();
+  /* espera a lista de tarefas chegar inteira (ainda no meio da rodada: a IA continua escrevendo o arquivo).
+     Fotografa na hora: o aviso do chip já foi fechado na cena anterior, e qualquer espera rola a tela para baixo. */
+  await pg.locator('.card.tarefas', { hasText: 'Conferir a entrega' }).waitFor();
+  await pg.screenshot({ path: path.join(DEST, 'ate-tarefas.png') });
+
+  /* o fim do modo: o card do PR com Ver prévia, Aceitar (merge) e Fechar */
+  await pg.locator('button[data-a=mergepr]').waitFor({ timeout: 30000 });
+  await pg.locator('#msgs', { hasText: /Até terminar: a IA concluiu/ }).waitFor({ timeout: 15000 });
+  await pg.evaluate(() => {
+    const m = document.getElementById('msgs'),
+      alvo = [...m.querySelectorAll('*')].find(
+        e => e.children.length === 0 && /Até terminar: a IA concluiu/.test(e.textContent || '')
+      );
+    if (alvo) m.scrollTop += alvo.getBoundingClientRect().top - m.getBoundingClientRect().top - 12;
+  });
+  await pg.waitForTimeout(300);
+  await pg.screenshot({ path: path.join(DEST, 'ate-pr.png') });
 
   await pg.locator('nav [data-tab=set]').click();
   await pg.locator('.aj-top').waitFor();
