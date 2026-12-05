@@ -18,6 +18,7 @@ Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria ima
 
 - [Visão geral](#visão-geral)
 - [Recursos](#recursos)
+- [Até terminar](#até-terminar)
 - [Arquitetura](#arquitetura)
 - [Repositórios do ecossistema](#repositórios-do-ecossistema)
 - [Instalação](#instalação)
@@ -66,6 +67,18 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Imagens**: fotos do **Wikimedia Commons**, **Pixabay** e **NASA**, imagens geradas (FLUX) e imagens escolhidas pela própria pessoa na galeria ou câmera do celular.
 - **Som**: vozes neurais grátis (Edge TTS), 7 trilhas geradas na hora (sem direito autoral) com controle de volume, efeitos sonoros em 4 estilos e **sons de ambiente do Freesound** (CC0 e CC BY) por cena.
 - **Legendas** em 4 estilos, 5 temas visuais (ou escolha da IA), storyboard antes do vídeo, kit para postar (capa, texto e hashtags), créditos automáticos e sons de ambiente por cena.
+
+## Até terminar
+
+Ligue o chip **🔁 Até terminar** acima da caixa de texto e peça a tarefa: a IA trabalha sozinha em rodadas numa branch própria (`ai/tarefa-…`), com a lista de tarefas ao vivo, e no fim entrega um Pull Request — nada entra na sua branch sem você aceitar.
+
+<p align="center">
+  <img src="docs/img/ate-chip.png" width="230" alt="Chip Até terminar ligado acima da caixa de texto">
+  <img src="docs/img/ate-pr.png" width="230" alt="Card final do modo Até terminar: Pull Request com Ver prévia, Aceitar (merge) e Fechar sem aceitar">
+</p>
+<p align="center"><sub>O chip ligado · o Pull Request no fim (dados de exemplo; imagens geradas por <code>tests/navegador/capturas.mjs</code>)</sub></p>
+
+O passo a passo completo está no [GUIA-COMPLETO.md](GUIA-COMPLETO.md#o-que-o-app-faz).
 
 ## Arquitetura
 
