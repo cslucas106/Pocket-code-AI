@@ -97,7 +97,7 @@ const desenhaConsole = () => {
   b.innerHTML = html`${ic('console')}${n ? ' ' + n : ''}`;
   $('#pvc').innerHTML = n
     ? html`${estado.pvLog.map(x => html`<div class="${x.n}">${x.n === 'log' ? '' : x.n + ': '}${x.m}</div>`)}`
-    : html`<div class="em">Nada no console ainda (console.log, avisos e erros do app aparecem aqui).</div>`;
+    : html`<div class="em"><b>Nada no console ainda</b>Os console.log, avisos e erros do app aparecem aqui.</div>`;
 };
 $('#pvcb').onclick = () => {
   const on = !$('#pvc').classList.contains('on');

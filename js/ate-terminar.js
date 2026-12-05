@@ -436,6 +436,7 @@ function ateBtns(m, i) {
     html`<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>${ic('olho')} Ver prévia</button>`,
     html`<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>`,
     html`<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>`,
+    estado.busy ? html`<div class="btn-motivo">A IA está respondendo. Aguarde para ver a prévia, aceitar ou fechar.</div>` : '',
     actBtn(p.br, p.ps)
   );
   return html`<div class="st" id="s-${k}">${estado.statusCards[k] || padrao}</div>`;

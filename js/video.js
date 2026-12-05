@@ -505,7 +505,10 @@ function telaPedido() {
           'falarFontes',
           o.falarFontes && !semFinal,
           'Falar as fontes',
-          'a voz lê as fontes' + (o.livre ? ' (e o aviso de IA)' : '') + ' na tela final',
+          'a voz lê as fontes' +
+            (o.livre ? ' (e o aviso de IA)' : '') +
+            ' na tela final' +
+            (semFinal ? ' — desligado: o vídeo não tem fontes nem aviso' : ''),
           semFinal
         ),
         o.livre
@@ -1109,7 +1112,7 @@ function kitPostar(/** @type {any} */ r) {
 
 function telaPronto() {
   const r = V.rel;
-  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O vídeo pronto aparece aqui.</p>`;
   const v = arquivo(r, 'video.mp4'),
     a = arquivo(r, 'narracao.mp3');
   const arqs = [
@@ -1147,7 +1150,7 @@ function telaPronto() {
 /* 🎞️ Storyboard: uma foto de cada cena + a narração (Release storyboard-*), antes de gastar o render do vídeo inteiro */
 function telaStoryboard() {
   const r = V.rel;
-  if (!r) return html`<p class="em">Nada aqui ainda.</p>`;
+  if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O storyboard aparece aqui quando for gerado.</p>`;
   const p = V.enviado || V.pedido || { cenas: [] },
     l = storyboardDoRelease(r),
     a = arquivo(r, 'narracao.mp3');

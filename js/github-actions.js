@@ -161,7 +161,8 @@ function actBtns(m) {
       : '',
     a.end && a.br && !a.mk
       ? html`<button class="btn gh2" data-a="actrun" data-br="${a.br}" data-dir="${a.dir || '.'}"${d}>▶ Rodar de novo</button>`
-      : ''
+      : '',
+    estado.busy ? html`<div class="btn-motivo">A IA está respondendo. Aguarde para criar o workflow, pedir a correção ou rodar de novo.</div>` : ''
   );
 }
 const actWait = async ms => {

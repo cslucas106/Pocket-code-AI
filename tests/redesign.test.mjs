@@ -394,3 +394,34 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   assert.match(ler('docs/design.md'), /## Ícones/, 'guia registra a regra dos ícones');
 });
 
+test('lote-completo: revisão dos motivos e estados vazios restantes', () => {
+  const s = ler('js/senha.js');
+  assert.match(s, /Nenhuma outra sessão para encerrar/, 'Encerrar todos os outros com motivo');
+  const a = ler('js/ate-terminar.js');
+  assert.match(
+    a,
+    /A IA está respondendo\. Aguarde para ver a prévia, aceitar ou fechar/,
+    'ações do PR com motivo enquanto a IA responde'
+  );
+  const g = ler('js/github-actions.js');
+  assert.match(
+    g,
+    /A IA está respondendo\. Aguarde para criar o workflow, pedir a correção ou rodar de novo/,
+    'ações do GitHub Actions com motivo enquanto a IA responde'
+  );
+  const v = ler('js/video.js');
+  assert.match(v, /desligado: o vídeo não tem fontes nem aviso/, 'Falar as fontes diz por que está desligado');
+  assert.match(v, /<b>Nada aqui ainda<\/b>O vídeo pronto aparece aqui/, 'Vídeos: estado vazio com título');
+  assert.match(
+    v,
+    /<b>Nada aqui ainda<\/b>O storyboard aparece aqui quando for gerado/,
+    'Storyboard: estado vazio com título'
+  );
+  const sh = ler('js/sheet.js');
+  assert.match(sh, /<b>Nada encontrado<\/b>Nenhum item com esse filtro/, 'sheet: vazio com título');
+  const p = ler('js/previa-eventos.js');
+  assert.match(p, /<b>Nada no console ainda<\/b>/, 'console: vazio com título');
+  const l = ler('js/lista-arquivos.js');
+  assert.match(l, /<b>Repositório muito grande<\/b>/, 'aviso de repo grande com título');
+  assert.match(l, /<b>Mostrando 400 de/, 'limite de 400 arquivos com título');
+});

@@ -163,6 +163,7 @@ function sessoesHtml(temKv) {
       : '',
     html`<div class="aj-bts"><button class="btn gh2" data-a="sessout"${outros ? '' : html` disabled`}>Encerrar todos os outros</button>`,
     html`<button class="btn gh2" data-a="sessrel">↻ Atualizar lista</button></div>`,
+    outros ? '' : html`<div class="btn-motivo">Nenhuma outra sessão para encerrar.</div>`,
     html`<div class="hint">O aparelho encerrado volta a pedir a senha (o Cloudflare leva até 1 minuto para valer em todo lugar).</div>`
   );
 }

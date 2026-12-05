@@ -29,7 +29,7 @@ function sheet(title, items, pick, filter) {
       .filter(([i]) => (!i.mais || q) && i.t.toLowerCase().includes(q));
     $('#sh-l').innerHTML = lista.length
       ? html`${lista.map(([i, n]) => itemHtml(i, n))}`
-      : html`<div class="em">Nada encontrado</div>`;
+      : html`<div class="em"><b>Nada encontrado</b>Nenhum item com esse filtro.</div>`;
   };
   f.oninput = draw;
   f.onkeydown = e => {
@@ -81,7 +81,7 @@ function sheetVarios(title, items, rotulo, acao) {
               html`<b>${sel.has(n) ? '☑' : '☐'} ${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</button>`
             )
           )
-        : html`<div class="em">Nada encontrado</div>`,
+        : html`<div class="em"><b>Nada encontrado</b>Nenhum item com esse filtro.</div>`,
       html`<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`,
       sel.size ? '' : html`<div class="btn-motivo">Marque ao menos um item para continuar.</div>`
     );
