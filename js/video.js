@@ -535,7 +535,7 @@ function telaPedido() {
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
     html`</div>
-<button class="btn ai" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${servidor.ai[prefs.prov] ? '' : html`<div class="btn-motivo">Sem provedor de IA com chave: configure um em Ajustes para continuar.</div>`}`,
+<button class="btn gh" data-v="montar"${servidor.ai[prefs.prov] ? '' : ' disabled'}>${o.livre ? '✍️ Escrever o roteiro' : '🔎 Buscar dados e escrever roteiro'}</button>${servidor.ai[prefs.prov] ? '' : html`<div class="btn-motivo">Sem provedor de IA com chave: configure um em Ajustes para continuar.</div>`}`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
       : ''

@@ -69,7 +69,7 @@ function telaImagem() {
   return juntaHtml(
     html`<div class="sec"><div class="vdr"><span><small class="hint">Gerador</small><br><b>${geradorTxt()}</b></span><button class="lk" data-m="gerador">Trocar</button></div>
 <textarea id="mprompt" rows="3" aria-label="Descreva a imagem" placeholder="Descreva a imagem (em inglês costuma ficar melhor)">${M.prompt || ''}</textarea></div>
-<button class="btn ai" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : '🎨 Gerar imagem'}</button>`,
+<button class="btn gh" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : '🎨 Gerar imagem'}</button>`,
     ultima
       ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
       : '',
@@ -100,7 +100,7 @@ function telaVoz() {
             : html`<button class="btn ai" data-m="seguir">Continuar acompanhando</button>`
         }`
       : juntaHtml(
-          html`<button class="btn ai" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
+          html`<button class="btn gh" data-m="narra"${servidor.github ? '' : ' disabled'}>🎙️ Gerar narração</button>`,
           servidor.github
             ? ''
             : html`<div class="btn-motivo">Conecte o GitHub em Ajustes para gerar narrações.</div>`

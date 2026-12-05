@@ -93,9 +93,14 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 ## Componentes
 
 - **Botão primário:** fundo `--brand`, texto `--brand-ink`, altura mínima 44 px, raio
-  12 px, peso 600. **Botão IA:** fundo `--accent-strong`, texto branco.
+  12 px, peso 600. É a ação principal da tela — inclusive "Buscar dados e escrever
+  roteiro" no Vídeo e "Gerar imagem" / "Gerar narração" na Mídia.
+  **Botão IA:** fundo `--accent-strong`, texto branco, só para ações secundárias
+  de IA (ex.: "Corrigir com a IA", "Continuar acompanhando").
   **Secundário/fantasma:** borda `--border-strong`, texto `--text`.
   **Destrutivo:** borda `--danger`, texto `--danger-text`; sólido só para a ação final.
+  A seleção de tipo de vídeo (`.vc.on`) continua laranja: é o acento do modo
+  Vídeo, não a ação principal; o mesmo vale para o ciano da Mídia (`.vaba.on`).
 - **Desabilitado:** opacidade 0,5 **mais** o motivo visível ao lado/abaixo
   (`.btn-motivo`, 12 px, `--muted`) — nunca desabilitado sem explicação.
 - **Campo:** fundo `--surface`, borda `--border-strong`, raio 12 px, altura mínima
