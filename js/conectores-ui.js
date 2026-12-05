@@ -23,10 +23,12 @@ async function listar() {
     await avisa('Ainda não há conectores aprovados. O catálogo atual contém: ' + catalogo.map(x => x.nome).join(', ') + '.');
     return;
   }
-  const resumo = grants.map(g =>
-    g.projeto + ' · ' + g.conector + '\nOperações: ' + g.operacoes.join(', ') +
-    '\nAcesso: ' + (g.publico ? 'público nas origens ' + g.origens.join(', ') : 'privado, exige sessão do PocketCode')
-  ).join('\n\n');
+  const resumo = grants.map(g => {
+    const data = g.tokenCriadoEm ? new Date(g.tokenCriadoEm).toLocaleDateString('pt-BR') : '';
+    return g.projeto + ' · ' + g.conector + '\nOperações: ' + g.operacoes.join(', ') +
+    '\nAcesso: ' + (g.publico ? 'público nas origens ' + g.origens.join(', ') : 'privado, exige sessão do PocketCode') +
+    (g.publico ? '\nToken de visitante: ' + (g.temToken ? 'definido' + (data ? ' (criado em ' + data + ')' : '') : 'sem token — gere um em "Gerar ou rotacionar token"') : '');
+  }).join('\n\n');
   await avisa('Concessões atuais:\n\n' + resumo);
 }
 async function aprovar() {
@@ -55,8 +57,10 @@ async function aprovar() {
   const resumo = 'Projeto: ' + projeto + '\nConector: ' + con.nome + '\nOperações: ' + operacoes.join(', ') +
     '\nAcesso: ' + (publico ? 'público' : 'privado') + '\nOrigens: ' + (origens.join(', ') || 'nenhuma');
   if (!await pergunta('Confirme a concessão. Ela pode ser revogada depois.\n\n' + resumo, { sim: 'Aprovar conector' })) return;
-  await pedido('/aprovar', { projeto, conector: con.id, operacoes, publico: publico === 1, origens });
+  const r = await pedido('/aprovar', { projeto, conector: con.id, operacoes, publico: publico === 1, origens });
   toast('Conector aprovado para ' + projeto + '.');
+  /* O token de visitante só aparece esta vez: sem ele, o projeto publicado não consegue chamar o gateway. */
+  if (r.token) await avisa('Token de visitante criado — copie agora, ele não será mostrado de novo:\n\n' + r.token + '\n\nCole no código do projeto publicado, no cabeçalho X-PocketCode-Token da chamada. O token só vale junto com a origem aprovada e a cota; para trocar, use "Gerar ou rotacionar token".');
 }
 async function revogar() {
   const { grants } = await pedido('');
@@ -69,14 +73,26 @@ async function revogar() {
   await pedido('/revogar', { projeto: g.projeto, conector: g.conector });
   toast('Concessão revogada.');
 }
+async function tokenVisitante() {
+  const { grants } = await pedido('');
+  const publicos = grants.filter(g => g.publico);
+  if (!publicos.length) return avisa('Nenhuma concessão pública. O token de visitante só existe para projetos publicados; aprove um conector com acesso público primeiro.');
+  const i = await escolhe('Qual projeto publicado vai usar o token?', publicos.map(g => g.projeto + ' · ' + g.conector + (g.temToken ? ' (token definido)' : ' (sem token)')));
+  if (i === null) return;
+  const g = publicos[i];
+  if (g.temToken && !await pergunta('Este projeto já tem um token. Gerar um novo invalida o atual: o projeto publicado para de funcionar até você trocar o token no código dele. Continuar?', { sim: 'Gerar novo token', perigo: true })) return;
+  const { token } = await pedido('/token', { projeto: g.projeto, conector: g.conector });
+  await avisa('Novo token de visitante — copie agora, ele não será mostrado de novo:\n\n' + token + '\n\nCole no código do projeto publicado, no cabeçalho X-PocketCode-Token da chamada. O token anterior, se havia, deixa de valer.');
+}
 async function gerenciarConectores() {
   if (!servidor.session) return avisa('Entre no PocketCode antes de gerenciar conectores.');
   if (!servidor.conectores) return avisa('A Central ainda não está configurada. No Cloudflare, crie um namespace KV separado e ligue com o nome CONNECTORS; depois faça um novo deploy.');
   try {
-    const i = await escolhe('Central de APIs · o que deseja fazer?', ['Ver aprovações', 'Aprovar conector', 'Revogar conector']);
+    const i = await escolhe('Central de APIs · o que deseja fazer?', ['Ver aprovações', 'Aprovar conector', 'Revogar conector', 'Gerar ou rotacionar token']);
     if (i === 0) await listar();
     else if (i === 1) await aprovar();
     else if (i === 2) await revogar();
+    else if (i === 3) await tokenVisitante();
   } catch (e) {
     toast(e.message || 'Não consegui acessar a Central de APIs.');
   }
