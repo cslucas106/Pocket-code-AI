@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -30,12 +30,12 @@
     <div class="comp"><button class="att" id="att" aria-label="Anexar ou gerar imagem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="ta" rows="1" aria-label="Mensagem para a IA" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="att mic" id="mic" hidden aria-label="Ditar por voz" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="send" id="snd" aria-label="Enviar">&#10148;</button></div>
   </section>
   <section class="view" id="v-chats">
-    <div class="bar"><span>Chats de <b id="cr"></b></span><span class="s"><button class="lk" data-a="clearchats" aria-label="Apagar todos os chats e deixar um Chat 1 vazio">🗑 Limpar todos</button><button class="lk" data-a="newchat">+ Novo chat</button></span></div>
+    <div class="bar"><span><b>Chats</b> <span id="cr"></span></span><span class="s"><button class="lk" data-a="clearchats" aria-label="Apagar todos os chats e deixar um Chat 1 vazio">🗑 Limpar todos</button><button class="lk" data-a="newchat">+ Novo chat</button></span></div>
     <div class="bar"><input type="search" id="cq" aria-label="Buscar nas mensagens dos chats" placeholder="Buscar nas mensagens…"></div>
     <div class="scroll" id="cl"></div>
   </section>
   <section class="view" id="v-files">
-    <div class="bar"><input type="search" id="q" aria-label="Buscar arquivos" placeholder="Buscar arquivos…"><button class="lk" id="reload" aria-label="Recarregar a lista de arquivos" title="Recarregar a lista de arquivos">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn">Site</button></div>
+    <div class="bar"><input type="search" id="q" aria-label="Buscar arquivos" placeholder="Buscar arquivos…"><button class="lk" id="reload" aria-label="Recarregar a lista de arquivos" title="Recarregar a lista de arquivos">↻</button><button class="lk" id="clrSel">Limpar</button><button class="lk" id="siteBtn" aria-label="Abrir o site gerado" title="Abrir o site gerado">Site</button></div>
     <div id="cx"></div>
     <div class="scroll" id="fl"></div>
   </section>

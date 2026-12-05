@@ -497,10 +497,11 @@ const milTxt = n =>
       ? (Math.round(n / 100) / 10).toLocaleString('pt-BR') + ' mil'
       : String(n);
 /* aviso rápido no rodapé (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
-/** aviso rápido no rodapé @param {string} m @param {number} [ms] */
-function toast(m, ms = 3200) {
+/** aviso rápido no rodapé @param {string} m @param {number} [ms] @param {string} [tipo] 'ok' | 'erro' | 'aviso' */
+function toast(m, ms = 3200, tipo = '') {
   const t = $('#toast');
   $('#toast-t').textContent = m;
+  t.className = tipo === 'ok' ? 'ok' : tipo === 'erro' ? 'erro' : tipo === 'aviso' ? 'aviso' : '';
   t.style.display = 'block';
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.style.display = 'none'), ms);

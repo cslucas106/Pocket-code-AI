@@ -62,7 +62,7 @@ function desenhaListaChats() {
       ? estado.repo.split('/')[1] || estado.repo
       : '';
   if (!estado.free && !estado.repo) {
-    el.innerHTML = html`<div class="em">Escolha um repositório no topo para ver os chats.</div>`;
+    el.innerHTML = html`<div class="em"><b>Sem repositório</b>Escolha um repositório no topo para ver os chats.</div>`;
     return;
   }
   estado.listaChats = indiceChats(donoDosChats());
@@ -76,7 +76,7 @@ function desenhaListaChats() {
           ({ c, r }) =>
             html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b> <small>· ${r.n} mensagem(ns)</small><br><small>${r.antes}<mark>${r.achou}</mark>${r.depois}</small></button></div>`
         )}`
-      : html`<div class="em">Nenhuma mensagem com “${q.trim()}” nos chats daqui.</div>`;
+      : html`<div class="em"><b>Sem resultados</b>Nenhuma mensagem com “${q.trim()}” nos chats daqui.</div>`;
     return;
   }
   el.innerHTML = html`${estado.listaChats.list.map(c => {

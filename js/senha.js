@@ -21,8 +21,8 @@ function askPw() {
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', 'pwd-t');
     d.innerHTML = juntaHtml(
-      html`<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>A mesma do segredo APP_PASSWORD no Cloudflare. `,
-      html`Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida.</small>`,
+      html`<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>Sem ela, o app não abre. É a mesma do segredo APP_PASSWORD no Cloudflare; `,
+      html`Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida. Se você não souber qual é, veja o passo de Configuração no GUIA-COMPLETO.md.</small>`,
       html`<input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app">`,
       html`<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn ai" type="submit">`,
       html`Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button>`,
