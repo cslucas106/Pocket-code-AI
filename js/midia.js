@@ -381,10 +381,10 @@ async function desenhaGaleria() {
 }
 
 async function cliqueGaleria(/** @type {Event} */ e) {
-  const g = /** @type {HTMLElement|null} */ (
+  const gBtn = /** @type {HTMLElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-g]')
   );
-  if (g) return abreMidiaAba('midia', g.dataset.g === 'criarVoz' ? 'voz' : 'img');
+  if (gBtn) return abreMidiaAba('midia', gBtn.dataset.g === 'criarVoz' ? 'voz' : 'img');
   const b = /** @type {HTMLButtonElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-gi],[data-gh],[data-gv]')
   );
