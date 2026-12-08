@@ -38,6 +38,7 @@ const FORMATOS_IA = {
   }
 };
 const AUTENTICACOES_IA = {
+  none: { t: 'Sem autenticação', s: 'APIs abertas sem chave (ex.: OVH)' },
   bearer: { t: 'Authorization: Bearer', s: 'OpenAI, Groq, DeepSeek, xAI, Cohere…' },
   'x-api-key': { t: 'x-api-key', s: 'Anthropic (Claude)' },
   'x-goog-api-key': { t: 'x-goog-api-key', s: 'Google Gemini' },
@@ -131,7 +132,7 @@ async function addAI2(n, id, f) {
   if (!m) return;
   const as = [x.a, ...Object.keys(AUTENTICACOES_IA).filter(a => a !== x.a)];
   sheet(
-    'Como a chave é enviada',
+    'Autenticação da API',
     as.map(a => ({
       t: AUTENTICACOES_IA[a].t + (a === x.a ? ' · recomendado' : ''),
       s: AUTENTICACOES_IA[a].s,
@@ -142,7 +143,8 @@ async function addAI2(n, id, f) {
 }
 function addAI3(n, id, f, u, m, a) {
   if (PROV['c_' + id]) return toast('Já existe uma IA com esse nome.');
-  const e = 'CUSTOM_' + id.toUpperCase() + '_KEY';
+  // Sem autenticação: não há segredo para criar (ex.: faixa anônima da OVH).
+  const e = a === 'none' ? '' : 'CUSTOM_' + id.toUpperCase() + '_KEY';
   prefs.custom = [...(prefs.custom || []), { id, n, m, u, e, f, a }];
   salvar('pf', prefs);
   syncCustom();
@@ -152,11 +154,15 @@ function addAI3(n, id, f, u, m, a) {
       n +
       '" cadastrada (formato ' +
       FORMATOS_IA[f].n +
-      ', chave enviada em ' +
-      AUTENTICACOES_IA[a].t +
-      ').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: ' +
-      e +
-      '\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app. Para trocar o formato, remova a IA e cadastre de novo.' +
+      ', ' +
+      (a === 'none'
+        ? 'sem autenticação).\n\nNão precisa criar segredo nenhum nem fazer novo deploy: já pode usar.'
+        : 'chave enviada em ' +
+          AUTENTICACOES_IA[a].t +
+          ').\n\nPara funcionar, no Cloudflare: Workers e Pages → seu projeto → Configurações → Variáveis e segredos → Adicionar.\nTipo: Secret\nNome: ' +
+          e +
+          '\nValor: a chave da API\n\nDepois faça um novo deploy e reabra o app.') +
+      ' Para trocar o formato, remova a IA e cadastre de novo.' +
       (hostLib(u)
         ? ''
         : '\n\nATENÇÃO: o domínio ' +
@@ -176,9 +182,10 @@ async function removeIaPersonalizada(k) {
     !(await pergunta(
       'Remover ' +
         p.n +
-        ' do app? O segredo ' +
-        p.e +
-        ' continua no Cloudflare (apague lá se quiser).',
+        ' do app?' +
+        (p.e
+          ? ' O segredo ' + p.e + ' continua no Cloudflare (apague lá se quiser).'
+          : ' Ela não usa segredo, então não há nada para apagar no Cloudflare.'),
       { sim: 'Remover', perigo: true }
     ))
   )

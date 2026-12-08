@@ -670,6 +670,26 @@ const run = (ctx, code) => {
 const F = novoFront();
 const falhas = await carregarApp(F);
 
+test('syncCustom: IA personalizada sem autenticação conta como configurada (sem segredo)', () => {
+  const ovh = {
+    id: 'ovh',
+    n: 'OVH',
+    m: 'gpt-oss-120b',
+    u: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+    e: '',
+    f: 'openai',
+    a: 'none'
+  };
+  F.__ovh = ovh;
+  run(F, 'prefs.custom = [__ovh]; servidor.custom = []; syncCustom();');
+  assert.equal(run(F, 'servidor.ai.c_ovh'), true);
+  // com chave, sem o segredo no servidor: não configurada; com o segredo: configurada
+  run(F, 'prefs.custom = [{...__ovh, e: "CUSTOM_OVH_KEY", a: "bearer"}]; syncCustom();');
+  assert.equal(run(F, 'servidor.ai.c_ovh'), false);
+  run(F, 'servidor.custom = ["CUSTOM_OVH_KEY"]; syncCustom();');
+  assert.equal(run(F, 'servidor.ai.c_ovh'), true);
+  run(F, 'prefs.custom = []; servidor.custom = []; syncCustom();');
+});
 test('front: todos os scripts do index.html existem e carregam na ordem, sem erro', () => {
   assert.ok(scripts.length > 30);
   assert.ok(scripts.at(-1) === 'js/iniciar.js', 'iniciar.js deve ser o último');
