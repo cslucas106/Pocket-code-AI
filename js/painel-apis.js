@@ -250,12 +250,12 @@ function desenhaAjustes() {
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
     html`${tokExp()}
 <div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>`,
-    html`<small>${ia ? ia.n + (iaOk ? ' · com chave' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
+    html`<small>${ia ? ia.n + (iaOk ? (ia.c && ia.a === 'none' ? ' · sem autenticação' : ' · com chave') : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
     html`</div></div>`
   );
 
   const lista = Object.entries(PROV),
-    comChave = lista.filter(([k]) => servidor.ai[k]).length;
+    prontas = lista.filter(([k]) => servidor.ai[k]).length;
   const outros = Object.keys(PROV)
     .filter(k => servidor.ai[k] && k !== prefs.prov)
     .map(k => PROV[k].n)
@@ -264,7 +264,7 @@ function desenhaAjustes() {
     'ias',
     '🤖',
     'IAs e modelos',
-    `${comChave} de ${lista.length} com chave · central ${lig(prefs.auto !== false)}`,
+    `${prontas} de ${lista.length} prontas · central ${lig(prefs.auto !== false)}`,
     juntaHtml(
       lista.map(([k, p]) => provCard(k, p)),
       chave(

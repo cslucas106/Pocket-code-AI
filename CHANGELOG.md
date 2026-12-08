@@ -16,6 +16,12 @@
 - **Toast mostra o motivo** (`comSons`, js/video.js): além da contagem, mostra o motivo da primeira falha, por exemplo "3 som(ns) de ambiente não baixaram (O Freesound respondeu 429 (muitas requisições).); essas cenas ficam sem som." O motivo já estava em Ajustes → Últimos erros ("som do vídeo").
 - Testes locais: 283/283 unitários (8 novos em tests/sons-proxy.test.mjs: TEMPO 30 s, som válido, 429 com e sem `retry-after`, timeout, endereço recusado, não-MP3 e som grande demais) e `tsc` verde. O retry do `baixaSom` em si não tem teste unitário: o módulo depende do `base.js` (DOM), então só é coberto por `node --check`, `tsc` e pelo teste no celular.
 
+### IA personalizada sem autenticação (PR aberto, ainda sem merge)
+
+- **Autenticação "Sem autenticação"** (`none`): para APIs abertas que funcionam sem chave. A faixa anônima grátis da OVH (`https://oai.endpoints.kepler.ai.cloud.ovh.net/v1`, ex.: `gpt-oss-120b`) recusava qualquer chave com 403 "authentication failed" — e nem a lista de modelos carregava — então o proxy agora aceita `a=none` e não envia nenhum cabeçalho de autorização: `pickProv` dispensa o segredo `CUSTOM_*_KEY` (e ignora o nome dele, mesmo perigoso), `hdrs` omite o `Authorization`, e `/api/models` e `/api/chat` não exigem a chave. O domínio continua precisando estar liberado (lista padrão ou `CUSTOM_HOSTS`). Com chave, nada muda: o segredo continua obrigatório no formato `CUSTOM_*_KEY`.
+- **Cadastro no app** (`AUTENTICACOES_IA`, `addAI2`/`addAI3`): a opção aparece na escolha de autenticação ("Autenticação da API"); sem chave não há segredo para criar nem novo deploy para fazer. A IA conta como configurada (`syncCustom`) e o cartão mostra "Sem autenticação" em vez de "Falta o segredo"; ao remover, a confirmação não fala de segredo. A contagem do grupo virou "N de M prontas" e a IA ativa sem chave mostra "· sem autenticação" em vez de "· com chave".
+- Testes locais: 291/291 unitários (7 novos em tests/ia-sem-autenticacao.test.mjs: `pickProv` com e sem chave, `hdrs` com e sem chave, `/api/models` e `/api/chat` sem chave e com chave sem segredo; 1 novo no harness de tests/app.test.mjs: `syncCustom` marca a IA sem autenticação como configurada) e `tsc` verde.
+
 ## 1.40.0 — 05/12/2026
 
 > Correções da validação ao vivo da 1.39.0 (PR #53) e Central de APIs, Passos 1 a 4 (PRs #54 a #57). Versão visível do app atualizada para 1.40.0.

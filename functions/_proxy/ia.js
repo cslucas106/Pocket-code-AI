@@ -6,7 +6,7 @@ const GEM = 'https://generativelanguage.googleapis.com/v1beta';
 // Formato (f) = como a IA espera a conversa e devolve a resposta; autenticação (a) = como a chave viaja no pedido.
 // As listas são fechadas: o app só escolhe entre estas opções, nunca manda nome de cabeçalho livre.
 const FMTS = ['openai', 'anthropic', 'gemini', 'cohere'];
-const AUTHS = ['bearer', 'x-api-key', 'x-goog-api-key', 'api-key'];
+const AUTHS = ['bearer', 'x-api-key', 'x-goog-api-key', 'api-key', 'none'];
 const AUTH_PADRAO = {
   openai: 'bearer',
   anthropic: 'x-api-key',
@@ -105,18 +105,22 @@ function pickProv(provider, c, env) {
         u.hostname +
         '. No Cloudflare, crie a variável CUSTOM_HOSTS com esse domínio (veja o GUIA-COMPLETO.md) e faça novo deploy.'
     };
-  if (!CK.test(String((c && c.k) || '')))
-    return { error: 'Nome de segredo inválido (use CUSTOM_NOME_KEY).' };
   const f = (c && c.f) || 'openai';
   if (!FMTS.includes(f)) return { error: 'Formato de IA inválido.' };
   const a = (c && c.a) || AUTH_PADRAO[f];
   if (!AUTHS.includes(a)) return { error: 'Tipo de autenticação inválido.' };
-  return { p: { k: c.k, u: u.href, f, a } };
+  // Sem autenticação: APIs abertas (ex.: faixa anônima da OVH) não têm segredo nem aceitam Authorization;
+  // qualquer chave, mesmo inventada, é recusada por elas como chave inválida.
+  if (a !== 'none' && !CK.test(String((c && c.k) || '')))
+    return { error: 'Nome de segredo inválido (use CUSTOM_NOME_KEY).' };
+  return { p: { k: a === 'none' ? '' : c.k, u: u.href, f, a } };
 }
 // Cabeçalhos do pedido: a chave vai no cabeçalho escolhido (p.a); a Anthropic ainda exige a versão da API.
 function hdrs(p, key) {
   const h = { 'Content-Type': 'application/json' };
-  if (p.a === 'x-api-key') h['x-api-key'] = key;
+  if (p.a === 'none') {
+    // Sem autenticação: nenhum cabeçalho de autorização (APIs abertas recusam qualquer um).
+  } else if (p.a === 'x-api-key') h['x-api-key'] = key;
   else if (p.a === 'x-goog-api-key') h['x-goog-api-key'] = key;
   else if (p.a === 'api-key') h['api-key'] = key;
   else h.Authorization = 'Bearer ' + key;
@@ -542,8 +546,8 @@ async function rotaModelos(env, url) {
   );
   if (pr.error) return J({ error: pr.error }, 400);
   const p = pr.p;
-  const key = env[p.k];
-  if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+  const key = p.a === 'none' ? undefined : env[p.k];
+  if (p.a !== 'none' && !key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
   const contaCf = provider === 'custom' ? contaCloudflare(p) : null;
   if (contaCf) return J(await modelosCloudflare(contaCf, key, p));
   try {
@@ -603,8 +607,8 @@ async function rotaChat(request, env) {
   const pr = pickProv(provider, custom, env);
   if (pr.error) return J({ error: pr.error }, 400);
   const p = pr.p;
-  const key = env[p.k];
-  if (!key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+  const key = p.a === 'none' ? undefined : env[p.k];
+  if (p.a !== 'none' && !key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
   if (stream) return streamChat(p, key, model, system, messages);
   try {
     const q = buildReq(p, model, system, messages, false, 4096);

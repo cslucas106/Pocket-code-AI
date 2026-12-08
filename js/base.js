@@ -178,7 +178,10 @@ function mergeCustom() {
 }
 const syncCustom = () => {
   mergeCustom();
-  for (const k in PROV) if (PROV[k].c) servidor.ai[k] = (servidor.custom || []).includes(PROV[k].e);
+  for (const k in PROV)
+    if (PROV[k].c)
+      // Sem autenticação: configurada sem segredo (o /api/config só lista CUSTOM_*_KEY).
+      servidor.ai[k] = PROV[k].a === 'none' || (servidor.custom || []).includes(PROV[k].e);
 };
 /* o que o proxy precisa saber sobre o provedor (corpo do /api/chat e consulta do /api/models) */
 /** @param {string} k provedor @returns {object} o que o /api/chat precisa saber do provedor */
