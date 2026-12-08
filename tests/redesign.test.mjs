@@ -412,7 +412,9 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   assert.ok(ler('js/base.js').includes("'🐛 Revisar bugs"), 'atalho de prompt mantém o emoji');
   const c = ler('css/style.css');
   assert.match(c, /\.btn svg,.mbt svg,.lk svg/, 'tamanho do SVG nos botões');
-  assert.match(c, /\.mgok svg\{[^}]*width:14px/, 'selo da Galeria com SVG menor');
+  assert.match(c, /\.vgancho svg,.it svg,.vs svg,.hint svg/, 'tamanho do SVG na abertura, na lista de vídeos e nos textos com ícone');
+  assert.match(c, /\.vlthumb\{[^}]*width:96px/, 'miniatura da capa na lista de vídeos');
+  assert.ok(v.includes('class="vlthumb"'), 'lista de vídeos usa a capa como miniatura');
   assert.match(ler('docs/design.md'), /## Ícones/, 'guia registra a regra dos ícones');
 });
 
