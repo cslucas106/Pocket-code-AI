@@ -606,16 +606,9 @@ const completa = (j, o) => ({
   tema: temaFinal(o.tema, j.tema),
   efeitos: efeitosFinal(o.efeitos, j.efeitos),
   ...(o.post !== false && limpaPost(j.post) ? { post: limpaPost(j.post) } : {}),
-  dados: Array.isArray(j.dados)
-    ? o.livre && o.semConf
-      ? // sem conferência: fonte e data são opcionais; o que faltar ganha um texto padrão (o final do vídeo e o LEIAME mostram)
-        j.dados.map((/** @type {any} */ d) =>
-          d && typeof d === 'object'
-            ? { ...d, fonte: d.fonte || 'Sem fonte conferida', data: d.data || 'sem data' }
-            : d
-        )
-      : j.dados
-    : [],
+  // sem conferência: fonte e data são opcionais e ficam como a IA mandou, sem preencher padrão; a revisão não
+  // mostra selo nem linha de fonte nesse modo, e o vídeo não imprime "Fonte:" nas cenas sem fonte
+  dados: Array.isArray(j.dados) ? j.dados : [],
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;

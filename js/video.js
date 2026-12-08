@@ -642,6 +642,9 @@ function telaBuscando() {
 }
 
 function linhaDado(/** @type {any} */ d) {
+  // sem conferência: só o valor, sem selo nem linha de fonte (não há o que conferir, e "não achei na fonte" seria falso)
+  if (V.pedido && V.pedido.semConferencia === true)
+    return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div></div>`;
   const st = d.manual ? 'manual' : d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
   const selo =
     st === 'manual'
@@ -2548,5 +2551,6 @@ export {
   desenhaFontes,
   desenhaAjustesVideo,
   NOMES_VOZ,
+  linhaDado,
   _video
 };
