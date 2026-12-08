@@ -9,6 +9,7 @@ import {
   EFEITOS,
   MAX_CENAS,
   MAX_SONS,
+  TRANSICOES,
   fotoValida,
   somValido,
   validaPedido
@@ -263,7 +264,9 @@ const direcaoTxt = o => [
       ]
     : []),
   '- Escreva o número (ou o ano) na narração da MESMA cena que o mostra: a animação começa quando a voz fala.',
-  '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
+  TRANSICOES.includes(o.transicao)
+    ? `- "transicao" em TODAS as cenas: "${o.transicao}" (o usuário escolheu essa; não varie).`
+    : '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
   o.imagens === 'fotos'
     ? `- "foto" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): termo de busca EM INGLÊS para uma FOTO REAL do Wikimedia Commons, curto e concreto, ex. "Fortaleza beach skyline", "coffee beans", "Cefalu cathedral". Lugares, objetos, natureza, monumentos, obras antigas; evite pessoas vivas. Não use "fundo".`
     : o.fundos
@@ -580,6 +583,9 @@ const efeitosFinal = (/** @type {any} */ escolhido, /** @type {any} */ daIa) =>
       : escolhido === 'ia' && EFEITOS.includes(daIa)
         ? daIa
         : 'completo';
+/** Transição: a escolhida na gaveta vale para todas as cenas; com "IA decide", a que a IA escreveu em cada cena */
+const transicaoFinal = (/** @type {any} */ escolhido, /** @type {any} */ daIa) =>
+  TRANSICOES.includes(escolhido) ? escolhido : daIa;
 
 /* O que o usuário escolheu na tela vale mais que o que a IA pôs */
 const completa = (j, o) => ({
@@ -614,6 +620,7 @@ const completa = (j, o) => ({
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
       const { imagem, foto, som, somArquivo, ...resto } = c; // os nomes dos arquivos (imagem, som) é o app que põe, na hora de gerar
+      resto.transicao = transicaoFinal(o.transicao, c.transicao);
       // "som" da IA é só o termo de busca: vira somBusca, e o app troca pelo som do Freesound (video-sons.js)
       if (
         o.sons === 'ia' &&
@@ -763,6 +770,7 @@ export {
   estiloDoTema,
   temaFinal,
   efeitosFinal,
+  transicaoFinal,
   completa,
   montaRoteiro,
   corrigeRoteiro,

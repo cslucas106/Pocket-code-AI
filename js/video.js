@@ -34,6 +34,7 @@ import {
 import {
   EFEITOS,
   LEGENDAS,
+  TRANSICOES,
   bateComTabela,
   ehAno,
   lerNumero,
@@ -127,6 +128,14 @@ const EFEITOS_TELA = [
   { v: 'transicoes', t: '↔️ Só transições', s: 'só nas trocas de cena' },
   { v: 'arcade', t: '🕹️ Arcade', s: 'bipes de videogame' }
 ];
+/* Transição entre as cenas (o primeiro é o padrão: a IA varia por cena) */
+const TRANSICOES_TELA = [
+  { v: 'ia', t: '🤖 IA decide', s: 'a IA varia a transição de cada cena pelo assunto' },
+  { v: 'corte', t: '✂️ Corte', s: 'troca seca, sem flash nem efeito: a cena seguinte entra de uma vez' },
+  { v: 'zoom', t: '🔍 Zoom', s: 'a cena entra crescendo, para revelar um número' },
+  { v: 'deslizar', t: '➡️ Deslizar', s: 'a cena entra deslizando de lado, para o próximo assunto' },
+  { v: 'subir', t: '⬆️ Subir', s: 'a cena entra subindo, para a conclusão' }
+];
 const VOLUME_PADRAO = 50;
 const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
 
@@ -171,6 +180,8 @@ const opcoes = () => ({
         : V.o.efeitos === 'ia' || EFEITOS.includes(V.o.efeitos)
           ? V.o.efeitos
           : 'ia',
+  /* transição: 'ia' = a IA varia por cena; ou uma só para o vídeo todo */
+  transicao: TRANSICOES.includes(V.o.transicao) ? V.o.transicao : 'ia',
   storyboard: !!V.o.storyboard,
   animacoes: !!V.o.animacoes,
   estilo: V.o.estilo || '',
@@ -277,6 +288,8 @@ const nomeTema = (/** @type {string} */ id) =>
     : (t => t.emoji + ' ' + t.nome)(TEMAS_VIDEO.find(t => t.id === id) || TEMAS_VIDEO[0]);
 const nomeEfeitos = (/** @type {any} */ e) =>
   e === false ? 'Sem efeitos' : (EFEITOS_TELA.find(x => x.v === e) || EFEITOS_TELA[0]).t;
+const nomeTransicao = (/** @type {any} */ t) =>
+  (TRANSICOES_TELA.find(x => x.v === t) || TRANSICOES_TELA[0]).t;
 const nomeLegenda = (/** @type {any} */ l) =>
   l === false ? 'Sem legenda' : (LEGENDAS_TELA.find(x => x.v === l) || LEGENDAS_TELA[0]).t;
 const nomeEstilo = (/** @type {string} */ p) =>
@@ -435,6 +448,12 @@ function telaPedido() {
             )
           : ''
       )
+    ),
+    secao(
+      'transicao',
+      'Transição',
+      nomeTransicao(o.transicao),
+      escolha('transicao', TRANSICOES_TELA, o.transicao, 'transição')
     ),
     secao(
       'sons',
@@ -958,6 +977,8 @@ function telaRevisao() {
       opcoes().efeitos === 'ia'
         ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)'
         : nomeEfeitos(opcoes().efeitos)
+    } · transição: ${
+      opcoes().transicao === 'ia' ? 'a IA escolhe' : nomeTransicao(opcoes().transicao)
     }${opcoes().estilo ? ' · direção ' + nomeEstilo(opcoes().estilo) : ''} · fim: ${resumoFinal(opcoes())}${
       opcoes().sons === 'ia'
         ? ' · ' +

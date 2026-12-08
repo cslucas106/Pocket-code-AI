@@ -4755,6 +4755,46 @@ test('vídeo: "IA decide" no tema e nos efeitos usa o que a IA escreveu (se exis
   assert.equal(run(F, 'efeitosFinal(true,"x")'), 'completo');
   assert.equal(run(F, 'temaFinal("pop","neon")'), 'pop');
 });
+test('vídeo: transição escolhida na gaveta vale para todas as cenas; "IA decide" deixa a da IA e pede para variar', () => {
+  F.__m = {
+    titulo: 'T',
+    dados: [],
+    cenas: [
+      { tipo: 'texto', texto: 'a', narracao: 'a', transicao: 'zoom' },
+      { tipo: 'texto', texto: 'b', narracao: 'b', transicao: 'subir' }
+    ]
+  };
+  let p = run(F, 'completa(__m,{formato:"vertical",voz:"v",transicao:"corte"})');
+  assert.deepEqual(
+    p.cenas.map(c => c.transicao),
+    ['corte', 'corte'],
+    'a escolha da gaveta passa por cima da IA em todas as cenas'
+  );
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"v",transicao:"ia"})');
+  assert.deepEqual(
+    p.cenas.map(c => c.transicao),
+    ['zoom', 'subir'],
+    'com "IA decide", cada cena fica com a transição que a IA escreveu'
+  );
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"v"})');
+  assert.deepEqual(
+    p.cenas.map(c => c.transicao),
+    ['zoom', 'subir'],
+    'sem escolher: a da IA'
+  );
+  assert.equal(run(F, 'transicaoFinal("zoom","corte")'), 'zoom');
+  assert.equal(run(F, 'transicaoFinal("ia","corte")'), 'corte');
+  assert.equal(run(F, 'transicaoFinal("explosao","corte")'), 'corte', 'escolha inválida não apaga a da IA');
+  assert.match(
+    run(F, 'direcaoTxt({duracao:60, transicao:"corte"}).join("\\n")'),
+    /"transicao" em TODAS as cenas: "corte"/
+  );
+  assert.doesNotMatch(
+    run(F, 'direcaoTxt({duracao:60, transicao:"corte"}).join("\\n")'),
+    /Varie/
+  );
+  assert.match(run(F, 'direcaoTxt({duracao:60}).join("\\n")'), /"transicao" em cada cena.*Varie/);
+});
 
 test('vídeo: "som" da IA vira somBusca (só com Sons de ambiente ligado, até 3); som válido volta numa correção', () => {
   const som = {

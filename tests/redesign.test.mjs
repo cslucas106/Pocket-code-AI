@@ -557,3 +557,20 @@ test('validacao-1390: "Gerar imagem" só fica verde com prompt', () => {
     'toque com prompt vazio continua avisando com toast'
   );
 });
+
+test('video-flash: gaveta tem Transição ("IA decide" por padrão) e a revisão mostra a escolha', () => {
+  const v = ler('js/video.js');
+  assert.match(v, /TRANSICOES_TELA/, 'lista de transições da gaveta');
+  assert.match(v, /secao\(\s*'transicao',\s*'Transição',/, 'menu Transição na gaveta');
+  assert.match(v, /{ v: 'ia', t: '🤖 IA decide'/, 'IA decide é a primeira (padrão)');
+  assert.match(v, /nomeTransicao\(o\.transicao\)/, 'resumo do menu mostra a escolha');
+  assert.match(
+    v,
+    /transicao: TRANSICOES\.includes\(V\.o\.transicao\) \? V\.o\.transicao : 'ia'/,
+    'opção normalizada, com IA decide como padrão'
+  );
+  assert.match(v, /· transição: /, 'revisão mostra a transição escolhida');
+  const ia = ler('js/video-ia.js');
+  assert.match(ia, /transicaoFinal/, 'a escolha da gaveta vale mais que a da IA');
+  assert.match(ia, /"transicao" em TODAS as cenas/, 'o pedido à IA pede uma só transição quando escolhida');
+});
