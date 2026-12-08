@@ -415,6 +415,8 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   assert.match(c, /\.vgancho svg,.it svg,.vs svg,.hint svg/, 'tamanho do SVG na abertura, na lista de vídeos e nos textos com ícone');
   assert.match(c, /\.vlthumb\{[^}]*width:96px/, 'miniatura da capa na lista de vídeos');
   assert.ok(v.includes('class="vlthumb"'), 'lista de vídeos usa a capa como miniatura');
+  assert.match(v, /\/\^video-\/\.test\(r\.tag_name\)/, 'aba Vídeos lista só os vídeos');
+  assert.doesNotMatch(v, /\/\^\(video\|voz\)-\//, 'narração solta fora da aba Vídeos');
   assert.match(ler('docs/design.md'), /## Ícones/, 'guia registra a regra dos ícones');
 });
 

@@ -2278,15 +2278,14 @@ async function desenhaListaVideos() {
   el.innerHTML = html`<p class="em">Carregando…</p>`;
   try {
     const rs = (await listaReleases()).filter((/** @type {any} */ r) =>
-      /^(video|voz)-/.test(r.tag_name)
+      /^video-/.test(r.tag_name)
     );
     el.innerHTML = rs.length
       ? juntaHtml(
           rs.map(
             (/** @type {any} */ r, /** @type {number} */ i) => {
-              const capa = arquivo(r, 'capa.jpg'),
-                voz = r.tag_name.startsWith('voz-');
-              return html`<div class="vlrow"><button class="it" data-vl="${i}">${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${voz ? html`${ic('mic')}` : html`${ic('video')}`} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`;
+              const capa = arquivo(r, 'capa.jpg');
+              return html`<div class="vlrow"><button class="it" data-vl="${i}">${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${ic('video')} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`;
             }
           )
         )
