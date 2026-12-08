@@ -4855,6 +4855,122 @@ test('vídeo: transição escolhida na gaveta vale para todas as cenas; "IA deci
   assert.match(run(F, 'direcaoTxt({duracao:60}).join("\\n")'), /"transicao" em cada cena.*Varie/);
 });
 
+test('vídeo: voz Fish na gaveta vira provedorVoz/vozFish no pedido (completa)', () => {
+  F.__m = { titulo: 'T', dados: [], cenas: [{ tipo: 'texto', texto: 'x', narracao: 'x' }] };
+  let p = run(
+    F,
+    'completa(__m,{formato:"vertical",voz:"pt-BR-AntonioNeural",provedorVoz:"fish",vozFish:"0ba1afd27db44eb2b4cb27fd331b93aa"})'
+  );
+  assert.equal(p.voz, 'pt-BR-AntonioNeural', 'o voz continua sendo o nome Edge de fallback');
+  assert.equal(p.provedorVoz, 'fish');
+  assert.equal(p.vozFish, '0ba1afd27db44eb2b4cb27fd331b93aa');
+  // Fish padrão (sem reference_id): vozFish null
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"pt-BR-AntonioNeural",provedorVoz:"fish"})');
+  assert.equal(p.provedorVoz, 'fish');
+  assert.equal(p.vozFish, null);
+  // sem escolha: Edge, sem os campos novos
+  p = run(F, 'completa(__m,{formato:"vertical",voz:"pt-BR-AntonioNeural"})');
+  assert.equal(p.voz, 'pt-BR-AntonioNeural');
+  assert.equal(p.provedorVoz, undefined);
+  assert.equal(p.vozFish, undefined);
+});
+
+test('vídeo: voz do Fish é validada (validaPedido)', () => {
+  const base = {
+    titulo: 't',
+    formato: 'vertical',
+    voz: 'pt-BR-AntonioNeural',
+    dados: [],
+    cenas: [{ tipo: 'texto', texto: 'x', narracao: 'x' }]
+  };
+  F.__m = { ...base, provedorVoz: 'fish', vozFish: '0ba1afd27db44eb2b4cb27fd331b93aa' };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'Fish com id válido');
+  F.__m = { ...base, provedorVoz: 'fish' };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'Fish sem vozFish (padrão do Fish) vale');
+  F.__m = { ...base };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'pedido antigo sem os campos continua válido');
+  F.__m = { ...base, provedorVoz: 'fish', vozFish: 'id curto' };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /vozFish deve ser um id de voz do Fish/);
+  F.__m = { ...base, vozFish: '0ba1afd27db44eb2b4cb27fd331b93aa' };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /vozFish só vale com provedorVoz "fish"/);
+  F.__m = { ...base, provedorVoz: 'outro' };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /provedorVoz deve ser "fish" ou "edge"/);
+});
+
+test('vídeo: opcoes deriva provedorVoz/vozFish da voz escolhida', () => {
+  // V e prefs.vVoz são trocados só neste teste e restaurados no fim (os testes dividem o mesmo F)
+  vmApp('globalThis._vsalvo = _video.get(); globalThis._vvoz = prefs.vVoz', F);
+  try {
+    vmApp('delete prefs.vVoz', F);
+    // sem escolha: Edge/Antonio (o padrão da v1 não muda)
+    vmApp('_video.set({o:{}, fase:"pedido"})', F);
+    let o = run(F, 'opcoes()');
+    assert.equal(o.voz, 'pt-BR-AntonioNeural');
+    assert.equal(o.vozEscolhida, 'pt-BR-AntonioNeural');
+    assert.equal(o.provedorVoz, 'edge');
+    assert.equal(o.vozFish, null);
+    // voz Fish com id
+    vmApp('_video.set({o:{voz:"fish:0ba1afd27db44eb2b4cb27fd331b93aa"}, fase:"pedido"})', F);
+    o = run(F, 'opcoes()');
+    assert.equal(o.provedorVoz, 'fish');
+    assert.equal(o.vozFish, '0ba1afd27db44eb2b4cb27fd331b93aa');
+    assert.equal(o.voz, 'pt-BR-AntonioNeural', 'o voz continua sendo o Edge de fallback');
+    assert.equal(o.vozEscolhida, 'fish:0ba1afd27db44eb2b4cb27fd331b93aa');
+    // Fish padrão (sem id)
+    vmApp('_video.set({o:{voz:"fish:"}, fase:"pedido"})', F);
+    o = run(F, 'opcoes()');
+    assert.equal(o.provedorVoz, 'fish');
+    assert.equal(o.vozFish, null);
+    // o fallback Edge é a Edge salva nos ajustes, quando há uma
+    vmApp('prefs.vVoz="pt-BR-FranciscaNeural"', F);
+    o = run(F, 'opcoes()');
+    assert.equal(o.voz, 'pt-BR-FranciscaNeural');
+    // Edge escolhida na gaveta continua Edge
+    vmApp('_video.set({o:{voz:"pt-BR-FranciscaNeural"}, fase:"pedido"})', F);
+    o = run(F, 'opcoes()');
+    assert.equal(o.voz, 'pt-BR-FranciscaNeural');
+    assert.equal(o.provedorVoz, 'edge');
+    assert.equal(o.vozFish, null);
+    // vozFishDe é pura
+    assert.deepEqual(run(F, 'vozFishDe("fish:abc12345")'), { provedorVoz: 'fish', vozFish: 'abc12345' });
+    assert.deepEqual(run(F, 'vozFishDe("fish:")'), { provedorVoz: 'fish', vozFish: null });
+    assert.deepEqual(run(F, 'vozFishDe("pt-BR-AntonioNeural")'), { provedorVoz: 'edge', vozFish: null });
+    assert.deepEqual(run(F, 'vozFishDe(undefined)'), { provedorVoz: 'edge', vozFish: null });
+  } finally {
+    vmApp(
+      '_video.set(globalThis._vsalvo); if (globalThis._vvoz === undefined) delete prefs.vVoz; else prefs.vVoz = globalThis._vvoz',
+      F
+    );
+  }
+});
+
+test('vídeo: menu Voz lista o Fish primeiro e as Edge depois, todas com nome (VOZES_TELA)', () => {
+  const lista = run(F, 'VOZES_TELA');
+  assert.equal(lista[0].v, 'fish:', 'a primeira é a padrão do Fish');
+  assert.equal(
+    run(F, 'VOZES_TELA.filter(x => x.v.startsWith("fish:")).length'),
+    7,
+    '7 vozes Fish (padrão + 6)'
+  );
+  assert.deepEqual(
+    run(F, 'VOZES_TELA.filter(x => !x.v.startsWith("fish:")).map(x => x.v)'),
+    [
+      'pt-BR-AntonioNeural',
+      'pt-BR-FranciscaNeural',
+      'pt-BR-ThalitaMultilingualNeural',
+      'pt-PT-RaquelNeural',
+      'pt-PT-DuarteNeural'
+    ],
+    'as Edge continuam, com Antonio primeiro'
+  );
+  assert.equal(
+    run(F, 'VOZES_TELA.every(x => x.v in NOMES_VOZ)'),
+    true,
+    'toda voz da lista tem nome (o título da seção não mostra o id cru)'
+  );
+  assert.equal(run(F, 'NOMES_VOZ["fish:"]'), 'Padrão do Fish');
+});
+
 test('vídeo: "som" da IA vira somBusca (só com Sons de ambiente ligado, até 3); som válido volta numa correção', () => {
   const som = {
     url: 'https://cdn.freesound.org/previews/1/1_2-hq.mp3',

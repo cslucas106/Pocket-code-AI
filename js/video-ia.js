@@ -593,6 +593,8 @@ const completa = (j, o) => ({
   titulo: String(j.titulo || o.pedido).slice(0, 120),
   formato: o.formato,
   voz: o.voz,
+  /* voz do Fish Audio: só quando o provedor é fish; o voz continua sendo o nome Edge de fallback */
+  ...(o.provedorVoz === 'fish' ? { provedorVoz: 'fish', vozFish: o.vozFish ?? null } : {}),
   velocidade: o.velocidade || '+0%',
   musica: o.musica || 'nenhuma',
   ...(o.musica && o.musica !== 'nenhuma' && Number.isInteger(o.musicaVolume)

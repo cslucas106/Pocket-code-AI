@@ -1,3 +1,14 @@
+## Próxima versão (em andamento — nada aqui está publicado)
+
+### Seletor de voz do Fish Audio na gaveta (PR aberto, ainda sem merge)
+
+- **Vozes do Fish Audio na gaveta do vídeo** (`VOZES_TELA`, video.js): as 7 vozes Fish ficam primeiro na lista — Padrão do Fish (`fish:`, sem `reference_id`) e 6 vozes pt-BR fixadas por `reference_id` (Narrador de Histórias e Ciências, Adam, Curiosidades, Narrador Profissional, Voz Profissional Clara e Júlia) — e as 5 do Edge continuam depois, com Antonio primeiro. O padrão da v1 continua Edge/Antonio.
+- **Campos novos no pedido** (`provedorVoz: "fish" | "edge"`, `vozFish` com o `reference_id`): `opcoes()` deriva os dois de `V.o.voz` (`vozFishDe`, testável); `completa()` (video-ia.js) só os põe quando o provedor é Fish; o `voz` continua sendo o nome Edge de fallback. O pedido tipo `voz` da Mídia (midia.js) leva os mesmos campos, com a mesma lista de vozes na tela. Pedidos antigos sem os campos continuam válidos (Edge).
+- **Validação** (video-regras.js): espelho exato do `motor/scripts/regras.mjs` da branch `fish-voz` do meus-videos (PR #5) — `provedorVoz` só aceita `"fish"`/`"edge"`, `vozFish` tem de casar `/^[A-Za-z0-9_-]{8,64}$/` e só vale com `provedorVoz: "fish"`.
+- **"Gerar de novo com outra voz"** oferece a lista unificada (Fish + Edge) e troca a escolha inteira, com o prefixo; a tela **Voz padrão** dos ajustes usa a mesma lista. Sem prévia de áudio na v1.
+- **Depende, nesta ordem, do PR #61 (proxy `/api/tts`) e do PR #5 do meus-videos (motor)**: sem o proxy no ar, a voz Fish cai no Edge. O teste `tests/regras-copia.test.mjs` compara com a `main` do motor, então fica vermelho até o PR #5 entrar na `main` — conferido à mão contra a branch `fish-voz` (idêntico).
+- Testes locais: 259/259 unitários e `tsc` verde.
+
 ## 1.40.0 — 05/12/2026
 
 > Correções da validação ao vivo da 1.39.0 (PR #53) e Central de APIs, Passos 1 a 4 (PRs #54 a #57). Versão visível do app atualizada para 1.40.0.
