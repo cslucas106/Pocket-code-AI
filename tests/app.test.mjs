@@ -4386,6 +4386,65 @@ test('vídeo: "dados" da cena com objeto vira id (completa) e a regra dá erro c
   assert.match(erros, /só o id do dado/);
   assert.doesNotMatch(erros, /object Object/);
 });
+test('vídeo: sem conferência não preenche "Sem fonte conferida" nem "sem data" (completa)', () => {
+  F.__m = {
+    titulo: 'T',
+    dados: [{ id: 'a', rotulo: 'A', valor: 7 }],
+    cenas: [{ tipo: 'texto', texto: 'x', narracao: 'x' }]
+  };
+  const p = run(F, 'completa(__m,{formato:"vertical",voz:"v",livre:true,semConf:true})');
+  assert.equal(p.semConferencia, true);
+  assert.equal(p.dados[0].fonte, undefined, 'a fonte não é preenchida com padrão');
+  assert.equal(p.dados[0].data, undefined, 'a data não é preenchida com padrão');
+  // com fonte e data da IA, continua como veio (só o padrão não é preenchido)
+  F.__m = {
+    titulo: 'T',
+    dados: [
+      {
+        id: 'a',
+        rotulo: 'A',
+        valor: 7,
+        fonte: 'Wikipédia',
+        url: 'https://pt.wikipedia.org/wiki/X',
+        data: '2024'
+      }
+    ],
+    cenas: [{ tipo: 'texto', texto: 'x', narracao: 'x' }]
+  };
+  const p2 = run(F, 'completa(__m,{formato:"vertical",voz:"v",livre:true,semConf:true})');
+  assert.equal(p2.dados[0].fonte, 'Wikipédia');
+  assert.equal(p2.dados[0].data, '2024');
+});
+test('vídeo: revisão sem conferência mostra só o valor, sem selo nem fonte (linhaDado)', () => {
+  // V é trocado só neste teste e restaurado no fim (os testes dividem o mesmo F)
+  vmApp('globalThis._vsalvo = _video.get()', F);
+  try {
+    vmApp('globalThis._dado = {id:"a", rotulo:"Sacas", valor:12000, unidade:"sacas"}', F);
+    vmApp('_video.set({pedido:{semConferencia:true, dados:[], cenas:[]}, ok:{}})', F);
+    const semConf = run(F, 'linhaDado(_dado)');
+    assert.match(semConf, /Sacas/);
+    assert.match(semConf, /12\.000 sacas/);
+    assert.doesNotMatch(semConf, /vdf|não achei na fonte|sem data|Fonte/);
+    // com fonte e data da IA, continua só o valor
+    vmApp(
+      'globalThis._dado = {id:"a", rotulo:"Sacas", valor:12000, unidade:"sacas", fonte:"Wikipédia", url:"https://pt.wikipedia.org/wiki/X", data:"2024"}',
+      F
+    );
+    const semConfComFonte = run(F, 'linhaDado(_dado)');
+    assert.doesNotMatch(semConfComFonte, /vdf|não achei na fonte|Wikipédia|2024/);
+    // com conferência, o selo e a fonte continuam aparecendo
+    vmApp('_video.set({pedido:{dados:[], cenas:[]}, ok:{a:true}})', F);
+    const ok = run(F, 'linhaDado(_dado)');
+    assert.match(ok, /✓ conferido na Wikipédia/);
+    assert.match(ok, /Wikipédia/);
+    assert.match(ok, /2024/);
+    vmApp('_video.set({pedido:{dados:[], cenas:[]}, ok:{}})', F);
+    const mal = run(F, 'linhaDado(_dado)');
+    assert.match(mal, /⚠ não achei na fonte/);
+  } finally {
+    vmApp('_video.set(_vsalvo)', F);
+  }
+});
 test('vídeo: ganchos — só os 3 primeiros bem formados', () => {
   F.__m = [
     { titulo: 'A?', narracao: 'Você sabia?' },
