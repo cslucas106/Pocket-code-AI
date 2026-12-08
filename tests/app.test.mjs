@@ -6258,3 +6258,41 @@ test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da 
   assert.match(leiame, /Projeto 2 — Central inteligente de APIs[\s\S]*5\. \*\*Documentação e acabamento — concluída\*\*/);
   assert.match(base, /const VERSAO = '1\.40\.0'/);
 });
+
+test('modelos favoritos: ficam no topo do menu, mesmo sem vir na lista do provedor', () => {
+  F.__fav = { list: ['glm-4.5', 'glm-4.5-air', 'glm-4.6'], inf: {}, atual: 'glm-4.5' };
+  run(
+    F,
+    'prefs.fav = { zai: ["glm-4.5-flash"] }; prefs.ok = {}; prefs.cota = {}; prefs.zero = {}; prefs.falha = {}; prefs.ms = {}; prefs.ordemModelos = "menos";'
+  );
+  const r = run(F, 'separa("zai", __fav.list, __fav.inf, __fav.atual)');
+  // em uso primeiro, favorito logo depois (mesmo sem estar na lista), resto na ordem de menos cota
+  assert.deepEqual(r.vis, ['glm-4.5', 'glm-4.5-flash', 'glm-4.5-air', 'glm-4.6']);
+  assert.deepEqual(r.esc, []);
+  run(F, 'prefs.fav = {};');
+});
+test('modelos favoritos: favorito escondido (antigo) continua visível', () => {
+  run(
+    F,
+    'prefs.fav = { gemini: ["gemini-1.5-pro"] }; prefs.ok = {}; prefs.cota = {}; prefs.zero = {}; prefs.falha = {}; prefs.ms = {}; prefs.ordemModelos = "menos";'
+  );
+  const r = run(F, 'separa("gemini", ["gemini-2.5-flash"], {}, "gemini-2.5-flash")');
+  assert.deepEqual(r.vis, ['gemini-2.5-flash', 'gemini-1.5-pro']);
+  assert.deepEqual(r.esc, []);
+  run(F, 'prefs.fav = {};');
+});
+test('modelos favoritos: etiqueta ⭐ e alternaFav marca/desmarca', () => {
+  run(
+    F,
+    'prefs.fav = {}; prefs.ok = {}; prefs.cota = {}; prefs.zero = {}; prefs.falha = {}; prefs.ms = {};'
+  );
+  assert.equal(run(F, 'ehFavorito("zai", "glm-4.5-flash")'), false);
+  assert.equal(run(F, 'alternaFav("zai", "glm-4.5-flash")'), true);
+  assert.equal(run(F, 'ehFavorito("zai", "glm-4.5-flash")'), true);
+  assert.deepEqual(run(F, 'prefs.fav'), { zai: ['glm-4.5-flash'] });
+  const tg = run(F, 'etiquetas("zai", "glm-4.5-flash", {}, "outro")');
+  assert.ok(tg.some(t => t[0] === '⭐ favorito'));
+  assert.equal(run(F, 'alternaFav("zai", "glm-4.5-flash")'), false);
+  assert.equal(run(F, 'ehFavorito("zai", "glm-4.5-flash")'), false);
+  run(F, 'prefs.fav = {};');
+});

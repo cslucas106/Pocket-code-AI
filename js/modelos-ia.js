@@ -145,23 +145,30 @@ const ORDENS = {
 };
 const ordemAtual = () => (ORDENS[prefs.ordemModelos] ? prefs.ordemModelos : 'menos');
 const proximaOrdem = () => ({ menos: 'mais', mais: 'rapido', rapido: 'menos' })[ordemAtual()];
+/* favoritos: prefs.fav[provedor] = [modelo, ...]. O favorito fica fixo no topo do menu mesmo sem vir na lista
+   do provedor (/models) — é o caso do glm-4.5-flash da Z.AI, que funciona mas não aparece na lista dela. */
+const ehFavorito = (k, m) => ((prefs.fav || {})[k] || []).includes(m);
+const comFavoritos = (k, list) => [...new Set([...((prefs.fav || {})[k] || []), ...(list || [])])];
 /* separa a lista: vis (aparece) e esc (escondidos), já ordenados.
-   Ordem dos grupos: em uso · testados (✅) · livres · desconhecidos · não responderam · pagos ou sem cota.
+   Ordem dos grupos: em uso · favoritos (⭐) · testados (✅) · livres · desconhecidos · não responderam · pagos ou sem cota.
    Dentro de cada um dos 3 primeiros grupos vale a ordem escolhida (padrão: o que gasta menos cota primeiro; empate: o mais rápido no teste). */
 function separa(k, list, inf, atual) {
+  list = comFavoritos(k, list);
   const okl = (prefs.ok || {})[k] || [];
   const peso = m =>
     m === atual
       ? 0
-      : semCota(k, m) || custo(k, m, inf) === 'pago'
-        ? 5
-        : falhou(k, m)
-          ? 4
-          : okl.includes(m)
-            ? 1
-            : custo(k, m, inf) === 'livre'
-              ? 2
-              : 3;
+      : ehFavorito(k, m)
+        ? 0.5
+        : semCota(k, m) || custo(k, m, inf) === 'pago'
+          ? 5
+          : falhou(k, m)
+            ? 4
+            : okl.includes(m)
+              ? 1
+              : custo(k, m, inf) === 'livre'
+                ? 2
+                : 3;
   const modo = ordemAtual(),
     t = m => tempo(k, m) || 9e9,
     cota = (a, b) => (modo === 'mais' ? pesoCota(b) - pesoCota(a) : pesoCota(a) - pesoCota(b));
@@ -175,8 +182,10 @@ function separa(k, list, inf, atual) {
       })
       .map(x => x[0]);
   return {
-    vis: ord(list.filter(m => !motivoEscondido(k, m, inf, list) || m === atual)),
-    esc: ord(list.filter(m => motivoEscondido(k, m, inf, list) && m !== atual))
+    vis: ord(
+      list.filter(m => !motivoEscondido(k, m, inf, list) || m === atual || ehFavorito(k, m))
+    ),
+    esc: ord(list.filter(m => motivoEscondido(k, m, inf, list) && m !== atual && !ehFavorito(k, m)))
   };
 }
 /* etiquetas coloridas de um modelo no menu */
@@ -185,6 +194,7 @@ function etiquetas(k, m, inf, atual) {
     c = custo(k, m, inf),
     okl = (prefs.ok || {})[k] || [];
   if (m === atual) tg.push(['em uso', 'uso']);
+  if (ehFavorito(k, m)) tg.push(['⭐ favorito', 'ok']);
   if (zero(k, m)) tg.push(['sem plano grátis', 'ruim']);
   else if (semCota(k, m)) tg.push(['sem cota no último teste', 'ruim']);
   else if (falhou(k, m)) tg.push(['não respondeu: ' + (TELERR[falhou(k, m)] || falhou(k, m)), '']);
@@ -210,6 +220,14 @@ const marca = (k, m, lista) => {
 };
 const tira = (k, m, lista) => {
   if (prefs[lista] && prefs[lista][k]) prefs[lista][k] = prefs[lista][k].filter(x => x !== m);
+};
+/* marca/desmarca o modelo como favorito do provedor (guarda em prefs.fav) e devolve o novo estado */
+const alternaFav = (k, m) => {
+  const fav = !ehFavorito(k, m);
+  if (fav) marca(k, m, 'fav');
+  else tira(k, m, 'fav');
+  salvar('pf', prefs);
+  return fav;
 };
 /* guarda (ou apaga, com t='') o motivo de falha de um modelo em prefs.falha[provedor][modelo] */
 const anota = (k, m, t) => {
@@ -363,8 +381,13 @@ async function pickModel(todos, expandido) {
   const items = [
     {
       t: 'Como ler os nomes',
-      s: 'a cota é uma estimativa pelo nome/tamanho · flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste',
+      s: 'a cota é uma estimativa pelo nome/tamanho · flash, mini, lite, nano, small, instant = rápido e leve · pro, large, max, opus = mais inteligente e mais lento · número maior = mais novo · ✅ = respondeu no seu teste · ⭐ = favorito, fixo no topo',
       nop: 1
+    },
+    {
+      t: (ehFavorito(k, atual) ? '⭐ Desfavoritar ' : '☆ Favoritar ') + atual,
+      s: 'fica fixo no topo da lista, mesmo sem vir na lista do provedor',
+      k: '_fav'
     },
     ...(erro
       ? [
@@ -417,6 +440,10 @@ async function pickModel(todos, expandido) {
     items,
     m => {
       if (m.k === '_all') return testAll();
+      if (m.k === '_fav') {
+        alternaFav(k, atual);
+        return pickModel(todos, expandido);
+      }
       if (m.k === '_ord') {
         prefs.ordemModelos = proximaOrdem();
         salvar('pf', prefs);
@@ -447,6 +474,9 @@ export {
   falhou,
   anota,
   separa,
+  ehFavorito,
+  alternaFav,
+  comFavoritos,
   pesoCota,
   proximaOrdem,
   ordemAtual,

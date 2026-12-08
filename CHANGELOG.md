@@ -1,5 +1,10 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Modelos favoritos (PR aberto, ainda sem merge)
+
+- **Favoritar o modelo em uso** (`prefs.fav`, `modelos-ia.js`): no menu de modelos, a linha **☆ Favoritar …** (vira **⭐ Desfavoritar …**) marca o modelo em uso como favorito do provedor; ele fica fixo no topo do menu (etiqueta **⭐ favorito**, logo depois do modelo em uso), mesmo que não venha na lista do provedor (`/models`) — é o caso do `glm-4.5-flash` da Z.AI, que funciona mas não aparece na lista dela. Favorito não é escondido por ser antigo ou versão com data, e entra no **✅ Testar todos** junto com os demais.
+- Testes locais: 286/286 unitários (3 novos no fim de tests/app.test.mjs: favorito sem vir na lista fica no topo, favorito escondido continua visível, etiqueta ⭐ e `alternaFav` marca/desmarca) e `tsc` verde. A linha de favoritar no menu em si não tem teste unitário: o menu depende do `sheet` (DOM), então só é coberta por `node --check`, `tsc` e pelo teste no celular.
+
 ### Seletor de voz do Fish Audio na gaveta (PR aberto, ainda sem merge)
 
 - **Vozes do Fish Audio na gaveta do vídeo** (`VOZES_TELA`, video.js): as 7 vozes Fish ficam primeiro na lista — Padrão do Fish (`fish:`, sem `reference_id`) e 6 vozes pt-BR fixadas por `reference_id` (Narrador de Histórias e Ciências, Adam, Curiosidades, Narrador Profissional, Voz Profissional Clara e Júlia) — e as 5 do Edge continuam depois, com Antonio primeiro. O padrão da v1 continua Edge/Antonio.
