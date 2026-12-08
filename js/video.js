@@ -141,6 +141,26 @@ const vozEdgeFallback = () =>
   typeof prefs.vVoz === 'string' && prefs.vVoz && !prefs.vVoz.startsWith('fish:')
     ? prefs.vVoz
     : VOZ_PADRAO;
+/** Voz atual no formato da lista (a que fica de fora do seletor de voz): Fish usa provedorVoz/vozFish
+    do pedido enviado; senão o voz dele, ou a escolha da gaveta quando o pedido não tem voz. */
+const vozAtualDe = (/** @type {any} */ enviado, /** @type {string} */ vozEscolhida) =>
+  enviado && enviado.provedorVoz === 'fish'
+    ? 'fish:' + (enviado.vozFish || '')
+    : (enviado && enviado.voz) || vozEscolhida;
+/** Pedido com a voz nova: o voz vira o Edge de fallback quando for Fish, e provedorVoz/vozFish acompanham;
+    quando a voz nova é Edge, os campos do Fish somem (o pedido não leva voz antiga junto). Não muda o pedido original. */
+const pedidoComVoz = (/** @type {any} */ pedido, /** @type {string} */ vozEscolhida) => {
+  const { provedorVoz, vozFish } = vozFishDe(vozEscolhida);
+  const p = { ...pedido, voz: provedorVoz === 'fish' ? vozEdgeFallback() : vozEscolhida };
+  if (provedorVoz === 'fish') {
+    p.provedorVoz = 'fish';
+    p.vozFish = vozFish;
+  } else {
+    delete p.provedorVoz;
+    delete p.vozFish;
+  }
+  return p;
+};
 const TIPO_NOME = {
   titulo: 'Título',
   numero: 'Número',
@@ -1205,7 +1225,9 @@ function telaPronto() {
   const r = V.rel;
   if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O vídeo pronto aparece aqui.</p>`;
   const v = arquivo(r, 'video.mp4'),
-    a = arquivo(r, 'narracao.mp3');
+    a = arquivo(r, 'narracao.mp3'),
+    /* trocar só a narração precisa do vídeo sem áudio do Release original (vídeos muito antigos não têm) */
+    semAudio = arquivo(r, 'video-sem-audio.mp4');
   const arqs = [
     ['video.mp4', '🎬 Vídeo com narração'],
     ['video-sem-audio.mp4', '🔇 Vídeo sem áudio'],
@@ -1230,6 +1252,12 @@ function telaPronto() {
         html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
     )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir o Release no GitHub</a></div>`,
     kitPostar(r),
+    v && semAudio && itemDoRelease(r.tag_name)
+      ? juntaHtml(
+          html`<button class="btn gh2" data-v="trocaNarracao">${ic('atualizar')} Trocar só a narração</button>`,
+          html`<p class="hint">Mesmas cenas, só a voz muda — mais rápido que gerar tudo de novo.</p>`
+        )
+      : '',
     V.pedido && v
       ? html`<button class="btn gh2" data-v="trocaVoz">${ic('atualizar')} Gerar de novo com outra voz</button>`
       : '',
@@ -1666,7 +1694,7 @@ async function gerar(
   /** @type {any} */ pedido,
   repete = false,
   prefixo = 'video',
-  /** @type {{modo?: string, soDispara?: boolean}} */ op = {}
+  /** @type {{modo?: string, origem?: string, soDispara?: boolean}} */ op = {}
 ) {
   if (ocupado) return;
   ocupado = true;
@@ -1718,12 +1746,10 @@ async function gerar(
     V.reusaNome = '';
     V.msg = 'Pedindo ao GitHub para começar…';
     desenhaVideo();
-    const run = await dispara(
-      V.nome,
-      V.ramo,
-      undefined,
-      op.modo === 'storyboard' ? { modo: 'storyboard' } : {}
-    );
+    const run = await dispara(V.nome, V.ramo, undefined, {
+      ...(op.modo ? { modo: op.modo } : {}),
+      ...(op.origem ? { origem: op.origem } : {})
+    });
     V.run = { id: run.id, numero: run.run_number, url: run.html_url };
 
     guarda();
@@ -2312,10 +2338,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
   }
   if (a === 'trocaVoz') {
     const enviado = V.enviado || V.pedido || {},
-      atual =
-        enviado.provedorVoz === 'fish'
-          ? 'fish:' + (enviado.vozFish || '')
-          : enviado.voz || opcoes().vozEscolhida;
+      atual = vozAtualDe(enviado, opcoes().vozEscolhida);
     sheet(
       'Gerar de novo com qual voz?',
       VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: x.t, s: x.s, v: x.v })),
@@ -2324,14 +2347,59 @@ async function cliqueVideo(/** @type {Event} */ e) {
         V.o.voz = it.v;
         guarda();
         const o = opcoes();
-        gerar(
-          {
-            ...V.pedido,
-            voz: o.voz,
-            ...(o.provedorVoz === 'fish' ? { provedorVoz: o.provedorVoz, vozFish: o.vozFish } : {})
-          },
-          true
+        gerar(pedidoComVoz(V.pedido, o.vozEscolhida), true);
+      }
+    );
+    return;
+  }
+  if (a === 'trocaNarracao') {
+    const it = V.rel ? itemDoRelease(V.rel.tag_name) : null;
+    if (!it) {
+      toast('Não achei o vídeo original deste Release; gera o vídeo de novo.');
+      return;
+    }
+    const tag = V.rel.tag_name;
+    /* o pedido: o da tela (acabou de gerar, ou o kit já carregou), o guardado, ou o do repositório.
+       O {} que o kit grava quando o pedido sumiu não vale: nesse caso tenta ler do repositório. */
+    let pedido =
+      V.relPedidoTag === tag && V.relPedido && V.relPedido.titulo ? V.relPedido : null;
+    if (!pedido && V.nome === it.nome) pedido = V.pedido || V.enviado || null;
+    if (!pedido) {
+      try {
+        pedido = await lePedido(it.nome);
+      } catch {
+        toast(
+          'Não achei o roteiro deste vídeo no repositório — ele pode ter sido apagado; gera o vídeo de novo.'
         );
+        return;
+      }
+    }
+    if (!pedido || !pedido.titulo) {
+      toast(
+        'Não achei o roteiro deste vídeo no repositório — ele pode ter sido apagado; gera o vídeo de novo.'
+      );
+      return;
+    }
+    /* guarda para o caminho repete do gerar() e para o botão continuar a aparecer */
+    V.nome = it.nome;
+    V.pedido = pedido;
+    V.enviado = pedido;
+    V.relPedido = pedido;
+    V.relPedidoTag = tag;
+    guarda();
+    const atual = vozAtualDe(pedido, opcoes().vozEscolhida);
+    sheet(
+      'Trocar só a narração — com qual voz?',
+      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: x.t, s: x.s, v: x.v })),
+      (/** @type {any} */ escolha) => {
+        /* só a narração muda: o motor reutiliza o vídeo sem áudio do Release original, sem redesenhar as cenas */
+        V.o.voz = escolha.v;
+        guarda();
+        const o = opcoes();
+        gerar(pedidoComVoz(pedido, o.vozEscolhida), true, 'video', {
+          modo: 'trocar-narracao',
+          origem: tag
+        });
       }
     );
     return;
@@ -2648,6 +2716,8 @@ export {
   VOZES_TELA,
   vozFishDe,
   vozEdgeFallback,
+  vozAtualDe,
+  pedidoComVoz,
   opcoes,
   desenhaAbaVideo,
   desenhaListaVideos,
@@ -2657,3 +2727,4 @@ export {
   linhaDado,
   _video
 };
+
