@@ -9,6 +9,13 @@
 - **Depende, nesta ordem, do PR #61 (proxy `/api/tts`) e do PR #5 do meus-videos (motor)**: sem o proxy no ar, a voz Fish cai no Edge. O teste `tests/regras-copia.test.mjs` compara com a `main` do motor, então fica vermelho até o PR #5 entrar na `main` — conferido à mão contra a branch `fish-voz` (idêntico).
 - Testes locais: 259/259 unitários e `tsc` verde.
 
+### Sons de ambiente com retry (PR aberto, ainda sem merge)
+
+- **Download do som tenta 3 vezes** (`baixaSom`, js/video-sons.js): o Freesound às vezes demora ou responde 429, e com uma só tentativa a cena ficava sem som. Agora tenta de novo com espera de ~2 s e ~5 s, e espera mais após 429 (até 20 s, respeitando o `Retry-After` que o proxy devolve). 400/403/413 não tentam de novo (endereço recusado ou som grande demais). O erro de tempo esgotado vira a mesma mensagem do proxy ("O Freesound demorou demais para mandar o som.").
+- **Timeout do proxy de 15 s para 30 s** (`TEMPO`, functions/_proxy/sons.js, exportado para o teste): alinhado com os 30 s do app — antes o proxy abortava primeiro e o som caía. 429 do Freesound agora volta com `retryAfter` em segundos (do cabeçalho, ou 10 s).
+- **Toast mostra o motivo** (`comSons`, js/video.js): além da contagem, mostra o motivo da primeira falha, por exemplo "3 som(ns) de ambiente não baixaram (O Freesound respondeu 429 (muitas requisições).); essas cenas ficam sem som." O motivo já estava em Ajustes → Últimos erros ("som do vídeo").
+- Testes locais: 283/283 unitários (8 novos em tests/sons-proxy.test.mjs: TEMPO 30 s, som válido, 429 com e sem `retry-after`, timeout, endereço recusado, não-MP3 e som grande demais) e `tsc` verde. O retry do `baixaSom` em si não tem teste unitário: o módulo depende do `base.js` (DOM), então só é coberto por `node --check`, `tsc` e pelo teste no celular.
+
 ## 1.40.0 — 05/12/2026
 
 > Correções da validação ao vivo da 1.39.0 (PR #53) e Central de APIs, Passos 1 a 4 (PRs #54 a #57). Versão visível do app atualizada para 1.40.0.

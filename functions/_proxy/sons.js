@@ -7,7 +7,8 @@
 import { J } from './resposta.js';
 
 const POR_PAGINA = 15,
-  TEMPO = 15000,
+  /* 30 s: alinhado com os 30 s do app (baixaSom, js/video-sons.js). Com 15 s o proxy abortava antes do app e o som caía sem retry. */
+  TEMPO = 30000,
   SOM_MAX = 3 * 1024 * 1024,
   Q_MAX = 100;
 
@@ -142,7 +143,20 @@ async function rotaSom(request, url) {
     tm = setTimeout(() => ac.abort(), TEMPO);
   try {
     const r = await fetch(alvo.href, { redirect: 'error', signal: ac.signal });
-    if (!r.ok) return J({ error: 'O Freesound respondeu ' + r.status + '.' }, 502);
+    if (!r.ok) {
+      /* 429: o app espera mais antes de tentar de novo — devolve o Retry-After do Freesound (segundos, até 60) ou 10 s. */
+      if (r.status === 429) {
+        const espera = Math.max(
+          1,
+          Math.min(60, Math.floor(Number(r.headers.get('retry-after')) || 10))
+        );
+        return J(
+          { error: 'O Freesound respondeu 429 (muitas requisições).', retryAfter: espera },
+          502
+        );
+      }
+      return J({ error: 'O Freesound respondeu ' + r.status + '.' }, 502);
+    }
     const leitor = r.body && r.body.getReader();
     if (!leitor) return J({ error: 'Resposta vazia.' }, 502);
     const partes = [];
@@ -186,4 +200,4 @@ async function rotaSom(request, url) {
   }
 }
 
-export { rotaSons, rotaSom, sonsDoFreesound, licencaDoSom, urlSomLiberada };
+export { rotaSons, rotaSom, sonsDoFreesound, licencaDoSom, urlSomLiberada, TEMPO };

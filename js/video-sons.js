@@ -29,23 +29,44 @@ async function buscaSons(/** @type {string} */ termo, pagina = 1, erro = false) 
   }
 }
 
-/** Baixa a prévia escolhida pelo proxy: { audio (base64), mime } */
+/** Espera antes de tentar o download de novo (tentativa 1 → 2 s, 2 → 5 s). Após 429 espera mais (até 20 s);
+    retryAfter vem do proxy, em segundos. */
+function esperaSom(tentativa, erro, retryAfter) {
+  if (retryAfter) return Math.min(20000, Math.max(1000, retryAfter * 1000));
+  if (/429/.test(String((erro && erro.message) || ''))) return Math.min(20000, 7000 * tentativa);
+  return [2000, 5000][tentativa - 1] || 5000;
+}
+
+/** Baixa a prévia escolhida pelo proxy: { audio (base64), mime }.
+    Tenta até 3 vezes: o Freesound às vezes demora ou responde 429, e com uma só tentativa a cena ficava sem som.
+    400/403/413 não tentam de novo (endereço recusado ou som grande demais: tentar não resolve). */
 async function baixaSom(/** @type {string} */ url) {
-  const ac = new AbortController(),
-    tm = setTimeout(() => ac.abort(), 30000);
-  try {
-    const r = await fetch('/api/som?url=' + encodeURIComponent(url), {
-      headers: cabecalhosApp(),
-      signal: ac.signal
-    });
-    const j = await r
-      .json()
-      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
-    if (!r.ok || !j.audio) throw Error(j.error || String(r.status));
-    return j;
-  } finally {
-    clearTimeout(tm);
+  const espera = (/** @type {number} */ ms) => new Promise(ok => setTimeout(ok, ms));
+  /** @type {any} */ let ultimoErro = null;
+  for (let t = 1; t <= 3; t++) {
+    const ac = new AbortController(),
+      tm = setTimeout(() => ac.abort(), 30000);
+    try {
+      const r = await fetch('/api/som?url=' + encodeURIComponent(url), {
+        headers: cabecalhosApp(),
+        signal: ac.signal
+      });
+      const j = await r
+        .json()
+        .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+      if (r.ok && j.audio) return j;
+      ultimoErro = Error(j.error || String(r.status));
+      if (r.status === 400 || r.status === 403 || r.status === 413) break;
+      if (t < 3) await espera(esperaSom(t, ultimoErro, j.retryAfter));
+    } catch (e) {
+      ultimoErro =
+        e && e.name === 'AbortError' ? Error('O Freesound demorou demais para mandar o som.') : e;
+      if (t < 3) await espera(esperaSom(t, ultimoErro));
+    } finally {
+      clearTimeout(tm);
+    }
   }
+  throw ultimoErro;
 }
 
 /** Para cada cena com "somBusca" (até MAX_SONS), procura no Freesound e põe o primeiro som bom em cena.som. */
@@ -67,4 +88,4 @@ async function poeSons(
   return { ...pedido, cenas };
 }
 
-export { buscaSons, baixaSom, poeSons };
+export { buscaSons, baixaSom, poeSons, esperaSom };

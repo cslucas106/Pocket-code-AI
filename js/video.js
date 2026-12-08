@@ -1627,7 +1627,8 @@ async function comSons(/** @type {any} */ pedido, /** @type {any[]} */ arquivos)
   const alvo = pedido.cenas.filter((/** @type {any} */ c) => c.som && c.som.url);
   if (!alvo.length) return pedido;
   let k = 0,
-    falhas = 0;
+    falhas = 0,
+    motivo = '';
   const cenas = [];
   for (const c of pedido.cenas) {
     const { somArquivo, ...semArquivo } = c;
@@ -1646,11 +1647,16 @@ async function comSons(/** @type {any} */ pedido, /** @type {any[]} */ arquivos)
     } catch (e) {
       logErr('som do vídeo', e);
       falhas++;
+      if (!motivo) motivo = String((e && e.message) || e).slice(0, 120);
       const { som, ...resto } = semArquivo;
       cenas.push(resto);
     }
   }
-  if (falhas) toast(`${falhas} som(ns) de ambiente não baixaram; essas cenas ficam sem som.`, 8000);
+  if (falhas)
+    toast(
+      `${falhas} som(ns) de ambiente não baixaram${motivo ? ' (' + motivo + ')' : ''}; essas cenas ficam sem som.`,
+      8000
+    );
   return { ...pedido, cenas };
 }
 
