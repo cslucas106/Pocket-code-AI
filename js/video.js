@@ -78,6 +78,14 @@ import {
 } from './video-github.js';
 
 const NOMES_VOZ = {
+  /* Fish Audio: a chave é o valor guardado em V.o.voz ("fish:<id>" ou "fish:" para a padrão do Fish) */
+  'fish:': 'Padrão do Fish',
+  'fish:0ba1afd27db44eb2b4cb27fd331b93aa': 'Narrador de Histórias e Ciências',
+  'fish:84c748173dc14017a29c99ff7feb4d32': 'Adam — narração calma',
+  'fish:7344de0f70a84483975a5163f2a21837': 'Curiosidades',
+  'fish:1144e96e33694aae97cee8860f367897': 'Narrador Profissional',
+  'fish:56055dafca844129890b00ec763b60a0': 'Voz Profissional Clara',
+  'fish:eb81775a43bc469dafda02de59d13cb7': 'Júlia',
   'pt-BR-FranciscaNeural': 'Francisca',
   'pt-BR-AntonioNeural': 'Antonio',
   'pt-BR-ThalitaMultilingualNeural': 'Thalita',
@@ -85,6 +93,54 @@ const NOMES_VOZ = {
   'pt-PT-DuarteNeural': 'Duarte (Portugal)'
 };
 const VOZ_PADRAO = 'pt-BR-AntonioNeural';
+/* Vozes da narração na gaveta (o primeiro de cada grupo é o padrão dele): Fish Audio primeiro, depois as do
+   Edge na ordem atual. v = o valor guardado em V.o.voz ("fish:<id>", "fish:" ou o nome Edge). */
+/** @type {{v: string, t: string, s?: string}[]} */
+const VOZES_TELA = [
+  { v: 'fish:', t: '🎙️ Padrão do Fish', s: 'a voz padrão do Fish Audio, sem escolher uma voz específica' },
+  {
+    v: 'fish:0ba1afd27db44eb2b4cb27fd331b93aa',
+    t: '🎙️ Narrador de Histórias e Ciências',
+    s: 'calma e clara, para vídeos informativos'
+  },
+  {
+    v: 'fish:84c748173dc14017a29c99ff7feb4d32',
+    t: '🎙️ Adam — narração calma',
+    s: 'calma e profissional, para narração e storytelling'
+  },
+  {
+    v: 'fish:7344de0f70a84483975a5163f2a21837',
+    t: '🎙️ Curiosidades',
+    s: 'clara e profissional, para conteúdo educativo'
+  },
+  {
+    v: 'fish:1144e96e33694aae97cee8860f367897',
+    t: '🎙️ Narrador Profissional',
+    s: 'calma e profissional, para narração educativa'
+  },
+  {
+    v: 'fish:56055dafca844129890b00ec763b60a0',
+    t: '🎙️ Voz Profissional Clara',
+    s: 'clara e profissional, voz feminina'
+  },
+  { v: 'fish:eb81775a43bc469dafda02de59d13cb7', t: '🎙️ Júlia', s: 'jovem, suave e calma, para narração' },
+  ...VOZES.map(v => ({ v, t: '🎙️ ' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
+    a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
+  )
+];
+/** "fish:<id>" ou "fish:" → Fish (vozFish = o reference_id, ou null para a padrão do Fish); senão, Edge. */
+const vozFishDe = (/** @type {any} */ valor) => {
+  if (typeof valor === 'string' && valor.startsWith('fish:')) {
+    const id = valor.slice('fish:'.length);
+    return { provedorVoz: 'fish', vozFish: id || null };
+  }
+  return { provedorVoz: 'edge', vozFish: null };
+};
+/** Nome Edge de fallback quando a voz escolhida é do Fish: a Edge salva nos ajustes, senão o padrão. */
+const vozEdgeFallback = () =>
+  typeof prefs.vVoz === 'string' && prefs.vVoz && !prefs.vVoz.startsWith('fish:')
+    ? prefs.vVoz
+    : VOZ_PADRAO;
 const TIPO_NOME = {
   titulo: 'Título',
   numero: 'Número',
@@ -160,9 +216,17 @@ const tipoImagens = () => {
       ? t
       : 'nenhuma';
 };
-const opcoes = () => ({
-  ...V.o,
-  voz: V.o.voz || prefs.vVoz || VOZ_PADRAO,
+const opcoes = () => {
+  /* a voz guardada pode ser Fish ("fish:<id>" ou "fish:"); o voz do pedido continua sendo o nome Edge de
+     fallback, e provedorVoz/vozFish dizem ao motor qual voz usar de verdade */
+  const vozEscolhida = V.o.voz || prefs.vVoz || VOZ_PADRAO,
+    { provedorVoz, vozFish } = vozFishDe(vozEscolhida);
+  return {
+    ...V.o,
+    vozEscolhida,
+    voz: provedorVoz === 'fish' ? vozEdgeFallback() : vozEscolhida,
+    provedorVoz,
+    vozFish,
   velocidade: prefs.vVel || '+0%',
   musica: MUSICAS_TELA.some(m => m.v === V.o.musica) ? V.o.musica : 'nenhuma',
   musicaVolume: Number.isInteger(V.o.musicaVolume) ? V.o.musicaVolume : VOLUME_PADRAO,
@@ -201,7 +265,8 @@ const opcoes = () => ({
   sons: V.o.sons === 'ia' ? 'ia' : 'nenhum',
   sonsVolume: Number.isInteger(V.o.sonsVolume) ? V.o.sonsVolume : VOLUME_PADRAO,
   modelo: V.o.modelo || ''
-});
+  };
+};
 function guarda() {
   /* as respostas das fontes podem ser grandes: guarda só até RESPOSTAS_GUARDA no aparelho */
   let n = 0;
@@ -324,9 +389,6 @@ function telaPedido() {
     .filter((x, i, a) => a.indexOf(x) === i)
     .join(', ');
   const modelo = MODELOS.find(m => m.id === o.modelo) || MODELOS[0],
-    vozes = VOZES.map(v => ({ v, t: '🎙️ ' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
-      a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
-    ),
     imagens = [
       { v: 'nenhuma', t: '🖼️ Sem imagens' },
       {
@@ -393,7 +455,12 @@ function telaPedido() {
         html`<div class="hint">É uma meta: a duração certa sai do tempo da narração. Vídeo mais longo gasta mais a IA e demora mais no GitHub.</div>`
       )
     ),
-    secao('voz', 'Voz', NOMES_VOZ[o.voz] || o.voz, escolha('voz', vozes, o.voz, 'voz')),
+    secao(
+      'voz',
+      'Voz',
+      NOMES_VOZ[o.vozEscolhida] || o.vozEscolhida,
+      escolha('voz', VOZES_TELA, o.vozEscolhida, 'voz')
+    ),
     html`<div class="vgrupo">Visual e som</div>`,
     secao(
       'trilha',
@@ -964,7 +1031,7 @@ function telaRevisao() {
   const pendente = (V.faltando || []).length && !V.faltaOk;
   const pode = !(V.erros || []).length && !pendente;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().voz] || opcoes().voz} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
+    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().vozEscolhida] || opcoes().vozEscolhida} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
       opcoes().legenda
     )
       .replace(/^\S+\s/, '')
@@ -1614,8 +1681,18 @@ async function gerar(
     let p;
     if (op.soDispara && V.enviado && V.nome) p = V.enviado;
     else {
-      if (repete && V.enviado && V.nome) p = { ...V.enviado, voz: pedido.voz };
-      else {
+      if (repete && V.enviado && V.nome) {
+        p = { ...V.enviado, voz: pedido.voz };
+        /* a voz nova pode ser Fish (ou voltar para Edge): os campos do provedor trocam junto, senão o
+           pedido repetido sairia com a voz antiga */
+        if (pedido.provedorVoz === 'fish') {
+          p.provedorVoz = 'fish';
+          p.vozFish = pedido.vozFish ?? null;
+        } else {
+          delete p.provedorVoz;
+          delete p.vozFish;
+        }
+      } else {
         /* roteiro mudado depois do storyboard: mesma pasta (o pedido e as imagens são regravados) */
         V.nome = V.reusaNome || nomePedido(pedido.titulo);
         p = await comSons(
@@ -2228,12 +2305,28 @@ async function cliqueVideo(/** @type {Event} */ e) {
     return;
   }
   if (a === 'trocaVoz') {
-    const atual = (V.pedido && V.pedido.voz) || opcoes().voz;
-    const outras = VOZES.filter(v => v !== atual);
+    const enviado = V.enviado || V.pedido || {},
+      atual =
+        enviado.provedorVoz === 'fish'
+          ? 'fish:' + (enviado.vozFish || '')
+          : enviado.voz || opcoes().vozEscolhida;
     sheet(
       'Gerar de novo com qual voz?',
-      outras.map(v => ({ t: NOMES_VOZ[v] || v, s: v, v })),
-      (/** @type {any} */ it) => gerar({ ...V.pedido, voz: it.v }, true)
+      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: x.t, s: x.s, v: x.v })),
+      (/** @type {any} */ it) => {
+        /* troca a escolha inteira (com o prefixo fish: quando for Fish) e gera de novo com o mesmo roteiro */
+        V.o.voz = it.v;
+        guarda();
+        const o = opcoes();
+        gerar(
+          {
+            ...V.pedido,
+            voz: o.voz,
+            ...(o.provedorVoz === 'fish' ? { provedorVoz: o.provedorVoz, vozFish: o.vozFish } : {})
+          },
+          true
+        );
+      }
     );
     return;
   }
@@ -2444,9 +2537,9 @@ async function desenhaAjustesVideo() {
 <input type="text" id="vrepo" aria-label="Repositório dos vídeos (dono/nome)" value="${prefs.vRepo || r}" placeholder="dono/meus-videos" autocapitalize="off" autocomplete="off" spellcheck="false">
 <div class="vcs"><button class="lk" data-vs="salvaRepo">Salvar</button><button class="lk" data-vs="confere">Conferir</button></div>
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
-<div class="sec"><h3>${ic('mic')} Voz padrão</h3><div class="vcs">${VOZES.map(
-      v =>
-        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === v ? ' on' : ''}" data-vs="voz" data-x="${v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === v}">${NOMES_VOZ[v]}</button>`
+<div class="sec"><h3>${ic('mic')} Voz padrão</h3><div class="vcs">${VOZES_TELA.map(
+      x =>
+        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === x.v ? ' on' : ''}" data-vs="voz" data-x="${x.v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === x.v}">${NOMES_VOZ[x.v] || x.v}</button>`
     )}</div>
 <label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
       x =>
@@ -2546,6 +2639,10 @@ export {
   excluiRelease,
   desenhaVideo,
   VOZ_PADRAO,
+  VOZES_TELA,
+  vozFishDe,
+  vozEdgeFallback,
+  opcoes,
   desenhaAbaVideo,
   desenhaListaVideos,
   desenhaFontes,

@@ -27,8 +27,14 @@ import {
 } from './imagens.js';
 import { escolhe, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
-import { VOZES } from './video-regras.js';
-import { NOMES_VOZ, VOZ_PADRAO, excluiRelease } from './video.js';
+import {
+  NOMES_VOZ,
+  VOZES_TELA,
+  VOZ_PADRAO,
+  vozEdgeFallback,
+  vozFishDe,
+  excluiRelease
+} from './video.js';
 import {
   WF_VOZ,
   acompanha,
@@ -97,11 +103,11 @@ function telaVoz() {
   return juntaHtml(
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
 <div class="hint mcont" id="mcontador" aria-live="polite"></div>
-<div class="hint">Vozes do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
+<div class="hint">Vozes do Fish Audio e do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
 <div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
-<label>Voz</label><div class="vcs">${VOZES.map(
+<label>Voz</label><div class="vcs">${VOZES_TELA.map(
       x =>
-        html`<button class="vc${voz === x ? ' on' : ''}" data-m="voz" data-x="${x}" aria-pressed="${voz === x}">${NOMES_VOZ[x]}</button>`
+        html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${NOMES_VOZ[x.v] || x.v}</button>`
     )}</div></div>`,
     v.fase === 'gerando'
       ? html`<div class="sec"><b>⚙️ ${v.msg || 'Gerando…'}</b>${v.run ? html` <a class="lk" href="${v.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>${
@@ -262,6 +268,10 @@ async function narra() {
     v.ramo = c.ramo;
     v.msg = 'Gravando o pedido…';
     desenhaMidia();
+    /* a voz guardada pode ser Fish ("fish:<id>" ou "fish:"); o voz do pedido continua sendo o nome Edge de
+       fallback, e provedorVoz/vozFish dizem ao motor qual voz usar de verdade */
+    const vozEscolhida = v.voz || prefs.vVoz || VOZ_PADRAO,
+      { provedorVoz, vozFish } = vozFishDe(vozEscolhida);
     await enviaPedido(
       v.nome,
       {
@@ -269,7 +279,8 @@ async function narra() {
         tipo: 'voz',
         titulo,
         texto,
-        voz: v.voz || prefs.vVoz || VOZ_PADRAO,
+        voz: provedorVoz === 'fish' ? vozEdgeFallback() : vozEscolhida,
+        ...(provedorVoz === 'fish' ? { provedorVoz, vozFish } : {}),
         velocidade: prefs.vVel || '+0%'
       },
       v.ramo
