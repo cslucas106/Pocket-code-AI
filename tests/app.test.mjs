@@ -6316,3 +6316,87 @@ test('modelos favoritos: etiqueta ⭐ e alternaFav marca/desmarca', () => {
   assert.equal(run(F, 'ehFavorito("zai", "glm-4.5-flash")'), false);
   run(F, 'prefs.fav = {};');
 });
+
+
+test('vídeo: vozAtualDe/pedidoComVoz derivam a voz atual e o pedido com a voz nova', () => {
+  // o fallback Edge é o padrão (sem voz salva nos ajustes); restaurado no fim
+  vmApp('globalThis._vvoz3 = prefs.vVoz', F);
+  try {
+    vmApp('delete prefs.vVoz', F);
+    // voz atual: Fish usa provedorVoz/vozFish do pedido enviado
+    assert.equal(run(F, 'vozAtualDe({provedorVoz:"fish",vozFish:"abc12345"}, "pt-BR-AntonioNeural")'), 'fish:abc12345');
+    assert.equal(run(F, 'vozAtualDe({provedorVoz:"fish"}, "pt-BR-AntonioNeural")'), 'fish:');
+    assert.equal(run(F, 'vozAtualDe({provedorVoz:"fish",vozFish:null}, "pt-BR-AntonioNeural")'), 'fish:');
+    // Edge: o voz do pedido; sem voz, a escolha da gaveta
+    assert.equal(run(F, 'vozAtualDe({voz:"pt-BR-FranciscaNeural"}, "pt-BR-AntonioNeural")'), 'pt-BR-FranciscaNeural');
+    assert.equal(run(F, 'vozAtualDe({}, "pt-BR-ThalitaMultilingualNeural")'), 'pt-BR-ThalitaMultilingualNeural');
+    assert.equal(run(F, 'vozAtualDe(null, "pt-BR-AntonioNeural")'), 'pt-BR-AntonioNeural');
+    // pedido com a voz nova
+    F.__m = { titulo: 't', voz: 'pt-BR-AntonioNeural' };
+    let p = run(F, 'pedidoComVoz(__m, "fish:0ba1afd27db44eb2b4cb27fd331b93aa")');
+    assert.equal(p.voz, 'pt-BR-AntonioNeural', 'Fish: o voz continua sendo o Edge de fallback');
+    assert.equal(p.provedorVoz, 'fish');
+    assert.equal(p.vozFish, '0ba1afd27db44eb2b4cb27fd331b93aa');
+    // Fish padrão (sem id): vozFish null, sem mudar o resto
+    p = run(F, 'pedidoComVoz(__m, "fish:")');
+    assert.equal(p.voz, 'pt-BR-AntonioNeural');
+    assert.equal(p.provedorVoz, 'fish');
+    assert.equal(p.vozFish, null);
+    // Edge: só o voz muda, sem os campos do Fish
+    p = run(F, 'pedidoComVoz(__m, "pt-BR-FranciscaNeural")');
+    assert.equal(p.voz, 'pt-BR-FranciscaNeural');
+    assert.equal(p.provedorVoz, undefined);
+    assert.equal(p.vozFish, undefined);
+    // Edge quando o pedido tinha Fish antes: os campos do Fish somem e o original não muda
+    F.__m = { titulo: 't', voz: 'pt-BR-AntonioNeural', provedorVoz: 'fish', vozFish: '0ba1afd27db44eb2b4cb27fd331b93aa' };
+    p = run(F, 'pedidoComVoz(__m, "pt-BR-FranciscaNeural")');
+    assert.equal(p.voz, 'pt-BR-FranciscaNeural');
+    assert.ok(!('provedorVoz' in p), 'provedorVoz do Fish some ao voltar para Edge');
+    assert.ok(!('vozFish' in p), 'vozFish some ao voltar para Edge');
+    assert.equal(run(F, '__m.provedorVoz'), 'fish', 'o pedido original não muda');
+    assert.equal(run(F, '__m.vozFish'), '0ba1afd27db44eb2b4cb27fd331b93aa');
+  } finally {
+    vmApp('if (globalThis._vvoz3 === undefined) delete prefs.vVoz; else prefs.vVoz = globalThis._vvoz3', F);
+  }
+});
+
+test('vídeo: validaPedido aceita trocar-narracao válido e recusa pedido de troca incompleto', () => {
+  const base = {
+    titulo: 't',
+    formato: 'vertical',
+    voz: 'pt-BR-AntonioNeural',
+    dados: [],
+    cenas: [{ tipo: 'texto', texto: 'x', narracao: 'x' }]
+  };
+  const troca = { ...base, tipo: 'trocar-narracao', duracoes: [10], origem: 'video-teste-12', fontesSeg: 5 };
+  F.__m = { ...troca };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'troca válida passa');
+  // limites: duração mínima/máxima e fontesSeg 0 e 60 passam
+  F.__m = { ...troca, duracoes: [2], fontesSeg: 0 };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'duração 2 e fontesSeg 0 passam');
+  F.__m = { ...troca, duracoes: [180], fontesSeg: 60 };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'duração 180 e fontesSeg 60 passam');
+  // sem duracoes, ou com tamanho diferente do número de cenas
+  F.__m = { ...troca, duracoes: undefined };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: duracoes precisa ter uma duração por cena/);
+  F.__m = { ...troca, duracoes: [10, 20] };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: duracoes precisa ter uma duração por cena/);
+  // duração inválida (curta e longa demais)
+  F.__m = { ...troca, duracoes: [1] };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: duração da cena 1 inválida \(1\)/);
+  F.__m = { ...troca, duracoes: [200] };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: duração da cena 1 inválida \(200\)/);
+  // origem mal formada ou em falta
+  F.__m = { ...troca, origem: 'video-teste' };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: falta a origem/);
+  F.__m = { ...troca, origem: undefined };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: falta a origem/);
+  // fontesSeg em falta ou fora do intervalo
+  F.__m = { ...troca, fontesSeg: undefined };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: fontesSeg precisa ser um número de 0 a 60 segundos/);
+  F.__m = { ...troca, fontesSeg: 61 };
+  assert.match(run(F, 'validaPedido(__m).erros.join("\\n")'), /trocar-narracao: fontesSeg precisa ser um número de 0 a 60 segundos/);
+  // pedido normal (sem tipo) continua a passar
+  F.__m = { ...base };
+  assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'pedido normal sem tipo continua válido');
+});
