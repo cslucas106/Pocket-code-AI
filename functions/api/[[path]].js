@@ -25,6 +25,7 @@ import { AI, CK, hostsLiberados, rotaChat, rotaImagem, rotaModelos } from '../_p
 import { dadosExtras, rotaDados, rotaFoto } from '../_proxy/dados.js';
 import { rotaFotos } from '../_proxy/fotos.js';
 import { rotaSom, rotaSons } from '../_proxy/sons.js';
+import { rotaTts } from '../_proxy/tts.js';
 import { rotaUso } from '../_proxy/uso.js';
 import { rotaConectores } from '../_proxy/conectores.js';
 
@@ -51,6 +52,9 @@ export async function onRequest({ request, env, params }) {
   // Login e saída da sessão (não exigem estar autenticado)
   const entrada = await rotaLogin(path, request, env, pw, chave, sessao);
   if (entrada) return entrada;
+
+  // Narração Fish: sessão por cookie OU X-Video-Token (o rotaTts confere); antes do bloqueio 401
+  if (path === 'tts' && request.method === 'POST') return rotaTts(request, env);
 
   if (path === 'config' && !authed) return J({ locked: true, setup: !pw });
   if (!authed) return J({ error: 'Não autorizado' }, 401);
