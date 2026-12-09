@@ -40,11 +40,11 @@ descricao: Jogos e cenas 3D no navegador com Three.js, num app que abre na prév
 `;
 
 const PHASER_SKILL = `---
-nome: phaser-jogos
-descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular, toque e prévia isolada
+nome: phaser-3-jogos
+descricao: Criação de jogos 2D com Phaser 3.90.0, priorizando celular, toque e prévia isolada
 ---
 
-# Jogos com Phaser 3
+# Jogos com Phaser 3.90.0
 
 1. **Motor e carregamento**
    - Para jogos sem outro motor explicitamente solicitado, use exclusivamente Phaser 3.90.0. Não misture exemplos de Phaser 4.
