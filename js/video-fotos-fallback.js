@@ -43,7 +43,7 @@ function pontuaFoto(foto, consultas) {
   }));
 }
 
-function rankearFotos(fotos, consultas, minimo = 0.2) {
+function rankearFotos(fotos, consultas, minimo = 0.3) {
   const unicas = new Map();
   for (const foto of Array.isArray(fotos) ? fotos : []) {
     if (!foto || !foto.url) continue;
