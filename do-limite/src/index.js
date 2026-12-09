@@ -14,31 +14,21 @@ const LIMITE_IP_HORA = 10;
 const HASH_OK = /^[0-9a-f]{24}$/;
 
 export class LimiteConectores {
-  constructor(ctx) {
-    this.ctx = ctx;
-  }
-
+  constructor(ctx) { this.ctx = ctx; }
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method !== 'POST' || url.pathname !== '/consumir')
       return Response.json({ error: 'rota desconhecida' }, { status: 404 });
     let corpo;
-    try {
-      corpo = await request.json();
-    } catch {
-      return Response.json({ error: 'corpo inválido' }, { status: 400 });
-    }
+    try { corpo = await request.json(); }
+    catch { return Response.json({ error: 'corpo inválido' }, { status: 400 }); }
     const ipHash = typeof corpo?.ipHash === 'string' ? corpo.ipHash : '';
     if (!HASH_OK.test(ipHash)) return Response.json({ error: 'ipHash inválido' }, { status: 400 });
     const agora = Date.now();
     let janela = await this.ctx.storage.get('janela');
-    if (
-      !janela ||
-      typeof janela.inicio !== 'number' ||
-      typeof janela.totalProjeto !== 'number' ||
-      typeof janela.porIp !== 'object' ||
-      agora - janela.inicio >= JANELA_MS
-    )
+    if (!janela || typeof janela.inicio !== 'number' ||
+        typeof janela.totalProjeto !== 'number' || typeof janela.porIp !== 'object' ||
+        agora - janela.inicio >= JANELA_MS)
       janela = { inicio: agora, totalProjeto: 0, porIp: {} };
     const totalIp = janela.porIp[ipHash] || 0;
     const permitido = janela.totalProjeto < LIMITE_PROJETO_HORA && totalIp < LIMITE_IP_HORA;
@@ -48,13 +38,14 @@ export class LimiteConectores {
       await this.ctx.storage.put('janela', janela);
     }
     return Response.json({
-      permitido,
-      totalProjeto: janela.totalProjeto,
-      totalIp: janela.porIp[ipHash] || 0,
-      reiniciaEm: janela.inicio + JANELA_MS
+      permitido, totalProjeto: janela.totalProjeto,
+      totalIp: janela.porIp[ipHash] || 0, reiniciaEm: janela.inicio + JANELA_MS
     });
   }
 }
+
+/* Classe separada para Preview: mesma regra, namespace e armazenamento independentes. */
+export class LimiteConectoresPreview extends LimiteConectores {}
 
 export default {
   async fetch() {
