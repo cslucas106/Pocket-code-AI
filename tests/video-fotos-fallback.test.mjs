@@ -1,38 +1,72 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscaFotoComFallback } from '../js/video-fotos-fallback.js';
+import { buscaFotoComFallback, pontuaFoto, rankearFotos } from '../js/video-fotos-fallback.js';
 
-test('usa NASA automaticamente quando Commons e Pixabay não retornam fotos', async () => {
+test('tenta a consulta em português quando a busca em inglês não combina com a cena', async () => {
   const chamadas = [];
-  const resultado = await buscaFotoComFallback('Saturno', async (_termo, fonte) => {
-    chamadas.push(fonte);
-    return fonte === 'nasa' ? [{ titulo: 'Saturno' }] : [];
-  }, true);
-  assert.deepEqual(chamadas, ['commons', 'pixabay', 'nasa']);
-  assert.deepEqual(resultado, [{ titulo: 'Saturno' }]);
+  const resultado = await buscaFotoComFallback(
+    { en: 'International Space Station orbiting Earth at night', pt: 'Estação Espacial Internacional orbitando a Terra à noite' },
+    async (termo, fonte, _pagina, _erro, idioma) => {
+      chamadas.push([fonte, idioma, termo]);
+      if (idioma === 'pt') return [{ url: 'pt.jpg', titulo: 'Estação Espacial Internacional orbitando a Terra à noite' }];
+      return [{ url: 'ruim.jpg', titulo: 'galáxia distante e estrelas' }];
+    },
+    false
+  );
+  assert.deepEqual(chamadas.map(x => x[1]), ['en', 'pt']);
+  assert.equal(resultado[0].url, 'pt.jpg');
 });
 
-test('usa NASA sem tentar Pixabay quando a chave não está configurada', async () => {
-  const chamadas = [];
-  const resultado = await buscaFotoComFallback('Marte', async (_termo, fonte) => {
-    chamadas.push(fonte);
-    return fonte === 'nasa' ? [{ titulo: 'Marte' }] : [];
-  }, false);
-  assert.deepEqual(chamadas, ['commons', 'nasa']);
-  assert.equal(resultado[0].titulo, 'Marte');
+test('não considera resultados genéricos como correspondência suficiente', () => {
+  const consultas = ['International Space Station orbiting Earth at night'];
+  assert.ok(pontuaFoto({ titulo: 'galaxy stars universe' }, consultas) < 0.2);
+  assert.ok(pontuaFoto({ titulo: 'International Space Station over Earth' }, consultas) > 0.5);
 });
 
-test('para na primeira fonte que encontra fotos', async () => {
-  const chamadas = [];
-  const resultado = await buscaFotoComFallback('Lua', async (_termo, fonte) => {
-    chamadas.push(fonte);
-    return fonte === 'commons' ? [{ titulo: 'Lua Commons' }] : [];
-  }, true);
-  assert.deepEqual(chamadas, ['commons']);
-  assert.equal(resultado[0].titulo, 'Lua Commons');
+test('prefere uma imagem mais relacionada encontrada numa fonte posterior', async () => {
+  const resultado = await buscaFotoComFallback(
+    { en: 'red fox in snowy forest', pt: 'raposa vermelha em floresta nevada' },
+    async (_termo, fonte, _pagina, _erro, idioma) => {
+      if (fonte === 'commons' && idioma === 'en') return [{ url: 'fraca.jpg', titulo: 'fox animal' }];
+      if (fonte === 'commons') return [];
+      if (fonte === 'nasa' && idioma === 'en') return [{ url: 'boa.jpg', titulo: 'red fox in snowy forest' }];
+      return [];
+    },
+    false
+  );
+  assert.equal(resultado[0].url, 'boa.jpg');
 });
 
-test('devolve lista vazia quando nenhuma fonte encontra imagens', async () => {
-  const resultado = await buscaFotoComFallback('objeto inexistente', async () => [], true);
+test('ordena e remove duplicatas, descartando resultados sem relação', () => {
+  const fotos = [
+    { url: 'a.jpg', titulo: 'fox animal' },
+    { url: 'b.jpg', titulo: 'red fox in snowy forest' },
+    { url: 'b.jpg', titulo: 'red fox in snowy forest' },
+    { url: 'c.jpg', titulo: 'galaxy stars' }
+  ];
+  const resultado = rankearFotos(fotos, ['red fox in snowy forest']);
+  assert.deepEqual(resultado.map(x => x.url), ['b.jpg', 'a.jpg']);
+});
+
+test('usa NASA sem Pixabay quando a chave não está configurada', async () => {
+  const chamadas = [];
+  const resultado = await buscaFotoComFallback(
+    { en: 'Mars rover on the surface', pt: 'rover em Marte na superfície' },
+    async (_termo, fonte, _pagina, _erro, idioma) => {
+      chamadas.push([fonte, idioma]);
+      return fonte === 'nasa' ? [{ url: 'mars.jpg', titulo: 'Mars rover on the surface' }] : [];
+    },
+    false
+  );
+  assert.deepEqual(chamadas.map(x => x[0]), ['commons', 'commons', 'nasa']);
+  assert.equal(resultado[0].url, 'mars.jpg');
+});
+
+test('devolve lista vazia quando nenhuma fonte encontra resultados relevantes', async () => {
+  const resultado = await buscaFotoComFallback(
+    { en: 'deep sea submarine', pt: 'submarino em águas profundas' },
+    async () => [{ url: 'unrelated.jpg', titulo: 'flower garden' }],
+    true
+  );
   assert.deepEqual(resultado, []);
 });
