@@ -574,3 +574,10 @@ test('video-flash: gaveta tem Transição ("IA decide" por padrão) e a revisão
   assert.match(ia, /transicaoFinal/, 'a escolha da gaveta vale mais que a da IA');
   assert.match(ia, /"transicao" em TODAS as cenas/, 'o pedido à IA pede uma só transição quando escolhida');
 });
+
+test('midia: voz Fish mostra o Edge de fallback', () => {
+  const m = ler('js/midia.js');
+  assert.match(m, /Se o Fish Audio falhar/, 'aviso do fallback quando a voz é do Fish');
+  assert.match(m, /vozEdgeFallback\(\)/, 'usa o mesmo fallback do Vídeo');
+  assert.match(m, /typeof voz === 'string' && voz\.startsWith\('fish:'\)/, 'o aviso só aparece com voz do Fish');
+});
