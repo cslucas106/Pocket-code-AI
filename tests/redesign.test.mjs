@@ -595,4 +595,21 @@ test('voz: seletor em dois níveis — provedor primeiro, depois só as vozes de
   assert.match(m, /rotuloVoz\(x\.v\)/, 'as vozes do Mídia levam o selo F/M');
   assert.match(m, /PROVEDORES_VOZ/, 'o Mídia usa os provedores do Vídeo');
   assert.doesNotMatch(m, /VOZES_TELA\.map/, 'o Mídia não lista mais as vozes misturadas');
+  assert.match(
+    v,
+    /if \(V\.mais === g\) V\.mais = null/,
+    'escolher uma opção na gaveta fecha o ＋ (a voz recolhe o menu)'
+  );
+  assert.match(m, /M\.voz\.aberto/, 'o Mídia guarda se o seletor de voz está aberto');
+  assert.match(m, /data-m="vozmais"/, 'botão ＋ abre/fecha o seletor no Mídia');
+  assert.match(
+    m,
+    /M\.voz\.prov = null; \/\/ escolher a voz recolhe o menu/,
+    'escolher a voz no Mídia recolhe o menu e volta ao nível dos provedores'
+  );
+  assert.match(
+    m,
+    /M\.voz\.aberto = !M\.voz\.aberto/,
+    'o ＋ do Mídia alterna o seletor e volta ao nível dos provedores'
+  );
 });
