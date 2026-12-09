@@ -268,7 +268,7 @@ const direcaoTxt = o => [
     ? `- "transicao" em TODAS as cenas: "${o.transicao}" (o usuário escolheu essa; não varie).`
     : '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
   o.imagens === 'fotos'
-    ? `- "foto" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): termo de busca EM INGLÊS para uma FOTO REAL do Wikimedia Commons, curto e concreto, ex. "Fortaleza beach skyline", "coffee beans", "Cefalu cathedral". Lugares, objetos, natureza, monumentos, obras antigas; evite pessoas vivas. Não use "fundo".`
+    ? `- "foto" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): termo EM INGLÊS para a cena exata, com assunto + ação/ambiente/detalhe visual (5 a 10 palavras); evite termos genéricos como "space" ou "nature". Crie também "fotoPt", a tradução natural em PORTUGUÊS com o mesmo significado. Ex.: foto="International Space Station orbiting Earth at night"; fotoPt="Estação Espacial Internacional orbitando a Terra à noite". Não invente elementos que a narração não menciona. Lugares, objetos, natureza e monumentos; evite pessoas vivas. Não use "fundo".`
     : o.fundos
       ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem. Não use "foto".`
       : '- Não use "fundo" nem "foto" (sem imagens de fundo neste vídeo).',
@@ -614,7 +614,7 @@ const completa = (j, o) => ({
   cenas: (Array.isArray(j.cenas) ? j.cenas : []).map(
     (/** @type {any} */ c, /** @type {number} */ i, /** @type {any[]} */ l) => {
       if (!c || typeof c !== 'object') return c;
-      const { imagem, foto, som, somArquivo, ...resto } = c; // os nomes dos arquivos (imagem, som) é o app que põe, na hora de gerar
+      const { imagem, foto, fotoPt, som, somArquivo, ...resto } = c; // os nomes dos arquivos (imagem, som) é o app que põe, na hora de gerar
       resto.transicao = transicaoFinal(o.transicao, c.transicao);
       // "som" da IA é só o termo de busca: vira somBusca, e o app troca pelo som do Freesound (video-sons.js)
       if (
@@ -638,13 +638,20 @@ const completa = (j, o) => ({
         foto.trim() &&
         l.slice(0, i).filter(x => x && typeof x.foto === 'string').length < FUNDOS_MAX
       )
-        resto.fotoBusca = foto.trim().slice(0, 80);
+        resto.fotoBusca = foto.trim().slice(0, 100);
+      if (o.imagens === 'fotos' && typeof fotoPt === 'string' && fotoPt.trim())
+        resto.fotoBuscaPt = fotoPt.trim().slice(0, 100);
       // numa correção, a foto já escolhida volta da IA como objeto: continua (com o crédito) se ainda for válida
       if (o.imagens === 'fotos' && foto && typeof foto === 'object' && fotoValida(foto))
         resto.foto = foto;
       if (typeof resto.fotoBusca === 'string')
-        resto.fotoBusca = resto.fotoBusca.trim().slice(0, 80);
-      if (o.imagens !== 'fotos') delete resto.fotoBusca;
+        resto.fotoBusca = resto.fotoBusca.trim().slice(0, 100);
+      if (typeof resto.fotoBuscaPt === 'string')
+        resto.fotoBuscaPt = resto.fotoBuscaPt.trim().slice(0, 100);
+      if (o.imagens !== 'fotos') {
+        delete resto.fotoBusca;
+        delete resto.fotoBuscaPt;
+      }
       // a IA às vezes manda o dado inteiro em vez do id: fica só o id (senão aparecia "[object Object]")
       if (Array.isArray(resto.dados)) resto.dados = resto.dados.map(soId);
       if (resto.dado != null) resto.dado = soId(resto.dado);
