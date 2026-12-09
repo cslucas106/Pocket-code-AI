@@ -9,6 +9,14 @@ O registro de motores é uma capacidade compartilhada da plataforma, usada pelo 
 - Se indicar um motor ainda não integrado, a IA explica a limitação e não simula compatibilidade nem faz uma troca silenciosa.
 - Páginas, ferramentas, animações e cenas 3D que não sejam jogos continuam no fluxo atual, sem Phaser obrigatório.
 
+## Política de versões do Phaser
+
+O adaptador integrado do PocketCode fixa **Phaser 3.90.0**. Essa é a única versão garantida no Chat livre e no Modo Código. A URL do CDN, a skill embutida, os exemplos e os testes devem apontar para a mesma versão.
+
+O repositório `minhas-skills` mantém manuais separados: `jogos/phaser-3-core.md` e `jogos/phaser-3-arcade-physics.md` são exclusivos do Phaser 3.90.0; `jogos/phaser-4-core.md` e `jogos/phaser-4-arcade-physics.md` são exclusivos do Phaser 4.2. Os manuais Phaser 4 são preservados para projetos que realmente usem essa versão, mas não devem ser lidos nem aplicados ao gerar jogos pelo adaptador padrão do PocketCode. Se alguém solicitar Phaser 4 no PocketCode, explique que ainda não há adaptador de prévia e publicação para essa versão.
+
+Não misture snippets, nomes de APIs ou configurações entre versões. Antes de editar um jogo existente, confira a versão efetivamente carregada no HTML ou no manifesto; nunca migre de versão por iniciativa própria.
+
 ## Registro e seleção compartilhada
 
 `js/motores-jogos.js` mantém `ADAPTADORES_JOGOS`, o registro dos motores que o PocketCode reconhece. Cada entrada identifica:
@@ -30,7 +38,7 @@ A função `motorJogoTxt(texto)` é compartilhada: `js/prompts.js` a injeta tant
 - **Chat livre:** continua entregando um HTML completo, sem exigir repositório.
 - **Modo Código:** organiza o jogo na pasta do projeto, com `index.html`, CSS e arquivos JavaScript separados, seguindo a arquitetura sem build do PocketCode.
 
-A Skill do Phaser descreve os dois formatos e mantém a mesma versão fixa da biblioteca.
+A skill embutida `phaser-3-jogos` e as skills centrais `jogos/phaser-3-core.md` / `jogos/phaser-3-arcade-physics.md` descrevem os dois formatos com Phaser 3.90.0. As skills Phaser 4 são separadas e não participam desse fluxo.
 
 ## Execução e prévia isolada — Parte 2
 
