@@ -11,7 +11,7 @@ const ADAPTADORES_JOGOS = Object.freeze([
     versao: '3.90.0',
     estado: 'previa',
     script: 'https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js',
-    skill: 'jogos/phaser.md'
+    skill: 'jogos/phaser-3-core.md'
   })
 ]);
 
@@ -105,6 +105,7 @@ function motorJogoTxt(texto) {
   return [
     '\n\n### Motor padrão para este jogo',
     'Não foi indicado outro motor compatível: use ' + phaser.nome + ' ' + phaser.versao + ' como padrão.',
+    'Compatibilidade estrita: gere somente APIs e exemplos de Phaser 3.90.0. Não misture APIs do Phaser 4. Não aplique as skills phaser-4-core ou phaser-4-arcade-physics neste projeto. As skills compatíveis são jogos/phaser-3-core.md e jogos/phaser-3-arcade-physics.md.',
     'Carregue a biblioteca pela URL fixa ' + phaser.script + '.',
     'A prévia isolada carrega recursos estáticos locais encontrados na branch do projeto (até 40 arquivos, 4 MB por arquivo e 12 MB no total). Caminhos calculados dinamicamente ou recursos fora desses limites podem não ser resolvidos.',
     'A regra vale somente para jogos. Não force Phaser em páginas, ferramentas, animações ou cenas 3D que não sejam jogos.',
