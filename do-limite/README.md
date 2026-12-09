@@ -30,6 +30,8 @@ O nome do binding continua igual nos dois ambientes. Só muda o namespace de des
 
 Depois de salvar os bindings, publique um novo deployment do Pages em cada ambiente para que as Functions recebam a configuração atualizada.
 
+A separação do Durable Object não adiciona segredos, KV CONNECTORS, KV LOCK ou APP_PASSWORD ao Preview. Essas ausências permanecem como estavam e podem limitar funcionalidades do app em testes; não copie segredos de produção para o Preview sem uma avaliação específica.
+
 ## Verificação
 
 1. Consulte um conector público em produção e confirme que a chamada continua funcionando.
