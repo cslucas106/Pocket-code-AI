@@ -98,20 +98,28 @@ function telaVoz() {
   const v = M.voz;
   const voz = v.voz || prefs.vVoz || VOZ_PADRAO;
   /* Voz em dois níveis, igual à gaveta do Vídeo: primeiro o provedor (Fish Audio ou Microsoft),
-     depois só as vozes dele. O selo F ou M acompanha a voz escolhida. M.voz.prov guarda o nível. */
-  const prov = v.prov || null;
-  const blocoVoz = !prov
-    ? html`<div class="vopc">${PROVEDORES_VOZ.map(
-        p =>
-          html`<button class="vc vcard" data-m="vozprov" data-x="${p.id}" aria-pressed="false"><b>${p.t}</b><small>${vozesDoProvedor(p.id).length} vozes${provedorDe(voz) === p.id ? ' · atual: ' + rotuloVoz(voz) : ''}</small></button>`
-      )}</div>`
-    : juntaHtml(
-        html`<div class="vcs">${vozesDoProvedor(prov).map(
-          x =>
-            html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${rotuloVoz(x.v)}</button>`
-        )}</div>`,
-        html`<button class="lk" data-m="vozprov" data-x="">← Provedores</button>`
-      );
+     depois só as vozes dele. O selo F ou M acompanha a voz escolhida. M.voz.prov guarda o nível
+     e M.voz.aberto guarda se o seletor está aberto: recolhido, fica só a voz escolhida e o ＋.
+     Escolher uma voz recolhe o menu; reabrir volta ao nível dos provedores. */
+  const aberto = !!v.aberto,
+    prov = v.prov || null;
+  const blocoVoz = juntaHtml(
+    html`<div class="vcs vesc"><button class="vc on" data-m="voz" data-x="${voz}" aria-pressed="true">${rotuloVoz(voz)}</button><button class="vc vmais${aberto ? ' on' : ''}" data-m="vozmais" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕' : '＋'}</button></div>`,
+    !aberto
+      ? ''
+      : !prov
+        ? html`<div class="vopc">${PROVEDORES_VOZ.map(
+            p =>
+              html`<button class="vc vcard" data-m="vozprov" data-x="${p.id}" aria-pressed="false"><b>${p.t}</b><small>${vozesDoProvedor(p.id).length} vozes${provedorDe(voz) === p.id ? ' · atual: ' + rotuloVoz(voz) : ''}</small></button>`
+          )}</div>`
+        : juntaHtml(
+            html`<div class="vcs">${vozesDoProvedor(prov).map(
+              x =>
+                html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${rotuloVoz(x.v)}</button>`
+            )}</div>`,
+            html`<button class="lk" data-m="vozprov" data-x="">← Provedores</button>`
+          )
+  );
   const rel = v.rel,
     mp3 = rel && arquivo(rel, 'narracao.mp3'),
     srt = rel && arquivo(rel, 'legendas.srt');
@@ -361,6 +369,14 @@ async function cliqueMidia(/** @type {Event} */ e) {
   if (a === 'baixa') return baixaImagem(String(b.dataset.id));
   if (a === 'voz') {
     M.voz.voz = b.dataset.x;
+    M.voz.prov = null; // escolher a voz recolhe o menu (reabrir volta ao nível dos provedores)
+    M.voz.aberto = false;
+    guarda();
+    return desenhaMidia();
+  }
+  if (a === 'vozmais') {
+    M.voz.aberto = !M.voz.aberto;
+    M.voz.prov = null; // fechar (ou abrir) volta ao nível dos provedores
     guarda();
     return desenhaMidia();
   }
@@ -561,4 +577,13 @@ $('#mm').addEventListener('input', () => {
 });
 if (M.voz.fase === 'gerando' && !M.voz.run) M.voz.fase = '';
 
-export { desenhaMidia, desenhaGaleria, semColchetes };
+/** para os testes */
+const _midia = {
+  get: () => M.voz,
+  set: (/** @type {any} */ x) => {
+    M.voz = x;
+  },
+  telaVoz
+};
+
+export { desenhaMidia, desenhaGaleria, semColchetes, _midia };

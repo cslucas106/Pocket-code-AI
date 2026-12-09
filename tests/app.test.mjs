@@ -5047,6 +5047,56 @@ test('vídeo: escolhaVoz em dois níveis — provedores primeiro, depois só as 
   }
 });
 
+test('vídeo: escolher a voz recolhe o menu — fica só o chip da voz escolhida', () => {
+  // O clique na voz (handler 'op', g='voz') zera V.maisVoz e fecha V.mais; aqui confere-se o
+  // desenho nesse estado: só o chip com o selo, sem cartões de provedor nem lista de vozes.
+  vmApp('globalThis._vsalvo = _video.get()', F);
+  try {
+    vmApp('_video.set({o:{voz:"fish:eb81775a43bc469dafda02de59d13cb7"}, fase:"pedido", mais:"voz", maisVoz:"fish"})', F);
+    const aberto = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
+    assert.match(aberto, /F Júlia/, 'menu aberto no Fish mostra a Júlia');
+    assert.match(aberto, /Provedores/, 'menu aberto mostra o botão de voltar');
+    vmApp('_video.set({..._video.get(), mais:null, maisVoz:null})', F);
+    const recolhido = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
+    assert.match(recolhido, /F Júlia/, 'recolhido mostra só a voz escolhida, com o selo');
+    assert.doesNotMatch(recolhido, /Provedores/, 'recolhido não mostra o botão de voltar');
+    assert.doesNotMatch(recolhido, /data-v="vozprov"/, 'recolhido não mostra o cartão de provedor');
+    assert.doesNotMatch(recolhido, /Curiosidades/, 'recolhido não mostra as outras vozes');
+    assert.doesNotMatch(recolhido, /Francisca/, 'recolhido não mostra vozes do outro provedor');
+  } finally {
+    vmApp('_video.set(globalThis._vsalvo)', F);
+  }
+});
+
+test('mídia: escolher a voz recolhe o seletor — fica só o chip da voz escolhida', () => {
+  // V é trocado só neste teste e restaurado no fim (os testes dividem o mesmo F)
+  vmApp('globalThis._mvoz = _midia.get()', F);
+  try {
+    vmApp('_midia.set({voz:"pt-BR-AntonioNeural", aberto:true, prov:"fish"})', F);
+    const aberto = run(F, '_midia.telaVoz()');
+    assert.match(aberto, /F Júlia/, 'aberto no Fish mostra as vozes dele');
+    assert.match(aberto, /Provedores/, 'aberto mostra o botão de voltar');
+    // depois do clique na voz: voz trocada, prov zerado e menu fechado
+    vmApp('_midia.set({voz:"fish:eb81775a43bc469dafda02de59d13cb7", aberto:false, prov:null})', F);
+    const recolhido = run(F, '_midia.telaVoz()');
+    assert.match(recolhido, /F Júlia/, 'recolhido mostra só a voz escolhida, com o selo');
+    assert.doesNotMatch(recolhido, /Provedores/, 'recolhido não mostra o botão de voltar');
+    assert.doesNotMatch(recolhido, /data-m="vozprov"/, 'recolhido não mostra o cartão de provedor');
+    assert.doesNotMatch(recolhido, /Curiosidades/, 'recolhido não mostra as outras vozes');
+    assert.doesNotMatch(recolhido, /Francisca/, 'recolhido não mostra vozes do outro provedor');
+    // reabrir volta ao nível dos provedores, com o provedor da voz corrente marcado como atual
+    vmApp('_midia.set({voz:"fish:eb81775a43bc469dafda02de59d13cb7", aberto:true, prov:null})', F);
+    const nivel1 = run(F, '_midia.telaVoz()');
+    assert.match(nivel1, /F Fish Audio/, 'reaberto mostra o provedor Fish');
+    assert.match(nivel1, /M Microsoft/, 'reaberto mostra o provedor Microsoft');
+    assert.match(nivel1, /atual: F Júlia/, 'o provedor da voz corrente leva a voz atual');
+    assert.doesNotMatch(nivel1, /Curiosidades/, 'nenhuma voz no primeiro nível');
+    assert.doesNotMatch(nivel1, /Francisca/, 'nenhuma voz no primeiro nível');
+  } finally {
+    vmApp('_midia.set(globalThis._mvoz)', F);
+  }
+});
+
 test('vídeo: "som" da IA vira somBusca (só com Sons de ambiente ligado, até 3); som válido volta numa correção', () => {
   const som = {
     url: 'https://cdn.freesound.org/previews/1/1_2-hq.mp3',
