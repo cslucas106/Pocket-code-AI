@@ -53,6 +53,15 @@ function buscaNoChat(msgs, q) {
   }
   return trecho ? { n, ...trecho } : null;
 }
+/** fixados primeiro (na ordem em que foram fixados), depois os demais na ordem da lista
+ * @param {{id: string, name: string, pin?: number}[]} list @returns {{id: string, name: string, pin?: number}[]} */
+function ordenaChats(list) {
+  const fix = [],
+    sol = [];
+  for (const c of list || []) (c.pin ? fix : sol).push(c);
+  fix.sort((a, b) => (a.pin || 0) - (b.pin || 0));
+  return [...fix, ...sol];
+}
 function desenhaListaChats() {
   const el = $('#cl'),
     q = /** @type {HTMLInputElement} */ ($('#cq')).value || '';
@@ -71,7 +80,7 @@ function desenhaListaChats() {
     return;
   }
   if (q.trim()) {
-    const achados = estado.listaChats.list.flatMap(c => {
+    const achados = ordenaChats(estado.listaChats.list).flatMap(c => {
       const r = buscaNoChat(chatLer(chaveChat(donoDosChats(), c.id)) || [], q);
       return r ? [{ c, r }] : [];
     });
@@ -83,7 +92,7 @@ function desenhaListaChats() {
       : html`<div class="em"><b>Sem resultados</b>Nenhuma mensagem com “${q.trim()}” nos chats daqui.</div>`;
     return;
   }
-  el.innerHTML = html`${estado.listaChats.list.map(c => {
+  el.innerHTML = html`${ordenaChats(estado.listaChats.list).map(c => {
     const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
         x => x.role !== 'err' && x.role !== 'info'
       ),
@@ -96,7 +105,7 @@ function desenhaListaChats() {
       gasto = gastoCurto(gastoDe(chaveChat(donoDosChats(), c.id)));
     return juntaHtml(
       html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b>`,
-      html`${c.id === estado.listaChats.cur ? html` <small style="color:var(--g2)">· aberto</small>` : ''}<br>`,
+      html`${c.pin ? html` <small style="color:var(--g2)">· fixado</small>` : ''}${c.id === estado.listaChats.cur ? html` <small style="color:var(--g2)">· aberto</small>` : ''}<br>`,
       html`<small>${pv} · ${m.length} msg${gasto ? ' · ' + gasto : ''}</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
       html`⋯</button></div>`
     );
@@ -183,6 +192,11 @@ function chatMenu(id) {
   sheet(
     c.name,
     [
+      {
+        t: c.pin ? 'Desafixar' : 'Fixar no topo',
+        s: c.pin ? 'volta para a ordem normal da lista' : 'fica sempre no topo da lista',
+        k: 'pin'
+      },
       { t: 'Renomear', s: 'muda o nome deste chat', k: 'ren' },
       { t: 'Apagar este chat', s: 'apaga só as mensagens dele', k: 'del' },
       {
@@ -197,6 +211,13 @@ function chatMenu(id) {
       }
     ],
     async i => {
+      if (i.k === 'pin') {
+        if (c.pin) delete c.pin;
+        else c.pin = Date.now();
+        salvar(chaveIndiceChats(donoDosChats()), estado.listaChats);
+        desenhaListaChats();
+        return;
+      }
       if (i.k === 'sum') {
         if (id !== estado.listaChats.cur) {
           useChat(id);
@@ -249,4 +270,4 @@ function chatMenu(id) {
 
 $('#cq').oninput = () => desenhaListaChats();
 
-export { buscaNoChat, desenhaListaChats, useChat, newChat, limpaTodosChats, chatMenu };
+export { buscaNoChat, ordenaChats, desenhaListaChats, useChat, newChat, limpaTodosChats, chatMenu };

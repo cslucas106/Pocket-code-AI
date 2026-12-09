@@ -1,5 +1,11 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Fixar conversa no topo da lista de chats (PR aberta, sem merge)
+
+- **Fixar/desafixar** (`ordenaChats`, js/chats-lista.js): no menu ⋯ de um chat, **Fixar no topo** (vira **Desafixar**) marca o chat com `pin` (a hora em que foi fixado) no índice guardado no aparelho (`chats:<dono>`); a lista mostra os fixados primeiro, na ordem em que foram fixados, com a marca **· fixado** ao lado do nome, e depois os demais na ordem normal. Desafixar volta para a ordem normal. A busca nas mensagens também mostra os fixados primeiro. Nada muda no chat aberto, no backup (o `pin` viaja junto com o índice) nem no Limpar todos.
+- **Renomear já existia**: o menu ⋯ já tinha **Renomear** (pede o nome novo, salva no índice e o nome novo aparece na lista e no topo da conversa via `chatName()`), então não foi recriado — só o fixar é novo nesta PR.
+- Testes locais: 303/303 na suíte completa (1 novo no fim de tests/app.test.mjs: fixados primeiro na ordem em que foram fixados, sem fixado só a ordem da lista, lista vazia); `node --check` em todos os js, `tsc` verde, `js/chats-lista.js` no formato do Prettier (tests/app.test.mjs segue com os avisos de formatação que já existiam). O item do menu em si não tem teste unitário: depende do `sheet` (DOM), então só é coberto por `node --check`, `tsc` e pelo teste no celular.
+
 ### Seletor de voz em dois níveis (F/M)
 
 - **Provedores primeiro** (`escolhaVoz`, video.js; `telaVoz`, midia.js): tocar em Voz mostra primeiro os provedores — **F Fish Audio** (7 vozes) e **M Microsoft** (5 vozes) — e tocar num provedor mostra só as vozes dele, com botão "← Provedores" para voltar. A voz escolhida leva o selo do provedor ("F Júlia", "M Antonio"), inclusive no resumo da seção Voz da gaveta; a voz por omissão continua M (Antonio). Os menus "Gerar de novo com outra voz" e "Trocar só a narração" e a lista "Voz padrão" dos ajustes também mostram o selo. Nada muda no disparo (Fish continua com `provedorVoz`/`vozFish` e Edge de fallback; Microsoft continua só com a voz do Edge) nem no motor.

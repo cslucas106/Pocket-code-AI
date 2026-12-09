@@ -6506,3 +6506,21 @@ test('vídeo: validaPedido aceita trocar-narracao válido e recusa pedido de tro
   F.__m = { ...base };
   assert.deepEqual(run(F, 'validaPedido(__m).erros'), [], 'pedido normal sem tipo continua válido');
 });
+
+test('chats: fixados vêm primeiro (na ordem em que foram fixados); os demais mantêm a ordem', () => {
+  assert.equal(
+    run(
+      F,
+      `ordenaChats([{id:'a',name:'A'},{id:'b',name:'B',pin:2},{id:'c',name:'C',pin:1},{id:'d',name:'D'}]).map(c => c.id).join(',')`
+    ),
+    'c,b,a,d',
+    'fixados (c, depois b) primeiro; depois a, d na ordem da lista'
+  );
+  assert.equal(
+    run(F, `ordenaChats([{id:'a',name:'A'},{id:'b',name:'B'}]).map(c => c.id).join(',')`),
+    'a,b',
+    'sem fixado: só a ordem da lista'
+  );
+  assert.equal(run(F, 'ordenaChats([]).length'), 0);
+  assert.equal(run(F, 'ordenaChats().length'), 0);
+});

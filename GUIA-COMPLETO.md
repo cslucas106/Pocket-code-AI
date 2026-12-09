@@ -17,7 +17,7 @@ Celular (index.html)  ──►  Cloudflare Pages Functions (/api/*)  ──► 
 - **GitHub** guarda os projetos que a IA cria; o **GitHub Pages** publica esses projetos.
 
 ## O que o app faz
-- **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto, **🔍 busca nas mensagens** e **📊 gasto por chat** (tokens aproximados) na aba Chats.
+- **Chat com a IA** em tempo real, com histórico por repositório e vários chats por projeto, **🔍 busca nas mensagens** e **📊 gasto por chat** (tokens aproximados) na aba Chats. No menu ⋯ de um chat dá para **Renomear** e **Fixar no topo** (o fixado fica sempre no topo da lista, com a marca · fixado; desafixar volta para a ordem normal).
 - **🎤 Ditado por voz** e **compartilhar para o PocketCode** (texto ou erro de outro app cai na caixa de mensagem, com o app instalado).
 - **📚 Skills**: manuais em `.pocketcode/skills/` do repositório que ensinam a IA a fazer algo do seu jeito (ex.: "como faço vídeos", "padrão dos meus jogos"). Ela recebe só a lista e lê o manual quando o pedido tem a ver. Peça "crie uma skill que…" ou veja em Ajustes → Como o agente trabalha → 📚 Skills.
 - **🧾 Console na prévia**: o que o app gerado escreve no console aparece no botão 🧾 da prévia.
