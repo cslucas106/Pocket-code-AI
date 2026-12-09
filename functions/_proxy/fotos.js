@@ -54,7 +54,7 @@ function fotosDoPixabay(/** @type {any} */ j) {
         /^https:\/\/pixabay\.com\//.test(f.pagina)
     );
 }
-async function buscaPixabay(q, pagina, env, sinal) {
+async function buscaPixabay(q, pagina, env, sinal, idioma = 'auto') {
   const chave = String((env && env.PIXABAY_API_KEY) || '').trim();
   if (!chave)
     throw Object.assign(
@@ -73,9 +73,10 @@ async function buscaPixabay(q, pagina, env, sinal) {
     });
     return fotosDoPixabay(await pegaJson('https://pixabay.com/api/?' + p.toString(), sinal));
   };
-  /* o termo pode vir em inglês (da IA) ou em português (digitado): tenta em inglês e, sem nada, em português */
-  const l = await pede('en');
-  return l.length ? l : pede('pt');
+  if (idioma === 'en' || idioma === 'pt') return pede(idioma);
+  /* Busca manual: mantém o comportamento automático para termos digitados pela pessoa. */
+  const ingles = await pede('en');
+  return ingles.length ? ingles : pede('pt');
 }
 
 /* ---------- NASA ---------- */
@@ -135,7 +136,8 @@ async function rotaFotos(request, env, url) {
   if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
   const fonte = url.searchParams.get('fonte'),
     q = limpo(url.searchParams.get('q'), Q_MAX),
-    pagina = paginaDe(url.searchParams.get('pagina'));
+    pagina = paginaDe(url.searchParams.get('pagina')),
+    idioma = url.searchParams.get('idioma') === 'pt' ? 'pt' : url.searchParams.get('idioma') === 'en' ? 'en' : 'auto';
   if (!q) return J({ error: 'Escreva o que procurar.' }, 400);
   if (fonte !== 'pixabay' && fonte !== 'nasa')
     return J({ error: 'Fonte desconhecida: use pixabay ou nasa.' }, 400);
@@ -144,7 +146,7 @@ async function rotaFotos(request, env, url) {
   try {
     const fotos =
       fonte === 'pixabay'
-        ? await buscaPixabay(q, pagina, env, ac.signal)
+        ? await buscaPixabay(q, pagina, env, ac.signal, idioma)
         : await buscaNasa(q, pagina, ac.signal);
     return J({ fotos, pagina, mais: fotos.length >= POR_PAGINA / 2 });
   } catch (e) {
