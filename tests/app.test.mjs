@@ -50,12 +50,19 @@ test('motores de jogos: Phaser é o padrão apenas para pedidos de jogos', () =>
   assert.equal(ADAPTADORES_JOGOS.length, 1);
   assert.equal(ADAPTADORES_JOGOS[0].id, 'phaser');
   assert.equal(ADAPTADORES_JOGOS[0].versao, '3.90.0');
+  assert.equal(ADAPTADORES_JOGOS[0].skill, 'jogos/phaser-3-core.md');
   assert.equal(ADAPTADORES_JOGOS[0].estado, 'previa');
   const jogo = motorJogoTxt('Crie um jogo de plataforma');
   assert.match(jogo, /Phaser 3\.90\.0/);
   assert.match(jogo, /cdn\.jsdelivr\.net\/npm\/phaser@3\.90\.0/);
   assert.match(jogo, /por toque/i);
+  assert.match(jogo, /phaser-3-core\.md/);
+  assert.match(jogo, /não misture APIs do Phaser 4/i);
   assert.equal(motorJogoTxt('Crie uma landing page de portfólio'), '');
+  const phaser4 = motorJogoTxt('Crie um jogo de plataforma com Phaser 4');
+  assert.match(phaser4, /Phaser 4/);
+  assert.match(phaser4, /motor solicitado não integrado/i);
+  assert.doesNotMatch(phaser4, /como padrão/);
 });
 test('GitHub Pages: identifica dependências locais ausentes sem duplicar referências', () => {
   assert.deepEqual(
@@ -87,6 +94,8 @@ test('motores de jogos: respeita tecnologias explicitamente pedidas e não simul
 
 test('skill Phaser: orienta gêneros variados e sistemas coerentes de jogo', () => {
   const skill = PHASER_SKILL.toLowerCase();
+  assert.match(skill, /phaser 3\.90\.0/);
+  assert.match(skill, /não misture exemplos de phaser 4/);
   for (const genero of ['plataforma', 'rpg', 'exploração', 'corrida', 'estratégia', 'sobrevivência', 'puzzle'])
     assert.ok(skill.includes(genero), 'a skill deve orientar o gênero ' + genero);
   for (const sistema of ['menu', 'fases', 'personagens', 'física', 'colisões', 'animações', 'controles', 'progressão'])
