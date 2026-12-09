@@ -4991,6 +4991,62 @@ test('vídeo: menu Voz lista o Fish primeiro e as Edge depois, todas com nome (V
   assert.equal(run(F, 'NOMES_VOZ["fish:"]'), 'Padrão do Fish');
 });
 
+test('vídeo: selo F/M na voz e provedores do seletor em dois níveis', () => {
+  assert.equal(run(F, 'provedorDe("fish:eb81775a43bc469dafda02de59d13cb7")'), 'fish');
+  assert.equal(run(F, 'provedorDe("fish:")'), 'fish');
+  assert.equal(run(F, 'provedorDe("pt-BR-AntonioNeural")'), 'edge');
+  assert.equal(run(F, 'provedorDe(undefined)'), 'edge');
+  assert.equal(run(F, 'seloVoz("fish:")'), 'F');
+  assert.equal(run(F, 'seloVoz("pt-BR-AntonioNeural")'), 'M');
+  assert.equal(run(F, 'rotuloVoz("fish:eb81775a43bc469dafda02de59d13cb7")'), 'F Júlia');
+  assert.equal(run(F, 'rotuloVoz("pt-BR-AntonioNeural")'), 'M Antonio');
+  assert.equal(run(F, 'rotuloVoz("fish:")'), 'F Padrão do Fish');
+  assert.equal(run(F, 'rotuloVoz(VOZ_PADRAO)'), 'M Antonio', 'a voz por omissão é M (Antonio)');
+  assert.deepEqual(run(F, 'PROVEDORES_VOZ.map(p => p.id)'), ['fish', 'edge']);
+  assert.equal(run(F, 'vozesDoProvedor("fish").length'), 7, '7 vozes Fish, na ordem atual');
+  assert.deepEqual(
+    run(F, 'vozesDoProvedor("fish").map(x => x.v)'),
+    run(F, 'VOZES_TELA.filter(x => x.v.startsWith("fish:")).map(x => x.v)')
+  );
+  assert.deepEqual(run(F, 'vozesDoProvedor("edge").map(x => x.v)'), [
+    'pt-BR-AntonioNeural',
+    'pt-BR-FranciscaNeural',
+    'pt-BR-ThalitaMultilingualNeural',
+    'pt-PT-RaquelNeural',
+    'pt-PT-DuarteNeural'
+  ]);
+});
+
+test('vídeo: escolhaVoz em dois níveis — provedores primeiro, depois só as vozes dele', () => {
+  // V é trocado só neste teste e restaurado no fim (os testes dividem o mesmo F)
+  vmApp('globalThis._vsalvo = _video.get()', F);
+  try {
+    vmApp('_video.set({o:{}, fase:"pedido", mais:"voz"})', F);
+    const nivel1 = run(F, 'escolhaVoz("pt-BR-AntonioNeural")');
+    assert.match(nivel1, /F Fish Audio/, 'primeiro nível mostra o provedor Fish');
+    assert.match(nivel1, /M Microsoft/, 'primeiro nível mostra o provedor Microsoft');
+    assert.match(nivel1, /7 vozes/, 'o cartão do Fish diz quantas vozes tem');
+    assert.match(nivel1, /M Antonio/, 'a voz atual leva o selo M');
+    assert.doesNotMatch(nivel1, /Júlia/, 'nenhuma voz no primeiro nível');
+    assert.doesNotMatch(nivel1, /Francisca/, 'nenhuma voz no primeiro nível');
+    vmApp('_video.set({..._video.get(), maisVoz:"fish"})', F);
+    const nivel2 = run(F, 'escolhaVoz("pt-BR-AntonioNeural")');
+    assert.match(nivel2, /F Júlia/, 'segundo nível mostra as vozes do Fish com selo');
+    assert.match(nivel2, /F Curiosidades/, 'segundo nível mostra as vozes do Fish com selo');
+    assert.match(nivel2, /Provedores/, 'botão de voltar aos provedores');
+    assert.doesNotMatch(nivel2, /Francisca/, 'nenhuma voz do Edge no nível do Fish');
+    assert.doesNotMatch(nivel2, /Thalita/, 'nenhuma voz do Edge no nível do Fish');
+    vmApp('_video.set({..._video.get(), maisVoz:"edge"})', F);
+    const nivel2e = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
+    assert.match(nivel2e, /M Antonio/, 'nível da Microsoft mostra as vozes do Edge com selo');
+    assert.match(nivel2e, /M Francisca/, 'nível da Microsoft mostra as vozes do Edge com selo');
+    assert.doesNotMatch(nivel2e, /Curiosidades/, 'nenhuma voz do Fish no nível da Microsoft');
+    assert.doesNotMatch(nivel2e, /Adam/, 'nenhuma voz do Fish no nível da Microsoft');
+  } finally {
+    vmApp('_video.set(globalThis._vsalvo)', F);
+  }
+});
+
 test('vídeo: "som" da IA vira somBusca (só com Sons de ambiente ligado, até 3); som válido volta numa correção', () => {
   const som = {
     url: 'https://cdn.freesound.org/previews/1/1_2-hq.mp3',
