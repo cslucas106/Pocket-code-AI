@@ -101,6 +101,7 @@ function fotosDaNasa(/** @type {any} */ j) {
         autor: autor ? autor + ' / NASA' : 'NASA' + (d.center ? ' / ' + limpo(d.center, 20) : ''),
         licenca: 'Domínio público (NASA)',
         titulo: limpo(d.title, 120),
+        descricao: limpo(d.description, 800),
         largura: 0,
         altura: 0,
         fonte: 'NASA',
