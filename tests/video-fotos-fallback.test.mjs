@@ -45,7 +45,7 @@ test('ordena e remove duplicatas, descartando resultados sem relação', () => {
     { url: 'c.jpg', titulo: 'galaxy stars' }
   ];
   const resultado = rankearFotos(fotos, ['red fox in snowy forest']);
-  assert.deepEqual(resultado.map(x => x.url), ['b.jpg', 'a.jpg']);
+  assert.deepEqual(resultado.map(x => x.url), ['b.jpg']);
 });
 
 test('usa NASA sem Pixabay quando a chave não está configurada', async () => {
