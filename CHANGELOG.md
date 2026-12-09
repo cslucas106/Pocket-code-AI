@@ -1,5 +1,10 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Seletor de voz em dois níveis (F/M)
+
+- **Provedores primeiro** (`escolhaVoz`, video.js; `telaVoz`, midia.js): tocar em Voz mostra primeiro os provedores — **F Fish Audio** (7 vozes) e **M Microsoft** (5 vozes) — e tocar num provedor mostra só as vozes dele, com botão "← Provedores" para voltar. A voz escolhida leva o selo do provedor ("F Júlia", "M Antonio"), inclusive no resumo da seção Voz da gaveta; a voz por omissão continua M (Antonio). Os menus "Gerar de novo com outra voz" e "Trocar só a narração" e a lista "Voz padrão" dos ajustes também mostram o selo. Nada muda no disparo (Fish continua com `provedorVoz`/`vozFish` e Edge de fallback; Microsoft continua só com a voz do Edge) nem no motor.
+- Testes locais: 300/300 na suíte completa (2 novos no fim de tests/app.test.mjs — selos e provedores puros; `escolhaVoz` renderiza os provedores primeiro e só as vozes do provedor depois, com o selo na voz atual — e 1 novo em tests/redesign.test.mjs, estrutura em dois níveis na gaveta e no Mídia); `node --check` e `tsc` verdes.
+
 ### Voz do Fish Audio no modo Mídia
 
 - **Aba Voz mostra o Edge de fallback**: quando a voz escolhida é do Fish Audio, aparece "Se o Fish Audio falhar, a narração sai com Antonio (Edge)." — o fallback é a voz do Edge salva nos ajustes, senão o Antonio. O seletor de voz e o pedido com `provedorVoz`/`vozFish` já existiam no Mídia; o motor passa a ter testes para o caminho `so_voz` (Fish funciona, voz inválida e erro 502 caem no Edge com o motivo no `notas.md`).

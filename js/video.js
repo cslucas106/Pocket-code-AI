@@ -141,6 +141,21 @@ const vozEdgeFallback = () =>
   typeof prefs.vVoz === 'string' && prefs.vVoz && !prefs.vVoz.startsWith('fish:')
     ? prefs.vVoz
     : VOZ_PADRAO;
+/** Provedor de uma voz: "fish" quando o valor começa com "fish:", senão "edge" (Microsoft). */
+const provedorDe = (/** @type {any} */ valor) =>
+  typeof valor === 'string' && valor.startsWith('fish:') ? 'fish' : 'edge';
+/** Selo do provedor: F (Fish Audio) ou M (Microsoft). */
+const seloVoz = (/** @type {any} */ valor) => (provedorDe(valor) === 'fish' ? 'F' : 'M');
+/** Nome da voz com o selo do provedor: "F Júlia", "M Antonio". */
+const rotuloVoz = (/** @type {any} */ valor) => seloVoz(valor) + ' ' + (NOMES_VOZ[valor] || valor);
+/** Provedores do seletor de voz, na ordem em que aparecem: Fish Audio primeiro, Microsoft depois. */
+const PROVEDORES_VOZ = [
+  { id: 'fish', t: 'F Fish Audio' },
+  { id: 'edge', t: 'M Microsoft' }
+];
+/** Vozes de um provedor, na ordem atual da lista (Fish primeiro na lista geral; Edge com o padrão primeiro). */
+const vozesDoProvedor = (/** @type {string} */ prov) =>
+  VOZES_TELA.filter(x => provedorDe(x.v) === prov);
 /** Voz atual no formato da lista (a que fica de fora do seletor de voz): Fish usa provedorVoz/vozFish
     do pedido enviado; senão o voz dele, ou a escolha da gaveta quando o pedido não tem voz. */
 const vozAtualDe = (/** @type {any} */ enviado, /** @type {string} */ vozEscolhida) =>
@@ -358,6 +373,34 @@ function escolha(
     aberto ? html`<div class="vopc">${outras.map(i => cartao(g, i))}</div>` : ''
   );
 }
+/** Voz em dois níveis: primeiro o provedor (Fish Audio ou Microsoft), depois só as vozes dele.
+    O selo F ou M acompanha a voz escolhida. Não muda o disparo: Fish continua com provedorVoz
+    fish + vozFish e Edge de fallback; Microsoft continua só com a voz do Edge.
+    V.maisVoz = provedor aberto ('fish' | 'edge'), ou null no nível dos provedores. */
+function escolhaVoz(atual) {
+  const cur = VOZES_TELA.find(i => String(i.v) === String(atual)) || VOZES_TELA[0],
+    aberto = V.mais === 'voz',
+    prov = V.maisVoz || null;
+  return juntaHtml(
+    html`<div class="vcs vesc">${chip('voz', cur.v, rotuloVoz(cur.v), true)}`,
+    html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="voz" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕' : '＋'}</button>`,
+    html`</div>`,
+    cur.s ? html`<div class="hint">${cur.s}</div>` : '',
+    !aberto
+      ? ''
+      : !prov
+        ? html`<div class="vopc">${PROVEDORES_VOZ.map(
+            p =>
+              html`<button class="vc vcard" data-v="vozprov" data-x="${p.id}" aria-pressed="false"><b>${p.t}</b><small>${vozesDoProvedor(p.id).length} vozes${provedorDe(cur.v) === p.id ? ' · atual: ' + rotuloVoz(cur.v) : ''}</small></button>`
+          )}</div>`
+        : juntaHtml(
+            html`<div class="vopc">${vozesDoProvedor(prov)
+              .filter(i => i.v !== cur.v)
+              .map(i => cartao('voz', { ...i, t: rotuloVoz(i.v) }))}</div>`,
+            html`<button class="lk" data-v="vozprov" data-x="">← Provedores</button>`
+          )
+  );
+}
 /** Interruptor (final do vídeo) */
 const chave = (
   /** @type {string} */ g,
@@ -478,8 +521,8 @@ function telaPedido() {
     secao(
       'voz',
       'Voz',
-      NOMES_VOZ[o.vozEscolhida] || o.vozEscolhida,
-      escolha('voz', VOZES_TELA, o.vozEscolhida, 'voz')
+      rotuloVoz(o.vozEscolhida),
+      escolhaVoz(o.vozEscolhida)
     ),
     html`<div class="vgrupo">Visual e som</div>`,
     secao(
@@ -1964,6 +2007,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
               ? false
               : x
             : x;
+    if (g === 'voz') V.maisVoz = null; // escolher a voz volta ao nível dos provedores
     if (V.mais === g) V.mais = null;
     if (g === 'musica') paraTeste();
     guarda();
@@ -1988,6 +2032,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
     const id = String(b.dataset.s);
     V.secoes = { ...(V.secoes || {}), [id]: !secAberta(id) };
     if (!V.secoes[id]) delete V.secoes[id];
+    if (id === 'voz') V.maisVoz = null; // fechar (ou abrir) a seção Voz volta ao nível dos provedores
     guarda();
     desenhaVideo();
     const h = document.querySelector(`[data-v="sec"][data-s="${id}"]`);
@@ -1998,9 +2043,16 @@ async function cliqueVideo(/** @type {Event} */ e) {
     lePedidoTela();
     const g = String(b.dataset.g);
     V.mais = V.mais === g ? null : g;
+    if (g === 'voz') V.maisVoz = null; // abrir de novo mostra os provedores
     desenhaVideo();
     const m = document.querySelector(`[data-v="mais"][data-g="${g}"]`);
     if (m) /** @type {HTMLElement} */ (m).focus();
+    return;
+  }
+  if (a === 'vozprov') {
+    lePedidoTela();
+    V.maisVoz = String(b.dataset.x || '') || null;
+    desenhaVideo();
     return;
   }
   if (a === 'tg') {
@@ -2341,7 +2393,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
       atual = vozAtualDe(enviado, opcoes().vozEscolhida);
     sheet(
       'Gerar de novo com qual voz?',
-      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: x.t, s: x.s, v: x.v })),
+      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: rotuloVoz(x.v), s: x.s, v: x.v })),
       (/** @type {any} */ it) => {
         /* troca a escolha inteira (com o prefixo fish: quando for Fish) e gera de novo com o mesmo roteiro */
         V.o.voz = it.v;
@@ -2390,7 +2442,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
     const atual = vozAtualDe(pedido, opcoes().vozEscolhida);
     sheet(
       'Trocar só a narração — com qual voz?',
-      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: x.t, s: x.s, v: x.v })),
+      VOZES_TELA.filter(x => x.v !== atual).map(x => ({ t: rotuloVoz(x.v), s: x.s, v: x.v })),
       (/** @type {any} */ escolha) => {
         /* só a narração muda: o motor reutiliza o vídeo sem áudio do Release original, sem redesenhar as cenas */
         V.o.voz = escolha.v;
@@ -2613,7 +2665,7 @@ async function desenhaAjustesVideo() {
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
 <div class="sec"><h3>${ic('mic')} Voz padrão</h3><div class="vcs">${VOZES_TELA.map(
       x =>
-        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === x.v ? ' on' : ''}" data-vs="voz" data-x="${x.v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === x.v}">${NOMES_VOZ[x.v] || x.v}</button>`
+        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === x.v ? ' on' : ''}" data-vs="voz" data-x="${x.v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === x.v}">${rotuloVoz(x.v)}</button>`
     )}</div>
 <label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
       x =>
@@ -2714,8 +2766,14 @@ export {
   desenhaVideo,
   VOZ_PADRAO,
   VOZES_TELA,
+  PROVEDORES_VOZ,
+  provedorDe,
+  seloVoz,
+  rotuloVoz,
+  vozesDoProvedor,
   vozFishDe,
   vozEdgeFallback,
+  escolhaVoz,
   vozAtualDe,
   pedidoComVoz,
   opcoes,

@@ -29,10 +29,13 @@ import { escolhe, pergunta } from './dialogos.js';
 import { sheet } from './sheet.js';
 import {
   NOMES_VOZ,
-  VOZES_TELA,
   VOZ_PADRAO,
+  PROVEDORES_VOZ,
+  provedorDe,
+  rotuloVoz,
   vozEdgeFallback,
   vozFishDe,
+  vozesDoProvedor,
   excluiRelease
 } from './video.js';
 import {
@@ -94,6 +97,21 @@ function telaImagem() {
 function telaVoz() {
   const v = M.voz;
   const voz = v.voz || prefs.vVoz || VOZ_PADRAO;
+  /* Voz em dois níveis, igual à gaveta do Vídeo: primeiro o provedor (Fish Audio ou Microsoft),
+     depois só as vozes dele. O selo F ou M acompanha a voz escolhida. M.voz.prov guarda o nível. */
+  const prov = v.prov || null;
+  const blocoVoz = !prov
+    ? html`<div class="vopc">${PROVEDORES_VOZ.map(
+        p =>
+          html`<button class="vc vcard" data-m="vozprov" data-x="${p.id}" aria-pressed="false"><b>${p.t}</b><small>${vozesDoProvedor(p.id).length} vozes${provedorDe(voz) === p.id ? ' · atual: ' + rotuloVoz(voz) : ''}</small></button>`
+      )}</div>`
+    : juntaHtml(
+        html`<div class="vcs">${vozesDoProvedor(prov).map(
+          x =>
+            html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${rotuloVoz(x.v)}</button>`
+        )}</div>`,
+        html`<button class="lk" data-m="vozprov" data-x="">← Provedores</button>`
+      );
   const rel = v.rel,
     mp3 = rel && arquivo(rel, 'narracao.mp3'),
     srt = rel && arquivo(rel, 'legendas.srt');
@@ -105,10 +123,7 @@ function telaVoz() {
 <div class="hint mcont" id="mcontador" aria-live="polite"></div>
 <div class="hint">Vozes do Fish Audio e do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
 <div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
-<label>Voz</label><div class="vcs">${VOZES_TELA.map(
-      x =>
-        html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${NOMES_VOZ[x.v] || x.v}</button>`
-    )}</div>${typeof voz === 'string' && voz.startsWith('fish:')
+<label>Voz</label>${blocoVoz}${typeof voz === 'string' && voz.startsWith('fish:')
   ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Edge).</div>`
   : ''}</div>`,
     v.fase === 'gerando'
@@ -346,6 +361,11 @@ async function cliqueMidia(/** @type {Event} */ e) {
   if (a === 'baixa') return baixaImagem(String(b.dataset.id));
   if (a === 'voz') {
     M.voz.voz = b.dataset.x;
+    guarda();
+    return desenhaMidia();
+  }
+  if (a === 'vozprov') {
+    M.voz.prov = b.dataset.x || null;
     guarda();
     return desenhaMidia();
   }
