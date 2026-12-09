@@ -1,31 +1,47 @@
 # Worker do limite atômico da Central de APIs
 
-Durable Object `LimiteConectores` (um por projeto): guarda o contador do projeto e o
-contador de cada IP na mesma janela fixa de 1 hora, com incremento atômico. O gateway
-público da Central chama este objeto quando o binding `LIMITE_CONECTORES` existe; sem
-ele, o gateway continua usando o limite por KV (melhor esforço), como antes.
+O Worker mantém dois Durable Objects com a mesma lógica e armazenamentos independentes:
 
-## Deploy (uma vez só)
+- LimiteConectores: namespace exclusivo da produção.
+- LimiteConectoresPreview: namespace exclusivo dos deployments Preview.
 
-1. Entre na pasta e publique o Worker (cria o namespace do Durable Object):
-   ```sh
-   cd do-limite
-   npx wrangler login
-   npx wrangler deploy
-   ```
-2. No painel do Cloudflare, ligue o objeto ao projeto Pages:
-   **Workers & Pages → pocket-code-ai → Settings → Bindings → Add → Durable Object**,
-   **Variable name** exatamente `LIMITE_CONECTORES`, **Durable Object namespace**:
-   o namespace do Worker `pocket-code-limite` / classe `LimiteConectores`.
-   Repita para **Production** e **Preview**.
-3. Faça um novo deploy do Pages (ou aguarde o próximo push na `main`).
-   Sem o passo 2, o gateway continua no limite por KV — nada quebra.
+Cada objeto guarda os contadores por projeto e por IP na mesma janela fixa de 1 hora, com incremento atômico. Os limites permanecem em 20 consultas por projeto/hora e 10 por IP/hora. O gateway usa o binding LIMITE_CONECTORES; sem ele, usa o limite por KV (melhor esforço).
 
-## Custo (plano gratuito, conferido em 05/12/2026)
+## Deploy/migração
 
-Durable Objects no plano Workers Free: 100.000 requisições/dia, 13.000 GB-s/dia,
-5 milhões de leituras de linhas SQLite/dia, 100.000 escritas/dia, 5 GB de dados
-SQLite no total. Passou de qualquer limite, as operações falham com erro (o gateway
-responde 503, falha fechada) até 00:00 UTC. O uso esperado aqui é mínimo: uma
-chamada ao objeto por execução pública, e o objeto só guarda um contador por projeto
-— muito abaixo das cotas. Fonte: developers.cloudflare.com/durable-objects/platform/pricing/.
+Na pasta do-limite, publique o Worker após atualizar o código:
+
+    cd do-limite
+    npx wrangler login
+    npx wrangler deploy
+
+A migração v2 cria o namespace novo LimiteConectoresPreview. A migração não apaga nem renomeia o namespace atual LimiteConectores; os contadores da produção permanecem intactos.
+
+## Bindings do Cloudflare Pages
+
+Em Workers & Pages → pocket-code-ai → Settings → Bindings, configure:
+
+| Ambiente Pages | Nome do binding | Classe/namespace do Worker |
+|---|---|---|
+| Production | LIMITE_CONECTORES | pocket-code-limite / LimiteConectores |
+| Preview | LIMITE_CONECTORES | pocket-code-limite / LimiteConectoresPreview |
+
+O nome do binding continua igual nos dois ambientes. Só muda o namespace de destino. Isso mantém functions/_proxy/conectores.js sem alterações e separa os contadores.
+
+Depois de salvar os bindings, publique um novo deployment do Pages em cada ambiente para que as Functions recebam a configuração atualizada.
+
+A separação do Durable Object não adiciona segredos, KV CONNECTORS, KV LOCK ou APP_PASSWORD ao Preview. Essas ausências permanecem como estavam e podem limitar funcionalidades do app em testes; não copie segredos de produção para o Preview sem uma avaliação específica.
+
+## Verificação
+
+1. Consulte um conector público em produção e confirme que a chamada continua funcionando.
+2. Faça uma consulta equivalente em um Preview.
+3. Confirme no painel que Production aponta para LimiteConectores e Preview para LimiteConectoresPreview.
+4. Confirme que o uso no Preview não altera os contadores da produção.
+
+Não apague o namespace antigo: ele continua sendo o da produção.
+
+## Custo
+
+O Preview passa a ter armazenamento próprio no Durable Object. A quantidade de chamadas depende do uso dos previews; os limites por projeto/IP continuam os mesmos. Consulte os limites e preços vigentes na documentação oficial da Cloudflare:
+https://developers.cloudflare.com/durable-objects/platform/pricing/.
