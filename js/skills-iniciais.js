@@ -47,7 +47,7 @@ descricao: Criação de jogos 2D no navegador com Phaser 3, priorizando celular,
 # Jogos com Phaser 3
 
 1. **Motor e carregamento**
-   - Para jogos sem outro motor explicitamente solicitado, use Phaser 3.
+   - Para jogos sem outro motor explicitamente solicitado, use exclusivamente Phaser 3.90.0. Não misture exemplos de Phaser 4.
    - **Chat livre:** entregue um único HTML completo. Carregue a versão fixa com \`<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>\` antes do código do jogo.
    - **Modo Código:** organize o jogo na pasta do projeto em \`index.html\`, \`style.css\` e arquivos JavaScript pequenos (por exemplo, \`game.js\` e \`controls.js\`). Carregue Phaser pela mesma URL fixa antes dos scripts do jogo, sem \`import\` de pacote nem etapa de build.
    - Não use \`latest\`, URLs sem versão, importações de pacote que exigem build ou dependências instaladas.
