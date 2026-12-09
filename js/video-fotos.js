@@ -7,6 +7,7 @@
    na cena, no fim do vídeo, nas notas e no post. */
 import { cabecalhosApp, offMsg, servidor } from './base.js';
 import { MAX_FOTOS, fotoValida } from './video-regras.js';
+import { buscaFotoComFallback } from './video-fotos-fallback.js';
 
 const LARGURA = 1280, // tamanho da foto que o vídeo usa (a miniatura do Commons nessa largura)
   POR_BUSCA = 12;
@@ -178,9 +179,8 @@ async function poeFotos(
     .slice(0, MAX_FOTOS);
   for (const [k, [c, i]] of alvo.entries()) {
     aviso(`Procurando fotos (${k + 1} de ${alvo.length}): ${c.fotoBusca}`);
-    /* primeiro no Commons; sem nada (e com a chave do Pixabay no Cloudflare), no Pixabay */
-    let l = await buscaFotos(c.fotoBusca);
-    if (!l.length && servidor.pixabay) l = await buscaFotos(c.fotoBusca, 'pixabay');
+    /* Wikimedia primeiro; Pixabay se configurado; NASA como fallback público, sem chave. */
+    const l = await buscaFotoComFallback(c.fotoBusca, buscaFotos, !!servidor.pixabay);
     opcoes[i] = l;
     const { foto, ...resto } = c;
     cenas[i] = l.length ? { ...resto, foto: l[0] } : resto;
