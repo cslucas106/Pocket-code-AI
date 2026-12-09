@@ -66,9 +66,7 @@ A prévia não substitui a conferência no GitHub Pages. O aviso/link existente 
 
 ## Skill do Phaser
 
-A skill `jogos/phaser.md` é mantida em `js/skills-iniciais.js`, junto às skills iniciais do repositório central `minhas-skills`. Ela é incorporada ao prompt quando o pedido é reconhecido como jogo, inclusive se a pessoa ainda não criou ou atualizou seu repositório de skills.
-
-A skill orienta a versão fixa, estrutura de cenas, escala responsiva, controles por toque, ciclo de atualização, colisões, recursos e organização adequada a cada modo.
+A skill embutida `phaser-3-jogos` fica em `js/skills-iniciais.js` e é incorporada ao prompt quando o pedido é reconhecido como jogo, mesmo sem repositório de skills configurado. O repositório central `minhas-skills` complementa essa orientação com `jogos/phaser-3-core.md` e `jogos/phaser-3-arcade-physics.md`. As skills `phaser-4-*` são reservadas a projetos separados que carreguem explicitamente Phaser 4.2.
 
 ## Capacidade de criação da IA — Parte 3
 
