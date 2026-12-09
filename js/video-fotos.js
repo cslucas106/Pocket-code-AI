@@ -33,7 +33,7 @@ function urlBuscaCommons(/** @type {string} */ termo, pagina = 1) {
     prop: 'imageinfo',
     iiprop: 'url|size|mime|extmetadata',
     iiurlwidth: String(LARGURA),
-    iiextmetadatafilter: 'LicenseShortName|Artist|Credit|LicenseUrl|ObjectName',
+    iiextmetadatafilter: 'LicenseShortName|Artist|Credit|LicenseUrl|ObjectName|ImageDescription',
     iiextmetadatalanguage: 'pt'
   });
   return 'https://commons.wikimedia.org/w/api.php?' + q.toString();
@@ -85,6 +85,7 @@ function fotosDaResposta(/** @type {string} */ corpo) {
         titulo: semHtml(
           (m.ObjectName && m.ObjectName.value) || String(p.title || '').replace(/^File:/, '')
         ),
+        descricao: semHtml(m.ImageDescription && m.ImageDescription.value).slice(0, 500),
         largura: Number(ii.width) || 0,
         altura: Number(ii.height) || 0,
         mime: String(ii.mime || '')
@@ -106,7 +107,8 @@ async function buscaFotos(
   /** @type {string} */ termo,
   fonte = 'commons',
   pagina = 1,
-  erro = false
+  erro = false,
+  idioma = 'auto'
 ) {
   if (!termo || servidor.ok === false || servidor.locked) {
     if (servidor.locked) throw Error(offMsg());
@@ -125,7 +127,7 @@ async function buscaFotos(
         throw Error(j.error || 'O Commons respondeu ' + (j.status || r.status) + '.');
       return fotosDaResposta(String(j.corpo || ''));
     }
-    const q = new URLSearchParams({ fonte, q: termo, pagina: String(pagina) });
+    const q = new URLSearchParams({ fonte, q: termo, pagina: String(pagina), idioma });
     const r = await fetch('/api/fotos?' + q.toString(), { headers: cabecalhosApp() });
     const j = await r
       .json()
@@ -180,7 +182,11 @@ async function poeFotos(
   for (const [k, [c, i]] of alvo.entries()) {
     aviso(`Procurando fotos (${k + 1} de ${alvo.length}): ${c.fotoBusca}`);
     /* Wikimedia primeiro; Pixabay se configurado; NASA como fallback público, sem chave. */
-    const l = await buscaFotoComFallback(c.fotoBusca, buscaFotos, !!servidor.pixabay);
+    const l = await buscaFotoComFallback(
+      { en: c.fotoBusca, pt: c.fotoBuscaPt },
+      buscaFotos,
+      !!servidor.pixabay
+    );
     opcoes[i] = l;
     const { foto, ...resto } = c;
     cenas[i] = l.length ? { ...resto, foto: l[0] } : resto;
