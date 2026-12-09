@@ -20,6 +20,7 @@ const PEDIDO_JOGO =
 
 /** @type {[string, RegExp][]} */
 const OUTROS_MOTORES = [
+  ['Phaser 4', /\bphaser\s*4\b/i],
   ['Godot', /\bgodot\b/i],
   ['Unity', /\bunity\b/i],
   ['Unreal Engine', /\bunreal(?:\s+engine)?\b/i],
