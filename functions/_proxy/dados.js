@@ -184,8 +184,8 @@ async function rotaFoto(request, url) {
     tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
   try {
     const tentativas =
-      inicial.hostname === 'images-assets.nasa.gov' && /~large\\.jpg$/.test(inicial.pathname)
-        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => inicial.href.replace(/~large\\.jpg$/, v))
+      inicial.hostname === 'images-assets.nasa.gov' && /~large\.jpg$/.test(inicial.pathname)
+        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => inicial.href.replace(/~large\.jpg$/, v))
         : [inicial.href];
     let r;
     for (const tentativa of tentativas) {
@@ -224,7 +224,7 @@ async function rotaFoto(request, url) {
     if (!r) return J({ error: 'Foto não encontrada.' }, 502);
     const mime = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (!r.ok) return J({ error: 'A fonte de imagens respondeu ' + r.status + '.' }, 502);
-    if (!/^image\\/(jpeg|png)$/.test(mime)) {
+    if (!/^image\/(jpeg|png)$/.test(mime)) {
       try { await r.body?.cancel(); } catch {}
       return J({ error: 'Não é JPEG nem PNG.' }, 502);
     }
