@@ -108,7 +108,9 @@ function telaVoz() {
 <label>Voz</label><div class="vcs">${VOZES_TELA.map(
       x =>
         html`<button class="vc${voz === x.v ? ' on' : ''}" data-m="voz" data-x="${x.v}" aria-pressed="${voz === x.v}">${NOMES_VOZ[x.v] || x.v}</button>`
-    )}</div></div>`,
+    )}</div>${typeof voz === 'string' && voz.startsWith('fish:')
+  ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Edge).</div>`
+  : ''}</div>`,
     v.fase === 'gerando'
       ? html`<div class="sec"><b>⚙️ ${v.msg || 'Gerando…'}</b>${v.run ? html` <a class="lk" href="${v.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>${
           ocupado

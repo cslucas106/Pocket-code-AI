@@ -1,5 +1,9 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Voz do Fish Audio no modo Mídia
+
+- **Aba Voz mostra o Edge de fallback**: quando a voz escolhida é do Fish Audio, aparece "Se o Fish Audio falhar, a narração sai com Antonio (Edge)." — o fallback é a voz do Edge salva nos ajustes, senão o Antonio. O seletor de voz e o pedido com `provedorVoz`/`vozFish` já existiam no Mídia; o motor passa a ter testes para o caminho `so_voz` (Fish funciona, voz inválida e erro 502 caem no Edge com o motivo no `notas.md`).
+
 ### Trocar só a narração (PR aberto, ainda sem merge)
 
 - **Botão novo na tela do vídeo pronto** (`trocaNarracao`, video.js): **Trocar só a narração** (com o ícone `ic('atualizar')`, igual ao botão de gerar de novo — o 🔁 não pode ir no rótulo: o teste `lote-completo` de tests/redesign.test.mjs proíbe emoji pictórico em botão/título), com o aviso "Mesmas cenas, só a voz muda — mais rápido que gerar tudo de novo." Aparece quando o Release tem `video.mp4` e `video-sem-audio.mp4` (sem ele a troca é impossível — vídeos muito antigos não mostram o botão) e a tag é de um vídeo do app. Também aparece ao abrir o vídeo pela lista de vídeos, onde o pedido é `null`: o handler carrega o roteiro a pedido (`V.relPedido` da tela, `V.pedido`/`V.enviado`, ou `lePedido(nome)` do repositório) e, se a pasta foi apagada, avisa ("Não achei o roteiro deste vídeo no repositório — ele pode ter sido apagado; gera o vídeo de novo.") em vez de disparar. O botão atual **Gerar de novo com outra voz** continua como está — são duas opções diferentes: re-render completo ou só a narração.
