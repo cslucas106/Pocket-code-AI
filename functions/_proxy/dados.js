@@ -155,7 +155,8 @@ const FOTO_HOSTS = [
   'cdn.pixabay.com',
   'images-assets.nasa.gov'
 ];
-const FOTO_MAX = 6 * 1024 * 1024;
+const FOTO_MAX = 6 * 1024 * 1024,
+  FOTO_SALTOS = 3; // valida até três redirecionamentos, sempre dentro da allowlist
 /** Endereço de foto do Commons aceito (https://upload.wikimedia.org/...), ou null */
 function urlFotoLiberada(txt) {
   let u;
@@ -177,31 +178,61 @@ function base64De(/** @type {Uint8Array} */ b) {
 }
 async function rotaFoto(request, url) {
   if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
-  const alvo = urlFotoLiberada(url.searchParams.get('url'));
-  if (!alvo) return J({ error: 'Só fotos de ' + FOTO_HOSTS.join(', ') + ' (https).' }, 403);
+  const inicial = urlFotoLiberada(url.searchParams.get('url'));
+  if (!inicial) return J({ error: 'Só fotos de ' + FOTO_HOSTS.join(', ') + ' (https).' }, 403);
   const ac = new AbortController(),
     tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
   try {
     const tentativas =
-      alvo.hostname === 'images-assets.nasa.gov' && /~large\.jpg$/.test(alvo.pathname)
-        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => alvo.href.replace(/~large\.jpg$/, v))
-        : [alvo.href];
+      inicial.hostname === 'images-assets.nasa.gov' && /~large\.jpg$/.test(inicial.pathname)
+        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => inicial.href.replace(/~large\.jpg$/, v))
+        : [inicial.href];
     let r;
-    for (const t of tentativas) {
-      r = await fetch(t, {
-        headers: {
-          Accept: 'image/jpeg, image/png',
-          'User-Agent': 'pocketcode-ai/1.0 (fotos para video; github.com/cslucas106)'
-        },
-        redirect: 'error',
-        signal: ac.signal
-      });
+    for (const tentativa of tentativas) {
+      let alvo = urlFotoLiberada(tentativa);
+      if (!alvo) return J({ error: 'Endereço de foto não permitido.' }, 403);
+      for (let salto = 0; ; salto++) {
+        r = await fetch(alvo.href, {
+          headers: {
+            Accept: 'image/jpeg, image/png',
+            'User-Agent': 'pocketcode-ai/1.0 (fotos para video; github.com/cslucas106)'
+          },
+          redirect: 'manual',
+          signal: ac.signal
+        });
+        if (![301, 302, 303, 307, 308].includes(r.status)) break;
+        const destino = r.headers.get('Location');
+        if (!destino) {
+          try { await r.body?.cancel(); } catch {}
+          return J({ error: 'A fonte redirecionou sem informar o destino.' }, 502);
+        }
+        if (salto >= FOTO_SALTOS) {
+          try { await r.body?.cancel(); } catch {}
+          return J({ error: 'A fonte redirecionou muitas vezes.' }, 502);
+        }
+        const proximo = urlFotoLiberada(new URL(destino, alvo).href);
+        if (!proximo) {
+          try { await r.body?.cancel(); } catch {}
+          return J({ error: 'A fonte redirecionou para um domínio não permitido.' }, 502);
+        }
+        try { await r.body?.cancel(); } catch {}
+        alvo = proximo;
+      }
       if (r.status !== 404 && r.status !== 403) break;
+      try { await r.body?.cancel(); } catch {}
     }
     if (!r) return J({ error: 'Foto não encontrada.' }, 502);
     const mime = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
-    if (!r.ok) return J({ error: 'O Commons respondeu ' + r.status + '.' }, 502);
-    if (!/^image\/(jpeg|png)$/.test(mime)) return J({ error: 'Não é JPEG nem PNG.' }, 502);
+    if (!r.ok) return J({ error: 'A fonte de imagens respondeu ' + r.status + '.' }, 502);
+    if (!/^image\/(jpeg|png)$/.test(mime)) {
+      try { await r.body?.cancel(); } catch {}
+      return J({ error: 'Não é JPEG nem PNG.' }, 502);
+    }
+    const informado = Number(r.headers.get('Content-Length'));
+    if (Number.isFinite(informado) && informado > FOTO_MAX) {
+      try { await r.body?.cancel(); } catch {}
+      return J({ error: 'Foto grande demais (limite de 6 MB).' }, 413);
+    }
     const leitor = r.body && r.body.getReader();
     if (!leitor) return J({ error: 'Resposta vazia.' }, 502);
     const partes = [];
@@ -211,13 +242,12 @@ async function rotaFoto(request, url) {
       if (done) break;
       n += value.length;
       if (n > FOTO_MAX) {
-        try {
-          await leitor.cancel();
-        } catch {}
-        return J({ error: 'Foto grande demais.' }, 413);
+        try { await leitor.cancel(); } catch {}
+        return J({ error: 'Foto grande demais (limite de 6 MB).' }, 413);
       }
       partes.push(value);
     }
+    if (!n) return J({ error: 'Resposta vazia.' }, 502);
     const tudo = new Uint8Array(n);
     let o = 0;
     for (const p of partes) {
@@ -230,7 +260,7 @@ async function rotaFoto(request, url) {
       {
         error:
           e && e.name === 'AbortError'
-            ? 'O Commons demorou demais para mandar a foto.'
+            ? 'O download da foto demorou demais.'
             : 'Não consegui baixar a foto: ' + ((e && e.message) || e)
       },
       502
