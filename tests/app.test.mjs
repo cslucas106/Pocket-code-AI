@@ -1448,7 +1448,7 @@ test('🎬 vídeo: o GitHub só libera para o app as chamadas novas (Releases e 
   assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/video-a-1'));
   assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/voz-a-1'));
   assert.ok(P.ghPermitido('DELETE', 'repos/cslucas106/meus-cinematic/git/refs/tags/cinematic-abc123'));
-  assert.ok(!P.ghPermitido('DELETE', 'repos/cslucas106/meus-cinematic/git/refs/tags/video-a-1'));
+
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/v1.0'));
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/x'));
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/contents/videos/a/pedido.json'));
@@ -4599,6 +4599,7 @@ test('proxy: apaga Release e tag só no repositório dos vídeos e só se for v�
     assert.equal((await del('repos/cslucas106/meus-cinematic/releases/9')).status, 204);
     assert.ok(chamadas.includes('DELETE repos/cslucas106/meus-cinematic/releases/9'));
     assert.equal((await del('repos/cslucas106/meus-cinematic/git/refs/tags/cinematic-abc123')).status, 204);
+    assert.equal((await del('repos/cslucas106/meus-cinematic/git/refs/tags/video-foreign-1')).status, 403);
     tagDoRelease = 'video-foreign-1';
     assert.equal((await del('repos/cslucas106/meus-cinematic/releases/9')).status, 403);
     tagDoRelease = 'video-selic-3';
