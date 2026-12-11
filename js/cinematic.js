@@ -93,6 +93,7 @@ function statusText(p) {
   return 'Roteiro pronto';
 }
 function activate(screenName, tabName) {
+  if (screenName !== 'cinematic-process' && clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   screen = screenName;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + screenName));
   /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button[data-tab]')).forEach(b => {
@@ -171,7 +172,7 @@ function drawProcess() {
     const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
   const list = node('ol', 'cin-steps');
-  (p.steps || []).filter(s => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(s => {
+  (p.steps || []).filter(s => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach((s, i) => {
     const li = node('li', 'cin-step ' + (s.status === 'completed' ? (s.conclusion === 'success' ? 'ok' : 'bad') : s.status === 'in_progress' ? 'active' : ''));
     li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'), node('small', 'cin-step-time', s.startedAt ? formatDuration((s.completedAt || (s.status === 'in_progress' ? Date.now() : s.startedAt)) - s.startedAt) : '—'));
     li.lastElementChild.dataset.stepClock = String(i);
