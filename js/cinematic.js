@@ -57,6 +57,9 @@ function assetFor(release) {
   return (release?.assets || []).find(a => a.name === 'cinematic.mp4') || (release?.assets || []).find(a => /\.mp4$/i.test(a.name));
 }
 function current() { return items.find(x => x.id === selected) || null; }
+function matchesProjectRun(run, id) {
+  return String(run.display_title || '').includes(id) || String(run.name || '').includes(id);
+}
 function statusText(p) {
   if (p.status === 'ready') return 'Vídeo pronto';
   if (p.status === 'publishing') return 'Preparando o vídeo para a biblioteca';
@@ -201,7 +204,7 @@ async function renderProject() {
     for (let i = 0; i < 18 && !p.runId; i++) {
       await new Promise(resolve => setTimeout(resolve, 4000));
       const now = await ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=20');
-      const run = (now.workflow_runs || []).find(x => !known.has(x.id) && String(x.name || '').includes(p.id));
+      const run = (now.workflow_runs || []).find(x => !known.has(x.id) && matchesProjectRun(x, p.id));
       if (run) { p.runId = run.id; p.runUrl = run.html_url; save(); }
     }
     if (!p.runId) throw Error('O GitHub aceitou o pedido, mas não encontrei a execução. Use Atualizar processo em alguns instantes.');
@@ -256,7 +259,7 @@ async function refreshStatus() {
     ]);
     for (const item of items) {
       let run = item.runId ? (runs.workflow_runs || []).find(x => x.id === item.runId) : null;
-      if (!run) run = (runs.workflow_runs || []).find(x => String(x.name || '').includes(item.id));
+      if (!run) run = (runs.workflow_runs || []).find(x => matchesProjectRun(x, item.id));
       if (run) { item.runId = run.id; item.runUrl = run.html_url; }
       const release = releases.find(x => x.tag_name === 'cinematic-' + item.id);
       const asset = assetFor(release);
