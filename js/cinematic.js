@@ -165,14 +165,16 @@ function drawProcess() {
   root.replaceChildren();
   const p = current(), panel = node('section', 'cin-panel');
   if (!p) { panel.append(node('p', 'cin-empty', 'Nenhum processo selecionado.')); root.append(panel); return; }
-  panel.append(node('span', 'cin-kicker', 'PROCESSAMENTO'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));\n  const elapsed = node('div', 'cin-elapsed'); elapsed.append(node('span', '', 'Tempo decorrido'), node('strong', 'cin-total-time', formatDuration(Date.now() - (p.startedAt || p.createdAt || Date.now())))); panel.append(elapsed);
+  panel.append(node('span', 'cin-kicker', 'PROCESSAMENTO'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
+  const elapsed = node('div', 'cin-elapsed'); elapsed.append(node('span', '', 'Tempo decorrido'), node('strong', 'cin-total-time', formatDuration(Date.now() - (p.startedAt || p.createdAt || Date.now())))); panel.append(elapsed);
   if (p.runUrl) {
     const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
   const list = node('ol', 'cin-steps');
   (p.steps || []).filter(s => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(s => {
     const li = node('li', 'cin-step ' + (s.status === 'completed' ? (s.conclusion === 'success' ? 'ok' : 'bad') : s.status === 'in_progress' ? 'active' : ''));
-    li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'), node('small', 'cin-step-time', s.startedAt ? formatDuration((s.completedAt || (s.status === 'in_progress' ? Date.now() : s.startedAt)) - s.startedAt) : '—'));\n    li.lastElementChild.dataset.stepClock = String(i);
+    li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'), node('small', 'cin-step-time', s.startedAt ? formatDuration((s.completedAt || (s.status === 'in_progress' ? Date.now() : s.startedAt)) - s.startedAt) : '—'));
+    li.lastElementChild.dataset.stepClock = String(i);
     list.append(li);
   });
   if (!list.children.length) list.append(node('li', 'cin-step active', p.status === 'rendering' ? 'Aguardando o GitHub iniciar as etapas…' : 'Nenhuma etapa registrada ainda.'));
@@ -286,7 +288,8 @@ async function watchRun(p) {
         ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId),
         ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId + '/jobs')
       ]);
-      p.startedAt = Date.parse(run.run_started_at || run.created_at) || p.startedAt || Date.now();\n      p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
+      p.startedAt = Date.parse(run.run_started_at || run.created_at) || p.startedAt || Date.now();
+      p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
       p.status = run.status === 'completed' ? (run.conclusion === 'success' ? 'publishing' : 'error') : 'rendering';
       p.runUrl = run.html_url || p.runUrl; p.error = run.conclusion && run.conclusion !== 'success' ? 'GitHub Actions: ' + run.conclusion : '';
       save(); if (screen === 'cinematic-process') drawProcess();
@@ -340,7 +343,8 @@ async function refreshStatus(openScreen) {
       } else if (run) item.status = 'rendering';
       if (run && run.status !== 'completed') {
         const jobs = await ghJson('/repos/' + ENGINE + '/actions/runs/' + run.id + '/jobs');
-        item.startedAt = Date.parse(run.run_started_at || run.created_at) || item.startedAt || Date.now();\n        item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
+        item.startedAt = Date.parse(run.run_started_at || run.created_at) || item.startedAt || Date.now();
+        item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
       }
     }
     save();
