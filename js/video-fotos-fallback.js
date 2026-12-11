@@ -55,8 +55,18 @@ function rankearFotos(fotos, consultas, minimo = 0.3) {
   return [...unicas.values()].sort((a, b) => b.score - a.score).map(x => x.foto);
 }
 
-/** Procura em idiomas e fontes, preferindo correspondência real em vez da primeira resposta. */
-async function buscaFotoComFallback(termos, buscar, pixabayDisponivel = false) {
+/**
+ * Procura em idiomas e fontes, preferindo correspondência real em vez da primeira resposta.
+ * Ordem: Brave (motor principal, quando há a chave) → Wikimedia Commons → Pixabay (quando há a chave) → NASA.
+ * O fallback dispara sozinho quando o Brave falha, não retorna nada ou nada combina com a cena: as fontes
+ * seguintes são procuradas do mesmo jeito, acumulando o que já veio. disponivel = { brave, pixabay }
+ * (um booleano antigo vale como o Pixabay, para não quebrar chamadas/testes antigos).
+ */
+async function buscaFotoComFallback(
+  /** @type {string|{en?:string, pt?:string}} */ termos,
+  /** @type {(termo:string, fonte:string, pagina:number, erro:boolean, idioma:string)=>Promise<any[]>} */ buscar,
+  /** @type {boolean|{brave?:boolean, pixabay?:boolean}} */ disponivel = false
+) {
   const consultas = (typeof termos === 'string'
     ? [{ termo: termos, idioma: 'en' }]
     : [
@@ -65,7 +75,16 @@ async function buscaFotoComFallback(termos, buscar, pixabayDisponivel = false) {
       ]).filter(x => x.termo);
   if (!consultas.length) return [];
 
-  const fontes = ['commons', ...(pixabayDisponivel ? ['pixabay'] : []), 'nasa'];
+  const disp =
+    disponivel && typeof disponivel === 'object'
+      ? disponivel
+      : { brave: false, pixabay: !!disponivel };
+  const fontes = [
+    ...(disp.brave ? ['brave'] : []),
+    'commons',
+    ...(disp.pixabay ? ['pixabay'] : []),
+    'nasa'
+  ];
   const acumuladas = [];
   for (const fonte of fontes) {
     for (const consulta of consultas) {

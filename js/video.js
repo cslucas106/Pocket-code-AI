@@ -42,7 +42,13 @@ import {
   ufDoMunicipio,
   VOZES
 } from './video-regras.js';
-import { baixaFoto, buscaFotos, fontesFotoLiberadas, poeFotos } from './video-fotos.js';
+import {
+  baixaFoto,
+  buscaFotos,
+  fontesFotoLiberadas,
+  poeFotos,
+  safeSearchLigado
+} from './video-fotos.js';
 import { baixaSom, buscaSons, poeSons } from './video-sons.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import { adicionaSkill, apagaSkillTela } from './skills-tela.js';
@@ -97,7 +103,11 @@ const VOZ_PADRAO = 'pt-BR-AntonioNeural';
    Edge na ordem atual. v = o valor guardado em V.o.voz ("fish:<id>", "fish:" ou o nome Edge). */
 /** @type {{v: string, t: string, s?: string}[]} */
 const VOZES_TELA = [
-  { v: 'fish:', t: '🎙️ Padrão do Fish', s: 'a voz padrão do Fish Audio, sem escolher uma voz específica' },
+  {
+    v: 'fish:',
+    t: '🎙️ Padrão do Fish',
+    s: 'a voz padrão do Fish Audio, sem escolher uma voz específica'
+  },
   {
     v: 'fish:0ba1afd27db44eb2b4cb27fd331b93aa',
     t: '🎙️ Narrador de Histórias e Ciências',
@@ -123,7 +133,11 @@ const VOZES_TELA = [
     t: '🎙️ Voz Profissional Clara',
     s: 'clara e profissional, voz feminina'
   },
-  { v: 'fish:eb81775a43bc469dafda02de59d13cb7', t: '🎙️ Júlia', s: 'jovem, suave e calma, para narração' },
+  {
+    v: 'fish:eb81775a43bc469dafda02de59d13cb7',
+    t: '🎙️ Júlia',
+    s: 'jovem, suave e calma, para narração'
+  },
   ...VOZES.map(v => ({ v, t: '🎙️ ' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
     a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
   )
@@ -222,7 +236,11 @@ const EFEITOS_TELA = [
 /* Transição entre as cenas (o primeiro é o padrão: a IA varia por cena) */
 const TRANSICOES_TELA = [
   { v: 'ia', t: '🤖 IA decide', s: 'a IA varia a transição de cada cena pelo assunto' },
-  { v: 'corte', t: '✂️ Corte', s: 'troca seca, sem flash nem efeito: a cena seguinte entra de uma vez' },
+  {
+    v: 'corte',
+    t: '✂️ Corte',
+    s: 'troca seca, sem flash nem efeito: a cena seguinte entra de uma vez'
+  },
   { v: 'zoom', t: '🔍 Zoom', s: 'a cena entra crescendo, para revelar um número' },
   { v: 'deslizar', t: '➡️ Deslizar', s: 'a cena entra deslizando de lado, para o próximo assunto' },
   { v: 'subir', t: '⬆️ Subir', s: 'a cena entra subindo, para a conclusão' }
@@ -262,44 +280,45 @@ const opcoes = () => {
     voz: provedorVoz === 'fish' ? vozEdgeFallback() : vozEscolhida,
     provedorVoz,
     vozFish,
-  velocidade: prefs.vVel || '+0%',
-  musica: MUSICAS_TELA.some(m => m.v === V.o.musica) ? V.o.musica : 'nenhuma',
-  musicaVolume: Number.isInteger(V.o.musicaVolume) ? V.o.musicaVolume : VOLUME_PADRAO,
-  /* legenda: false ou o estilo (pedidos antigos: true = animada) */
-  legenda: V.o.legenda === false ? false : LEGENDAS.includes(V.o.legenda) ? V.o.legenda : 'animada',
-  imagens: tipoImagens(),
-  fundos: tipoImagens() === 'flux',
-  /* tema e efeitos: 'ia' = a IA escolhe no roteiro */
-  tema: V.o.tema || 'ia',
-  efeitos:
-    V.o.efeitos == null || V.o.efeitos === false
-      ? false
-      : V.o.efeitos === true
-        ? 'completo'
-        : V.o.efeitos === 'ia' || EFEITOS.includes(V.o.efeitos)
-          ? V.o.efeitos
-          : 'ia',
-  /* transição: 'ia' = a IA varia por cena; ou uma só para o vídeo todo */
-  transicao: TRANSICOES.includes(V.o.transicao) ? V.o.transicao : 'ia',
-  storyboard: !!V.o.storyboard,
-  animacoes: !!V.o.animacoes,
-  estilo: V.o.estilo || '',
-  estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
-  /* skill do Remotion: só vale com as cenas animadas ligadas */
-  remotion: V.o.remotion || '',
-  remotionTxt: V.o.remotion && V.o.animacoes ? V.remotionTxt || '' : '',
-  livre: !!V.o.livre,
-  semConf: !!V.o.livre && !!V.o.semConf,
-  wiki: !!V.o.wiki,
-  /* final do vídeo */
-  falarFontes: !!V.o.falarFontes,
-  mostrarFontes: V.o.mostrarFontes !== false,
-  avisoIA: V.o.avisoIA !== false,
-  post: V.o.post !== false,
-  /* sons de ambiente do Freesound: 'nenhum' ou 'ia' (a IA marca as cenas) */
-  sons: V.o.sons === 'ia' ? 'ia' : 'nenhum',
-  sonsVolume: Number.isInteger(V.o.sonsVolume) ? V.o.sonsVolume : VOLUME_PADRAO,
-  modelo: V.o.modelo || ''
+    velocidade: prefs.vVel || '+0%',
+    musica: MUSICAS_TELA.some(m => m.v === V.o.musica) ? V.o.musica : 'nenhuma',
+    musicaVolume: Number.isInteger(V.o.musicaVolume) ? V.o.musicaVolume : VOLUME_PADRAO,
+    /* legenda: false ou o estilo (pedidos antigos: true = animada) */
+    legenda:
+      V.o.legenda === false ? false : LEGENDAS.includes(V.o.legenda) ? V.o.legenda : 'animada',
+    imagens: tipoImagens(),
+    fundos: tipoImagens() === 'flux',
+    /* tema e efeitos: 'ia' = a IA escolhe no roteiro */
+    tema: V.o.tema || 'ia',
+    efeitos:
+      V.o.efeitos == null || V.o.efeitos === false
+        ? false
+        : V.o.efeitos === true
+          ? 'completo'
+          : V.o.efeitos === 'ia' || EFEITOS.includes(V.o.efeitos)
+            ? V.o.efeitos
+            : 'ia',
+    /* transição: 'ia' = a IA varia por cena; ou uma só para o vídeo todo */
+    transicao: TRANSICOES.includes(V.o.transicao) ? V.o.transicao : 'ia',
+    storyboard: !!V.o.storyboard,
+    animacoes: !!V.o.animacoes,
+    estilo: V.o.estilo || '',
+    estiloTxt: V.o.estilo ? V.estiloTxt || '' : '',
+    /* skill do Remotion: só vale com as cenas animadas ligadas */
+    remotion: V.o.remotion || '',
+    remotionTxt: V.o.remotion && V.o.animacoes ? V.remotionTxt || '' : '',
+    livre: !!V.o.livre,
+    semConf: !!V.o.livre && !!V.o.semConf,
+    wiki: !!V.o.wiki,
+    /* final do vídeo */
+    falarFontes: !!V.o.falarFontes,
+    mostrarFontes: V.o.mostrarFontes !== false,
+    avisoIA: V.o.avisoIA !== false,
+    post: V.o.post !== false,
+    /* sons de ambiente do Freesound: 'nenhum' ou 'ia' (a IA marca as cenas) */
+    sons: V.o.sons === 'ia' ? 'ia' : 'nenhum',
+    sonsVolume: Number.isInteger(V.o.sonsVolume) ? V.o.sonsVolume : VOLUME_PADRAO,
+    modelo: V.o.modelo || ''
   };
 };
 function guarda() {
@@ -458,9 +477,10 @@ function telaPedido() {
         v: 'fotos',
         t: '📷 Fotos reais',
         s:
+          (servidor.brave ? 'Brave (principal), ' : '') +
           'Wikimedia Commons' +
-          (servidor.pixabay ? ' e Pixabay' : '') +
-          ', só com licença livre; o crédito aparece na cena e no fim. Na revisão você busca e troca cada foto (também na NASA).'
+          (servidor.pixabay ? ', Pixabay' : '') +
+          ' e NASA; o crédito aparece na cena e no fim. Na revisão você busca e troca cada foto.'
       },
       ...(temImagem()
         ? [
@@ -518,12 +538,7 @@ function telaPedido() {
         html`<div class="hint">É uma meta: a duração certa sai do tempo da narração. Vídeo mais longo gasta mais a IA e demora mais no GitHub.</div>`
       )
     ),
-    secao(
-      'voz',
-      'Voz',
-      rotuloVoz(o.vozEscolhida),
-      escolhaVoz(o.vozEscolhida)
-    ),
+    secao('voz', 'Voz', rotuloVoz(o.vozEscolhida), escolhaVoz(o.vozEscolhida)),
     html`<div class="vgrupo">Visual e som</div>`,
     secao(
       'trilha',
@@ -864,9 +879,10 @@ function minhaFotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
     : html`<div class="vcs"><button class="lk vmini" data-v="minhaPoe" data-i="${i}">${ic('imagem')} Usar minha imagem</button></div>`;
 }
 
-/* 📷 foto da cena (Commons): miniatura, crédito e trocar/tirar */
+/* 📷 foto da cena: miniatura, crédito e trocar/tirar */
 /* 📷 Foto de cada cena: a foto atual (com o crédito) e o botão que abre a busca. A busca (V.busca) fica aberta dentro da cena:
-   campo de texto que você edita, fonte (Wikimedia, Pixabay, NASA), grade de resultados e "Mais resultados". */
+   campo de texto que você edita, fonte (Brave é o padrão; Wikimedia, Pixabay e NASA são o fallback), o botão de Safe Search do
+   Brave, grade de resultados e "Mais resultados". Se o Brave falhar ou não retornar nada, a busca cai sozinha para o fallback. */
 function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
   if (opcoes().imagens !== 'fotos') return '';
   const aberta = V.busca && V.busca.i === i;
@@ -890,8 +906,10 @@ function buscaFotoHtml(/** @type {number} */ i) {
   return html`<div class="vbusca" role="group" aria-label="Buscar foto para a cena ${i + 1}">
 <div class="vbusca-l"><input type="search" id="vfq" value="${B.termo}" placeholder="Ex.: caju, cashew fruit" aria-label="O que procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="fotoBusca">${ic('busca')}</button></div>
 <div class="vcs">${fontes.map(x => html`<button class="vc${B.fonte === x.id ? ' on' : ''}" data-v="fotoFonte" data-x="${x.id}" aria-pressed="${B.fonte === x.id}">${x.nome}</button>`)}</div>
+${servidor.brave ? html`<div class="vcs"><button class="vc${safeSearchLigado() ? ' on' : ''}" data-v="fotoSafe" aria-pressed="${safeSearchLigado()}">Safe Search: ${safeSearchLigado() ? 'ligado' : 'desligado'}</button></div><div class="hint">Safe Search vale para a busca no Brave (ligado é o padrão; a escolha fica guardada neste aparelho). No Brave dá para usar qualquer imagem dos resultados — confira a licença na página de origem.</div>` : html`<div class="hint">Brave: ponha o segredo BRAVE_API_KEY no Cloudflare para ele ser o motor principal de imagens.</div>`}
 ${servidor.pixabay ? '' : html`<div class="hint">Pixabay: ponha o segredo PIXABAY_API_KEY no Cloudflare para buscar lá também.</div>`}
 <div class="hint">Dica: em inglês costuma achar mais (ex.: "cashew fruit").${B.fonte === 'nasa' ? ' NASA: espaço, planetas, foguetes e a Terra vista de cima.' : ''}</div>
+${B.aviso ? html`<div class="hint">${B.aviso}</div>` : ''}
 ${
   B.carregando && !(B.lista || []).length
     ? html`<p class="hint">⏳ Procurando no ${nomeFonte}…</p>`
@@ -903,20 +921,49 @@ ${
               (/** @type {any} */ x, /** @type {number} */ k) =>
                 html`<button class="vgf${atual.foto && atual.foto.url === x.url ? ' on' : ''}" data-v="fotoEscolhe" data-k="${k}" aria-label="Usar a foto ${x.titulo || k + 1}, de ${x.autor}"><img src="${x.miniatura || x.url}" alt="" loading="lazy"><small>${x.autor}</small></button>`
             )}</div>${B.mais ? html`<button class="btn gh2" data-v="fotoMais"${B.carregando ? ' disabled' : ''}>${B.carregando ? '⏳ Carregando…' : 'Mais resultados'}</button>` : ''}`
-          : html`<p class="hint">Nada com licença livre para "${B.feito || B.termo}" no ${nomeFonte}. Tente outras palavras ou outra fonte.</p>`
+          : html`<p class="hint">Nada para "${B.feito || B.termo}" no ${nomeFonte}. Tente outras palavras ou outra fonte.</p>`
         : ''
 }
 <div class="vcs">${atual.foto ? html`<button class="lk vmini" data-v="fotoTira" data-i="${i}">✖ Sem foto</button>` : ''}<button class="lk vmini" data-v="fotoFecha">Fechar a busca</button></div></div>`;
 }
-/** Faz a busca aberta (V.busca); mais = true acrescenta a próxima página */
+/** Faz a busca aberta (V.busca); mais = true acrescenta a próxima página.
+    No Brave (motor principal), se a busca falhar ou não retornar nada na 1ª página, cai sozinha para o fallback
+    (Wikimedia, Pixabay, NASA, nessa ordem) e avisa na tela de onde vieram os resultados. */
 async function buscaDaCena(mais = false) {
   const B = V.busca;
   if (!B || !B.termo) return;
   const pagina = mais ? (B.pagina || 1) + 1 : 1;
-  Object.assign(B, { carregando: true, erro: '' }, mais ? {} : { lista: null });
+  Object.assign(B, { carregando: true, erro: '' }, mais ? {} : { lista: null, aviso: '' });
   desenhaVideo();
   try {
-    const l = await buscaFotos(B.termo, B.fonte, pagina, true);
+    let l;
+    try {
+      l = await buscaFotos(B.termo, B.fonte, pagina, true);
+      if (!l.length && B.fonte === 'brave' && !mais) throw Error('sem resultados');
+    } catch (e) {
+      if (B.fonte !== 'brave' || mais) throw e;
+      /* Fallback do Brave: Wikimedia → Pixabay (se houver a chave) → NASA, até uma retornar resultados */
+      const nomes = { commons: 'Wikimedia', pixabay: 'Pixabay', nasa: 'NASA' };
+      let ultimoErro = e;
+      l = [];
+      for (const fonte of fontesFotoLiberadas()
+        .map(x => x.id)
+        .filter(x => x !== 'brave')) {
+        try {
+          l = await buscaFotos(B.termo, fonte, 1, true);
+        } catch (e2) {
+          ultimoErro = e2;
+          continue;
+        }
+        if (l.length) {
+          B.aviso =
+            'O Brave não retornou resultados agora; mostrando ' + nomes[fonte] + ' (fallback).';
+          B.fonte = fonte;
+          break;
+        }
+      }
+      if (!l.length && ultimoErro && ultimoErro.message !== 'sem resultados') throw ultimoErro;
+    }
     if (V.busca !== B) return;
     const vistas = new Set((mais ? B.lista || [] : []).map((/** @type {any} */ x) => x.url));
     B.lista = [
@@ -1312,7 +1359,8 @@ function telaPronto() {
 /* 🎞️ Storyboard: uma foto de cada cena + a narração (Release storyboard-*), antes de gastar o render do vídeo inteiro */
 function telaStoryboard() {
   const r = V.rel;
-  if (!r) return html`<p class="em"><b>Nada aqui ainda</b>O storyboard aparece aqui quando for gerado.</p>`;
+  if (!r)
+    return html`<p class="em"><b>Nada aqui ainda</b>O storyboard aparece aqui quando for gerado.</p>`;
   const p = V.enviado || V.pedido || { cenas: [] },
     l = storyboardDoRelease(r),
     a = arquivo(r, 'narracao.mp3');
@@ -1616,7 +1664,7 @@ async function comFundos(/** @type {any} */ pedido, /** @type {any[]} */ arquivo
   return { ...pedido, cenas };
 }
 
-/* Baixa as fotos do Commons das cenas (pelo /api/foto) e grava em fundos/foto-N.jpg, com cena.imagem apontando para ela.
+/* Baixa as fotos das cenas (pelo /api/foto) e grava em fundos/foto-N.jpg, com cena.imagem apontando para ela.
    A cena continua com cena.foto (crédito); a foto vale mais que a imagem gerada da mesma cena, como no GitHub.
    Foto que falhar fica só com o endereço (sem cena.imagem): o GitHub ainda tenta baixar. */
 async function comFotos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos) {
@@ -1634,7 +1682,7 @@ async function comFotos(/** @type {any} */ pedido, /** @type {any[]} */ arquivos
     V.msg = `Baixando foto ${k} de ${alvo.length}…`;
     desenhaVideo();
     try {
-      const j = await baixaFoto(c.foto.url);
+      const j = await baixaFoto(c.foto);
       const nome = `foto-${k}.${/png/.test(j.mime || '') ? 'png' : 'jpg'}`;
       arquivos.push({ path: `${pastaDoItem('video', V.nome)}/fundos/${nome}`, base64: j.image });
       cenas.push({ ...c, imagem: nome });
@@ -2195,11 +2243,14 @@ async function cliqueVideo(/** @type {Event} */ e) {
     const fontes = fontesFotoLiberadas(),
       daFoto =
         c.foto &&
-        { 'Wikimedia Commons': 'commons', Pixabay: 'pixabay', NASA: 'nasa' }[c.foto.fonte];
+        { Brave: 'brave', 'Wikimedia Commons': 'commons', Pixabay: 'pixabay', NASA: 'nasa' }[
+          c.foto.fonte
+        ];
     V.busca = {
       i,
       termo: c.fotoBusca || '',
-      fonte: fontes.some(x => x.id === daFoto) ? daFoto : 'commons',
+      /* Brave é o motor principal (o padrão da busca); sem a chave dele, a primeira fonte liberada */
+      fonte: fontes.some(x => x.id === daFoto) ? daFoto : fontes[0].id,
       lista: null
     };
     desenhaVideo();
@@ -2218,6 +2269,18 @@ async function cliqueVideo(/** @type {Event} */ e) {
     if (q) V.busca.termo = q.value.trim();
     V.busca.fonte = String(b.dataset.x);
     return buscaDaCena();
+  }
+  if (a === 'fotoSafe') {
+    /* Liga/desliga o Safe Search do Brave e guarda a escolha no aparelho; busca de novo já com o novo ajuste */
+    prefs.safeSearch = !safeSearchLigado();
+    salvar('pf', prefs);
+    const q = $('#vfq');
+    if (V.busca && q) V.busca.termo = q.value.trim();
+    if (V.busca && V.busca.termo) {
+      V.busca.fonte = 'brave';
+      return buscaDaCena();
+    }
+    return desenhaVideo();
   }
   if (a === 'fotoBusca') {
     const q = $('#vfq');
@@ -2413,8 +2476,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
     const tag = V.rel.tag_name;
     /* o pedido: o da tela (acabou de gerar, ou o kit já carregou), o guardado, ou o do repositório.
        O {} que o kit grava quando o pedido sumiu não vale: nesse caso tenta ler do repositório. */
-    let pedido =
-      V.relPedidoTag === tag && V.relPedido && V.relPedido.titulo ? V.relPedido : null;
+    let pedido = V.relPedidoTag === tag && V.relPedido && V.relPedido.titulo ? V.relPedido : null;
     if (!pedido && V.nome === it.nome) pedido = V.pedido || V.enviado || null;
     if (!pedido) {
       try {
@@ -2520,17 +2582,13 @@ async function desenhaListaVideos() {
   const el = $('#vl');
   el.innerHTML = html`<p class="em">Carregando…</p>`;
   try {
-    const rs = (await listaReleases()).filter((/** @type {any} */ r) =>
-      /^video-/.test(r.tag_name)
-    );
+    const rs = (await listaReleases()).filter((/** @type {any} */ r) => /^video-/.test(r.tag_name));
     el.innerHTML = rs.length
       ? juntaHtml(
-          rs.map(
-            (/** @type {any} */ r, /** @type {number} */ i) => {
-              const capa = arquivo(r, 'capa.jpg');
-              return html`<div class="vlrow"><button class="it" data-vl="${i}">${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${ic('video')} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`;
-            }
-          )
+          rs.map((/** @type {any} */ r, /** @type {number} */ i) => {
+            const capa = arquivo(r, 'capa.jpg');
+            return html`<div class="vlrow"><button class="it" data-vl="${i}">${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${ic('video')} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`;
+          })
         )
       : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">${ic('video')} Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
@@ -2719,6 +2777,15 @@ function desenhaAbaVideo(/** @type {string} */ n) {
 }
 
 $('#vv').addEventListener('click', cliqueVideo);
+/* Miniatura que falha ao carregar (site de origem fora do ar etc.) some da grade sem travar a busca nem a escolha */
+$('#vv').addEventListener(
+  'error',
+  (/** @type {Event} */ e) => {
+    const img = /** @type {HTMLImageElement} */ (e.target);
+    if (img && img.tagName === 'IMG' && img.closest('.vgrade, .vfoto')) img.style.display = 'none';
+  },
+  true
+);
 $('#vs').addEventListener('click', cliqueAjustesVideo);
 $('#vlr').onclick = desenhaListaVideos;
 /* Enter no campo da busca de fotos = buscar */
@@ -2785,4 +2852,3 @@ export {
   linhaDado,
   _video
 };
-

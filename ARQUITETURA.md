@@ -51,7 +51,7 @@ flowchart TB
     GH[GitHub API]
     AI[Gemini · Groq · OpenRouter<br/>IAs personalizadas]
     DATA[IBGE · BCB · Banco Mundial<br/>Câmara · Senado · Wikipédia…]
-    MED[Wikimedia · Pixabay · NASA<br/>Freesound]
+    MED[Brave · Wikimedia · Pixabay · NASA<br/>Freesound]
   end
   subgraph Repos["Repositórios do GitHub"]
     APPS[(meus-apps<br/>+ GitHub Pages)]
@@ -145,7 +145,7 @@ sequenceDiagram
   A->>P: GET /api/dados (só fontes liberadas)
   A->>I: roteiro em JSON (dados, cenas, ganchos, post)
   A->>A: conferência dos números (video-regras.js)
-  A->>P: fotos (/api/dados, /api/fotos) e sons (/api/sons)
+  A->>P: fotos (Brave principal; Wikimedia/Pixabay/NASA fallback) e sons (/api/sons)
   U->>A: revisão, trocas de foto e som, Aprovar
   A->>P: /api/foto e /api/som (baixa os arquivos)
   A->>R: commit único: pedido.json + fundos/ + sons/
@@ -187,8 +187,8 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 | `sessao.js` | `/api/login`, `/api/logout`, `/api/sessoes` | Senha, cookie assinado (HMAC), limite de tentativas, aparelhos conectados. |
 | `github.js` | `/api/github/*` | Lista fechada de rotas (`GH_ROTAS`), bloqueio de `force`, proteção da branch principal, redirecionamentos sem token. |
 | `ia.js` | `/api/models`, `/api/chat`, `/api/image` | Provedores, quatro formatos de API, streaming, domínios liberados para chaves, geração de imagem. |
-| `dados.js` | `/api/dados`, `/api/foto` | Fontes de dados públicos (lista fechada) e download de fotos (Commons, Pixabay, NASA). |
-| `fotos.js` | `/api/fotos` | Busca no Pixabay (chave no servidor) e na NASA, no formato das fotos do Commons. |
+| `dados.js` | `/api/dados`, `/api/foto` | Fontes de dados públicos (lista fechada) e download de fotos (Brave assinada, Commons, Pixabay, NASA). |
+| `fotos.js` | `/api/fotos` | Busca de imagens no Brave (motor principal, chave no servidor, Safe Search ligável/desligável), no Pixabay e na NASA (fallback), no formato das fotos do Commons. |
 | `sons.js` | `/api/sons`, `/api/som` | Busca e download de sons de ambiente do Freesound (CC0 e CC BY). |
 | `conectores.js` | `/api/conectores/*`, `/api/publico/conectores/*` | Catálogo fechado, concessões por projeto, execução privada/pública e adaptadores Open-Meteo, Wikipédia e Freesound. Usa KV `CONNECTORS`; limite público atômico com o Durable Object `LIMITE_CONECTORES` (`do-limite/`), ou por KV sem ele. Identidade de visitante por token de projeto (passo 3): token `pk_...` gerado na aprovação, guardado só como hash SHA-256, conferido no cabeçalho `X-PocketCode-Token` junto com origem exata e cota, com rotação em `POST /api/conectores/token`. |
 

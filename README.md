@@ -69,7 +69,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Roteiro livre**: para curiosidades e histórias; pode usar dados informados pela pessoa e datas verificadas na Wikipédia, com aviso de texto escrito com IA (opcional).
 - **Sem conferência**: roteiro livre com números e fatos sem validação de fontes. A estrutura do pedido, os formatos e os limites das cenas continuam sendo verificados. O aviso de conteúdo não conferido aparece por padrão.
 - **Cenas prontas**: título, número, barras, linha, ranking, comparação, mapa do Brasil e de municípios, bonequinhos (%), linha do tempo, lista e texto; e, opcionalmente, cenas animadas escritas pela IA com regras de segurança.
-- **Imagens**: fotos do **Wikimedia Commons**, **Pixabay** e **NASA**, imagens geradas (FLUX) e imagens escolhidas pela própria pessoa na galeria ou câmera do celular.
+- **Imagens**: busca de imagens do **Brave** como motor principal (com botão de Safe Search; se o Brave falhar ou não retornar nada, cai para **Wikimedia Commons**, **Pixabay** e **NASA**), imagens geradas (FLUX) e imagens escolhidas pela própria pessoa na galeria ou câmera do celular.
 - **Som**: vozes neurais grátis (Edge TTS), 7 trilhas geradas na hora (sem direito autoral) com controle de volume, efeitos sonoros em 4 estilos e **sons de ambiente do Freesound** (CC0 e CC BY) por cena.
 - **Legendas** em 4 estilos, 5 temas visuais (ou escolha da IA), storyboard antes do vídeo, kit para postar (capa, texto e hashtags), créditos automáticos e sons de ambiente por cena.
 
@@ -99,7 +99,7 @@ flowchart LR
   P --> G[GitHub API]
   P --> IA[APIs de IA]
   P --> D[Fontes de dados públicos]
-  P --> M[Wikimedia · Pixabay · NASA · Freesound]
+  P --> M[Brave · Wikimedia · Pixabay · NASA · Freesound]
   G --> R1[(meus-apps<br/>seus apps + GitHub Pages)]
   G --> R2[(meus-videos<br/>pedidos + Actions + Releases)]
   G --> R3[(minhas-skills)]
@@ -137,7 +137,8 @@ O passo a passo completo, as permissões do token e os recursos opcionais estão
 | `GITHUB_TOKEN` | sim | Token *fine-grained* com Contents, Pull requests, Pages, Actions e Workflows. |
 | `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` | ao menos uma IA | Provedores embutidos. |
 | `CUSTOM_<NOME>_KEY` | opcional | Chave de uma IA cadastrada em *Ajustes → ➕ Adicionar outra IA*. |
-| `PIXABAY_API_KEY` | opcional | Busca de fotos no Pixabay (modo Vídeo). |
+| `BRAVE_API_KEY` | opcional | Busca de imagens do Brave, motor principal (modo Vídeo). |
+| `PIXABAY_API_KEY` | opcional | Busca de fotos no Pixabay, fallback (modo Vídeo). |
 | `FREESOUND_API_KEY` | opcional | Sons de ambiente (modo Vídeo). |
 | `CUSTOM_HOSTS`, `DADOS_HOSTS`, `VIDEOS_REPO` | se precisar | Domínios extras de IA, fontes de dados extras e outro repositório de vídeos (tipo *Texto*). |
 | KV `LOCK`, KV `CONNECTORS`, Workers AI `AI` | recomendado | *Bindings*: `LOCK` = limite de tentativas de senha e aparelhos conectados; `CONNECTORS` (namespace separado) = aprovações da Central de APIs (sem ele a Central responde 503); `AI` = geração de imagens. |

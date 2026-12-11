@@ -145,15 +145,18 @@ async function rotaDados(request, env, url) {
   }
 }
 
-/* /api/foto?url=...: baixa a foto escolhida para uma cena (Wikimedia Commons, Pixabay ou NASA) para o app gravar junto com o pedido
-   do vídeo. O GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub) e o Pixabay não deixa usar o
-   endereço deles direto, então quem baixa é o Cloudflare. Só os domínios de FOTO_HOSTS, só JPEG/PNG, até FOTO_MAX.
+/* /api/foto?url=...: baixa a foto escolhida para uma cena (Brave, Wikimedia Commons, Pixabay ou NASA) para o app gravar junto com o
+   pedido do vídeo. O GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub) e o Pixabay não deixa usar o
+   endereço deles direto, então quem baixa é o Cloudflare. Só os domínios de FOTO_HOSTS, só JPEG/PNG, até FOTO_MAX — com uma exceção:
+   a imagem original de um resultado do Brave pode estar em qualquer site público, então ela só baixa com a assinatura que o próprio
+   servidor pôs no resultado da busca (assinaFoto, em fotos.js; sem assinatura válida, nenhum endereço fora da lista é buscado).
    Devolve { image (base64), mime }, como o /api/image. Foto da NASA: tenta a versão ~large e, se não houver, ~medium e ~small. */
 const FOTO_HOSTS = [
   'upload.wikimedia.org',
   'pixabay.com',
   'cdn.pixabay.com',
-  'images-assets.nasa.gov'
+  'images-assets.nasa.gov',
+  'imgs.search.brave.com'
 ];
 const FOTO_MAX = 6 * 1024 * 1024,
   FOTO_SALTOS = 3; // valida até três redirecionamentos, sempre dentro da allowlist
@@ -171,25 +174,87 @@ function urlFotoLiberada(txt) {
   u.hash = '';
   return u;
 }
+/** Endereço https de site público (sem credencial, porta ou IP/localhost): o mínimo para uma foto do Brave assinada */
+function urlPublica(txt) {
+  let u;
+  try {
+    u = new URL(String(txt || ''));
+  } catch {
+    return null;
+  }
+  const host = u.hostname.toLowerCase();
+  if (
+    u.protocol !== 'https:' ||
+    u.username ||
+    u.password ||
+    (u.port && u.port !== '443') ||
+    !host.includes('.') ||
+    host === 'localhost' ||
+    /\.(local|internal|lan|home)$/.test(host) ||
+    /^\d+\.\d+\.\d+\.\d+$/.test(host) ||
+    host.includes(':')
+  )
+    return null;
+  u.hash = '';
+  return u;
+}
+/* Assinatura da foto do Brave: HMAC do endereço com um segredo que já existe no servidor (nunca vai para o app; o app só devolve a
+   assinatura junto do endereço). Assim o /api/foto baixa a imagem original que o Brave achou, sem virar buscador de qualquer site. */
+const segredoFoto = env =>
+  String((env && (env.SESSION_SECRET || env.APP_PASSWORD || env.BRAVE_API_KEY)) || '');
+async function assinaFoto(url, env) {
+  const segredo = segredoFoto(env);
+  if (!segredo) return '';
+  const chave = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(segredo),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const mac = await crypto.subtle.sign('HMAC', chave, new TextEncoder().encode(String(url)));
+  return btoa(String.fromCharCode(...new Uint8Array(mac)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+async function assinaturaFotoOk(url, assinatura, env) {
+  if (!assinatura) return false;
+  const esperada = await assinaFoto(url, env);
+  if (!esperada || esperada.length !== String(assinatura).length) return false;
+  let dif = 0;
+  for (let i = 0; i < esperada.length; i++)
+    dif |= esperada.charCodeAt(i) ^ String(assinatura).charCodeAt(i);
+  return dif === 0;
+}
 function base64De(/** @type {Uint8Array} */ b) {
   let s = '';
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 }
-async function rotaFoto(request, url) {
+async function rotaFoto(request, url, env) {
   if (request.method !== 'GET') return J({ error: 'Use GET.' }, 405);
-  const inicial = urlFotoLiberada(url.searchParams.get('url'));
+  const pedida = url.searchParams.get('url');
+  let inicial = urlFotoLiberada(pedida);
+  /* Fora da lista, só a imagem original de um resultado do Brave, com a assinatura do servidor e em site público */
+  const assinada =
+    !inicial &&
+    (await assinaturaFotoOk(pedida, url.searchParams.get('assinatura'), env)) &&
+    !!urlPublica(pedida);
+  if (assinada) inicial = urlPublica(pedida);
   if (!inicial) return J({ error: 'Só fotos de ' + FOTO_HOSTS.join(', ') + ' (https).' }, 403);
   const ac = new AbortController(),
     tm = setTimeout(() => ac.abort(), DADOS_TEMPO);
   try {
     const tentativas =
       inicial.hostname === 'images-assets.nasa.gov' && /~large\.jpg$/.test(inicial.pathname)
-        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v => inicial.href.replace(/~large\.jpg$/, v))
+        ? ['~large.jpg', '~medium.jpg', '~small.jpg'].map(v =>
+            inicial.href.replace(/~large\.jpg$/, v)
+          )
         : [inicial.href];
     let r;
     for (const tentativa of tentativas) {
-      let alvo = urlFotoLiberada(tentativa);
+      let alvo = urlFotoLiberada(tentativa) || (assinada ? urlPublica(tentativa) : null);
       if (!alvo) return J({ error: 'Endereço de foto não permitido.' }, 403);
       for (let salto = 0; ; salto++) {
         r = await fetch(alvo.href, {
@@ -203,34 +268,49 @@ async function rotaFoto(request, url) {
         if (![301, 302, 303, 307, 308].includes(r.status)) break;
         const destino = r.headers.get('Location');
         if (!destino) {
-          try { await r.body?.cancel(); } catch {}
+          try {
+            await r.body?.cancel();
+          } catch {}
           return J({ error: 'A fonte redirecionou sem informar o destino.' }, 502);
         }
         if (salto >= FOTO_SALTOS) {
-          try { await r.body?.cancel(); } catch {}
+          try {
+            await r.body?.cancel();
+          } catch {}
           return J({ error: 'A fonte redirecionou muitas vezes.' }, 502);
         }
-        const proximo = urlFotoLiberada(new URL(destino, alvo).href);
+        const destinoUrl = new URL(destino, alvo).href;
+        const proximo = urlFotoLiberada(destinoUrl) || (assinada ? urlPublica(destinoUrl) : null);
         if (!proximo) {
-          try { await r.body?.cancel(); } catch {}
+          try {
+            await r.body?.cancel();
+          } catch {}
           return J({ error: 'A fonte redirecionou para um domínio não permitido.' }, 502);
         }
-        try { await r.body?.cancel(); } catch {}
+        try {
+          await r.body?.cancel();
+        } catch {}
         alvo = proximo;
       }
       if (r.status !== 404 && r.status !== 403) break;
-      try { await r.body?.cancel(); } catch {}
+      try {
+        await r.body?.cancel();
+      } catch {}
     }
     if (!r) return J({ error: 'Foto não encontrada.' }, 502);
     const mime = (r.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
     if (!r.ok) return J({ error: 'A fonte de imagens respondeu ' + r.status + '.' }, 502);
     if (!/^image\/(jpeg|png)$/.test(mime)) {
-      try { await r.body?.cancel(); } catch {}
+      try {
+        await r.body?.cancel();
+      } catch {}
       return J({ error: 'Não é JPEG nem PNG.' }, 502);
     }
     const informado = Number(r.headers.get('Content-Length'));
     if (Number.isFinite(informado) && informado > FOTO_MAX) {
-      try { await r.body?.cancel(); } catch {}
+      try {
+        await r.body?.cancel();
+      } catch {}
       return J({ error: 'Foto grande demais (limite de 6 MB).' }, 413);
     }
     const leitor = r.body && r.body.getReader();
@@ -242,7 +322,9 @@ async function rotaFoto(request, url) {
       if (done) break;
       n += value.length;
       if (n > FOTO_MAX) {
-        try { await leitor.cancel(); } catch {}
+        try {
+          await leitor.cancel();
+        } catch {}
         return J({ error: 'Foto grande demais (limite de 6 MB).' }, 413);
       }
       partes.push(value);
@@ -276,6 +358,9 @@ export {
   hostLiberado as hostDadosLiberado,
   urlLiberada,
   urlFotoLiberada,
+  urlPublica,
+  assinaFoto,
+  assinaturaFotoOk,
   FOTO_HOSTS,
   rotaDados,
   rotaFoto

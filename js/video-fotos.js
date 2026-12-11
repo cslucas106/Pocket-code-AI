@@ -1,23 +1,29 @@
-/* 📷 Fotos reais para o fundo das cenas do vídeo: Wikimedia Commons (padrão), Pixabay e NASA (tela de busca da cena).
-   A IA sugere um termo de busca por cena ("fotoBusca"); o app procura no Commons pelo /api/dados (commons.wikimedia.org é
-   fonte liberada), fica só com licença livre (CC0, domínio público, CC BY, CC BY-SA) e guarda na cena o endereço, o autor,
-   a licença e a página da foto. Ao gravar o pedido, o app baixa cada foto pelo /api/foto (o Cloudflare busca no Commons) e grava em
-   videos/<nome>/fundos/foto-N.jpg: o GitHub Actions baixando direto recebe 429 (a Wikimedia limita os servidores do GitHub).
-   Foto que o app não conseguir baixar fica só com o endereço, e o scripts/fotos.mjs do meus-videos ainda tenta. O crédito aparece
-   na cena, no fim do vídeo, nas notas e no post. */
-import { cabecalhosApp, offMsg, servidor } from './base.js';
+/* 📷 Fotos reais para o fundo das cenas do vídeo: Brave (motor principal), Wikimedia Commons, Pixabay e NASA (fallback).
+   A IA sugere um termo de busca por cena ("fotoBusca"); o app procura primeiro no Brave pelo /api/fotos (a chave BRAVE_API_KEY
+   fica no Cloudflare) e, se o Brave falhar, não retornar nada ou nada combinar com a cena, cai sozinho para o Commons (pelo
+   /api/dados, só licença livre), o Pixabay e a NASA, nessa ordem. O Safe Search do Brave tem botão na tela de busca (ligado é o
+   padrão; a escolha fica guardada no aparelho, prefs.safeSearch). No Brave dá para usar qualquer imagem dos resultados: a licença
+   não é garantida ("Confira a licença na fonte"), o autor é o site de origem e a página da foto fica guardada na cena.
+   Ao gravar o pedido, o app baixa cada foto pelo /api/foto e grava em videos/<nome>/fundos/foto-N.jpg: o GitHub Actions baixando
+   direto recebe 429 (a Wikimedia limita os servidores do GitHub). Foto que o app não conseguir baixar fica só com o endereço, e o
+   scripts/fotos.mjs do meus-videos ainda tenta. O crédito aparece na cena, no fim do vídeo, nas notas e no post. */
+import { cabecalhosApp, offMsg, prefs, servidor } from './base.js';
 import { MAX_FOTOS, fotoValida } from './video-regras.js';
 import { buscaFotoComFallback } from './video-fotos-fallback.js';
 
 const LARGURA = 1280, // tamanho da foto que o vídeo usa (a miniatura do Commons nessa largura)
   POR_BUSCA = 12;
 
-/* Fontes da busca de fotos: o Commons o app busca pelo /api/dados; Pixabay (com a chave no Cloudflare) e NASA pelo /api/fotos */
+/* Fontes da busca de fotos, na ordem de preferência: Brave é o motor principal; Wikimedia, Pixabay e NASA são o fallback.
+   O Commons o app busca pelo /api/dados; Brave e Pixabay (com as chaves no Cloudflare) e NASA pelo /api/fotos. */
 const FONTES_FOTO = [
+  { id: 'brave', nome: 'Brave' },
   { id: 'commons', nome: 'Wikimedia' },
   { id: 'pixabay', nome: 'Pixabay' },
   { id: 'nasa', nome: 'NASA' }
 ];
+/** Safe Search do Brave ligado? Ligado é o padrão; o botão da tela de busca guarda a escolha em prefs.safeSearch */
+const safeSearchLigado = () => prefs.safeSearch !== false;
 
 /** Endereço da busca de imagens no Commons (arquivos de imagem, com autor e licença); pagina começa em 1 */
 function urlBuscaCommons(/** @type {string} */ termo, pagina = 1) {
@@ -101,11 +107,11 @@ function fotosDaResposta(/** @type {string} */ corpo) {
     .map(({ mime, ...f }) => f);
 }
 
-/** Procura fotos para um termo numa fonte (commons, pixabay ou nasa), na página pedida. Devolve a lista (pode ser vazia).
+/** Procura fotos para um termo numa fonte (brave, commons, pixabay ou nasa), na página pedida. Devolve a lista (pode ser vazia).
     erro = true: erros da fonte viram exceção (para a tela de busca mostrar o motivo); senão viram lista vazia. */
 async function buscaFotos(
   /** @type {string} */ termo,
-  fonte = 'commons',
+  fonte = 'brave',
   pagina = 1,
   erro = false,
   idioma = 'auto'
@@ -128,6 +134,7 @@ async function buscaFotos(
       return fotosDaResposta(String(j.corpo || ''));
     }
     const q = new URLSearchParams({ fonte, q: termo, pagina: String(pagina), idioma });
+    if (fonte === 'brave') q.set('safesearch', safeSearchLigado() ? '1' : '0');
     const r = await fetch('/api/fotos?' + q.toString(), { headers: cabecalhosApp() });
     const j = await r
       .json()
@@ -140,30 +147,53 @@ async function buscaFotos(
   }
 }
 
-/** Baixa a foto pelo proxy: { image (base64), mime }. Erro vira exceção. */
-async function baixaFoto(/** @type {string} */ url) {
-  const ac = new AbortController(),
-    tm = setTimeout(() => ac.abort(), 30000);
-  try {
-    const r = await fetch('/api/foto?url=' + encodeURIComponent(url), {
-      headers: cabecalhosApp(),
-      signal: ac.signal
-    });
-    const j = await r
-      .json()
-      .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
-    if (!r.ok || !j.image) throw Error(j.error || String(r.status));
-    return j;
-  } finally {
-    clearTimeout(tm);
+/** Baixa a foto pelo proxy: { image (base64), mime }. Erro vira exceção.
+    Aceita o endereço ou a foto inteira: na foto do Brave, tenta a imagem original (com a assinatura do servidor) e, se ela
+    falhar (site fora do ar, formato que não é JPEG/PNG, grande demais), tenta a miniatura do Brave — assim qualquer imagem
+    escolhida nos resultados dá para usar, sem travar nas que falham. */
+async function baixaFoto(/** @type {any} */ foto) {
+  const tentativas =
+    typeof foto === 'string'
+      ? [{ url: foto }]
+      : [
+          { url: foto && foto.url, assinatura: foto && foto.assinatura },
+          ...(foto && foto.miniatura && foto.miniatura !== foto.url
+            ? [{ url: foto.miniatura }]
+            : [])
+        ].filter(t => t.url);
+  let ultimoErro;
+  for (const t of tentativas) {
+    const ac = new AbortController(),
+      tm = setTimeout(() => ac.abort(), 30000);
+    try {
+      const q = new URLSearchParams({ url: t.url });
+      if (t.assinatura) q.set('assinatura', t.assinatura);
+      const r = await fetch('/api/foto?' + q.toString(), {
+        headers: cabecalhosApp(),
+        signal: ac.signal
+      });
+      const j = await r
+        .json()
+        .catch(() => ({ error: 'Resposta inválida do proxy (' + r.status + ')' }));
+      if (!r.ok || !j.image) throw Error(j.error || String(r.status));
+      return j;
+    } catch (e) {
+      ultimoErro = e;
+    } finally {
+      clearTimeout(tm);
+    }
   }
+  throw ultimoErro || Error('Não consegui baixar a foto.');
 }
 
-/** Fontes que dá para usar agora (o Pixabay só com o segredo PIXABAY_API_KEY no Cloudflare) */
-const fontesFotoLiberadas = () => FONTES_FOTO.filter(f => f.id !== 'pixabay' || servidor.pixabay);
+/** Fontes que dá para usar agora (Brave e Pixabay só com os segredos BRAVE_API_KEY/PIXABAY_API_KEY no Cloudflare) */
+const fontesFotoLiberadas = () =>
+  FONTES_FOTO.filter(
+    f => (f.id !== 'brave' || servidor.brave) && (f.id !== 'pixabay' || servidor.pixabay)
+  );
 
 /**
- * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Commons e põe a 1ª foto boa em cena.foto.
+ * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Brave (fallback: Commons, Pixabay, NASA) e põe a 1ª foto boa em cena.foto.
  * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i.
  * aviso(txt) mostra o andamento.
  */
@@ -181,12 +211,11 @@ async function poeFotos(
     .slice(0, MAX_FOTOS);
   for (const [k, [c, i]] of alvo.entries()) {
     aviso(`Procurando fotos (${k + 1} de ${alvo.length}): ${c.fotoBusca}`);
-    /* Wikimedia primeiro; Pixabay se configurado; NASA como fallback público, sem chave. */
-    const l = await buscaFotoComFallback(
-      { en: c.fotoBusca, pt: c.fotoBuscaPt },
-      buscaFotos,
-      !!servidor.pixabay
-    );
+    /* Brave primeiro (motor principal); se falhar, não retornar nada ou nada combinar, Wikimedia, Pixabay e NASA de fallback. */
+    const l = await buscaFotoComFallback({ en: c.fotoBusca, pt: c.fotoBuscaPt }, buscaFotos, {
+      brave: !!servidor.brave,
+      pixabay: !!servidor.pixabay
+    });
     opcoes[i] = l;
     const { foto, ...resto } = c;
     cenas[i] = l.length ? { ...resto, foto: l[0] } : resto;
@@ -196,6 +225,7 @@ async function poeFotos(
 
 export {
   FONTES_FOTO,
+  safeSearchLigado,
   LICENCA_LIVRE,
   urlBuscaCommons,
   fotosDaResposta,

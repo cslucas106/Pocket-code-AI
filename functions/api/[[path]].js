@@ -4,8 +4,8 @@
 //   github.js  /api/github/*: lista fechada de chamadas, bloqueios e redirecionamentos
 //   ia.js      /api/models, /api/chat e /api/image: provedores, formatos, streaming
 //   dados.js   /api/dados: dados públicos (IBGE, Banco Central...) para o modo Vídeo, só fontes liberadas;
-//              /api/foto: baixa a foto (Commons, Pixabay ou NASA) que vai no vídeo
-//   fotos.js   /api/fotos: busca fotos no Pixabay (segredo PIXABAY_API_KEY) e na NASA
+//              /api/foto: baixa a foto (Brave, Commons, Pixabay ou NASA) que vai no vídeo
+//   fotos.js   /api/fotos: busca fotos no Brave (motor principal, segredo BRAVE_API_KEY), no Pixabay (fallback) e na NASA (fallback)
 //   sons.js    /api/sons e /api/som: sons de ambiente do Freesound (segredo FREESOUND_API_KEY)
 //   uso.js     /api/uso: neurons do Workers AI gastos hoje (segredos CF_ACCOUNT_ID e CF_ANALYTICS_TOKEN)
 //   resposta.js  a resposta JSON (J)
@@ -85,6 +85,7 @@ export async function onRequest({ request, env, params }) {
         protected: true,
         image: !!env.AI,
         imageGemini: !!env.GEMINI_API_KEY,
+        brave: !!env.BRAVE_API_KEY,
         pixabay: !!env.PIXABAY_API_KEY,
         freesound: !!env.FREESOUND_API_KEY,
         uso: !!(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN),
@@ -113,7 +114,7 @@ export async function onRequest({ request, env, params }) {
   if (path === 'chat' && request.method === 'POST') return rotaChat(request, env);
   if (path === 'image' && request.method === 'POST') return rotaImagem(request, env);
   if (path === 'dados') return rotaDados(request, env, url);
-  if (path === 'foto') return rotaFoto(request, url);
+  if (path === 'foto') return rotaFoto(request, url, env);
   if (path === 'fotos') return rotaFotos(request, env, url);
   if (path === 'sons') return rotaSons(request, env, url);
   if (path === 'som') return rotaSom(request, url);

@@ -120,6 +120,8 @@ declare global {
     equipeAgentes?: string[];
     /** tamanho dos apps gerados (📐) */
     tam?: string;
+    /** Safe Search da busca de imagens do Brave (padrão ligado; false desliga) */
+    safeSearch?: boolean;
     /** gerador de imagens: gemini (Nano Banana) ou cloudflare (FLUX) */
     img?: string;
     /** modelo de imagem do Gemini (vazio = padrão do app) */
@@ -157,6 +159,10 @@ declare global {
     uso?: boolean;
     /** há GEMINI_API_KEY: dá para gerar imagens pelo Gemini */
     imageGemini?: boolean;
+    /** há BRAVE_API_KEY: busca de imagens do Brave (motor principal) */
+    brave?: boolean;
+    /** há PIXABAY_API_KEY: busca de fotos no Pixabay (fallback) */
+    pixabay?: boolean;
     /** a APP_PASSWORD tem menos de 16 caracteres (o painel avisa) */
     senhaCurta?: boolean;
     [k: string]: any;
