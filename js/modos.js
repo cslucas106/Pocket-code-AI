@@ -8,6 +8,7 @@ import { sheet } from './sheet.js';
 import { desenhaAbaVideo } from './video.js';
 import { desenhaGaleria, desenhaMidia } from './midia.js';
 import { repoVideos } from './video-github.js';
+import { desenhaCinematic } from './cinematic.js';
 
 const MODOS = {
   codigo: { ic: '🧑‍💻', n: 'Código', s: 'agente de código no repositório escolhido', aba: 'chat' },
@@ -18,9 +19,10 @@ const MODOS = {
     s: 'vídeos com dados públicos, gerados no GitHub Actions',
     aba: 'video'
   },
-  midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' }
+  midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' },
+  cinematic: { ic: '🎞️', n: 'Meus Cinematic', s: 'direção visual elaborada com IA', aba: 'cinematic' }
 };
-/** @type {'codigo'|'livre'|'video'|'midia'} */
+/** @type {'codigo'|'livre'|'video'|'midia'|'cinematic'} */
 let modo = carregar('modo', 'codigo');
 if (!(modo in MODOS)) modo = 'codigo';
 /* o Chat livre antigo (estado.free) continua valendo: quem estava nele abre no modo livre */
@@ -28,7 +30,7 @@ if ((modo === 'codigo' || modo === 'livre') && estado.free !== (modo === 'livre'
   modo = estado.free ? 'livre' : 'codigo';
 
 const modoAtual = () => modo;
-const ehCriacao = () => modo === 'video' || modo === 'midia';
+const ehCriacao = () => modo === 'video' || modo === 'midia' || modo === 'cinematic';
 
 function aplica() {
   document.body.dataset.modo = modo;
@@ -44,6 +46,12 @@ function aplica() {
 let config = '';
 function cabecalhoModo() {
   if (!ehCriacao()) return;
+  if (modo === 'cinematic') {
+    $('#repoT').textContent = 'Meus Cinematic';
+    $('#brT').textContent = 'motor Remotion';
+    $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: Meus Cinematic');
+    return;
+  }
   const c = [
     servidor.ok,
     servidor.locked,
@@ -97,7 +105,8 @@ function abreModos() {
 
 /* Desenha o conteúdo das abas novas quando são abertas */
 ganchos.abaAberta = (/** @type {string} */ n) => {
-  if (n === 'midia') desenhaMidia();
+  if (n === 'cinematic') desenhaCinematic();
+  else if (n === 'midia') desenhaMidia();
   else if (n === 'mgal') desenhaGaleria();
   else desenhaAbaVideo(n);
 };
