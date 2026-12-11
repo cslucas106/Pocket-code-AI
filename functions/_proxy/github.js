@@ -29,7 +29,8 @@ const GH_ROTAS = Object.fromEntries(
       GHR + '/actions/workflows/[\\w.-]+',
       GHR + '/actions/workflows/[\\w.-]+/runs',
       GHR + '/releases',
-      GHR + '/releases/tags/[\\w.-]+'
+      GHR + '/releases/tags/[\\w.-]+',
+      GHR + '/releases/assets/\\d+'
     ],
     POST: [
       'user/repos',
@@ -151,14 +152,17 @@ async function rotaGitHub(request, env, url) {
       },
       403
     );
+  const assetDownload = /^repos\/[\\w.-]+\/[\\w.-]+\/releases\/assets\/\\d+$/.test(sub) && ['GET', 'HEAD'].includes(request.method);
   const h = {
     Authorization: 'Bearer ' + env.GITHUB_TOKEN,
-    Accept: request.headers.get('Accept') || 'application/vnd.github+json',
+    Accept: assetDownload ? 'application/octet-stream' : request.headers.get('Accept') || 'application/vnd.github+json',
     'User-Agent': 'pocketcode-ai',
     'X-GitHub-Api-Version': '2022-11-28'
   };
   const ct = request.headers.get('Content-Type');
   if (ct) h['Content-Type'] = ct;
+  const range = request.headers.get('Range');
+  if (assetDownload && range && /^bytes=\\d*-\\d*(,\\d*-\\d*)*$/.test(range)) h.Range = range;
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
   // atualizar branch à força (force) reescreve o histórico: o app nunca faz isso. O corpo é lido como JSON (igual o GitHub lê), porque
   // procurar o texto "force":true deixava passar formas equivalentes, como "\u0066orce":true (o mesmo campo escrito com código de letra).
@@ -246,7 +250,10 @@ async function rotaGitHub(request, env, url) {
     { method: request.method, body },
     h
   );
-  const rh = { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
+  const rh = assetDownload
+    ? Object.fromEntries(['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified'].map(k => [k, r.headers.get(k)]).filter(([, v]) => v))
+    : { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
+  if (assetDownload) rh['Cache-Control'] = 'private, no-store';
   const ex = r.headers.get('github-authentication-token-expiration');
   if (ex) rh['X-Token-Expiry'] = ex;
   return new Response(r.body, { status: r.status, headers: rh });
