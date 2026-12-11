@@ -153,6 +153,8 @@ async function rotaGitHub(request, env, url) {
       403
     );
   const assetDownload = /^repos\/[\\w.-]+\/[\\w.-]+\/releases\/assets\/\\d+$/.test(sub) && ['GET', 'HEAD'].includes(request.method);
+  if (assetDownload && !/^repos\/cslucas106\/meus-cinematic\/releases\/assets\/\d+$/.test(sub))
+    return J({ message: 'O player só acessa vídeos do repositório privado meus-cinematic.' }, 403);
   const h = {
     Authorization: 'Bearer ' + env.GITHUB_TOKEN,
     Accept: assetDownload ? 'application/octet-stream' : request.headers.get('Accept') || 'application/vnd.github+json',
