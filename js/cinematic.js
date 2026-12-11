@@ -10,14 +10,17 @@ const watching = new Set();
 
 const SYS = [
   'Você é diretora audiovisual. Transforme o pedido em plano de vídeo, não slides.',
-  'Responda somente JSON: {"title":"...","description":"...","scenes":[{"type":"opening|statement|fact|closing","headline":"...","body":"...","background":"midnight|ocean|ember|forest|violet","duration":5}]}',
+  'Responda somente JSON: {"title":"...","description":"...","scenes":[{"type":"opening|statement|fact|closing","headline":"...","body":"...","background":"midnight|ocean|ember|forest|violet","duration":5,"visual":{"camera":"static|push-in|pull-out|pan-left|pan-right|drift","depth":"flat|layered","atmosphere":"clean|particles|mist|rays|storm","lighting":"soft|dramatic|underwater|warm","intensity":1}}]}',
   'Crie 4 a 10 cenas, cada uma de 3 a 8 segundos, total até 60s. Uma ideia por cena, abertura com gancho e fechamento. Alterne tipos.',
-  'Português brasileiro. Não invente estatísticas, datas, URLs ou código. Motion graphics procedurais: luz, profundidade, partículas e tipografia animada.'
+  'Português brasileiro. Não invente estatísticas, datas, URLs ou código. Atue também como diretora de fotografia: escolha câmera, profundidade, atmosfera, iluminação e intensidade para CADA cena. Varie movimentos entre cenas vizinhas e faça as escolhas combinarem com o assunto; oceano favorece drift/layered/rays/underwater, cenas íntimas favorecem push-in/soft, impacto pode usar pan-left ou pan-right/dramatic/storm. Motion graphics procedurais: luz, profundidade, partículas e tipografia animada.'
 ].join('\n');
 
 function validate(p) {
   const types = ['opening', 'statement', 'fact', 'closing'];
   const bgs = ['midnight', 'ocean', 'ember', 'forest', 'violet'];
+  const cameras = ['static', 'push-in', 'pull-out', 'pan-left', 'pan-right', 'drift'];
+  const atmospheres = ['clean', 'particles', 'mist', 'rays', 'storm'];
+  const lightings = ['soft', 'dramatic', 'underwater', 'warm'];
   if (!p || !String(p.title || '').trim() || !Array.isArray(p.scenes) || p.scenes.length < 4 || p.scenes.length > 10)
     throw Error('O roteiro precisa ter título e de 4 a 10 cenas.');
   let secs = 0;
@@ -27,7 +30,15 @@ function validate(p) {
     secs += duration;
     const headline = String(s.headline || '').trim().slice(0, 100);
     if (!headline) throw Error('Cena sem título: ' + (i + 1));
-    return { type: s.type, headline, body: String(s.body || '').slice(0, 220), background: bgs.includes(s.background) ? s.background : 'midnight', duration };
+    const background = bgs.includes(s.background) ? s.background : 'midnight';
+    const visual = s.visual || {};
+    return { type: s.type, headline, body: String(s.body || '').slice(0, 220), background, duration, visual: {
+      camera: cameras.includes(visual.camera) ? visual.camera : (background === 'ocean' ? 'drift' : 'push-in'),
+      depth: visual.depth === 'layered' ? 'layered' : 'flat',
+      atmosphere: atmospheres.includes(visual.atmosphere) ? visual.atmosphere : (background === 'ocean' ? 'rays' : 'particles'),
+      lighting: lightings.includes(visual.lighting) ? visual.lighting : (background === 'ocean' ? 'underwater' : background === 'ember' ? 'warm' : 'dramatic'),
+      intensity: Number.isInteger(visual.intensity) ? Math.max(1, Math.min(3, visual.intensity)) : 2
+    } };
   });
   if (secs > 60) throw Error('O vídeo ultrapassa 60 segundos.');
   return { schemaVersion: 1, title: String(p.title).trim().slice(0, 90), description: String(p.description || '').slice(0, 300), fps: 30, scenes };
