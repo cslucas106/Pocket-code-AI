@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { rotaFotos, fotosDoBrave } from '../functions/_proxy/fotos.js';
 import { rotaFoto } from '../functions/_proxy/dados.js';
-import { fotoValida } from '../js/video-regras.js';
+import { fotoValida, MAX_FOTOS, MAX_CENAS } from '../js/video-regras.js';
 
 const ENV = {
   BRAVE_API_KEY: 'chave-de-teste',
@@ -69,7 +69,7 @@ test('brave: busca com a chave no cabeçalho, Safe Search ligado por padrão, e 
     assert.equal(f.miniatura, RESULTADO.thumbnail.src);
     assert.equal(f.pagina, 'https://exemplo.com/caju');
     assert.equal(f.autor, 'exemplo.com');
-    assert.equal(f.licenca, 'Confira a licença na fonte');
+    assert.equal(f.licenca, '', 'sem frase de licença no crédito do vídeo');
     assert.equal(f.fonte, 'Brave');
     assert.ok(f.assinatura, 'imagem original leva a assinatura do servidor');
     assert.ok(fotoValida(f), 'a foto do Brave vale na cena do vídeo');
@@ -168,4 +168,18 @@ test('brave: fotosDoBrave usa a miniatura quando a original não é site públic
   });
   assert.equal(f.url, RESULTADO.thumbnail.src);
   assert.ok(fotoValida(f));
+});
+
+test('brave: crédito sem frase de licença e teto de fotos é uma por cena', () => {
+  const f = {
+    url: 'https://cdn.exemplo.com/caju.jpg',
+    pagina: 'https://exemplo.com/caju',
+    autor: 'exemplo.com',
+    licenca: '',
+    fonte: 'Brave'
+  };
+  assert.ok(fotoValida(f));
+  assert.ok(fotoValida({ ...f, licenca: 'Confira a licença na fonte' }), 'pedido antigo continua válido');
+  assert.equal(MAX_FOTOS, MAX_CENAS);
+  assert.ok(MAX_FOTOS > 6, 'sem o teto antigo de 6 fotos por vídeo');
 });

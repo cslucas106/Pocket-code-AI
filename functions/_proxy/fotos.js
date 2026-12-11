@@ -3,7 +3,8 @@
      [{ url, miniatura, pagina, autor, licenca, titulo, largura, altura, fonte }]
    - Brave (motor principal): precisa do segredo BRAVE_API_KEY no Cloudflare (a chave nunca vai para o app; vai no cabeçalho
      X-Subscription-Token). safesearch=0 desliga o filtro (safesearch=off na API); ligado é o padrão (strict). A imagem pode ser de
-     qualquer site, então a licença não é garantida: o resultado diz "Confira a licença na fonte", o autor é o site de origem e a
+     qualquer site, então a licença não é garantida: o aviso fica só na tela de busca do app (licenca vai vazia, para não
+     marcar "Confira a licença na fonte" no vídeo), o autor é o site de origem e a
      imagem original leva uma assinatura do servidor para o /api/foto poder baixá-la (ver dados.js). A miniatura é a do Brave
      (imgs.search.brave.com).
    - Pixabay (fallback): precisa do segredo PIXABAY_API_KEY no Cloudflare. Licença Pixabay: livre, sem crédito obrigatório; o app
@@ -60,7 +61,7 @@ function fotosDoBrave(/** @type {any} */ j) {
         miniatura,
         pagina,
         autor,
-        licenca: 'Confira a licença na fonte',
+        licenca: '',
         titulo: limpo(r.title, 120),
         largura: Number(props.width) || Number(r.thumbnail && r.thumbnail.width) || 0,
         altura: Number(props.height) || Number(r.thumbnail && r.thumbnail.height) || 0,

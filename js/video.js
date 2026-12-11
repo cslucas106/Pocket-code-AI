@@ -829,7 +829,7 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
 /* 🖼️ Imagens do próprio usuário: o arquivo é reduzido no aparelho (lado maior 1600 px, JPEG) e fica só na memória (MINHAS);
    a cena guarda só { id, miniatura }. Ao gerar, vira videos/<nome>/fundos/foto-N.jpg com cena.imagem (nome que o GitHub já aceita). */
 const MINHAS = /** @type {Map<string, {base64: string, mime: string}>} */ (new Map());
-const MINHAS_MAX = 10;
+const MINHAS_MAX = 24; // = MAX_CENAS: uma imagem sua por cena, igual ao teto das fotos buscadas
 const LADO_MINHA = 1600;
 function reduzImagem(/** @type {File} */ arq) {
   return new Promise((res, rej) => {
@@ -889,7 +889,7 @@ function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
   const f = c.foto;
   return juntaHtml(
     f
-      ? html`<div class="vfoto"><img src="${f.miniatura || f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a> · ${f.licenca} · ${f.fonte || 'Wikimedia Commons'}</div></div>`
+      ? html`<div class="vfoto"><img src="${f.miniatura || f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a>${f.licenca && !/^confira a licença na fonte$/i.test(f.licenca) ? ' · ' + f.licenca : ''} · ${f.fonte || 'Wikimedia Commons'}</div></div>`
       : c.fotoBusca
         ? html`<div class="hint">📷 Sem foto para "${c.fotoBusca}".</div>`
         : '',
@@ -903,7 +903,8 @@ function buscaFotoHtml(/** @type {number} */ i) {
     fontes = fontesFotoLiberadas(),
     atual = (V.pedido && (V.pedido.cenas || [])[i]) || {},
     nomeFonte = (fontes.find(x => x.id === B.fonte) || fontes[0]).nome;
-  return html`<div class="vbusca" role="group" aria-label="Buscar foto para a cena ${i + 1}">
+  return html`<div class="vbusca vbusca-foto" role="group" aria-label="Buscar foto para a cena ${i + 1}">
+<div class="vbusca-alca" aria-hidden="true" title="Arraste para baixo para fechar"></div>
 <div class="vbusca-l"><input type="search" id="vfq" value="${B.termo}" placeholder="Ex.: caju, cashew fruit" aria-label="O que procurar" enterkeyhint="search" autocomplete="off"><button class="btn gh vbusca-b" data-v="fotoBusca">${ic('busca')}</button></div>
 <div class="vcs">${fontes.map(x => html`<button class="vc${B.fonte === x.id ? ' on' : ''}" data-v="fotoFonte" data-x="${x.id}" aria-pressed="${B.fonte === x.id}">${x.nome}</button>`)}</div>
 ${servidor.brave ? html`<div class="vcs"><button class="vc${safeSearchLigado() ? ' on' : ''}" data-v="fotoSafe" aria-pressed="${safeSearchLigado()}">Safe Search: ${safeSearchLigado() ? 'ligado' : 'desligado'}</button></div><div class="hint">Safe Search vale para a busca no Brave (ligado é o padrão; a escolha fica guardada neste aparelho). No Brave dá para usar qualquer imagem dos resultados — confira a licença na página de origem.</div>` : html`<div class="hint">Brave: ponha o segredo BRAVE_API_KEY no Cloudflare para ele ser o motor principal de imagens.</div>`}
@@ -2777,6 +2778,37 @@ function desenhaAbaVideo(/** @type {string} */ n) {
 }
 
 $('#vv').addEventListener('click', cliqueVideo);
+/* Busca de fotos é uma folha embaixo da tela: arrastar a alça para baixo fecha (a rolagem dos resultados fica dentro dela) */
+let arrastoBusca = null;
+$('#vv').addEventListener('pointerdown', (/** @type {PointerEvent} */ e) => {
+  const alca = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('.vbusca-alca')
+  );
+  if (!alca) return;
+  const folha = /** @type {HTMLElement} */ (alca.closest('.vbusca-foto'));
+  arrastoBusca = { id: e.pointerId, y0: e.clientY, folha };
+  folha.style.transition = 'none';
+  alca.setPointerCapture(e.pointerId);
+});
+$('#vv').addEventListener('pointermove', (/** @type {PointerEvent} */ e) => {
+  if (!arrastoBusca || e.pointerId !== arrastoBusca.id) return;
+  const dy = Math.max(0, e.clientY - arrastoBusca.y0);
+  arrastoBusca.folha.style.transform = `translateY(${dy}px)`;
+});
+const soltaBusca = (/** @type {PointerEvent} */ e) => {
+  if (!arrastoBusca || e.pointerId !== arrastoBusca.id) return;
+  const dy = e.clientY - arrastoBusca.y0,
+    folha = arrastoBusca.folha;
+  arrastoBusca = null;
+  folha.style.transition = '';
+  folha.style.transform = '';
+  if (dy > 70) {
+    V.busca = null;
+    desenhaVideo();
+  }
+};
+$('#vv').addEventListener('pointerup', soltaBusca);
+$('#vv').addEventListener('pointercancel', soltaBusca);
 /* Miniatura que falha ao carregar (site de origem fora do ar etc.) some da grade sem travar a busca nem a escolha */
 $('#vv').addEventListener(
   'error',
@@ -2791,6 +2823,10 @@ $('#vlr').onclick = desenhaListaVideos;
 /* Enter no campo da busca de fotos = buscar */
 $('#vv').addEventListener('keydown', (/** @type {KeyboardEvent} */ e) => {
   const alvo = /** @type {HTMLInputElement} */ (e.target);
+  if (e.key === 'Escape' && V.busca) {
+    V.busca = null;
+    return desenhaVideo();
+  }
   if ((alvo.id !== 'vfq' && alvo.id !== 'vsq') || e.key !== 'Enter') return;
   e.preventDefault();
   const b = /** @type {HTMLElement|null} */ (

@@ -363,6 +363,11 @@ body[data-modo=codigo] nav button[data-m~=codigo],body[data-modo=livre] nav butt
 .vvol{margin:10px 0 8px}
 /* busca de fotos da cena */
 .vbusca{margin-top:8px;padding:10px;border:1px solid #f9731666;border-radius:10px;background:var(--bg)}
+/* busca de fotos: folha menor, ancorada embaixo, com rolagem própria e alça para arrastar/fechar */
+.vbusca-foto{position:fixed;left:8px;right:8px;bottom:8px;z-index:25;margin:0 auto;max-width:560px;max-height:min(58dvh,560px);overflow-y:auto;overscroll-behavior:contain;border-radius:16px;box-shadow:var(--sombra-2);padding:4px 10px calc(10px + env(safe-area-inset-bottom));transition:transform .18s ease}
+.vbusca-alca{width:120px;height:28px;margin:0 auto 2px;cursor:grab;touch-action:none}
+.vbusca-alca::after{content:'';display:block;width:44px;height:5px;margin:10px auto 0;border-radius:3px;background:var(--b)}
+.vbusca-foto .vgrade{grid-template-columns:repeat(3,1fr)}
 .vbusca-l{display:flex;gap:8px}
 .vbusca-l input{flex:1;min-width:0;min-height:44px;background:var(--c);border:1px solid #6e7681;border-radius:8px;padding:0 12px;color:var(--t);font-size:16px}
 .vbusca-b{width:52px;margin:0;flex-shrink:0}

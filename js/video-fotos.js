@@ -3,7 +3,8 @@
    fica no Cloudflare) e, se o Brave falhar, não retornar nada ou nada combinar com a cena, cai sozinho para o Commons (pelo
    /api/dados, só licença livre), o Pixabay e a NASA, nessa ordem. O Safe Search do Brave tem botão na tela de busca (ligado é o
    padrão; a escolha fica guardada no aparelho, prefs.safeSearch). No Brave dá para usar qualquer imagem dos resultados: a licença
-   não é garantida ("Confira a licença na fonte"), o autor é o site de origem e a página da foto fica guardada na cena.
+   não é garantida (o aviso fica só na tela de busca; a licenca vai vazia para não marcar o vídeo), o autor é o site
+   de origem e a página da foto fica guardada na cena.
    Ao gravar o pedido, o app baixa cada foto pelo /api/foto e grava em videos/<nome>/fundos/foto-N.jpg: o GitHub Actions baixando
    direto recebe 429 (a Wikimedia limita os servidores do GitHub). Foto que o app não conseguir baixar fica só com o endereço, e o
    scripts/fotos.mjs do meus-videos ainda tenta. O crédito aparece na cena, no fim do vídeo, nas notas e no post. */

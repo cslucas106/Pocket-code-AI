@@ -8,6 +8,7 @@ import { fontesTxt } from './video-fontes.js';
 import {
   EFEITOS,
   MAX_CENAS,
+  MAX_FOTOS,
   MAX_SONS,
   TRANSICOES,
   fotoValida,
@@ -24,7 +25,7 @@ const BUSCAS_MAX = 6, // por rodada
 /* cenas curtas (2 a 4 s de fala cada) dão ritmo de vídeo, e não de slide */
 const DURACOES = { 30: 10, 60: 16, 90: 22, 120: 24 };
 const cenasPara = dur => Math.min(MAX_CENAS, DURACOES[dur] || 16);
-const FUNDOS_MAX = 6;
+const FUNDOS_MAX = 6; // imagens geradas (FLUX/Gemini): teto pela cota do gerador, não vale para foto buscada/upload
 
 /* ---------- Busca nas fontes ---------- */
 async function buscaFonte(url) {
@@ -268,7 +269,7 @@ const direcaoTxt = o => [
     ? `- "transicao" em TODAS as cenas: "${o.transicao}" (o usuário escolheu essa; não varie).`
     : '- "transicao" em cada cena: "corte" (impacto), "zoom" (revelar número), "deslizar" (próximo assunto) ou "subir" (conclusão). Varie.',
   o.imagens === 'fotos'
-    ? `- "foto" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): termo EM INGLÊS para a cena exata, com assunto + ação/ambiente/detalhe visual (5 a 10 palavras); evite termos genéricos como "space" ou "nature". Crie também "fotoPt", a tradução natural em PORTUGUÊS com o mesmo significado. Ex.: foto="International Space Station orbiting Earth at night"; fotoPt="Estação Espacial Internacional orbitando a Terra à noite". Não invente elementos que a narração não menciona. Lugares, objetos, natureza e monumentos; evite pessoas vivas. Não use "fundo".`
+    ? `- "foto" (opcional, até ${MAX_FOTOS} cenas, de preferência titulo, texto e lista): termo EM INGLÊS para a cena exata, com assunto + ação/ambiente/detalhe visual (5 a 10 palavras); evite termos genéricos como "space" ou "nature". Crie também "fotoPt", a tradução natural em PORTUGUÊS com o mesmo significado. Ex.: foto="International Space Station orbiting Earth at night"; fotoPt="Estação Espacial Internacional orbitando a Terra à noite". Não invente elementos que a narração não menciona. Lugares, objetos, natureza e monumentos; evite pessoas vivas. Não use "fundo".`
     : o.fundos
       ? `- "fundo" (opcional, até ${FUNDOS_MAX} cenas, de preferência titulo, texto e lista): descrição EM INGLÊS de uma imagem de fundo, ex. "aerial view of Fortaleza beach at sunset, no text". Sem pessoas reais, marcas, bandeiras nem texto na imagem. Não use "foto".`
       : '- Não use "fundo" nem "foto" (sem imagens de fundo neste vídeo).',
@@ -636,7 +637,7 @@ const completa = (j, o) => ({
         o.imagens === 'fotos' &&
         typeof foto === 'string' &&
         foto.trim() &&
-        l.slice(0, i).filter(x => x && typeof x.foto === 'string').length < FUNDOS_MAX
+        l.slice(0, i).filter(x => x && typeof x.foto === 'string').length < MAX_FOTOS
       )
         resto.fotoBusca = foto.trim().slice(0, 100);
       if (o.imagens === 'fotos' && typeof fotoPt === 'string' && fotoPt.trim())

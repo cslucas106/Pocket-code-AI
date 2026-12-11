@@ -1569,13 +1569,30 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
   assert.equal(await pg.locator('.vgf').count(), 2);
   await pg.locator('.vgf').nth(1).click();
   await texto('.vfoto', 'exemplo2.com');
-  await texto('.vfoto', 'Confira a licença na fonte');
+  assert.equal(
+    (await pg.locator('.vfoto').first().innerText()).includes('Confira a licença'),
+    false,
+    'crédito sem a frase de licença'
+  );
   assert.equal(await pg.locator('.vbusca').count(), 0, 'escolher fecha a busca');
   /* trocar pela NASA (reabrir volta para o Brave, com o Safe Search desligado guardado) */
   await pg.locator('[data-v=fotoAbre]').first().click();
   await texto('.vbusca', 'Resultados do Brave');
   await texto('.vbusca', 'Safe Search: desligado');
   assert.equal(await pg.locator('.vgf.on').count(), 1, 'a foto atual aparece marcada');
+  /* folha embaixo da tela, menor que a tela; arrastar a alça para baixo fecha */
+  const folha = await pg.locator('.vbusca-foto').boundingBox(),
+    tela = pg.viewportSize();
+  assert.ok(folha && tela && folha.height < tela.height * 0.65, 'folha menor que a tela');
+  assert.ok(folha.y + folha.height > tela.height - 24, 'folha ancorada embaixo');
+  const alca = await pg.locator('.vbusca-alca').boundingBox();
+  await pg.mouse.move(alca.x + alca.width / 2, alca.y + alca.height / 2);
+  await pg.mouse.down();
+  await pg.mouse.move(alca.x + alca.width / 2, alca.y + 140, { steps: 8 });
+  await pg.mouse.up();
+  assert.equal(await pg.locator('.vbusca').count(), 0, 'arrastar para baixo fecha a busca');
+  await pg.locator('[data-v=fotoAbre]').first().click();
+  await texto('.vbusca', 'Resultados do Brave');
   await pg.locator('[data-v=fotoFonte][data-x=nasa]').click();
   await texto('.vbusca', 'Resultados do NASA');
   await pg.locator('.vgf').first().click();
@@ -1588,7 +1605,8 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
     ['coffe beens', 'strict'],
     ['coffe beens', 'strict'],
     ['coffee beans', 'off'],
-    ['coffee beans', 'off']
+    ['coffee beans', 'off'],
+    ['coffee beans', 'off'] /* reabrir depois de arrastar a folha para fechar */
   ]);
   await pg.locator('[data-v=aprovar]').click();
   await texto('#vv', 'Abrir o Release no GitHub', 20000);
