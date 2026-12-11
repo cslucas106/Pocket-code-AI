@@ -3,7 +3,7 @@
    alinhado com os 30 s do baixaSom (js/video-sons.js). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rotaSom, TEMPO } from '../functions/_proxy/sons.js';
+import { rotaSom, rotaSons, sonsDoFreesound, TEMPO } from '../functions/_proxy/sons.js';
 
 const URL_SOM = 'https://cdn.freesound.org/previews/1/1_2-hq.mp3';
 const pedido = (url = URL_SOM) => new Request('https://x/api/som?url=' + encodeURIComponent(url));
@@ -117,6 +117,68 @@ test('sons: som maior que 3 MB → 413', async () => {
     const { status, corpo } = await json(await chama());
     assert.equal(status, 413);
     assert.match(corpo.error, /grande demais/);
+  } finally {
+    volta();
+  }
+});
+
+test('sons: busca traz tags, descrição, avaliação e downloads normalizados', () => {
+  const sons = sonsDoFreesound({
+    results: [
+      {
+        name: 'Heavy <b>rain</b>',
+        username: 'chuveiro',
+        license: 'https://creativecommons.org/publicdomain/zero/1.0/',
+        duration: 25.04,
+        previews: { 'preview-hq-mp3': URL_SOM },
+        url: 'https://freesound.org/people/chuveiro/sounds/1/',
+        tags: ['rain', ' forest ', '', 42, ...Array(30).fill('x'.repeat(60))],
+        description: '<p>Rain <i>in</i> the forest</p>' + 'a'.repeat(400),
+        avg_rating: 4.46,
+        num_downloads: 1234.9
+      },
+      {
+        name: 'Sem metadados',
+        username: 'ninguem',
+        license: 'https://creativecommons.org/licenses/by/4.0/',
+        duration: 10,
+        previews: { 'preview-hq-mp3': URL_SOM },
+        url: 'https://freesound.org/people/ninguem/sounds/2/'
+      }
+    ]
+  });
+  assert.equal(sons.length, 2);
+  assert.equal(sons[0].licenca, 'CC0');
+  assert.deepEqual(sons[0].tags.slice(0, 2), ['rain', 'forest']);
+  assert.ok(sons[0].tags.length <= 20);
+  assert.ok(sons[0].tags.every(tag => tag.length <= 40));
+  assert.match(sons[0].descricao, /^Rain in the forest/);
+  assert.ok(sons[0].descricao.length <= 300);
+  assert.equal(sons[0].avaliacao, 4.5);
+  assert.equal(sons[0].downloads, 1234);
+  assert.deepEqual(sons[1].tags, []);
+  assert.equal(sons[1].descricao, '');
+  assert.equal(sons[1].avaliacao, null);
+  assert.equal(sons[1].downloads, 0);
+});
+
+test('sons: rotaSons pede os campos de metadados ao Freesound', async () => {
+  const vistos = [];
+  const volta = mockFetch(
+    new Response(JSON.stringify({ results: [], next: null }), {
+      headers: { 'content-type': 'application/json' }
+    }),
+    vistos
+  );
+  try {
+    const req = new Request('https://x/api/sons?q=rain');
+    const { status } = await json(
+      await rotaSons(req, { FREESOUND_API_KEY: 'chave-de-teste' }, new URL(req.url))
+    );
+    assert.equal(status, 200);
+    const fields = new URL(vistos[0][0]).searchParams.get('fields');
+    for (const campo of ['tags', 'description', 'avg_rating', 'num_downloads'])
+      assert.ok(fields.split(',').includes(campo), `fields sem ${campo}: ${fields}`);
   } finally {
     volta();
   }

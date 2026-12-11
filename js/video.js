@@ -51,6 +51,7 @@ import {
 } from './video-fotos.js';
 import { ordenarFotos } from './video-fotos-fallback.js';
 import { baixaSom, buscaSons, poeSons } from './video-sons.js';
+import { duracaoEstimadaCena, ordenarSons } from './video-sons-ranking.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import { adicionaSkill, apagaSkillTela } from './skills-tela.js';
 import {
@@ -1055,7 +1056,7 @@ ${
       ? html`<div class="warn">${B.erro}</div>`
       : B.lista
         ? B.lista.length
-          ? html`<div class="hint">Resultados do Freesound: ▶ ouve, toque no nome para usar.</div><div class="vsons">${B.lista.map(
+          ? html`<div class="hint">Resultados do Freesound, melhores primeiro: ▶ ouve, toque no nome para usar.</div><div class="vsons">${B.lista.map(
               (/** @type {any} */ x, /** @type {number} */ k) =>
                 html`<div class="vsom${atual.som && atual.som.url === x.url ? ' on' : ''}"><button class="vc vsom-p" data-v="somOuve" data-u="${x.url}" aria-label="Ouvir ${x.titulo}">▶</button><button class="vsom-u" data-v="somEscolhe" data-k="${k}"><b>${x.titulo}</b><small>${x.autor} · ${x.licenca} · ${segTxt(x.duracao)}</small></button></div>`
             )}</div>${B.mais ? html`<button class="btn gh2" data-v="somMais"${B.carregando ? ' disabled' : ''}>${B.carregando ? '⏳ Carregando…' : 'Mais resultados'}</button>` : ''}`
@@ -1074,10 +1075,16 @@ async function buscaSomDaCena(mais = false) {
     const r = await buscaSons(B.termo, pagina, true);
     if (V.buscaSom !== B) return;
     const vistos = new Set((mais ? B.lista || [] : []).map((/** @type {any} */ x) => x.url));
-    B.lista = [
-      ...(mais ? B.lista || [] : []),
-      ...r.sons.filter((/** @type {any} */ x) => !vistos.has(x.url))
-    ];
+    /* grade ordenada pelo mesmo ranking da escolha automática (melhores primeiro), sem esconder nenhum */
+    const cenaSom = (V.pedido && (V.pedido.cenas || [])[B.i]) || {};
+    B.lista = ordenarSons(
+      [
+        ...(mais ? B.lista || [] : []),
+        ...r.sons.filter((/** @type {any} */ x) => !vistos.has(x.url))
+      ],
+      B.termo,
+      { duracaoCena: duracaoEstimadaCena(cenaSom) }
+    );
     B.pagina = pagina;
     B.mais = r.mais;
     B.feito = B.termo;

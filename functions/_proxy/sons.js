@@ -1,6 +1,8 @@
 /* 🔊 Sons de ambiente do modo Vídeo (Freesound). Precisa do segredo FREESOUND_API_KEY no Cloudflare (a chave nunca vai para o app).
      /api/sons?q=...&pagina=N  busca sons curtos (1 a 30 s) com licença CC0 ou CC BY (sem as "não comercial") e devolve
-                               [{ url (prévia MP3 de alta qualidade), pagina, autor, licenca, titulo, duracao, fonte }]
+                               [{ url (prévia MP3 de alta qualidade), pagina, autor, licenca, titulo, duracao, fonte,
+                                  tags, descricao, avaliacao, downloads }] — os metadados alimentam o ranking
+                               de ambiente do app (js/video-sons-ranking.js), que não ouve o som
      /api/som?url=...          baixa a prévia escolhida (só cdn.freesound.org, só MP3, até SOM_MAX) e devolve { audio (base64), mime }
    O app grava o MP3 em videos/<nome>/sons/som-N.mp3 e o juntar.py do meus-videos mistura baixinho na cena.
    Usado pelo roteador functions/api/[[path]].js. */
@@ -39,7 +41,17 @@ function sonsDoFreesound(/** @type {any} */ j) {
       licenca: licencaDoSom(s.license),
       titulo: limpo(s.name, 100),
       duracao: Math.round((Number(s.duration) || 0) * 10) / 10,
-      fonte: 'Freesound'
+      fonte: 'Freesound',
+      tags: (Array.isArray(s.tags) ? s.tags : [])
+        .map(tag => limpo(tag, 40))
+        .filter(Boolean)
+        .slice(0, 20),
+      descricao: limpo(s.description, 300),
+      avaliacao:
+        Number.isFinite(Number(s.avg_rating)) && Number(s.avg_rating) > 0
+          ? Math.round(Math.min(5, Number(s.avg_rating)) * 10) / 10
+          : null,
+      downloads: Math.max(0, Math.floor(Number(s.num_downloads) || 0))
     }))
     .filter(
       (/** @type {any} */ s) =>
@@ -68,7 +80,8 @@ async function rotaSons(request, env, url) {
   const p = new URLSearchParams({
     query: q,
     filter: 'duration:[1 TO 30] license:("Creative Commons 0" OR "Attribution")',
-    fields: 'id,name,username,license,duration,previews,url',
+    fields:
+      'id,name,username,license,duration,previews,url,tags,description,avg_rating,num_downloads',
     page_size: String(POR_PAGINA),
     page: String(pagina),
     token: chave

@@ -1,10 +1,14 @@
 /* 🔊 Sons de ambiente das cenas do vídeo (Freesound). Com "Sons de ambiente: 🤖 IA escolhe", a IA escreve "som" (termo em inglês)
-   em até 3 cenas, que vira "somBusca"; o app procura pelo /api/sons (a chave FREESOUND_API_KEY fica no Cloudflare) e põe o primeiro
-   em cena.som = { url (prévia MP3), pagina, autor, licenca, titulo, duracao, fonte }. Só CC0 e CC BY, de 1 a 30 s.
+   em até 3 cenas, que vira "somBusca"; o app procura pelo /api/sons (a chave FREESOUND_API_KEY fica no Cloudflare) e põe o
+   melhor pelo ranking de metadados (video-sons-ranking.js; juiz de IA de texto só na dúvida, video-sons-juiz.js)
+   em cena.som = { url (prévia MP3), pagina, autor, licenca, titulo, duracao, fonte, tags, descricao, avaliacao, downloads }.
+   Só CC0 e CC BY, de 1 a 30 s.
    Ao gravar o pedido, o app baixa cada som pelo /api/som e grava em videos/<nome>/sons/som-N.mp3 (cena.somArquivo); o juntar.py
    do meus-videos mistura baixinho na cena, e o crédito aparece no fim do vídeo, nas notas e no post. */
 import { cabecalhosApp, offMsg, servidor } from './base.js';
-import { MAX_SONS, somValido } from './video-regras.js';
+import { pedeIa } from './chamada-ia.js';
+import { somValido } from './video-regras.js';
+import { poeSonsComJuiz } from './video-sons-juiz.js';
 
 /** Procura sons para um termo (página começa em 1). erro = true: erro vira exceção; senão, lista vazia. Devolve { sons, mais } */
 async function buscaSons(/** @type {string} */ termo, pagina = 1, erro = false) {
@@ -69,23 +73,13 @@ async function baixaSom(/** @type {string} */ url) {
   throw ultimoErro;
 }
 
-/** Para cada cena com "somBusca" (até MAX_SONS), procura no Freesound e põe o primeiro som bom em cena.som. */
+/** Para cada cena com "somBusca" (até MAX_SONS), procura no Freesound e põe o melhor som pelo
+    ranking de metadados (sem repetir som/autor entre cenas), com juiz de IA de texto só na dúvida. */
 async function poeSons(
   /** @type {any} */ pedido,
   /** @type {(t:string)=>void} */ aviso = () => {}
 ) {
-  const cenas = [...(pedido.cenas || [])];
-  const alvo = cenas
-    .map((c, i) => [c, i])
-    .filter(([c]) => c && typeof c.somBusca === 'string' && c.somBusca.trim() && !somValido(c.som))
-    .slice(0, MAX_SONS);
-  for (const [k, [c, i]] of alvo.entries()) {
-    aviso(`Procurando sons (${k + 1} de ${alvo.length}): ${c.somBusca}`);
-    const { sons } = await buscaSons(c.somBusca);
-    const { som, ...resto } = c;
-    cenas[i] = sons.length ? { ...resto, som: sons[0] } : resto;
-  }
-  return { ...pedido, cenas };
+  return poeSonsComJuiz(pedido, async termo => (await buscaSons(termo)).sons, pedeIa, aviso);
 }
 
 export { buscaSons, baixaSom, poeSons, esperaSom };
