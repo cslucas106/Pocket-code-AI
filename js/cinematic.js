@@ -5,7 +5,7 @@ import { pergunta } from './dialogos.js';
 const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
 if (!Array.isArray(items)) items = [];
-let selected = null, busy = false, screen = 'create';
+let selected = null, busy = false, screen = 'create', clockTimer = null;
 const watching = new Set();
 
 const SYS = [
@@ -62,6 +62,29 @@ function current() { return items.find(x => x.id === selected) || null; }
 function matchesProjectRun(run, id) {
   return String(run.display_title || '').includes(id) || String(run.name || '').includes(id);
 }
+function formatDuration(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  return h ? [h, m, sec].map(x => String(x).padStart(2, '0')).join(':') : [m, sec].map(x => String(x).padStart(2, '0')).join(':');
+}
+function updateClocks() {
+  const p = current();
+  if (!p) return;
+  const now = Date.now();
+  const total = document.querySelector('.cin-total-time');
+  if (total) total.textContent = formatDuration(now - (p.startedAt || p.createdAt || now));
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-step-clock]')).forEach(el => {
+    const step = (p.steps || [])[Number(el.dataset.stepClock)];
+    if (!step || !step.startedAt) { el.textContent = '—'; return; }
+    const end = step.completedAt || (step.status === 'in_progress' ? now : null);
+    el.textContent = end ? formatDuration(end - step.startedAt) : '—';
+  });
+}
+function startClock() {
+  if (clockTimer) clearInterval(clockTimer);
+  updateClocks();
+  clockTimer = setInterval(updateClocks, 1000);
+}
 function statusText(p) {
   if (p.status === 'ready') return 'Vídeo pronto';
   if (p.status === 'publishing') return 'Preparando o vídeo para a biblioteca';
@@ -70,6 +93,7 @@ function statusText(p) {
   return 'Roteiro pronto';
 }
 function activate(screenName, tabName) {
+  if (screenName !== 'cinematic-process' && clockTimer) { clearInterval(clockTimer); clockTimer = null; }
   screen = screenName;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + screenName));
   /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button[data-tab]')).forEach(b => {
@@ -143,13 +167,15 @@ function drawProcess() {
   const p = current(), panel = node('section', 'cin-panel');
   if (!p) { panel.append(node('p', 'cin-empty', 'Nenhum processo selecionado.')); root.append(panel); return; }
   panel.append(node('span', 'cin-kicker', 'PROCESSAMENTO'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
+  const elapsed = node('div', 'cin-elapsed'); elapsed.append(node('span', '', 'Tempo decorrido'), node('strong', 'cin-total-time', formatDuration(Date.now() - (p.startedAt || p.createdAt || Date.now())))); panel.append(elapsed);
   if (p.runUrl) {
     const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
   const list = node('ol', 'cin-steps');
-  (p.steps || []).filter(s => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(s => {
+  (p.steps || []).map((s, i) => ({ s, i })).filter(({ s }) => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(({ s, i }) => {
     const li = node('li', 'cin-step ' + (s.status === 'completed' ? (s.conclusion === 'success' ? 'ok' : 'bad') : s.status === 'in_progress' ? 'active' : ''));
-    li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'));
+    li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'), node('small', 'cin-step-time', s.startedAt ? formatDuration((s.completedAt || (s.status === 'in_progress' ? Date.now() : s.startedAt)) - s.startedAt) : '—'));
+    li.lastElementChild.dataset.stepClock = String(i);
     list.append(li);
   });
   if (!list.children.length) list.append(node('li', 'cin-step active', p.status === 'rendering' ? 'Aguardando o GitHub iniciar as etapas…' : 'Nenhuma etapa registrada ainda.'));
@@ -159,6 +185,7 @@ function drawProcess() {
   if (p.status === 'error') actions.append(button('Voltar à criação', 'cin-primary', showCreate));
   panel.append(actions);
   root.append(panel);
+  startClock();
 }
 function drawPlayer() {
   const root = $('#cinematic-player-content'); if (!root) return;
@@ -231,7 +258,7 @@ async function renderProject(projectId) {
   const p = items.find(x => x.id === projectId);
   if (!p || busy) return;
   if (!servidor.github) return toast('Conecte o GitHub em Ajustes para usar o motor Remotion.');
-  busy = true; p.status = 'rendering'; p.error = ''; p.steps = []; save(); showProcessing(p);
+  busy = true; p.status = 'rendering'; p.error = ''; p.steps = []; p.startedAt = Date.now(); save(); showProcessing(p);
   try {
     const before = await ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=20');
     await gh('/repos/' + ENGINE + '/actions/workflows/render.yml/dispatches', {
@@ -263,7 +290,8 @@ async function watchRun(p) {
         ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId),
         ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId + '/jobs')
       ]);
-      p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion })));
+      p.startedAt = Date.parse(run.run_started_at || run.created_at) || p.startedAt || Date.now();
+      p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
       p.status = run.status === 'completed' ? (run.conclusion === 'success' ? 'publishing' : 'error') : 'rendering';
       p.runUrl = run.html_url || p.runUrl; p.error = run.conclusion && run.conclusion !== 'success' ? 'GitHub Actions: ' + run.conclusion : '';
       save(); if (screen === 'cinematic-process') drawProcess();
@@ -317,7 +345,8 @@ async function refreshStatus(openScreen) {
       } else if (run) item.status = 'rendering';
       if (run && run.status !== 'completed') {
         const jobs = await ghJson('/repos/' + ENGINE + '/actions/runs/' + run.id + '/jobs');
-        item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion })));
+        item.startedAt = Date.parse(run.run_started_at || run.created_at) || item.startedAt || Date.now();
+        item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
       }
     }
     save();
