@@ -172,7 +172,7 @@ function drawProcess() {
     const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
   const list = node('ol', 'cin-steps');
-  (p.steps || []).filter(s => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach((s, i) => {
+  (p.steps || []).map((s, i) => ({ s, i })).filter(({ s }) => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(({ s, i }) => {
     const li = node('li', 'cin-step ' + (s.status === 'completed' ? (s.conclusion === 'success' ? 'ok' : 'bad') : s.status === 'in_progress' ? 'active' : ''));
     li.append(node('span', '', s.name), node('small', '', s.status === 'completed' ? (s.conclusion || 'concluído') : s.status === 'in_progress' ? 'em andamento' : 'aguardando'), node('small', 'cin-step-time', s.startedAt ? formatDuration((s.completedAt || (s.status === 'in_progress' ? Date.now() : s.startedAt)) - s.startedAt) : '—'));
     li.lastElementChild.dataset.stepClock = String(i);
@@ -185,6 +185,7 @@ function drawProcess() {
   if (p.status === 'error') actions.append(button('Voltar à criação', 'cin-primary', showCreate));
   panel.append(actions);
   root.append(panel);
+  startClock();
 }
 function drawPlayer() {
   const root = $('#cinematic-player-content'); if (!root) return;
