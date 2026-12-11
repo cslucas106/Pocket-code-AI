@@ -20,7 +20,7 @@ const MODOS = {
     aba: 'video'
   },
   midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' },
-  cinematic: { ic: '🎞️', n: 'Meus Cinematic', s: 'vídeos cinematográficos com direção visual por IA', aba: 'cinematic' }
+  cinematic: { ic: '🎞️', n: 'Meus Cinematic', s: 'direção visual elaborada com IA', aba: 'cinematic' }
 };
 /** @type {'codigo'|'livre'|'video'|'midia'|'cinematic'} */
 let modo = carregar('modo', 'codigo');
