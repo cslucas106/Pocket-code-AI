@@ -1,5 +1,6 @@
 import { $, carregar, salvar, gh, servidor, prefs, toast } from './base.js';
 import { pedeIa } from './chamada-ia.js';
+import { pergunta } from './dialogos.js';
 
 const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
@@ -333,7 +334,7 @@ async function refreshStatus(openScreen) {
 async function deleteProject(id) {
   const p = items.find(x => x.id === id);
   if (!p || busy) return;
-  if (!confirm('Excluir "' + p.title + '"? O Release privado e a tag serão apagados permanentemente.')) return;
+  if (!(await pergunta('Excluir "' + p.title + '"? O Release privado e a tag serão apagados permanentemente. Esta ação não pode ser desfeita.', { sim: 'Excluir vídeo', nao: 'Cancelar', perigo: 1 }))) return;
   busy = true;
   try {
     if (p.releaseId) {
