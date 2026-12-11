@@ -4595,6 +4595,13 @@ test('proxy: apaga Release e tag só no repositório dos vídeos e só se for v�
     const del = c => pedir('DELETE', c);
     assert.equal((await del('repos/eu/meus-videos/releases/9')).status, 204);
     assert.ok(chamadas.includes('DELETE repos/eu/meus-videos/releases/9'));
+    tagDoRelease = 'cinematic-abc123';
+    assert.equal((await del('repos/cslucas106/meus-cinematic/releases/9')).status, 204);
+    assert.ok(chamadas.includes('DELETE repos/cslucas106/meus-cinematic/releases/9'));
+    assert.equal((await del('repos/cslucas106/meus-cinematic/git/refs/tags/cinematic-abc123')).status, 204);
+    tagDoRelease = 'video-foreign-1';
+    assert.equal((await del('repos/cslucas106/meus-cinematic/releases/9')).status, 403);
+    tagDoRelease = 'video-selic-3';
     assert.equal((await del('repos/eu/meus-videos/git/refs/tags/video-selic-3')).status, 204);
     chamadas.length = 0;
     // outro repositório: recusado sem perguntar nada ao GitHub
