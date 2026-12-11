@@ -5,6 +5,7 @@ const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
 if (!Array.isArray(items)) items = [];
 let selected = null, busy = false, activeTab = 'create';
+const watching = new Set();
 
 const SYS = [
   'Você é diretora audiovisual. Transforme o pedido em plano de vídeo, não slides.',
@@ -58,6 +59,7 @@ function assetFor(release) {
 function current() { return items.find(x => x.id === selected) || null; }
 function statusText(p) {
   if (p.status === 'ready') return 'Vídeo pronto';
+  if (p.status === 'publishing') return 'Preparando o vídeo para a biblioteca';
   if (p.status === 'rendering') return 'Renderização em andamento';
   if (p.status === 'error') return 'Falha na renderização';
   return 'Roteiro pronto';
@@ -212,6 +214,9 @@ async function renderProject() {
   } finally { busy = false; save(); draw(); }
 }
 async function watchRun(p) {
+  if (watching.has(p.id)) return;
+  watching.add(p.id);
+  try {
   for (let i = 0; i < 360; i++) {
     const [run, jobs] = await Promise.all([
       ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId),
@@ -239,17 +244,20 @@ async function watchRun(p) {
     await new Promise(resolve => setTimeout(resolve, 5000));
   }
   throw Error('O acompanhamento chegou ao limite de 30 minutos. A execução continua no GitHub; atualize para retomar.');
+  } finally { watching.delete(p.id); }
 }
 async function refreshStatus() {
   if (busy) return;
   const p = current();
   try {
-    const runs = await ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=30');
+    const [runs, releases] = await Promise.all([
+      ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=30'),
+      ghJson('/repos/' + ENGINE + '/releases?per_page=30')
+    ]);
     for (const item of items) {
       let run = item.runId ? (runs.workflow_runs || []).find(x => x.id === item.runId) : null;
       if (!run) run = (runs.workflow_runs || []).find(x => String(x.name || '').includes(item.id));
       if (run) { item.runId = run.id; item.runUrl = run.html_url; }
-      const releases = await ghJson('/repos/' + ENGINE + '/releases?per_page=30');
       const release = releases.find(x => x.tag_name === 'cinematic-' + item.id);
       const asset = assetFor(release);
       if (release && asset) {
