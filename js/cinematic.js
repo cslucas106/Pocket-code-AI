@@ -72,7 +72,7 @@ function statusText(p) {
 function activate(screenName, tabName) {
   screen = screenName;
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + screenName));
-  document.querySelectorAll('nav button[data-tab]').forEach(b => {
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button[data-tab]')).forEach(b => {
     const on = b.dataset.tab === tabName;
     b.classList.toggle('on', on);
     if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
