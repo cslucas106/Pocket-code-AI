@@ -22,7 +22,7 @@ const MODOS = {
   midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' },
   cinematic: { ic: '🎞️', n: 'Meus Cinematic', s: 'vídeos cinematográficos com direção visual por IA', aba: 'cinematic' }
 };
-/** @type {'codigo'|'livre'|'video'|'midia'} */
+/** @type {'codigo'|'livre'|'video'|'midia'|'cinematic'} */
 let modo = carregar('modo', 'codigo');
 if (!(modo in MODOS)) modo = 'codigo';
 /* o Chat livre antigo (estado.free) continua valendo: quem estava nele abre no modo livre */
