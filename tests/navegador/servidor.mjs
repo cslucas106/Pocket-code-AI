@@ -116,6 +116,7 @@ export async function iniciaServidor(alvo) {
     GITHUB_TOKEN: 'ghp_teste',
     GEMINI_API_KEY: 'chave-teste',
     FREESOUND_API_KEY: 'fs-teste',
+    BRAVE_API_KEY: 'brave-teste',
     LOCK
   };
 
@@ -127,7 +128,7 @@ export async function iniciaServidor(alvo) {
     /* fontes de dados públicos do modo Vídeo: alvo.dados(url) responde no lugar do IBGE, Banco Central... */
     if (
       alvo.dados &&
-      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org|images-api\.nasa\.gov|images-assets\.nasa\.gov|freesound\.org|cdn\.freesound\.org)\//.test(
+      /^https:\/\/(servicodados\.ibge\.gov\.br|api\.bcb\.gov\.br|pt\.wikipedia\.org|commons\.wikimedia\.org|upload\.wikimedia\.org|images-api\.nasa\.gov|images-assets\.nasa\.gov|freesound\.org|cdn\.freesound\.org|api\.search\.brave\.com|imgs\.search\.brave\.com|cdn\.exemplo\.com)\//.test(
         u
       )
     )

@@ -1467,7 +1467,7 @@ test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova 
   await texto('#msgs', '📚 App enviou à IA');
 });
 
-test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a foto escolhida vai baixada junto com o pedido', async () => {
+test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fonte (NASA) e a foto escolhida vai baixada junto com o pedido', async () => {
   alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
   const foto = (n, w = 1600) => ({
     pageid: n,
@@ -1485,8 +1485,23 @@ test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a f
       }
     ]
   });
-  const buscas = [];
+  const buscas = [],
+    buscasBrave = [];
   alvo.dados = async u => {
+    if (/api\.search\.brave\.com\/res\/v1\/images\/search/.test(u)) {
+      const q = new URL(u).searchParams;
+      buscasBrave.push([q.get('q'), q.get('safesearch')]);
+      if (!/coffee beans/.test(q.get('q'))) return Response.json({ results: [] });
+      return Response.json({
+        results: [1, 2].map(n => ({
+          title: 'Coffee beans ' + n,
+          url: 'https://exemplo' + n + '.com/cafe',
+          source: 'exemplo' + n + '.com',
+          thumbnail: { src: 'https://imgs.search.brave.com/t' + n, width: 500, height: 375 },
+          properties: { url: 'https://cdn.exemplo.com/cafe-' + n + '.jpg', width: 1600, height: 1200 }
+        }))
+      });
+    }
     if (/commons\.wikimedia\.org\/w\/api\.php/.test(u)) {
       const q = new URL(u).searchParams.get('gsrsearch');
       buscas.push(q);
@@ -1508,7 +1523,7 @@ test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a f
           ]
         }
       });
-    if (/^https:\/\/(upload\.wikimedia\.org|images-assets\.nasa\.gov)\//.test(u))
+    if (/^https:\/\/(upload\.wikimedia\.org|images-assets\.nasa\.gov|imgs\.search\.brave\.com|cdn\.exemplo\.com)\//.test(u))
       return new Response(new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), {
         headers: { 'Content-Type': 'image/jpeg' }
       });
@@ -1542,31 +1557,38 @@ test('📷 fotos da cena: busca com o termo editado, troca de fonte (NASA) e a f
   await pg.locator('.vcard[data-g=imagens][data-x=fotos]').click();
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'Sem foto para "coffe beens"', 15000);
-  /* a busca abre com o termo da IA (errado) e dá para corrigir */
+  /* a busca abre no Brave (principal) com o termo da IA (errado); sem resultado, cai para o fallback e avisa */
   await pg.locator('[data-v=fotoAbre]').first().click();
-  await texto('.vbusca', 'Nada com licença livre');
+  await texto('.vbusca', 'Safe Search: ligado');
+  await texto('.vbusca', 'mostrando NASA (fallback)');
+  /* corrigir o termo e desligar o Safe Search: busca de novo no Brave, já sem o filtro */
   await pg.locator('#vfq').fill('coffee beans');
-  await pg.locator('#vfq').press('Enter');
-  await texto('.vbusca', 'Resultados do Wikimedia');
+  await pg.locator('[data-v=fotoSafe]').click();
+  await texto('.vbusca', 'Safe Search: desligado');
+  await texto('.vbusca', 'Resultados do Brave');
   assert.equal(await pg.locator('.vgf').count(), 2);
   await pg.locator('.vgf').nth(1).click();
-  await texto('.vfoto', 'Ana 2');
+  await texto('.vfoto', 'exemplo2.com');
+  await texto('.vfoto', 'Confira a licença na fonte');
   assert.equal(await pg.locator('.vbusca').count(), 0, 'escolher fecha a busca');
-  /* trocar pela NASA */
+  /* trocar pela NASA (reabrir volta para o Brave, com o Safe Search desligado guardado) */
   await pg.locator('[data-v=fotoAbre]').first().click();
-  await texto('.vbusca', 'Resultados do Wikimedia');
+  await texto('.vbusca', 'Resultados do Brave');
+  await texto('.vbusca', 'Safe Search: desligado');
   assert.equal(await pg.locator('.vgf.on').count(), 1, 'a foto atual aparece marcada');
   await pg.locator('[data-v=fotoFonte][data-x=nasa]').click();
   await texto('.vbusca', 'Resultados do NASA');
   await pg.locator('.vgf').first().click();
   await texto('.vfoto', 'NASA / JSC');
   await texto('.vfoto', 'Domínio público (NASA)');
-  /* busca automática do roteiro, a busca ao abrir (termo da IA), a corrigida e a reaberta */
-  assert.deepEqual(buscas, [
-    'coffe beens filetype:bitmap',
-    'coffe beens filetype:bitmap',
-    'coffee beans filetype:bitmap',
-    'coffee beans filetype:bitmap'
+  /* Commons só entra no fallback: busca automática do roteiro e a busca ao abrir (termo da IA) */
+  assert.deepEqual(buscas, ['coffe beens filetype:bitmap', 'coffe beens filetype:bitmap']);
+  /* Brave: automático e ao abrir com Safe Search ligado; depois de desligar, as buscas vão com off */
+  assert.deepEqual(buscasBrave, [
+    ['coffe beens', 'strict'],
+    ['coffe beens', 'strict'],
+    ['coffee beans', 'off'],
+    ['coffee beans', 'off']
   ]);
   await pg.locator('[data-v=aprovar]').click();
   await texto('#vv', 'Abrir o Release no GitHub', 20000);
