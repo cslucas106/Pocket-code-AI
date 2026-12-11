@@ -73,7 +73,7 @@ function updateClocks() {
   const now = Date.now();
   const total = document.querySelector('.cin-total-time');
   if (total) total.textContent = formatDuration(now - (p.startedAt || p.createdAt || now));
-  document.querySelectorAll('[data-step-clock]').forEach(el => {
+  /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-step-clock]')).forEach(el => {
     const step = (p.steps || [])[Number(el.dataset.stepClock)];
     if (!step || !step.startedAt) { el.textContent = '—'; return; }
     const end = step.completedAt || (step.status === 'in_progress' ? now : null);
