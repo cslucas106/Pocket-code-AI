@@ -443,6 +443,8 @@ test('ghPermitido: só as rotas da lista', () => {
     ['GET', 'repos/a/b/contents/js/x.js'],
     ['GET', 'repos/a/b/commits'],
     ['GET', 'repos/a/b/releases/assets/12345'],
+    ['DELETE', 'repos/cslucas106/meus-cinematic/releases/123'],
+    ['DELETE', 'repos/cslucas106/meus-cinematic/git/refs/tags/cinematic-abc123'],
     ['GET', 'repos/a/b/compare/abcdef1...1234567'],
     ['PUT', 'repos/a/b/contents/x.md'],
     ['POST', 'repos/a/b/pulls'],
@@ -1445,6 +1447,8 @@ test('🎬 vídeo: o GitHub só libera para o app as chamadas novas (Releases e 
   assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/1')); // conferido de novo no rotaGitHub (repo e tag)
   assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/video-a-1'));
   assert.ok(P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/voz-a-1'));
+  assert.ok(P.ghPermitido('DELETE', 'repos/cslucas106/meus-cinematic/git/refs/tags/cinematic-abc123'));
+  assert.ok(!P.ghPermitido('DELETE', 'repos/cslucas106/meus-cinematic/git/refs/tags/video-a-1'));
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/git/refs/tags/v1.0'));
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/releases/x'));
   assert.ok(!P.ghPermitido('DELETE', 'repos/eu/meus-videos/contents/videos/a/pedido.json'));
