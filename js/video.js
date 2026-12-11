@@ -49,6 +49,7 @@ import {
   poeFotos,
   safeSearchLigado
 } from './video-fotos.js';
+import { ordenarFotos } from './video-fotos-fallback.js';
 import { baixaSom, buscaSons, poeSons } from './video-sons.js';
 import { carregaCentral, listaGuardada, textoSkill } from './minhas-skills.js';
 import { adicionaSkill, apagaSkillTela } from './skills-tela.js';
@@ -967,10 +968,13 @@ async function buscaDaCena(mais = false) {
     }
     if (V.busca !== B) return;
     const vistas = new Set((mais ? B.lista || [] : []).map((/** @type {any} */ x) => x.url));
-    B.lista = [
-      ...(mais ? B.lista || [] : []),
-      ...l.filter((/** @type {any} */ x) => !vistas.has(x.url))
-    ];
+    /* grade ordenada pelo mesmo ranking da escolha automática (melhores primeiro), sem esconder nenhuma */
+    const cenaBusca = (V.pedido && (V.pedido.cenas || [])[B.i]) || {};
+    B.lista = ordenarFotos(
+      [...(mais ? B.lista || [] : []), ...l.filter((/** @type {any} */ x) => !vistas.has(x.url))],
+      [B.termo, cenaBusca.fotoBuscaPt].filter(Boolean),
+      { formato: V.pedido && V.pedido.formato }
+    );
     B.pagina = pagina;
     B.mais = l.length >= 6;
     B.feito = B.termo;

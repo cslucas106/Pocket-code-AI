@@ -131,3 +131,117 @@ test('sem a chave do Brave, a ordem antiga continua (Wikimedia, Pixabay, NASA)',
   );
   assert.deepEqual(chamadas, ['commons', 'commons', 'nasa', 'nasa']);
 });
+
+/* --- Ranking sem visão (A): a nota não é só palavra do termo no título --- */
+import { ordenarFotos, penalidadeFoto } from '../js/video-fotos-fallback.js';
+
+const CONSULTAS_ACARAU = [
+  { termo: 'Acaraú Ceará Brazil aerial beach town', idioma: 'en' },
+  { termo: 'Acaraú Ceará vista aérea praia cidade', idioma: 'pt' }
+];
+const MAGNIFIC = {
+  url: 'https://magnific.com/acarau.jpg',
+  pagina: 'https://magnific.com/foto-acarau',
+  autor: 'magnific.com',
+  fonte: 'Brave',
+  titulo: 'Acaraú Ceará Brazil aerial beach town',
+  largura: 1600,
+  altura: 900
+};
+const COMMONS_ACARAU = {
+  url: 'https://upload.wikimedia.org/acarau.jpg',
+  pagina: 'https://commons.wikimedia.org/wiki/File:Acaraú',
+  autor: 'Fulana',
+  fonte: 'Wikimedia Commons',
+  titulo: 'Vista aérea de Acaraú, Ceará, praia e cidade',
+  largura: 1200,
+  altura: 1600
+};
+
+test('caso Acaraú: stock com título espelho perde para a foto certa do Commons', () => {
+  const notaStock = pontuaFoto(MAGNIFIC, CONSULTAS_ACARAU, { formato: 'vertical' });
+  const notaCerta = pontuaFoto(COMMONS_ACARAU, CONSULTAS_ACARAU, { formato: 'vertical' });
+  assert.ok(notaCerta > notaStock, `certa ${notaCerta} deveria ganhar do stock ${notaStock}`);
+  assert.ok(penalidadeFoto(MAGNIFIC, CONSULTAS_ACARAU, {}) >= 0.4);
+  const ordem = rankearFotos([MAGNIFIC, COMMONS_ACARAU], CONSULTAS_ACARAU, 0.3, {
+    formato: 'vertical'
+  });
+  assert.equal(ordem[0].autor, 'Fulana');
+});
+
+test('stock penalizado não encerra a busca: português e fallback ainda competem', async () => {
+  const chamadas = [];
+  const resultado = await buscaFotoComFallback(
+    { en: 'Acaraú Ceará Brazil aerial beach town', pt: 'Acaraú Ceará vista aérea praia cidade' },
+    async (_termo, fonte, _pagina, _erro, idioma) => {
+      chamadas.push([fonte, idioma]);
+      if (fonte === 'brave') return [MAGNIFIC];
+      if (fonte === 'commons') return [COMMONS_ACARAU];
+      return [];
+    },
+    { brave: true, pixabay: false },
+    { formato: 'vertical' }
+  );
+  assert.ok(chamadas.length > 1, 'não podia parar no Brave em inglês');
+  assert.equal(resultado[0].autor, 'Fulana');
+});
+
+test('palavra rara (nome do lugar) pesa mais que palavra genérica', () => {
+  const consultas = [{ termo: 'Acaraú Ceará aerial beach', idioma: 'en' }];
+  const soGenerica = { url: 'g.jpg', autor: 'x.com', titulo: 'aerial beach paradise' };
+  const soNome = { url: 'n.jpg', autor: 'x.com', titulo: 'Acaraú Ceará' };
+  assert.ok(pontuaFoto(soNome, consultas) > pontuaFoto(soGenerica, consultas));
+});
+
+test('radical simples: praias combina com praia, orbiting com orbit', () => {
+  assert.ok(pontuaFoto({ titulo: 'praias do Ceará' }, ['praia Ceará']) > 0.5);
+  assert.ok(pontuaFoto({ titulo: 'station orbiting earth' }, ['station orbit earth']) > 0.5);
+  /* erro de digitação não é radical: "coffe beens" não combina com "Coffee in space" */
+  assert.ok(pontuaFoto({ titulo: 'Coffee in space' }, ['coffe beens']) < 0.3);
+});
+
+test('logo/brasão/mapa perdem ponto; foto pequena e proporção errada também', () => {
+  const consultas = CONSULTAS_ACARAU;
+  const brasao = {
+    url: 'b.png',
+    autor: 'x.com',
+    titulo: 'Brasão de Acaraú Ceará',
+    largura: 800,
+    altura: 800
+  };
+  assert.ok(penalidadeFoto(brasao, consultas, {}) >= 0.3);
+  assert.ok(
+    pontuaFoto(brasao, consultas, { formato: 'vertical' }) <
+      pontuaFoto(COMMONS_ACARAU, consultas, { formato: 'vertical' })
+  );
+  const pequena = { ...COMMONS_ACARAU, url: 'p.jpg', largura: 320, altura: 240 };
+  assert.ok(
+    pontuaFoto(pequena, consultas, { formato: 'vertical' }) <
+      pontuaFoto(COMMONS_ACARAU, consultas, { formato: 'vertical' })
+  );
+  const deitada = { ...COMMONS_ACARAU, url: 'd.jpg', largura: 1920, altura: 600 };
+  assert.ok(
+    pontuaFoto(deitada, consultas, { formato: 'vertical' }) <
+      pontuaFoto(COMMONS_ACARAU, consultas, { formato: 'vertical' })
+  );
+});
+
+test('não repete a imagem de outra cena; mesmo site repetido perde um pouco', () => {
+  const consultas = CONSULTAS_ACARAU;
+  const usada = pontuaFoto(COMMONS_ACARAU, consultas, { usadas: new Set([COMMONS_ACARAU.url]) });
+  assert.equal(usada, 0);
+  const mesmoSite = pontuaFoto(COMMONS_ACARAU, consultas, {
+    sitesUsados: new Set(['commons.wikimedia.org'])
+  });
+  assert.ok(mesmoSite < pontuaFoto(COMMONS_ACARAU, consultas, {}));
+});
+
+test('grade manual ordena pelo ranking sem esconder nenhum resultado', () => {
+  const semRelacao = { url: 'z.jpg', autor: 'x.com', titulo: 'galáxia distante' };
+  const ordem = ordenarFotos([MAGNIFIC, semRelacao, COMMONS_ACARAU], CONSULTAS_ACARAU, {
+    formato: 'vertical'
+  });
+  assert.equal(ordem.length, 3);
+  assert.equal(ordem[0].autor, 'Fulana');
+  assert.equal(ordem[2].url, 'z.jpg');
+});

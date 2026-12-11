@@ -9,8 +9,10 @@
    direto recebe 429 (a Wikimedia limita os servidores do GitHub). Foto que o app não conseguir baixar fica só com o endereço, e o
    scripts/fotos.mjs do meus-videos ainda tenta. O crédito aparece na cena, no fim do vídeo, nas notas e no post. */
 import { cabecalhosApp, offMsg, prefs, servidor } from './base.js';
+import { pedeIa } from './chamada-ia.js';
 import { MAX_FOTOS, fotoValida } from './video-regras.js';
-import { buscaFotoComFallback } from './video-fotos-fallback.js';
+import { buscaFotoComFallback, siteDaFoto } from './video-fotos-fallback.js';
+import { julgaFotos } from './video-fotos-juiz.js';
 
 const LARGURA = 1280, // tamanho da foto que o vídeo usa (a miniatura do Commons nessa largura)
   POR_BUSCA = 12;
@@ -194,8 +196,11 @@ const fontesFotoLiberadas = () =>
   );
 
 /**
- * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Brave (fallback: Commons, Pixabay, NASA) e põe a 1ª foto boa em cena.foto.
- * Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i.
+ * Para cada cena com "fotoBusca" (até MAX_FOTOS), procura no Brave (fallback: Commons, Pixabay, NASA),
+ * classifica as candidatas pelo ranking de metadados (sem repetir imagem/site de outra cena) e põe a
+ * melhor em cena.foto. Depois, se houver dúvida real em alguma cena, uma única chamada de IA de texto
+ * por vídeo julga as melhores candidatas contra a narração (video-fotos-juiz.js); se ela falhar,
+ * vale o ranking. Devolve { pedido, opcoes } — opcoes[i] = todas as fotos achadas para a cena i.
  * aviso(txt) mostra o andamento.
  */
 async function poeFotos(
@@ -210,16 +215,46 @@ async function poeFotos(
       ([c]) => c && typeof c.fotoBusca === 'string' && c.fotoBusca.trim() && !fotoValida(c.foto)
     )
     .slice(0, MAX_FOTOS);
+  /* imagens/sites já escolhidos (inclusive fotos que a cena já tinha): não repetir no mesmo vídeo */
+  const usadas = new Set(cenas.filter(c => c && fotoValida(c.foto)).map(c => c.foto.url));
+  const sitesUsados = new Set(
+    cenas
+      .filter(c => c && fotoValida(c.foto))
+      .map(c => siteDaFoto(c.foto))
+      .filter(Boolean)
+  );
   for (const [k, [c, i]] of alvo.entries()) {
     aviso(`Procurando fotos (${k + 1} de ${alvo.length}): ${c.fotoBusca}`);
     /* Brave primeiro (motor principal); se falhar, não retornar nada ou nada combinar, Wikimedia, Pixabay e NASA de fallback. */
-    const l = await buscaFotoComFallback({ en: c.fotoBusca, pt: c.fotoBuscaPt }, buscaFotos, {
-      brave: !!servidor.brave,
-      pixabay: !!servidor.pixabay
-    });
+    const l = await buscaFotoComFallback(
+      { en: c.fotoBusca, pt: c.fotoBuscaPt },
+      buscaFotos,
+      { brave: !!servidor.brave, pixabay: !!servidor.pixabay },
+      {
+        formato: pedido.formato,
+        cenaTxt: [c.titulo, c.narracao].filter(Boolean).join(' '),
+        usadas,
+        sitesUsados
+      }
+    );
     opcoes[i] = l;
     const { foto, ...resto } = c;
     cenas[i] = l.length ? { ...resto, foto: l[0] } : resto;
+    if (l.length) {
+      usadas.add(l[0].url);
+      const site = siteDaFoto(l[0]);
+      if (site) sitesUsados.add(site);
+    }
+  }
+  /* Juiz de IA de texto (1 chamada por vídeo, só com dúvida real): pode trocar a foto da cena.
+     Nunca repete imagem de outra cena: se o juiz escolher uma já usada, fica a do ranking. */
+  const julgadas = await julgaFotos(cenas, opcoes, pedeIa, { formato: pedido.formato, aviso });
+  const finais = new Set();
+  for (const [i, c] of cenas.entries()) {
+    const escolhida = julgadas[i];
+    if (escolhida && fotoValida(escolhida) && !finais.has(escolhida.url))
+      cenas[i] = { ...c, foto: escolhida };
+    if (cenas[i] && fotoValida(cenas[i].foto)) finais.add(cenas[i].foto.url);
   }
   return { pedido: { ...pedido, cenas }, opcoes };
 }

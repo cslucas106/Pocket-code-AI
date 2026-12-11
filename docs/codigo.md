@@ -80,6 +80,8 @@ js/video-github.js          🎬 o GitHub do Vídeo e da Mídia: pastas videos/ 
 js/video-regras.js          🎬 regras do pedido (validaPedido, numerosDoTexto, bateComTabela, calcula sem eval): CÓPIA de meus-videos/scripts/regras.mjs
 js/video-sons.js            🔊 sons de ambiente do Freesound para as cenas (buscaSons, baixaSom, poeSons)
 js/video-fotos.js           🎬 fotos (Brave principal; Wikimedia Commons, Pixabay, NASA fallback) para as cenas (FONTES_FOTO, safeSearchLigado, urlBuscaCommons, fotosDaResposta, buscaFotos por fonte e página, baixaFoto, fontesFotoLiberadas, poeFotos)
+js/video-fotos-fallback.js  📷 ranking sem visão das candidatas (pontuaFoto, penalidadeFoto: stock com marca d'água, logo/mapa, tamanho/proporção, repetição; nome próprio pesa mais que palavra genérica) e a busca com fallback (buscaFotoComFallback; parada cedo só com nota alta e sem penalidade)
+js/video-fotos-juiz.js      ⚖️ juiz de fotos: 1 chamada extra de IA de texto por vídeo (mesmo modelo do roteiro, sem visão) julgando as melhores candidatas contra a narração, só quando há dúvida real; falha/demora/resposta inválida = vale o ranking
 js/video-fontes.js          🎬 fontes de dados liberadas (FONTES, fontesTxt); a lista de domínios também está em functions/_proxy/dados.js
 js/midia.js                 🎨 modo Mídia: imagem, narração e galeria
 js/gasto.js                 📊 gasto por chat em tokens aproximados (somaGasto, gastoDe, gastoCurto, gastoTxt, apagaGasto)
