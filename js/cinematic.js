@@ -62,8 +62,9 @@ function ghJson(path, init) {
     return j;
   });
 }
-function assetStreamUrl(assetId) {
-  return '/api/github/repos/' + ENGINE + '/releases/assets/' + encodeURIComponent(String(assetId));
+function assetStreamUrl(assetId, filename = 'cinematic.mp4', download = false) {
+  const query = '?filename=' + encodeURIComponent(filename) + (download ? '&download=1' : '');
+  return '/api/github/repos/' + ENGINE + '/releases/assets/' + encodeURIComponent(String(assetId)) + query;
 }
 function assetFor(release, name) {
   const assets = release && release.assets || [];
@@ -128,15 +129,20 @@ function renderPlayer(parent, p) {
   const wrap = node('div', 'cin-player-wrap');
   const video = node('video', 'cin-player');
   video.controls = true; video.playsInline = true; video.preload = 'metadata';
-  video.src = assetStreamUrl(p.assetId);
+  const filename = 'cinematic-' + String(p.id).replace(/[^a-zA-Z0-9_-]/g, '') + '.mp4';
+  video.src = assetStreamUrl(p.assetId, filename);
   video.setAttribute('aria-label', 'Reproduzir ' + p.title);
   video.addEventListener('error', () => {
     const msg = node('p', 'cin-player-error', 'Não foi possível carregar o vídeo. Confira a conexão e tente novamente.');
     if (!wrap.querySelector('.cin-player-error')) wrap.append(msg);
   });
   wrap.append(video);
+  const download = node('a', 'cin-release', 'Baixar vídeo MP4');
+  download.href = assetStreamUrl(p.assetId, filename, true);
+  download.download = filename;
+  download.setAttribute('type', 'video/mp4');
   const info = node('p', 'cin-hint', 'Vídeo privado carregado pelo proxy autenticado do app; o token GitHub não chega ao navegador.');
-  parent.append(wrap, info);
+  parent.append(wrap, download, info);
 }
 function drawCreate() {
   const root = $('#cinematic-content'); if (!root) return;
@@ -229,7 +235,7 @@ function drawVideos() {
     const poster = node('div', 'cin-poster');
     if (p.thumbnailId) {
       const img = node('img', '', '');
-      img.src = assetStreamUrl(p.thumbnailId); img.alt = 'Miniatura de ' + p.title; img.loading = 'lazy'; poster.append(img);
+      img.src = assetStreamUrl(p.thumbnailId, 'thumbnail.jpg'); img.alt = 'Miniatura de ' + p.title; img.loading = 'lazy'; poster.append(img);
     } else {
       poster.append(node('span', 'cin-poster-mark', '▶'));
       poster.append(node('b', '', p.title));

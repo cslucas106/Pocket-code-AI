@@ -254,9 +254,21 @@ async function rotaGitHub(request, env, url) {
     h
   );
   const rh = assetDownload
-    ? Object.fromEntries(['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified'].map(k => [k, r.headers.get(k)]).filter(([, v]) => v))
+    ? Object.fromEntries(['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified'].map(k => [k, r.headers.get(k)]).filter(([, v]) => v))
     : { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
-  if (assetDownload) rh['Cache-Control'] = 'private, no-store';
+  if (assetDownload) {
+    // O endpoint de assets do GitHub pode responder como application/octet-stream.
+    // O app informa um nome restrito para manter MP4/JPEG reconhecíveis no navegador e no Android.
+    const requestedName = url.searchParams.get('filename') || 'cinematic.mp4';
+    const filename = /^[a-zA-Z0-9._-]{1,100}$/.test(requestedName) ? requestedName : 'cinematic.mp4';
+    const isMp4 = /\\.mp4$/i.test(filename);
+    const isJpeg = /\\.jpe?g$/i.test(filename);
+    if (!isMp4 && !isJpeg) return J({ message: 'Formato de arquivo não permitido.' }, 400);
+    rh['Content-Type'] = isMp4 ? 'video/mp4' : 'image/jpeg';
+    rh['Content-Disposition'] = (url.searchParams.get('download') === '1' ? 'attachment' : 'inline') + '; filename="' + filename + '"';
+    rh['X-Content-Type-Options'] = 'nosniff';
+    rh['Cache-Control'] = 'private, no-store';
+  }
   const ex = r.headers.get('github-authentication-token-expiration');
   if (ex) rh['X-Token-Expiry'] = ex;
   return new Response(r.body, { status: r.status, headers: rh });
