@@ -105,7 +105,7 @@ function abreModos() {
 
 /* Desenha o conteúdo das abas novas quando são abertas */
 ganchos.abaAberta = (/** @type {string} */ n) => {
-  if (n === 'cinematic') desenhaCinematic();
+  if (n === 'cinematic' || n === 'cinematic-videos' || n === 'cinematic-process' || n === 'cinematic-player') desenhaCinematic(n);
   else if (n === 'midia') desenhaMidia();
   else if (n === 'mgal') desenhaGaleria();
   else desenhaAbaVideo(n);

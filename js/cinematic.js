@@ -1,10 +1,11 @@
 import { $, carregar, salvar, gh, servidor, prefs, toast } from './base.js';
 import { pedeIa } from './chamada-ia.js';
+import { pergunta } from './dialogos.js';
 
 const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
 if (!Array.isArray(items)) items = [];
-let selected = null, busy = false, activeTab = 'create';
+let selected = null, busy = false, screen = 'create';
 const watching = new Set();
 
 const SYS = [
@@ -43,18 +44,19 @@ function button(label, cls, fn) {
   if (fn) b.addEventListener('click', fn);
   return b;
 }
-function ghJson(path) {
-  return gh(path).then(async r => {
+function ghJson(path, init) {
+  return gh(path, init).then(async r => {
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw Error(j.message || 'GitHub respondeu ' + r.status);
+    if (!r.ok) { const e = Error(j.message || 'GitHub respondeu ' + r.status); e.status = r.status; throw e; }
     return j;
   });
 }
 function assetStreamUrl(assetId) {
   return '/api/github/repos/' + ENGINE + '/releases/assets/' + encodeURIComponent(String(assetId));
 }
-function assetFor(release) {
-  return (release?.assets || []).find(a => a.name === 'cinematic.mp4') || (release?.assets || []).find(a => /\.mp4$/i.test(a.name));
+function assetFor(release, name) {
+  const assets = release && release.assets || [];
+  return (name ? assets.find(a => a.name === name) : null) || assets.find(a => /\.mp4$/i.test(a.name)) || null;
 }
 function current() { return items.find(x => x.id === selected) || null; }
 function matchesProjectRun(run, id) {
@@ -67,54 +69,80 @@ function statusText(p) {
   if (p.status === 'error') return 'Falha na renderização';
   return 'Roteiro pronto';
 }
-function tabButton(label, key) {
-  const b = button(label, 'cin-tab' + (activeTab === key ? ' on' : ''), () => { activeTab = key; draw(); });
-  b.setAttribute('aria-pressed', String(activeTab === key));
-  return b;
+function activate(screenName, tabName) {
+  screen = screenName;
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + screenName));
+  /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button[data-tab]')).forEach(b => {
+    const on = b.dataset.tab === tabName;
+    b.classList.toggle('on', on);
+    if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+  draw();
+  const view = document.getElementById('v-' + screenName);
+  if (view) view.scrollTop = 0;
 }
+function showCreate() { activate('cinematic', 'cinematic'); }
+function showVideos() { activate('cinematic-videos', 'cinematic-videos'); }
+function showProcessing(p) { selected = p.id; activate('cinematic-process', 'cinematic'); }
+function showPlayer(p) { selected = p.id; activate('cinematic-player', 'cinematic-videos'); }
 function renderPlayer(parent, p) {
-  if (!p.assetId) return;
+  if (!p.assetId) {
+    parent.append(node('p', 'cin-empty', 'O arquivo MP4 ainda não foi localizado no Release.'));
+    return;
+  }
   const wrap = node('div', 'cin-player-wrap');
   const video = node('video', 'cin-player');
   video.controls = true; video.playsInline = true; video.preload = 'metadata';
   video.src = assetStreamUrl(p.assetId);
   video.setAttribute('aria-label', 'Reproduzir ' + p.title);
+  video.addEventListener('error', () => {
+    const msg = node('p', 'cin-player-error', 'Não foi possível carregar o vídeo. Confira a conexão e tente novamente.');
+    if (!wrap.querySelector('.cin-player-error')) wrap.append(msg);
+  });
   wrap.append(video);
-  const info = node('p', 'cin-hint', 'O vídeo é carregado pelo proxy autenticado do app. O token GitHub não é enviado ao navegador.');
+  const info = node('p', 'cin-hint', 'Vídeo privado carregado pelo proxy autenticado do app; o token GitHub não chega ao navegador.');
   parent.append(wrap, info);
 }
-function drawCreate(root) {
+function drawCreate() {
+  const root = $('#cinematic-content'); if (!root) return;
+  root.replaceChildren();
+  const hero = node('section', 'cin-hero');
+  hero.append(node('div', 'cin-kicker', 'DIREÇÃO AUDIOVISUAL COM IA'), node('h1', 'cin-title', 'Meus Cinematic'),
+    node('p', '', 'Descreva a história. A IA organiza as cenas e o motor Remotion transforma o plano em movimento, ritmo e atmosfera.'));
+  const tags = node('div', 'cin-tags');
+  ['Motion graphics', 'Movimento de câmera', 'Tipografia cinética', 'Remotion'].forEach(x => tags.append(node('span', '', x)));
+  hero.append(tags); root.append(hero);
   const form = node('section', 'cin-panel'), label = node('label', '', 'O que vamos criar?'), prompt = node('textarea');
   prompt.id = 'cin-prompt'; prompt.rows = 4;
   prompt.placeholder = 'Ex.: Um vídeo cinematográfico sobre a exploração espacial, com sensação de descoberta e escala.';
   label.htmlFor = 'cin-prompt'; form.append(label, prompt);
   const actions = node('div', 'cin-actions'), plan = button('Criar roteiro com IA', 'cin-primary', createPlan);
   plan.disabled = busy; actions.append(plan, button('Limpar', 'cin-secondary', () => { prompt.value = ''; }));
-  form.append(actions, node('p', 'cin-hint', 'A IA prepara as cenas; o Remotion renderiza o vídeo. Nesta versão, o motor usa motion graphics procedurais.'));
+  form.append(actions, node('p', 'cin-hint', 'A IA prepara as cenas; o Remotion renderiza o vídeo. O roteiro fica aqui apenas até você iniciar a renderização.'));
   root.append(form);
-  const p = current();
-  if (!p) return;
-  const panel = node('section', 'cin-panel cin-selected'), head = node('div', 'cin-panel-head'), title = node('div');
-  title.append(node('span', 'cin-kicker', 'ROTEIRO SELECIONADO'), node('h2', '', p.title));
-  head.append(title, node('span', 'cin-count', statusText(p))); panel.append(head, node('p', '', p.description));
-  const scenes = node('div', 'cin-scenes');
-  p.scenes.forEach((s, i) => {
-    const card = node('article', 'cin-scene');
-    card.append(node('span', '', String(i + 1).padStart(2, '0') + ' · ' + s.type), node('b', '', s.headline), node('small', '', s.body));
-    scenes.append(card);
-  });
-  panel.append(scenes);
-  const row = node('div', 'cin-actions'), render = button('Renderizar vídeo', 'cin-primary', renderProject);
-  render.disabled = busy || p.status === 'rendering' || p.status === 'ready';
-  row.append(render, button('Acompanhar processo', 'cin-secondary', () => { activeTab = 'process'; draw(); refreshStatus(); }));
-  panel.append(row); root.append(panel);
+  const drafts = items.filter(x => x.status === 'draft');
+  const p = drafts[0];
+  if (p) {
+    const panel = node('section', 'cin-panel cin-selected'), head = node('div', 'cin-panel-head'), title = node('div');
+    title.append(node('span', 'cin-kicker', 'ROTEIRO PARA REVISÃO'), node('h2', '', p.title));
+    head.append(title, node('span', 'cin-count', statusText(p))); panel.append(head, node('p', '', p.description));
+    const scenes = node('div', 'cin-scenes');
+    p.scenes.forEach((s, i) => {
+      const card = node('article', 'cin-scene');
+      card.append(node('span', '', String(i + 1).padStart(2, '0') + ' · ' + s.type), node('b', '', s.headline), node('small', '', s.body));
+      scenes.append(card);
+    });
+    panel.append(scenes);
+    panel.append(button('Renderizar vídeo', 'cin-primary', () => renderProject(p.id)));
+    root.append(panel);
+  }
 }
-function drawProcess(root) {
-  const p = current();
-  const panel = node('section', 'cin-panel');
-  panel.append(node('span', 'cin-kicker', 'ACOMPANHAMENTO'), node('h2', '', p ? p.title : 'Nenhum projeto selecionado'));
-  if (!p) { panel.append(node('p', 'cin-empty', 'Crie um roteiro primeiro para acompanhar a renderização.')); root.append(panel); return; }
-  panel.append(node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
+function drawProcess() {
+  const root = $('#cinematic-process-content'); if (!root) return;
+  root.replaceChildren();
+  const p = current(), panel = node('section', 'cin-panel');
+  if (!p) { panel.append(node('p', 'cin-empty', 'Nenhum processo selecionado.')); root.append(panel); return; }
+  panel.append(node('span', 'cin-kicker', 'PROCESSAMENTO'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
   if (p.runUrl) {
     const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
@@ -127,73 +155,83 @@ function drawProcess(root) {
   if (!list.children.length) list.append(node('li', 'cin-step active', p.status === 'rendering' ? 'Aguardando o GitHub iniciar as etapas…' : 'Nenhuma etapa registrada ainda.'));
   panel.append(list);
   const actions = node('div', 'cin-actions');
-  actions.append(button('Atualizar processo', 'cin-secondary', refreshStatus));
-  if (p.status === 'ready') actions.append(button('Assistir vídeo', 'cin-primary', () => { activeTab = 'library'; draw(); }));
+  actions.append(button('Atualizar processo', 'cin-secondary', () => refreshStatus(true)));
+  if (p.status === 'error') actions.append(button('Voltar à criação', 'cin-primary', showCreate));
   panel.append(actions);
-  if (p.status === 'ready') renderPlayer(panel, p);
   root.append(panel);
 }
-function drawLibrary(root) {
+function drawPlayer() {
+  const root = $('#cinematic-player-content'); if (!root) return;
+  root.replaceChildren();
+  const p = current(), panel = node('section', 'cin-panel');
+  if (!p) { panel.append(node('p', 'cin-empty', 'Vídeo não encontrado.')); root.append(panel); return; }
+  panel.append(node('span', 'cin-kicker', 'VÍDEO CONCLUÍDO'), node('h1', 'cin-player-title', p.title));
+  if (p.description) panel.append(node('p', '', p.description));
+  renderPlayer(panel, p);
+  const meta = node('div', 'cin-meta');
+  meta.append(node('span', '', 'Criado em ' + new Date(p.createdAt).toLocaleString('pt-BR')));
+  if (p.completedAt) meta.append(node('span', '', 'Concluído em ' + new Date(p.completedAt).toLocaleString('pt-BR')));
+  if (p.releaseUrl) {
+    const a = node('a', 'cin-release', 'Abrir Release privado'); a.href = p.releaseUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
+  }
+  panel.append(meta, button('Voltar aos vídeos', 'cin-secondary', showVideos));
+  root.append(panel);
+}
+function drawVideos() {
+  const root = $('#cinematic-videos-content'); if (!root) return;
+  root.replaceChildren();
   const panel = node('section', 'cin-panel'), head = node('div', 'cin-panel-head'), group = node('div');
-  group.append(node('span', 'cin-kicker', 'ARQUIVO PESSOAL'), node('h2', '', 'Meus vídeos'));
+  group.append(node('span', 'cin-kicker', 'ARQUIVO PESSOAL'), node('h1', '', 'Meus vídeos'));
   head.append(group, node('span', 'cin-count', String(items.filter(x => x.status === 'ready').length)));
   panel.append(head);
-  const ready = items.filter(x => x.status === 'ready');
-  if (!ready.length) panel.append(node('p', 'cin-empty', 'Os vídeos concluídos aparecerão aqui para assistir novamente.'));
+  const ready = items.filter(x => x.status === 'ready').sort((a,b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
+  if (!ready.length) panel.append(node('p', 'cin-empty', 'Os vídeos concluídos aparecerão aqui.'));
   ready.forEach(p => {
-    const card = node('article', 'cin-library-item'), info = node('div');
+    const card = node('article', 'cin-library-item'), open = button('', 'cin-video-open', () => showPlayer(p));
+    const poster = node('div', 'cin-poster');
+    if (p.thumbnailId) {
+      const img = node('img', '', '');
+      img.src = assetStreamUrl(p.thumbnailId); img.alt = 'Miniatura de ' + p.title; img.loading = 'lazy'; poster.append(img);
+    } else {
+      poster.append(node('span', 'cin-poster-mark', '▶'));
+      poster.append(node('b', '', p.title));
+    }
+    const info = node('div', 'cin-library-info');
     info.append(node('b', '', p.title), node('small', '', new Date(p.createdAt).toLocaleString('pt-BR')));
-    card.append(info, button('Assistir', 'cin-secondary', () => { selected = p.id; draw(); renderPlayerIntoSelected(); }));
+    open.append(poster, info);
+    card.append(open, button('Excluir vídeo', 'cin-delete', () => deleteProject(p.id)));
     panel.append(card);
   });
   root.append(panel);
 }
-function renderPlayerIntoSelected() {
-  const p = current();
-  if (!p) return;
-  const old = document.querySelector('.cin-library-player'); if (old) old.remove();
-  const target = document.querySelector('#cinematic-content .cin-panel');
-  if (!target) return;
-  const wrap = node('div', 'cin-library-player'); target.append(wrap);
-  wrap.append(node('h3', '', p.title)); renderPlayer(wrap, p);
-}
 function draw() {
-  const root = $('#cinematic-content'); if (!root) return;
-  root.replaceChildren();
-  const hero = node('section', 'cin-hero');
-  hero.append(node('div', 'cin-kicker', 'DIREÇÃO AUDIOVISUAL COM IA'), node('h1', 'cin-title', 'Meus Cinematic'),
-    node('p', '', 'Descreva a história. A IA organiza as cenas e o motor Remotion transforma o plano em movimento, ritmo e atmosfera.'));
-  const tags = node('div', 'cin-tags');
-  ['Motion graphics', 'Movimento de câmera', 'Tipografia cinética', 'Remotion'].forEach(x => tags.append(node('span', '', x)));
-  hero.append(tags); root.append(hero);
-  const tabs = node('div', 'cin-tabs');
-  tabs.append(tabButton('Criar', 'create'), tabButton('Processando', 'process'), tabButton('Biblioteca', 'library'));
-  root.append(tabs);
-  if (activeTab === 'create') drawCreate(root);
-  else if (activeTab === 'process') drawProcess(root);
-  else drawLibrary(root);
-  root.append(node('section', 'cin-foot', 'Motor privado: cslucas106/meus-cinematic · Histórico separado do modo Vídeo.'));
+  if (screen === 'create') drawCreate();
+  else if (screen === 'cinematic-process') drawProcess();
+  else if (screen === 'cinematic-player') drawPlayer();
+  else if (screen === 'cinematic-videos') drawVideos();
 }
 async function createPlan() {
   if (busy) return;
-  const prompt = $('#cin-prompt').value.trim();
-  if (prompt.length < 12) return toast('Descreva melhor o vídeo (pelo menos 12 caracteres).');
+  const prompt = $('#cin-prompt') && $('#cin-prompt').value.trim();
+  if (!prompt || prompt.length < 12) return toast('Descreva melhor o vídeo (pelo menos 12 caracteres).');
   if (!servidor.ok || !servidor.ai[prefs.prov]) return toast('Configure uma IA em Ajustes antes de criar o roteiro.');
-  busy = true; draw();
+  busy = true; drawCreate();
   try {
     const answer = await pedeIa([{ role: 'user', content: prompt }], SYS, undefined, { k: 'cinematic' });
     const a = answer.indexOf('{'), b = answer.lastIndexOf('}');
     if (a < 0 || b <= a) throw Error('A IA não retornou um roteiro estruturado.');
     const p = { id: Date.now().toString(36), ...validate(JSON.parse(answer.slice(a, b + 1))), prompt, status: 'draft', createdAt: Date.now() };
+    items = items.filter(x => x.status !== 'draft');
     items.unshift(p); selected = p.id; save();
     toast('Roteiro criado. Confira as cenas antes de renderizar.', 5000, 'ok');
   } catch (e) { toast(e.message || 'Falha ao criar roteiro.', 7000, 'erro'); }
-  finally { busy = false; draw(); }
+  finally { busy = false; drawCreate(); }
 }
-async function renderProject() {
-  const p = current(); if (!p || busy) return;
+async function renderProject(projectId) {
+  const p = items.find(x => x.id === projectId);
+  if (!p || busy) return;
   if (!servidor.github) return toast('Conecte o GitHub em Ajustes para usar o motor Remotion.');
-  busy = true; p.status = 'rendering'; p.error = ''; p.steps = []; save(); activeTab = 'process'; draw();
+  busy = true; p.status = 'rendering'; p.error = ''; p.steps = []; save(); showProcessing(p);
   try {
     const before = await ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=20');
     await gh('/repos/' + ENGINE + '/actions/workflows/render.yml/dispatches', {
@@ -207,64 +245,72 @@ async function renderProject() {
       const run = (now.workflow_runs || []).find(x => !known.has(x.id) && matchesProjectRun(x, p.id));
       if (run) { p.runId = run.id; p.runUrl = run.html_url; save(); }
     }
-    if (!p.runId) throw Error('O GitHub aceitou o pedido, mas não encontrei a execução. Use Atualizar processo em alguns instantes.');
-    toast('Renderização iniciada. Acompanhe as etapas nesta tela.', 5000, 'ok');
+    if (!p.runId) throw Error('O GitHub aceitou o pedido, mas não encontrei a execução. A tela de processamento continuará disponível para atualizar.');
     await watchRun(p);
   } catch (e) {
     p.status = p.runId ? 'rendering' : 'error';
     p.error = e.message || String(e);
     toast('Renderização: ' + p.error, 9000, 'erro');
-  } finally { busy = false; save(); draw(); }
+    if (p.status === 'error') drawProcess();
+  } finally { busy = false; save(); }
 }
 async function watchRun(p) {
   if (watching.has(p.id)) return;
   watching.add(p.id);
   try {
-  for (let i = 0; i < 360; i++) {
-    const [run, jobs] = await Promise.all([
-      ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId),
-      ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId + '/jobs')
-    ]);
-    p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion })));
-    p.status = run.status === 'completed' ? (run.conclusion === 'success' ? 'publishing' : 'error') : 'rendering';
-    p.runUrl = run.html_url || p.runUrl; p.error = run.conclusion && run.conclusion !== 'success' ? 'GitHub Actions: ' + run.conclusion : '';
-    save(); draw();
-    if (run.status === 'completed') {
-      if (run.conclusion !== 'success') throw Error('O GitHub Actions terminou com ' + run.conclusion + '. Confira as etapas acima.');
-      for (let n = 0; n < 12; n++) {
-        const releases = await ghJson('/repos/' + ENGINE + '/releases?per_page=30');
-        const release = releases.find(x => x.tag_name === 'cinematic-' + p.id);
-        const asset = assetFor(release);
-        if (release && asset) {
-          p.status = 'ready'; p.releaseId = release.id; p.releaseTag = release.tag_name; p.assetId = asset.id;
-          p.releaseUrl = release.html_url; p.completedAt = Date.now(); p.error = ''; p.steps = p.steps || [];
-          save(); draw(); toast('Vídeo pronto! Já está na biblioteca.', 6000, 'ok'); return;
+    for (let i = 0; i < 360; i++) {
+      const [run, jobs] = await Promise.all([
+        ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId),
+        ghJson('/repos/' + ENGINE + '/actions/runs/' + p.runId + '/jobs')
+      ]);
+      p.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion })));
+      p.status = run.status === 'completed' ? (run.conclusion === 'success' ? 'publishing' : 'error') : 'rendering';
+      p.runUrl = run.html_url || p.runUrl; p.error = run.conclusion && run.conclusion !== 'success' ? 'GitHub Actions: ' + run.conclusion : '';
+      save(); if (screen === 'cinematic-process') drawProcess();
+      if (run.status === 'completed') {
+        if (run.conclusion !== 'success') throw Error('O GitHub Actions terminou com ' + run.conclusion + '. Confira as etapas no link acima.');
+        for (let n = 0; n < 12; n++) {
+          const releases = await ghJson('/repos/' + ENGINE + '/releases?per_page=30');
+          const release = releases.find(x => x.tag_name === 'cinematic-' + p.id);
+          const asset = assetFor(release);
+          if (release && asset) {
+            p.status = 'ready'; p.releaseId = release.id; p.releaseTag = release.tag_name; p.assetId = asset.id;
+            const thumb = (release.assets || []).find(x => x.name === 'thumbnail.jpg');
+            p.thumbnailId = thumb ? thumb.id : null;
+            p.releaseUrl = release.html_url; p.completedAt = Date.now(); p.error = '';
+            save(); showPlayer(p); toast('Vídeo pronto! Abrindo o player.', 6000, 'ok'); return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 3000));
         }
-        await new Promise(resolve => setTimeout(resolve, 3000));
+        throw Error('A renderização terminou, mas o MP4 ainda não apareceu no Release.');
       }
-      throw Error('A renderização terminou, mas o MP4 ainda não apareceu no Release.');
+      await new Promise(resolve => setTimeout(resolve, 5000));
     }
-    await new Promise(resolve => setTimeout(resolve, 5000));
-  }
-  throw Error('O acompanhamento chegou ao limite de 30 minutos. A execução continua no GitHub; atualize para retomar.');
+    throw Error('O acompanhamento chegou ao limite de 30 minutos. A execução continua no GitHub; abra o app novamente para retomar.');
+  } catch (e) {
+    p.status = 'error'; p.error = e.message || String(e); save();
+    if (screen === 'cinematic-process') drawProcess();
+    toast('Processamento: ' + p.error, 9000, 'erro');
   } finally { watching.delete(p.id); }
 }
-async function refreshStatus() {
+async function refreshStatus(openScreen) {
   if (busy) return;
-  const p = current();
   try {
     const [runs, releases] = await Promise.all([
-      ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=30'),
-      ghJson('/repos/' + ENGINE + '/releases?per_page=30')
+      ghJson('/repos/' + ENGINE + '/actions/workflows/render.yml/runs?event=workflow_dispatch&per_page=40'),
+      ghJson('/repos/' + ENGINE + '/releases?per_page=40')
     ]);
     for (const item of items) {
+      if (item.status === 'draft') continue;
       let run = item.runId ? (runs.workflow_runs || []).find(x => x.id === item.runId) : null;
       if (!run) run = (runs.workflow_runs || []).find(x => matchesProjectRun(x, item.id));
       if (run) { item.runId = run.id; item.runUrl = run.html_url; }
       const release = releases.find(x => x.tag_name === 'cinematic-' + item.id);
       const asset = assetFor(release);
       if (release && asset) {
-        item.status = 'ready'; item.releaseId = release.id; item.releaseTag = release.tag_name; item.assetId = asset.id; item.releaseUrl = release.html_url; item.error = '';
+        item.status = 'ready'; item.releaseId = release.id; item.releaseTag = release.tag_name; item.assetId = asset.id;
+        const thumb = (release.assets || []).find(x => x.name === 'thumbnail.jpg'); item.thumbnailId = thumb ? thumb.id : null;
+        item.releaseUrl = release.html_url; item.completedAt = item.completedAt || new Date(release.published_at || Date.now()).getTime(); item.error = '';
       } else if (run && run.status === 'completed') {
         item.status = run.conclusion === 'success' ? 'publishing' : 'error';
         item.error = run.conclusion === 'success' ? 'Aguardando o MP4 no Release.' : 'GitHub Actions: ' + run.conclusion;
@@ -274,9 +320,38 @@ async function refreshStatus() {
         item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion })));
       }
     }
-    save(); draw();
-    if (p && p.status === 'rendering' && p.runId) watchRun(p).catch(e => { p.error = e.message; save(); draw(); });
-  } catch (e) { toast('Não consegui atualizar o processo: ' + (e.message || e), 7000, 'erro'); }
+    save();
+    const running = items.find(x => x.status === 'rendering' || x.status === 'publishing');
+    if (running) {
+      showProcessing(running);
+      if (running.runId) watchRun(running);
+    } else if (openScreen && selected) {
+      const p = current(); if (p && p.status === 'ready') showPlayer(p);
+    }
+    if (screen === 'cinematic-videos') drawVideos();
+  } catch (e) { toast('Não consegui atualizar os vídeos: ' + (e.message || e), 7000, 'erro'); }
 }
-function desenhaCinematic() { draw(); if (items.length) refreshStatus(); }
+async function deleteProject(id) {
+  const p = items.find(x => x.id === id);
+  if (!p || busy) return;
+  if (!(await pergunta('Excluir "' + p.title + '"? O Release privado e a tag serão apagados permanentemente. Esta ação não pode ser desfeita.', { sim: 'Excluir vídeo', nao: 'Cancelar', perigo: 1 }))) return;
+  busy = true;
+  try {
+    if (p.releaseId) {
+      await ghJson('/repos/' + ENGINE + '/releases/' + p.releaseId, { method: 'DELETE' });
+      try { await ghJson('/repos/' + ENGINE + '/git/refs/tags/' + encodeURIComponent(p.releaseTag || ('cinematic-' + p.id)), { method: 'DELETE' }); }
+      catch (e) { if (e.status !== 404 && e.status !== 422) throw e; }
+    }
+    items = items.filter(x => x.id !== id);
+    if (selected === id) selected = null;
+    save(); drawVideos(); toast('Vídeo excluído da biblioteca e do Release privado.', 6000, 'ok');
+  } catch (e) { toast('Não foi possível excluir: ' + (e.message || e), 9000, 'erro'); }
+  finally { busy = false; }
+}
+function desenhaCinematic(n) {
+  if (n === 'cinematic-videos') { screen = 'cinematic-videos'; drawVideos(); refreshStatus(); }
+  else if (n === 'cinematic-process') { screen = 'cinematic-process'; drawProcess(); refreshStatus(); }
+  else if (n === 'cinematic-player') { screen = 'cinematic-player'; drawPlayer(); }
+  else { screen = 'create'; drawCreate(); }
+}
 export { desenhaCinematic };

@@ -50,7 +50,7 @@ const GH_ROTAS = Object.fromEntries(
     DELETE: [
       GHR + '/git/refs/heads/(?!(?:main|master)$).+',
       GHR + '/releases/\\d+',
-      GHR + '/git/refs/tags/(?:video|voz|storyboard)-[\\w.-]+'
+      GHR + '/git/refs/tags/(?:video|voz|storyboard|cinematic)-[\\w.-]+'
     ]
   }).map(([m, l]) => [m, l.map(x => new RegExp('^(?:' + x + ')$'))])
 );
@@ -71,7 +71,7 @@ function refApagada(sub) {
   }
 }
 // Release ou tag que o app apaga (botão 🗑 da aba Vídeos e da Galeria): {repo, release} ou {repo, tag}; null se o caminho não for desses
-const TAG_DO_APP = /^(?:video|voz|storyboard)-[\w.-]+$/;
+const TAG_DO_APP = /^(?:video|voz|storyboard|cinematic)-[\w.-]+$/;
 function videoApagado(sub) {
   let m = /^repos\/([\w.-]+\/[\w.-]+)\/releases\/(\d+)$/.exec(sub);
   if (m) return { repo: m[1], release: m[2] };
@@ -152,7 +152,7 @@ async function rotaGitHub(request, env, url) {
       },
       403
     );
-  const assetDownload = /^repos\/[\\w.-]+\/[\\w.-]+\/releases\/assets\/\\d+$/.test(sub) && ['GET', 'HEAD'].includes(request.method);
+  const assetDownload = /^repos\/[\w.-]+\/[\w.-]+\/releases\/assets\/\d+$/.test(sub) && ['GET', 'HEAD'].includes(request.method);
   if (assetDownload && !/^repos\/cslucas106\/meus-cinematic\/releases\/assets\/\d+$/.test(sub))
     return J({ message: 'O player só acessa vídeos do repositório privado meus-cinematic.' }, 403);
   const h = {
@@ -164,7 +164,7 @@ async function rotaGitHub(request, env, url) {
   const ct = request.headers.get('Content-Type');
   if (ct) h['Content-Type'] = ct;
   const range = request.headers.get('Range');
-  if (assetDownload && range && /^bytes=\\d*-\\d*(,\\d*-\\d*)*$/.test(range)) h.Range = range;
+  if (assetDownload && range && /^bytes=\d*-\d*(,\d*-\d*)*$/.test(range)) h.Range = range;
   const body = ['GET', 'HEAD'].includes(request.method) ? undefined : await request.text();
   // atualizar branch à força (force) reescreve o histórico: o app nunca faz isso. O corpo é lido como JSON (igual o GitHub lê), porque
   // procurar o texto "force":true deixava passar formas equivalentes, como "\u0066orce":true (o mesmo campo escrito com código de letra).
@@ -180,7 +180,8 @@ async function rotaGitHub(request, env, url) {
   // Releases e tags: só no repositório dos vídeos; o Release é conferido no GitHub (a tag dele precisa ser video-* ou voz-*)
   if (request.method === 'DELETE') {
     const v = videoApagado(sub);
-    if (v && !repoDosVideos(v.repo, env))
+    const cinematicTarget = !!v && v.repo.toLowerCase() === 'cslucas106/meus-cinematic';
+    if (v && (v.tag ? v.tag.startsWith('cinematic-') ? !cinematicTarget : !repoDosVideos(v.repo, env) : !cinematicTarget && !repoDosVideos(v.repo, env)))
       return J(
         {
           message:
@@ -207,7 +208,7 @@ async function rotaGitHub(request, env, url) {
           },
           502
         );
-      if (!TAG_DO_APP.test(tag))
+      if (!TAG_DO_APP.test(tag) || (tag.startsWith('cinematic-') && !cinematicTarget) || (!tag.startsWith('cinematic-') && cinematicTarget))
         return J(
           {
             message:
