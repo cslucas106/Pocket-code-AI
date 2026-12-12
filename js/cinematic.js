@@ -7,6 +7,8 @@ let items = carregar(KEY, []);
 if (!Array.isArray(items)) items = [];
 let selected = null, busy = false, screen = 'create', clockTimer = null;
 let promptAtual = '', videosErro = '';
+let cinSelecionando = false;
+const cinMarcados = new Set();
 const watching = new Set();
 
 const SYS = [
@@ -234,6 +236,19 @@ function drawVideos() {
   group.append(node('span', 'cin-kicker', 'ARQUIVO PESSOAL'), node('h1', '', 'Meus vídeos'));
   head.append(group, node('span', 'cin-count', String(items.filter(x => x.status === 'ready').length)));
   panel.append(head);
+  const readyCount = items.filter(x => x.status === 'ready').length;
+  if (readyCount) {
+    const topo = node('div', 'cin-sel-topo');
+    topo.append(node('span', '', cinSelecionando ? cinMarcados.size + ' marcado(s)' : 'Toque num vídeo para assistir'));
+    const btnSel = button(cinSelecionando ? 'Cancelar seleção' : 'Selecionar vários', 'cin-secondary', () => {
+      cinSelecionando = !cinSelecionando;
+      if (!cinSelecionando) cinMarcados.clear();
+      drawVideos();
+    });
+    btnSel.setAttribute('aria-pressed', String(cinSelecionando));
+    topo.append(btnSel);
+    panel.append(topo);
+  }
   const ready = items.filter(x => x.status === 'ready').sort((a,b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
   if (videosErro) {
     const box = node('div', 'cin-erro');
@@ -244,7 +259,22 @@ function drawVideos() {
   }
   if (!ready.length && !videosErro) panel.append(node('p', 'cin-empty', 'Os vídeos concluídos aparecerão aqui.'));
   ready.forEach(p => {
-    const card = node('article', 'cin-library-item'), open = button('', 'cin-video-open', () => showPlayer(p));
+    const marcado = cinMarcados.has(p.id);
+    const card = node('article', 'cin-library-item' + (marcado ? ' marcado' : '')),
+      open = button('', 'cin-video-open', () => {
+        if (cinSelecionando) {
+          cinMarcados.has(p.id) ? cinMarcados.delete(p.id) : cinMarcados.add(p.id);
+          drawVideos();
+        } else showPlayer(p);
+      });
+    if (cinSelecionando) {
+      open.setAttribute('role', 'checkbox');
+      open.setAttribute('aria-checked', String(marcado));
+      open.setAttribute('aria-label', 'Marcar ' + p.title + ' para excluir');
+      const check = node('span', 'cin-check', marcado ? '✓' : '');
+      check.setAttribute('aria-hidden', 'true');
+      card.append(check);
+    }
     const poster = node('div', 'cin-poster');
     if (p.thumbnailId) {
       const img = node('img', '', '');
@@ -256,9 +286,19 @@ function drawVideos() {
     const info = node('div', 'cin-library-info');
     info.append(node('b', '', p.title), node('small', '', new Date(p.createdAt).toLocaleString('pt-BR')));
     open.append(poster, info);
-    card.append(open, button('Excluir vídeo', 'cin-delete', () => deleteProject(p.id)));
+    card.append(open);
+    if (!cinSelecionando) card.append(button('Excluir vídeo', 'cin-delete', () => deleteProject(p.id)));
     panel.append(card);
   });
+  if (cinSelecionando && ready.length) {
+    const barra = node('div', 'cin-sel-barra');
+    barra.append(node('span', '', cinMarcados.size + ' marcado(s)'));
+    const excluir = button('Excluir ' + (cinMarcados.size || '') + ' vídeo(s)', 'cin-danger', deleteMarcados);
+    excluir.disabled = !cinMarcados.size;
+    barra.append(excluir);
+    panel.append(barra);
+    if (!cinMarcados.size) panel.append(node('p', 'cin-hint', 'Toque nos vídeos para marcar os que quer excluir.'));
+  }
   root.append(panel);
 }
 function draw() {
@@ -404,22 +444,44 @@ async function refreshStatus(openScreen) {
     else toast('Não consegui atualizar os vídeos. Confira a conexão e tente de novo.', 7000, 'erro');
   }
 }
+async function apagaProjeto(p) {
+  if (p.releaseId) {
+    await ghJson('/repos/' + ENGINE + '/releases/' + p.releaseId, { method: 'DELETE' });
+    try { await ghJson('/repos/' + ENGINE + '/git/refs/tags/' + encodeURIComponent(p.releaseTag || ('cinematic-' + p.id)), { method: 'DELETE' }); }
+    catch (e) { if (e.status !== 404 && e.status !== 422) throw e; }
+  }
+  items = items.filter(x => x.id !== p.id);
+  if (selected === p.id) selected = null;
+  save();
+}
 async function deleteProject(id) {
   const p = items.find(x => x.id === id);
   if (!p || busy) return;
-  if (!(await pergunta('Excluir "' + p.title + '"? O Release privado e a tag serão apagados permanentemente. Esta ação não pode ser desfeita.', { sim: 'Excluir vídeo', nao: 'Cancelar', perigo: 1 }))) return;
+  if (!(await pergunta('Excluir "' + p.title + '"? O Release privado e a tag serão apagados permanentemente. Não dá para desfazer.', { sim: 'Excluir vídeo', nao: 'Voltar', perigo: 1 }))) return;
   busy = true;
   try {
-    if (p.releaseId) {
-      await ghJson('/repos/' + ENGINE + '/releases/' + p.releaseId, { method: 'DELETE' });
-      try { await ghJson('/repos/' + ENGINE + '/git/refs/tags/' + encodeURIComponent(p.releaseTag || ('cinematic-' + p.id)), { method: 'DELETE' }); }
-      catch (e) { if (e.status !== 404 && e.status !== 422) throw e; }
-    }
-    items = items.filter(x => x.id !== id);
-    if (selected === id) selected = null;
-    save(); drawVideos(); toast('Vídeo excluído da biblioteca e do Release privado.', 6000, 'ok');
+    await apagaProjeto(p);
+    drawVideos(); toast('Vídeo excluído da biblioteca e do Release privado.', 6000, 'ok');
   } catch (e) { toast('Não foi possível excluir: ' + (e.message || e), 9000, 'erro'); }
   finally { busy = false; }
+}
+/* AV-064: apagar vários vídeos do Cinematic com uma confirmação só */
+async function deleteMarcados() {
+  const lista = items.filter(x => cinMarcados.has(x.id));
+  if (!lista.length || busy) return;
+  const nomes = lista.slice(0, 5).map(x => '“' + x.title + '”').join(', ');
+  if (!(await pergunta('Excluir ' + lista.length + ' vídeo(s)? ' + nomes + (lista.length > 5 ? ' e mais ' + (lista.length - 5) : '') + '. Os Releases privados e as tags são apagados. Não dá para desfazer.', { sim: 'Excluir ' + lista.length, nao: 'Voltar', perigo: 1 }))) return;
+  busy = true;
+  toast('Apagando ' + lista.length + ' vídeo(s)…', 60000);
+  let ok = 0;
+  for (const p of lista) {
+    try { await apagaProjeto(p); ok++; } catch (e) { /* segue para o próximo; o resumo diz quantos saíram */ }
+  }
+  cinMarcados.clear();
+  cinSelecionando = false;
+  busy = false;
+  drawVideos();
+  toast(ok === lista.length ? ok + ' vídeo(s) excluído(s).' : ok + ' de ' + lista.length + ' excluído(s); o resto continua na biblioteca.', 7000, ok === lista.length ? 'ok' : 'erro');
 }
 function desenhaCinematic(n) {
   if (n === 'cinematic-videos') { screen = 'cinematic-videos'; drawVideos(); refreshStatus(); }

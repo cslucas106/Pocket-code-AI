@@ -1,5 +1,18 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual, passada 2 — Pacote C (criar, esperar e resultado do vídeo)
+
+- **Criar vídeo em camadas** (AV-045): tipo, tema e o **Essencial** (Formato, Duração, Voz) visíveis; o resto mora no **Acabamento** recolhido, com o resumo dos padrões atuais na cara (“A IA escolhe · trilha sem trilha · legenda animada”) e **Ajustar** para abrir — nenhum ajuste sumiu nem mudou de padrão. O botão de gerar fica **fixo embaixo**, alcançável sem rolar tudo, com o motivo colado quando está desabilitado.
+- **Espera legível** (AV-048/066): **Gerando seu vídeo** (sem “GitHub Actions” no título) com barra de progresso por etapa, tempo decorrido andando, estimativa rotulada (“faltam ~3 min 22 s (estimativa)”; se passar, diz que passou e continua), etapa atual com indicador animado discreto (desliga com movimento reduzido) e estados em texto (pronta/agora/aguardando), linha dizendo que pode sair da tela e o app retoma o acompanhamento, e **Cancelar a geração** discreto em perigo, sem cara de ação principal. Mesmo tratamento na montagem do roteiro (avisando para não fechar o app) e na narração da Mídia.
+- **Resultado em camadas** (AV-049): assistir → **Kit para postar** → **Arquivos para baixar (N)** recolhido (a narração separada mora lá, uma vez só) → **Refazer ou trocar a voz** recolhido → **Novo vídeo** → **Excluir** discreto em perigo no fim.
+- **Player de áudio no tema** (AV-054): `color-scheme: dark` global e player escuro; duração carregada antes do play (`preload="metadata"`); título da narração quebra inteiro.
+- **Imagem com estado** (AV-055): esqueleto do tamanho do resultado com “Gerando sua imagem…” e destino na Galeria, botão desabilitado com motivo e erro que fica na tela com **Tentar de novo**, preservando a descrição.
+- **Galeria por tipo** (AV-056): filtro **Tudo/Imagens/Narrações** com contagem, um primário só no vazio total e erro das narrações em linguagem de uso com **Tentar de novo** (erro bruto só como detalhe).
+- **“Testar todos” com relatório** (AV-063): progresso dentro da folha (sem toast cobrindo a tela por minutos; pode fechar e o teste continua) e **🧾 Último teste: X responderam · Y falharam** persistente na lista de modelos, abrindo o relatório de quem respondeu, quem ficou sem cota/sem plano grátis e o erro de cada um que falhou.
+- **Apagar vários de uma vez** (AV-064): **Selecionar vários** na lista de Vídeos, na Galeria e nos vídeos do Cinematic, com checks visíveis, barra fixa **Excluir N** e uma confirmação só dizendo o que sai (na Galeria, inclusive a cópia do GitHub) e que não dá para desfazer; resumo honesto se parte falhar.
+- **Estado sem só-cor** (AV-067): chip e aba ativos com check, peso e contorno; o botão “＋” virou **＋ Mais opções** / **✕ Fechar opções** em Vídeo, Mídia e Ajustes de voz.
+- Testes: novo `tests/pacote-c.test.mjs`; e2e atualizado para abrir o Acabamento e o **Refazer** recolhidos.
+
 ### Correção da revisão do roteiro (print do Lucas no S24)
 
 - **Topo fixo sem cobrir as cenas**: o resumo da revisão vai de ponta a ponta e cobre o respiro da área rolável (nada de texto de cena vazando por cima ou pelas laterais) e **encolhe ao rolar** para uma faixa baixa com título, estado e resumo em uma linha; no início da página o resumo completo continua visível. Selo de estado curto (**✓ Pronto para gerar** / **⚠ N problema(s)**) ao lado do título, sem repetir “Pronto para gerar.” embaixo do **Aprovar** (o motivo de estar travado continua colado no botão).

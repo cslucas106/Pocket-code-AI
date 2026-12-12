@@ -133,7 +133,7 @@ Entre pelo **botão de modos → 🎬 Vídeo**. O repositório `meus-videos` pre
 
 1. Escolha o **tipo**: 📊 *Com dados públicos* (números conferidos em fontes oficiais) ou ✍️ *Roteiro livre* (curiosidades e histórias).
 2. Descreva o vídeo. Exemplo: "A população das capitais do Nordeste no Censo 2022".
-3. Ajuste as opções. Cada uma é uma seção recolhida com a escolha atual no título; toque para abrir e use **＋** para ver as alternativas.
+3. Ajuste só o que quiser: **Formato**, **Duração** e **Voz** ficam no **Essencial**; o resto mora no **Acabamento** recolhido (o resumo mostra os padrões atuais — toque em **Ajustar** para abrir). Cada opção é uma seção recolhida com a escolha atual no título; toque para abrir e use **＋ Mais opções** para ver as alternativas. O botão de gerar fica fixo embaixo, sem precisar rolar tudo.
 
 | Seção | Padrão | Observações |
 |---|---|---|
@@ -180,7 +180,7 @@ A tela mostra o player, a narração separada (com **⬇️ Baixar narração**)
 
 - **Criar → Imagem**: descreva e gere (Cloudflare FLUX por padrão; Gemini se configurado com faturamento).
 - **Criar → Voz**: até 3.000 letras viram `narracao.mp3` e `legendas.srt` pelo GitHub Actions.
-- **Galeria**: imagens do aparelho (⬇️ Baixar, ☁️ Salvar no GitHub, 🗑 Excluir) e narrações já geradas.
+- **Galeria**: filtro **Tudo/Imagens/Narrações** com contagem; imagens do aparelho (⬇️ Baixar, ☁️ Salvar no GitHub, 🗑 Excluir) e narrações já geradas. **Selecionar vários** apaga vários itens de uma vez (também na lista de Vídeos e no Cinematic), com uma confirmação só.
 
 ## 7. Skills
 
@@ -210,7 +210,7 @@ Skills são manuais em Markdown que ensinam a IA a trabalhar do seu jeito. Ficam
 
 O catálogo executável atual oferece **Open-Meteo → previsão**, sem chave e somente leitura, **Wikipédia → resumo**, sem chave e somente leitura, e **Freesound → buscar**, somente privado e com chave no servidor. A integração publicada usa o gateway do PocketCode; não coloque chaves no código do jogo. A configuração do KV `CONNECTORS` é feita no painel do Cloudflare e deve ser separada do KV `LOCK`. Se a Central mostrar indisponibilidade (503), confira esse binding. Os contratos e exemplos completos estão em [Central inteligente de APIs](apis-conectores.md).
 
-**Escolher um bom modelo:** abra o menu de modelos e toque em **✅ Testar todos**. Modelos com ✅ responderam; *sem cota no último teste* indica que a cota grátis acabou ou não existe para aquele modelo.
+**Escolher um bom modelo:** abra o menu de modelos e toque em **✅ Testar todos** (o progresso fica na folha; pode fechar, o teste continua). Modelos com ✅ responderam; *sem cota no último teste* indica que a cota grátis acabou ou não existe para aquele modelo. O **🧾 Último teste** na lista mostra quantos responderam e o erro de quem falhou.
 
 ## 9. Tarefas no Cloudflare e no GitHub
 

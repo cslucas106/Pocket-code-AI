@@ -1,4 +1,4 @@
-:root{
+:root{color-scheme:dark;
 --bg:#0b1220;--surface:#131a2a;--surface-2:#1a2438;--surface-3:#1c2740;
 --disabled:#1a2438;/* superfície de controle desabilitado ou vazio (mesmo tom de --surface-2; texto --muted) — cf. Claude primary-disabled: cor própria, não opacity sobre a marca */
 --border:#2b3a55;--border-strong:#3d4f6e;
@@ -449,8 +449,9 @@ details.vcena[open]>summary .vct::before{transform:rotate(90deg)}
 .vcena-narr{font-size:14px;color:var(--t)}
 .vcena-corpo{padding:0 0 10px 12px}
 .vdet{padding:0 12px}
-.vdet>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:52px;font-size:17px;font-weight:600;cursor:pointer}
+.vdet>summary{list-style:none;color:var(--t);display:flex;align-items:center;gap:8px;min-height:52px;font-size:17px;font-weight:600;cursor:pointer}
 .vdet>summary::-webkit-details-marker{display:none}
+.vdet>summary::marker{content:''}
 .vdet>summary::before{content:"›";display:inline-block;width:12px;color:var(--m);transition:transform .15s}
 .vdet[open]>summary::before{transform:rotate(90deg)}
 .vdet>summary svg{width:20px;height:20px;flex:none}
@@ -604,3 +605,76 @@ button:active,.chips button:active,.vc:active,.vaba:active{transform:scale(.98);
 .chat-item .fn{display:block}
 /* AV-002: perigo desabilitado parece desabilitado (não vermelho vivo) */
 .dlg .btn.dlg-p:disabled{background:var(--disabled);color:var(--muted)}
+
+/* ===== Pacote C (passada 2): criar, esperar, resultado ===== */
+/* AV-045: acabamento recolhido com resumo + gerar fixo alcançável */
+.vacab{border:1px solid var(--b);border-radius:var(--raio-m);background:var(--c2,var(--c));margin-top:10px;overflow:hidden}
+.vacab-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;width:100%;min-height:56px;padding:10px 12px;background:none;border:0;color:var(--t);font:inherit;text-align:left;cursor:pointer}
+.vacab-t{font-weight:700;font-size:15px;flex:none}
+.vacab-r{order:4;flex-basis:100%;color:var(--mode-video-text);font-size:13px;line-height:1.4;text-align:left}
+.vacab-ajustar{flex:none;margin-left:auto;border:1px solid var(--b);border-radius:var(--raio-full);padding:5px 10px;font-size:13px;font-weight:600;color:var(--t)}
+.vacab .vsec-i{flex:none;color:var(--m)}
+.vacab-c{display:none;padding:0 10px 10px}
+.vacab.on .vacab-c{display:block}
+.vacab-c .vgrupo{margin-top:12px}
+.vcriar-acao{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--b);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:12px}
+.vcriar-acao .btn{margin:0;width:100%}
+.vcriar-acao .btn-motivo{margin-top:6px;text-align:center}
+.vcriar-acao .btn.gh2{margin-top:8px}
+/* AV-067: estado ativo sem depender só de cor (peso, fundo e check) */
+.vc.on{font-weight:700;box-shadow:inset 0 0 0 1px currentColor}
+.vc.on::before{content:'✓ ';font-weight:800}
+.vaba.on{font-weight:800;box-shadow:inset 0 0 0 1px currentColor}
+.vaba.on::before{content:'✓ '}
+.vmais{width:auto;padding:0 14px;font-size:14px;font-weight:600}
+/* AV-048/066: espera com barra, tempos e indicador animado discreto */
+.vgira{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;border-radius:50%;border:2px solid var(--b);border-top-color:var(--brand);animation:vgira 0.9s linear infinite}
+@keyframes vgira{to{transform:rotate(360deg)}}
+.vespera{margin:12px 0}
+.vespera-barra{height:8px;border-radius:var(--raio-full);background:var(--surface-2,var(--b));overflow:hidden}
+.vespera-barra i{display:block;height:100%;background:var(--brand);border-radius:inherit;transition:width .6s ease}
+.vespera-barra.indet i{width:40%!important;animation:vespera-indet 1.4s ease-in-out infinite alternate}
+@keyframes vespera-indet{from{transform:translateX(-30%)}to{transform:translateX(180%)}}
+.vespera-tempos{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px;color:var(--m);font-size:13px}
+.vespera-tempos [data-espera-tempo]{font-weight:700;color:var(--t);font-variant-numeric:tabular-nums}
+.vpassos{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
+.vpassos li{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--b);border-radius:var(--raio-s);color:var(--m);font-size:14px}
+.vpassos li.ok{color:var(--t)}
+.vpassos li.faz{color:var(--t);border-color:var(--brand-border,var(--brand));font-weight:600}
+.vpassos li.mal{color:var(--danger-text);border-color:var(--danger-border)}
+.vpasso-ic{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--b);font-size:13px;font-weight:700}
+.vpassos li.ok .vpasso-ic{color:var(--brand);border-color:var(--brand)}
+.vpassos li.mal .vpasso-ic{color:var(--danger-text);border-color:var(--danger-border)}
+.vpasso-nome{flex:1;min-width:0;overflow-wrap:anywhere}
+.vpassos li small{flex:none;font-size:13px;color:var(--m)}
+.btn.cancelar-espera{width:auto;min-height:44px;padding:8px 16px;margin:4px auto 0;display:flex;border-color:var(--danger-border);color:var(--danger-text);background:none}
+/* AV-049: resultado em camadas */
+.vdet{padding:0;overflow:hidden}
+.vdet>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:12px 14px;cursor:pointer;font-weight:700;font-size:15px}
+.vdet>summary::-webkit-details-marker{display:none}
+.vdet>summary::after{content:'▸';margin-left:auto;color:var(--m)}
+.vdet[open]>summary::after{content:'▾'}
+.vdet-corpo{padding:0 14px 14px;display:grid;gap:10px}
+.vdet-corpo .btn{margin:0;width:100%}
+.vnarr{display:grid;gap:8px}
+.btn.perigo-outline{margin-top:8px}
+/* AV-054: player de áudio no tema escuro */
+audio.vplay{width:100%;background:var(--surface-2,var(--c));border:1px solid var(--b);border-radius:var(--raio-full);color-scheme:dark}
+.mg-titulo{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.35;text-align:left}
+/* AV-055: esqueleto da imagem gerando */
+.mesqueleto{aspect-ratio:1/1;max-height:340px;width:100%;border-radius:var(--raio-m);border:1px solid var(--b);background:linear-gradient(110deg,var(--surface-2) 30%,var(--surface-3) 50%,var(--surface-2) 70%);background-size:200% 100%;animation:mesqueleto 1.4s ease-in-out infinite}
+@keyframes mesqueleto{from{background-position:120% 0}to{background-position:-80% 0}}
+/* AV-064: seleção para apagar vários (padrão único) */
+.sel-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;color:var(--m);font-size:13px}
+.sel-topo .lk{flex:none;font-weight:700}
+.sel-check{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:2px solid var(--b);background:var(--bg);color:var(--brand);font-weight:800;font-size:16px;padding:0;cursor:pointer}
+.marcado{border-color:var(--brand)!important;box-shadow:inset 0 0 0 1px var(--brand)}
+.mth{position:relative}
+.mth-check{position:absolute;top:8px;left:8px;z-index:2}
+.sel-barra{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--bg);border-top:1px solid var(--b);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:12px;color:var(--m);font-size:13px}
+.sel-barra .btn{flex:1;margin:0;width:auto}
+/* AV-063: barra do teste de modelos dentro da folha */
+.teste-barra{display:block;height:8px;border-radius:var(--raio-full);background:var(--surface-2,var(--b));overflow:hidden;margin-top:8px;width:100%}
+.teste-barra i{display:block;height:100%;background:var(--brand);transition:width .4s ease}
+#sh-l .it{flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){.vgira,.vespera-barra.indet i,.mesqueleto{animation:none}.vespera-barra i,.teste-barra i{transition:none}}

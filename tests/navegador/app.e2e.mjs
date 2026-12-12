@@ -80,6 +80,10 @@ const texto = (sel, t, ms) =>
     .waitFor({ timeout: ms || 8000 });
 const toast = t => pg.locator('#toast-t', { hasText: t }).waitFor({ timeout: 8000 });
 /* revisão (AV-042): cenas compactas expansíveis — abrir para ver foto/som, como a pessoa faria */
+/* AV-045: modelo/trilha/legenda/... moram no Acabamento recolhido */
+const abreAcabamento = async () => {
+  if (!(await pg.locator('.vacab.on').count())) await pg.locator('[data-v=acabamento]').click();
+};
 const abreCenas = () =>
   pg.evaluate(() =>
     document.querySelectorAll('#vv details').forEach(d => (d.open = true))
@@ -1009,6 +1013,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('#vped').fill('A Selic hoje');
   /* gaveta: as seções vêm fechadas; a trilha se escolhe pelo ＋ (cartões) e o volume aparece depois */
   assert.equal(await pg.locator('[data-v=op][data-g=musica]').count(), 0, 'seção fechada');
+  await abreAcabamento();
   await pg.locator('[data-v=sec][data-s=trilha]').click();
   await texto('[data-v=sec][data-s=trilha]', 'Sem trilha');
   await pg.locator('[data-v=mais][data-g=musica]').click();
@@ -1072,10 +1077,11 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   assert.match(post, /^A Selic está em 15%\./);
   assert.match(post, /Fontes: Banco Central/);
   assert.match(post, /#Selic #juros$/);
-  /* outra versão do mesmo vídeo (outra voz): mesma pasta, Release novo */
+  /* outra versão do mesmo vídeo (outra voz): mesma pasta, Release novo (AV-049: dentro de Refazer recolhido) */
+  await pg.locator('#vv details.vdet summary', { hasText: 'Refazer ou trocar a voz' }).click();
   await pg.locator('[data-v=trocaVoz]').click();
   await pg.locator('#sh-l .it', { hasText: 'Francisca' }).click();
-  await pg.waitForFunction(() => document.querySelectorAll('[data-v=apagaRel]').length === 1);
+  await pg.locator('[data-v=apagaRel]').waitFor({ timeout: 20000 });
   await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   assert.equal(alvo.github.releases.length, 2);
   /* o Actions de verdade grava o LEIAME.md com uma linha por versão; aqui escrevemos à mão */
@@ -1161,7 +1167,7 @@ test('Galeria: salva a imagem no GitHub (imagens/<nome>/) e exclui do aparelho e
   await pg.locator('#mg .mth').first().click();
   await pg.locator('#sh-l .it', { hasText: 'Excluir' }).click();
   await pg.getByRole('button', { name: 'Do aparelho e do GitHub' }).click();
-  await texto('#mg', 'Nenhuma imagem ainda', 15000);
+  await texto('#mg', 'Galeria vazia', 15000); /* AV-056: vazio total tem um primário só */
   assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')), ['README.md']);
 });
 
@@ -1200,7 +1206,7 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   );
   assert.match(
     await pg.locator('#mm').innerText(),
-    /Gerando a narração no GitHub Actions/,
+    /Gerando a narração/,
     'a narração continua em andamento durante a queda de conexão'
   );
   await pg.context().setOffline(false);
@@ -1412,6 +1418,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   /* sem storyboard (o padrão): o aprovar vai direto para o vídeo inteiro.
      Datas da Wikipédia: a seção Datas só aparece no roteiro livre; a escolha fica guardada ao voltar para "com dados" */
   await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
+  await abreAcabamento();
   await pg.locator('[data-v=sec][data-s=datas]').click();
   await pg.locator('[data-v=mais][data-g=wiki]').click();
   await pg.locator('.vcard[data-g=wiki][data-x="1"]').click();
@@ -1636,6 +1643,7 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
   await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
   await pg.locator('#vped').fill('Curiosidades do café');
+  await abreAcabamento();
   await pg.locator('[data-v=sec][data-s=imagens]').click();
   await pg.locator('[data-v=mais][data-g=imagens]').click();
   await pg.locator('.vcard[data-g=imagens][data-x=fotos]').click();
@@ -1752,6 +1760,7 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
   await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
   await pg.locator('#vped').fill('Sons da chuva');
+  await abreAcabamento();
   await pg.locator('[data-v=sec][data-s=sons]').click();
   await pg.locator('[data-v=mais][data-g=sons]').click();
   await pg.locator('.vcard[data-g=sons][data-x=ia]').click();

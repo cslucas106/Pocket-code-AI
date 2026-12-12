@@ -387,7 +387,7 @@ function escolha(
   return juntaHtml(
     html`<div class="vcs vesc">${chip(g, cur.v, cur.t, true)}`,
     outras.length
-      ? html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="${g}" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + rotulo}">${aberto ? '✕' : '＋'}</button>`
+      ? html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="${g}" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + rotulo}">${aberto ? '✕ Fechar opções' : '＋ Mais opções'}</button>`
       : '',
     html`</div>`,
     cur.s ? html`<div class="hint">${cur.s}</div>` : '',
@@ -404,7 +404,7 @@ function escolhaVoz(atual) {
     prov = V.maisVoz || null;
   return juntaHtml(
     html`<div class="vcs vesc">${chip('voz', cur.v, rotuloVoz(cur.v), true)}`,
-    html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="voz" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕' : '＋'}</button>`,
+    html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="voz" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕ Fechar opções' : '＋ Mais opções'}</button>`,
     html`</div>`,
     cur.s ? html`<div class="hint">${cur.s}</div>` : '',
     !aberto
@@ -451,6 +451,95 @@ function resumoFinal(/** @type {any} */ o) {
   if (o.post) l.push('post');
   return l.length ? l.join(' · ') : 'nada';
 }
+
+
+/** Tira o emoji do começo de um rótulo (resumo do acabamento sem emoji competindo). */
+const semEmoji = (/** @type {string} */ t) => String(t || '').replace(/^\S+\s/, '');
+/** AV-045: resumo do acabamento recolhido — os padrões atuais numa linha, para não precisar abrir. */
+function resumoAcabamento(/** @type {any} */ o, /** @type {any} */ modelo) {
+  const partes = [
+    modelo.nome,
+    'trilha ' + MUSICA_NOME[o.musica].toLowerCase(),
+    'legenda ' + semEmoji(nomeLegenda(o.legenda)).toLowerCase()
+  ];
+  return partes.join(' · ');
+}
+
+/* ---------- Espera legível (AV-048/066): barra de progresso, tempo decorrido/estimado e
+   indicador animado discreto na etapa atual (desliga com movimento reduzido, no CSS).
+   O relógio atualiza só os textos/barra, sem redesenhar a tela (não perde rolagem nem foco). */
+const fmtTempo = (/** @type {number} */ seg) => {
+  seg = Math.max(0, Math.round(seg));
+  return seg < 60
+    ? seg + ' s'
+    : Math.floor(seg / 60) + ' min ' + String(seg % 60).padStart(2, '0') + ' s';
+};
+const textoFalta = (/** @type {number} */ seg, /** @type {number} */ esperado) => {
+  if (!esperado) return '';
+  const resta = esperado - seg;
+  if (resta > 20) return 'faltam ~' + fmtTempo(resta) + ' (estimativa)';
+  if (resta > -60) return 'quase lá (estimativa)';
+  return 'passou da estimativa; continua trabalhando';
+};
+const pctEspera = (
+  /** @type {number} */ seg,
+  /** @type {number} */ esperado,
+  /** @type {number} */ feitos,
+  /** @type {number} */ total,
+  /** @type {boolean} */ temAtual
+) => {
+  if (total > 0) return Math.min(100, Math.round(((feitos + (temAtual ? 0.5 : 0)) / total) * 100));
+  if (esperado > 0) return Math.min(92, Math.round((seg / esperado) * 100));
+  return 0;
+};
+/** Barra de progresso da espera. inicio/esperado em ms/s; feitos/total = etapas (0 = sem etapas). */
+function barraEspera(
+  /** @type {number} */ inicio,
+  /** @type {number} */ esperado,
+  /** @type {number} */ feitos = 0,
+  /** @type {number} */ total = 0,
+  /** @type {boolean} */ temAtual = false
+) {
+  const seg = inicio ? Math.round((Date.now() - inicio) / 1000) : 0,
+    pct = pctEspera(seg, esperado, feitos, total, temAtual),
+    indet = !total && !esperado;
+  return html`<div class="vespera" data-espera-inicio="${inicio || ''}" data-espera-esperado="${esperado}" data-espera-feitos="${feitos}" data-espera-total="${total}" data-espera-atual="${temAtual ? 1 : 0}">
+<div class="vespera-barra${indet ? ' indet' : ''}" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${indet ? 100 : pct}%"></i></div>
+<div class="vespera-tempos"><span data-espera-tempo>${fmtTempo(seg)}</span>${total ? html`<span>etapa ${Math.min(total, feitos + (temAtual ? 1 : 0))} de ${total}</span>` : ''}<span data-espera-falta>${textoFalta(seg, esperado)}</span></div></div>`;
+}
+let relogioEspera = /** @type {any} */ (null);
+/** Liga o relógio da espera (1 s) se houver barra na tela; desliga sozinho quando ela some. */
+function ligaRelogioEspera() {
+  if (relogioEspera || typeof document === 'undefined') return;
+  if (!document.querySelector('[data-espera-inicio]')) return;
+  relogioEspera = setInterval(() => {
+    const el = document.querySelector('[data-espera-inicio]');
+    if (!el) {
+      clearInterval(relogioEspera);
+      relogioEspera = null;
+      return;
+    }
+    const inicio = Number(el.getAttribute('data-espera-inicio')) || 0,
+      esperado = Number(el.getAttribute('data-espera-esperado')) || 0,
+      feitos = Number(el.getAttribute('data-espera-feitos')) || 0,
+      total = Number(el.getAttribute('data-espera-total')) || 0,
+      atual = el.getAttribute('data-espera-atual') === '1',
+      seg = inicio ? Math.round((Date.now() - inicio) / 1000) : 0,
+      pct = pctEspera(seg, esperado, feitos, total, atual);
+    const t = el.querySelector('[data-espera-tempo]'),
+      f = el.querySelector('[data-espera-falta]'),
+      barra = el.querySelector('.vespera-barra'),
+      i = el.querySelector('.vespera-barra i');
+    if (t) t.textContent = fmtTempo(seg);
+    if (f) f.textContent = textoFalta(seg, esperado);
+    if (barra && !barra.classList.contains('indet')) barra.setAttribute('aria-valuenow', String(pct));
+    if (i && !(barra && barra.classList.contains('indet')))
+      /** @type {HTMLElement} */ (i).style.width = pct + '%';
+  }, 1000);
+}
+/** Etapa da espera com estado em texto (não só cor): ✓ pronta, girando agora, número aguardando, ✕ falhou. */
+const passoEspera = (/** @type {string} */ nome, /** @type {string} */ estado, /** @type {number} */ n) =>
+  html`<li class="${estado}"><span class="vpasso-ic" aria-hidden="true">${estado === 'ok' ? '✓' : estado === 'mal' ? '✕' : estado === 'faz' ? html`<span class="vgira"></span>` : n}</span><span class="vpasso-nome">${nome}</span><small>${estado === 'ok' ? 'pronta' : estado === 'mal' ? 'falhou' : estado === 'faz' ? 'agora' : 'aguardando'}</small></li>`;
 
 function telaPedido() {
   const o = opcoes();
@@ -507,13 +596,30 @@ function telaPedido() {
     html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>${ic('video')} Que vídeo você quer?</h3>
 <label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, html`${ic('grafico')} Com dados públicos`, !o.livre)}${chip('livre', 1, html`${ic('editar')} Roteiro livre`, o.livre && !o.semConf)}${chip('semconf', 1, html`${ic('foguete')} Sem conferência`, o.livre && o.semConf)}</div>
-<textarea id="vped" rows="4" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
+<textarea id="vped" rows="3" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
     o.semConf
-      ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, com números e fatos que ela conhece. O app não busca fontes nem trava por falta de fonte ou de número na tabela. Confira você mesmo o que o vídeo afirma. O aviso de "texto escrito com IA" no fim continua ligado (dá para desligar em Final do vídeo).</div>`
+      ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, sem buscar fontes. Confira você mesmo o que o vídeo afirma.</div>`
       : o.livre
-        ? html`<div class="hint">✍️ Roteiro livre: para curiosidades, dicas e histórias. A IA escreve sem buscar estatísticas; número só entra se você informar (✍️ Eu tenho esse dado)${o.wiki ? ' e os anos só se aparecerem nos artigos da Wikipédia que o app lê' : ''}.</div>`
+        ? html`<div class="hint">✍️ Roteiro livre: curiosidades, dicas e histórias, sem buscar estatísticas${o.wiki ? '; anos conferidos na Wikipédia' : ''}.</div>`
         : '',
-    html`<div class="vsecs"><div class="vgrupo">Conteúdo</div>`,
+    html`<div class="vsecs"><div class="vgrupo">Essencial</div>`,
+    secao(
+      'formato',
+      'Formato',
+      o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16',
+      html`<div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>`
+    ),
+    secao(
+      'duracao',
+      'Duração',
+      '~' + o.duracao + ' s',
+      juntaHtml(
+        html`<div class="vcs">${[30, 60, 90, 120].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>`,
+        html`<div class="hint">É uma meta: a duração certa sai do tempo da narração. Vídeo mais longo gasta mais a IA e demora mais no GitHub.</div>`
+      )
+    ),
+    secao('voz', 'Voz', rotuloVoz(o.vozEscolhida), escolhaVoz(o.vozEscolhida)),
+    html`<div class="vacab${!!V.acabamentoAberto ? ' on' : ''}"><button class="vacab-h" data-v="acabamento" aria-expanded="${!!V.acabamentoAberto}"><span class="vacab-t">Acabamento</span><span class="vacab-r">${resumoAcabamento(o, modelo)}</span><span class="vacab-ajustar">${!!V.acabamentoAberto ? 'Fechar' : 'Ajustar'}</span><span class="vsec-i" aria-hidden="true">${!!V.acabamentoAberto ? '▾' : '▸'}</span></button><div class="vacab-c"><p class="hint">Os padrões já funcionam. Abra só o que quiser mudar: modelo, trilha, legenda, imagens, tema, efeitos, direção e publicação.</p>`,
     secao(
       'modelo',
       'Modelo',
@@ -532,22 +638,6 @@ function telaPedido() {
         )
       )
     ),
-    secao(
-      'formato',
-      'Formato',
-      o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16',
-      html`<div class="vcs">${chip('formato', 'vertical', 'Vertical 9:16', o.formato === 'vertical')}${chip('formato', 'horizontal', 'Horizontal 16:9', o.formato === 'horizontal')}</div>`
-    ),
-    secao(
-      'duracao',
-      'Duração',
-      '~' + o.duracao + ' s',
-      juntaHtml(
-        html`<div class="vcs">${[30, 60, 90, 120].map(d => chip('duracao', d, '~' + d + ' s', Number(o.duracao) === d))}</div>`,
-        html`<div class="hint">É uma meta: a duração certa sai do tempo da narração. Vídeo mais longo gasta mais a IA e demora mais no GitHub.</div>`
-      )
-    ),
-    secao('voz', 'Voz', rotuloVoz(o.vozEscolhida), escolhaVoz(o.vozEscolhida)),
     html`<div class="vgrupo">Visual e som</div>`,
     secao(
       'trilha',
@@ -726,15 +816,15 @@ function telaPedido() {
           : ''
       )
     ),
-    html`</div>`,
+    html`</div></div></div>`,
     o.livre
       ? ''
       : html`<div class="hint">A IA busca os números só nas fontes liberadas (${nomesFontes}). Ela usa o modelo escolhido lá em cima: o Gemini costuma ir melhor.</div>`,
-    html`</div>
-<button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? html`${ic('editar')} Escrever o roteiro` : html`${ic('busca')} Buscar dados e escrever roteiro`}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}`,
+    html`</div>`,
     V.pedido
       ? html`<button class="btn gh2" data-v="voltaRevisao">↩ Voltar ao roteiro anterior</button>`
-      : ''
+      : '',
+    html`<div class="vcriar-acao"><button class="btn gh" data-v="montar"${temIA ? '' : ' disabled'}>${o.livre ? html`${ic('editar')} Escrever o roteiro` : html`${ic('busca')} Buscar dados e escrever roteiro`}</button>${temIA ? '' : html`<div class="btn-motivo">${motivoMontar}</div>`}${!cfgPronta && servidor.ok === false ? html`<button class="btn gh2" data-v="recarregarCfg">↻ Tentar de novo</button>` : ''}</div>`
   );
 }
 
@@ -790,9 +880,16 @@ function atualizaSkillsTela() {
 }
 
 function telaBuscando() {
-  return html`<div class="sec"><h3>⏳ Montando o vídeo</h3><p class="hint">${V.o.pedido}</p>
-<ol class="vpassos">${log.map((m, i) => html`<li class="${i === log.length - 1 ? 'faz' : 'ok'}">${m}</li>`)}</ol></div>
-<button class="btn gh2" data-v="cancelaMontar">Cancelar</button>`;
+  const passos = log.length ? log : ['Começando…'];
+  return juntaHtml(
+    html`<div class="sec"><h3><span class="vgira" aria-hidden="true"></span> Montando o roteiro</h3><p class="hint">${V.o.pedido}</p>`,
+    barraEspera(V.t0Busca || 0, 0, passos.length - 1, 0, true),
+    html`<ol class="vpassos">${passos.map((m, i) =>
+      passoEspera(m, i === passos.length - 1 ? 'faz' : 'ok', i + 1)
+    )}</ol>
+<p class="hint">Não feche o app nesta etapa: é aqui que a IA escreve e confere o roteiro.</p></div>`,
+    html`<button class="btn gh2 cancelar-espera" data-v="cancelaMontar">Cancelar</button>`
+  );
 }
 
 /* AV-044: rótulo humano do dado. Id interno ("c1") ou rótulo igual ao id não é nome:
@@ -1251,26 +1348,38 @@ function telaRevisao() {
 }
 
 function telaGerando() {
-  const passos = V.passos || [];
-  const seg = V.t0 ? Math.round((Date.now() - V.t0) / 1000) : 0;
+  const sb = V.prefixo === 'storyboard',
+    esperado = sb ? 90 : 270,
+    passos = (V.passos || []).filter(
+      (/** @type {any} */ x) =>
+        !/^(Set up|Post |Complete|Run actions\/)/.test(x.nome) && x.conclusao !== 'skipped'
+    ),
+    feitos = passos.filter((/** @type {any} */ x) => x.status === 'completed').length,
+    atual = passos.some((/** @type {any} */ x) => x.status === 'in_progress');
   return juntaHtml(
-    html`<div class="sec"><h3>${ic('ajustes')} ${V.prefixo === 'storyboard' ? 'Fazendo o storyboard' : 'Gerando'} no GitHub Actions</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · ${seg}s · leva uns ${V.prefixo === 'storyboard' ? '1 a 2' : '3 a 6'} minutos</div>
-<ol class="vpassos">${
+    html`<div class="sec"><h3><span class="vgira" aria-hidden="true"></span> ${sb ? 'Fazendo o storyboard' : 'Gerando seu vídeo'}</h3><div class="hint">${V.pedido ? V.pedido.titulo : V.nome} · costuma levar ${sb ? '1 a 2' : '3 a 6'} minutos</div>`,
+    barraEspera(V.t0 || 0, esperado, feitos, passos.length, atual || !passos.length),
+    html`<ol class="vpassos">${
       passos.length
-        ? passos
-            .filter(
-              (/** @type {any} */ s) =>
-                !/^(Set up|Post |Complete|Run actions\/)/.test(s.nome) && s.conclusao !== 'skipped'
+        ? passos.map((/** @type {any} */ x, /** @type {number} */ i) =>
+            passoEspera(
+              x.nome,
+              x.status === 'completed'
+                ? x.conclusao === 'success' || x.conclusao === 'skipped'
+                  ? 'ok'
+                  : 'mal'
+                : x.status === 'in_progress'
+                  ? 'faz'
+                  : 'espera',
+              i + 1
             )
-            .map(
-              (/** @type {any} */ s) =>
-                html`<li class="${s.status === 'completed' ? (s.conclusao === 'success' || s.conclusao === 'skipped' ? 'ok' : 'mal') : s.status === 'in_progress' ? 'faz' : ''}">${s.nome}</li>`
-            )
-        : html`<li class="faz">${V.msg || 'Esperando o GitHub começar…'}</li>`
+          )
+        : passoEspera(V.msg || 'Esperando começar…', 'faz', 1)
     }</ol>
+<p class="hint">Pode sair desta tela: a geração continua e, ao voltar, o app retoma o acompanhamento.</p>
 ${V.run ? html`<a class="lk" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>`,
     ocupado
-      ? html`<button class="btn gh2" data-v="cancelaRun">Cancelar a geração</button>`
+      ? html`<button class="btn gh2 cancelar-espera" data-v="cancelaRun">Cancelar a geração</button>`
       : html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
   );
 }
@@ -1373,6 +1482,10 @@ function telaPronto() {
   ]
     .map(([n, t]) => [arquivo(r, n), t])
     .filter(([x]) => x);
+  const podeTrocaNarracao = v && semAudio && itemDoRelease(r.tag_name),
+    podeOutraVoz = V.pedido && v;
+  /* AV-049: resultado em camadas — assistir, postar, arquivos recolhidos, refazer recolhido.
+     A narração não se repete: player e baixar moram dentro de Arquivos. */
   return juntaHtml(
     html`<div class="sec"><h3>${ic('check')} ${r.name || 'Pronto'}</h3>`,
     v
@@ -1380,25 +1493,37 @@ function telaPronto() {
       : a
         ? html`<audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio>`
         : '',
-    v && a
-      ? html`<div class="vnarr"><b>🎙️ Narração separada</b><audio class="vplay" controls preload="none" src="${a.browser_download_url}"></audio><a class="btn gh2" href="${a.browser_download_url}" target="_blank" rel="noopener noreferrer" download>⬇️ Baixar narração (MP3, ${Math.max(1, Math.round(a.size / 1024))} KB)</a></div>`
-      : '',
-    html`<div class="varqs">${arqs.map(
-      ([x, t]) =>
-        html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
-    )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub (Release)</a></div>`,
+    html`</div>`,
     kitPostar(r),
-    v && semAudio && itemDoRelease(r.tag_name)
+    arqs.length
       ? juntaHtml(
-          html`<button class="btn gh2" data-v="trocaNarracao">${ic('atualizar')} Trocar só a narração</button>`,
-          html`<p class="hint">Mesmas cenas, só a voz muda — mais rápido que gerar tudo de novo.</p>`
+          html`<details class="sec vdet"><summary>${ic('pasta')} Arquivos para baixar (${arqs.length})</summary><div class="vdet-corpo">`,
+          v && a
+            ? html`<div class="vnarr"><b>🎙️ Narração separada</b><audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio><a class="btn gh2" href="${a.browser_download_url}" target="_blank" rel="noopener noreferrer" download>⬇️ Baixar narração (MP3, ${Math.max(1, Math.round(a.size / 1024))} KB)</a></div>`
+            : '',
+          html`<div class="varqs">${arqs.map(
+            ([x, t]) =>
+              html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
+          )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub (Release)</a></div></details>`
         )
       : '',
-    V.pedido && v
-      ? html`<button class="btn gh2" data-v="trocaVoz">${ic('atualizar')} Gerar de novo com outra voz</button>`
+    podeTrocaNarracao || podeOutraVoz
+      ? juntaHtml(
+          html`<details class="sec vdet"><summary>${ic('atualizar')} Refazer ou trocar a voz</summary><div class="vdet-corpo">`,
+          podeTrocaNarracao
+            ? juntaHtml(
+                html`<button class="btn gh2" data-v="trocaNarracao">${ic('atualizar')} Trocar só a narração</button>`,
+                html`<p class="hint">Mesmas cenas, só a voz muda — mais rápido que gerar tudo de novo.</p>`
+              )
+            : '',
+          podeOutraVoz
+            ? html`<button class="btn gh2" data-v="trocaVoz">${ic('atualizar')} Gerar de novo com outra voz</button>`
+            : '',
+          html`</div></details>`
+        )
       : '',
     html`<button class="btn ai" data-v="novo">${ic('video')} Novo vídeo</button>`,
-    html`<button class="btn gh2 perigo" data-v="apagaRel">${ic('lixo')} Excluir ${r.tag_name && r.tag_name.startsWith('voz-') ? 'esta narração' : 'este vídeo'}</button>`
+    html`<button class="btn gh2 perigo-outline" data-v="apagaRel">${ic('lixo')} Excluir ${r.tag_name && r.tag_name.startsWith('voz-') ? 'esta narração' : 'este vídeo'}</button>`
   );
 }
 
@@ -1436,7 +1561,7 @@ function telaErro() {
 <button class="btn ai" data-v="livreAgora">${ic('editar')} Fazer como roteiro livre</button>`
       : '',
     V.run && !V.rel
-      ? html`<button class="btn ai" data-v="acompanhar">Continuar acompanhando</button>`
+      ? html`<button class="btn ${V.pedido ? 'gh2' : 'ai'}" data-v="acompanhar">Continuar acompanhando</button>`
       : '',
     V.run
       ? html`<a class="btn gh2" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver o que aconteceu no GitHub</a>`
@@ -1487,6 +1612,7 @@ function desenhaVideo() {
     el.addEventListener('scroll', () => ajustaTopoRevisao(el), { passive: true });
   }
   ajustaTopoRevisao(el);
+  ligaRelogioEspera();
   /* voltou ao app com um vídeo sendo feito (o celular tinha parado a página): volta a acompanhar sozinho */
   if (V.fase === 'gerando' && V.run && !ocupado && servidor.github) setTimeout(continuar, 0);
   if (V.fase === 'pedido' && servidor.github)
@@ -1526,6 +1652,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
   const antigo = { ...V };
   V.semDados = false;
   V.msg = '';
+  V.t0Busca = Date.now();
   V.fase = 'buscando';
   guarda();
   desenhaVideo();
@@ -1615,6 +1742,7 @@ async function corrigir(/** @type {string} */ instrucao) {
   if (ocupado) return;
   ocupado = true;
   log = [];
+  V.t0Busca = Date.now();
   V.fase = 'buscando';
   desenhaVideo();
   try {
@@ -2170,6 +2298,15 @@ async function cliqueVideo(/** @type {Event} */ e) {
     if (h) /** @type {HTMLElement} */ (h).focus();
     return;
   }
+  if (a === 'acabamento') {
+    lePedidoTela();
+    V.acabamentoAberto = !V.acabamentoAberto;
+    guarda();
+    desenhaVideo();
+    const h = document.querySelector('[data-v="acabamento"]');
+    if (h) /** @type {HTMLElement} */ (h).focus();
+    return;
+  }
   if (a === 'mais') {
     lePedidoTela();
     const g = String(b.dataset.g);
@@ -2664,8 +2801,12 @@ async function cliqueVideo(/** @type {Event} */ e) {
 /* ---------- Excluir (Release + tag + pasta do item) ---------- */
 let apagando = false;
 /** Pergunta e apaga um vídeo ou narração do GitHub. Devolve true se apagou. b = botão (fica desligado enquanto apaga). */
-async function excluiRelease(/** @type {any} */ r, /** @type {HTMLButtonElement|null} */ b) {
-  if (!r || apagando) return false;
+async function excluiRelease(
+  /** @type {any} */ r,
+  /** @type {HTMLButtonElement|null} */ b,
+  /** @type {{silencioso?: boolean}} */ op = {}
+) {
+  if (!r || (apagando && !op.silencioso)) return false;
   const it = itemDoRelease(r.tag_name),
     voz = !!it && it.tipo === 'voz';
   if (!it) {
@@ -2673,6 +2814,7 @@ async function excluiRelease(/** @type {any} */ r, /** @type {HTMLButtonElement|
     return false;
   }
   if (
+    !op.silencioso &&
     !(await pergunta(
       `Excluir ${voz ? 'a narração' : 'o vídeo'} "${r.name || r.tag_name}"? Sai do GitHub: o Release com os arquivos (${voz ? 'narração e legendas' : 'vídeo, narração e legendas'}), a tag e a pasta ${pastaDoItem(it.tipo, it.nome)}. Não dá para desfazer.`,
       { sim: 'Excluir', nao: 'Voltar', perigo: 1 }
@@ -2681,19 +2823,20 @@ async function excluiRelease(/** @type {any} */ r, /** @type {HTMLButtonElement|
     return false;
   apagando = true;
   if (b) b.disabled = true;
-  toast('Apagando…', 20000);
+  if (!op.silencioso) toast('Apagando…', 20000);
   try {
     const x = await apagaItem(r);
-    toast(
-      x.pasta === 'mantida'
-        ? `Apagado. A pasta continua porque ainda há ${x.outras} outra(s) versão(ões) deste item.`
-        : `${voz ? 'Narração apagada' : 'Vídeo apagado'} do GitHub. 🗑`,
-      6000
-    );
+    if (!op.silencioso)
+      toast(
+        x.pasta === 'mantida'
+          ? `Apagado. A pasta continua porque ainda há ${x.outras} outra(s) versão(ões) deste item.`
+          : `${voz ? 'Narração apagada' : 'Vídeo apagado'} do GitHub. 🗑`,
+        6000
+      );
     return true;
   } catch (e) {
     logErr('apagar vídeo/narração', e);
-    toast('Não deu para apagar: ' + String((e && e.message) || e), 9000);
+    if (!op.silencioso) toast('Não deu para apagar: ' + String((e && e.message) || e), 9000);
     return false;
   } finally {
     apagando = false;
@@ -2702,23 +2845,64 @@ async function excluiRelease(/** @type {any} */ r, /** @type {HTMLButtonElement|
 }
 
 /* ---------- Aba Vídeos (Releases) ---------- */
+/* AV-064: seleção para apagar vários vídeos de uma vez (padrão único de exclusão) */
+let vlSelecionando = false;
+const vlMarcados = new Set();
 async function desenhaListaVideos() {
   const el = $('#vl');
   el.innerHTML = html`<p class="em">Carregando…</p>`;
   try {
     const rs = (await listaReleases()).filter((/** @type {any} */ r) => /^video-/.test(r.tag_name));
+    const marcados = rs.filter((/** @type {any} */ r) => vlMarcados.has(r.tag_name));
     el.innerHTML = rs.length
       ? juntaHtml(
+          html`<div class="sel-topo"><span>${rs.length} vídeo(s)${vlSelecionando ? ' · ' + marcados.length + ' marcado(s)' : ''}</span><button class="lk" data-vc="selecionar" aria-pressed="${vlSelecionando}">${vlSelecionando ? 'Cancelar seleção' : 'Selecionar vários'}</button></div>`,
           rs.map((/** @type {any} */ r, /** @type {number} */ i) => {
-            const capa = arquivo(r, 'capa.jpg');
-            return html`<div class="vlrow"><button class="it" data-vl="${i}">${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${ic('video')} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button><button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button></div>`;
-          })
+            const capa = arquivo(r, 'capa.jpg'),
+              marcado = vlMarcados.has(r.tag_name);
+            return html`<div class="vlrow${marcado ? ' marcado' : ''}"><button class="it" data-vl="${i}"${vlSelecionando ? html` role="checkbox" aria-checked="${marcado}" aria-label="Marcar ${r.name || r.tag_name} para excluir"` : ''}>${vlSelecionando ? html`<span class="sel-check" aria-hidden="true">${marcado ? '✓' : ''}</span>` : ''}${capa ? html`<img class="vlthumb" src="${capa.browser_download_url}" alt="Capa do vídeo ${r.name || r.tag_name}" loading="lazy">` : ''}<span class="vltxt"><span>${ic('video')} ${r.name || r.tag_name}</span><small>${new Date(r.created_at).toLocaleString('pt-BR')} · ${(r.assets || []).length} arquivos</small></span></button>${vlSelecionando ? '' : html`<button class="vdel" data-vdel="${i}" aria-label="Excluir ${r.name || r.tag_name}">${ic('lixo')}</button>`}</div>`;
+          }),
+          vlSelecionando
+            ? html`<div class="sel-barra"><span>${marcados.length} marcado(s)</span><button class="btn gh2 perigo-outline" data-vc="apagaMarcados"${marcados.length ? '' : ' disabled'}>${ic('lixo')} Excluir ${marcados.length || ''} vídeo(s)</button></div>${marcados.length ? '' : html`<div class="btn-motivo">Toque nos vídeos para marcar os que quer excluir.</div>`}`
+            : ''
         )
       : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">${ic('video')} Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
       const alvo = /** @type {HTMLElement} */ (e.target);
       if (alvo.closest('[data-vc="ajustes"]')) return abreVideoAba('vset');
       if (alvo.closest('[data-vc="recarrega"]')) return desenhaListaVideos();
+      if (alvo.closest('[data-vc="selecionar"]')) {
+        vlSelecionando = !vlSelecionando;
+        if (!vlSelecionando) vlMarcados.clear();
+        return desenhaListaVideos();
+      }
+      if (alvo.closest('[data-vc="apagaMarcados"]')) {
+        const lista = rs.filter((/** @type {any} */ r) => vlMarcados.has(r.tag_name));
+        if (!lista.length) return;
+        const nomes = lista
+          .slice(0, 5)
+          .map((/** @type {any} */ r) => '“' + (r.name || r.tag_name) + '”')
+          .join(', ');
+        if (
+          !(await pergunta(
+            `Excluir ${lista.length} vídeo(s) do GitHub? ${nomes}${lista.length > 5 ? ' e mais ' + (lista.length - 5) : ''}. Saem os arquivos, as tags e as pastas. Não dá para desfazer.`,
+            { sim: 'Excluir ' + lista.length, nao: 'Voltar', perigo: 1 }
+          ))
+        )
+          return;
+        toast('Apagando ' + lista.length + ' vídeo(s)…', 60000);
+        let ok = 0;
+        for (const r of lista) if (await excluiRelease(r, null, { silencioso: true })) ok++;
+        vlMarcados.clear();
+        vlSelecionando = false;
+        toast(
+          ok === lista.length
+            ? ok + ' vídeo(s) apagado(s) do GitHub. 🗑'
+            : ok + ' de ' + lista.length + ' apagado(s); o resto continua na lista.',
+          7000
+        );
+        return desenhaListaVideos();
+      }
       if (alvo.closest('[data-vc]')) return abreVideoAba('video');
       const del = /** @type {HTMLButtonElement|null} */ (alvo.closest('[data-vdel]'));
       if (del) {
@@ -2727,7 +2911,12 @@ async function desenhaListaVideos() {
       }
       const b = /** @type {HTMLElement|null} */ (alvo.closest('[data-vl]'));
       if (!b) return;
-      V = { ...V, fase: 'pronto', rel: rs[Number(b.dataset.vl)], pedido: null };
+      const r = rs[Number(b.dataset.vl)];
+      if (vlSelecionando) {
+        vlMarcados.has(r.tag_name) ? vlMarcados.delete(r.tag_name) : vlMarcados.add(r.tag_name);
+        return desenhaListaVideos();
+      }
+      V = { ...V, fase: 'pronto', rel: r, pedido: null };
       guarda();
       abreVideoAba('video');
     };
@@ -2861,7 +3050,7 @@ async function desenhaAjustesVideo() {
 <div class="sec"><h3>${ic('mic')} Voz padrão</h3>${(() => {
       const atual = prefs.vVoz || VOZ_PADRAO;
       return juntaHtml(
-        html`<div class="vcs vesc"><button class="vc on" data-vs="voz" data-x="${atual}" aria-pressed="true">${rotuloVoz(atual)}</button><button class="vc vmais${ajustesVozAberto ? ' on' : ''}" data-vs="vozmais" aria-expanded="${ajustesVozAberto}" aria-label="${(ajustesVozAberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${ajustesVozAberto ? '✕' : '＋'}</button></div>`,
+        html`<div class="vcs vesc"><button class="vc on" data-vs="voz" data-x="${atual}" aria-pressed="true">${rotuloVoz(atual)}</button><button class="vc vmais${ajustesVozAberto ? ' on' : ''}" data-vs="vozmais" aria-expanded="${ajustesVozAberto}" aria-label="${(ajustesVozAberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${ajustesVozAberto ? '✕ Fechar opções' : '＋ Mais opções'}</button></div>`,
         !ajustesVozAberto
           ? ''
           : !ajustesVozProv
@@ -3031,6 +3220,8 @@ const _video = { get: () => V, set: (/** @type {any} */ x) => (V = x), esc };
 
 export {
   excluiRelease,
+  barraEspera,
+  ligaRelogioEspera,
   desenhaVideo,
   VOZ_PADRAO,
   VOZES_TELA,

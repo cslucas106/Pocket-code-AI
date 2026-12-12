@@ -137,6 +137,27 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   primária quando houver.
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
   **Erro:** borda `--danger`, texto `--danger-text`, ação "Tentar de novo".
+- **Espera longa** (AV-048/066): barra de progresso por etapa + tempo decorrido
+  andando + estimativa rotulada como estimativa (se passar, diz que passou e
+  continua), etapa atual com indicador animado discreto (desliga com
+  `prefers-reduced-motion`) e estados em texto (pronta/agora/aguardando);
+  **Cancelar** discreto em perigo, nunca com cara de ação principal; dizer se
+  pode sair da tela. Progresso de processo longo mora na tela/folha, não em
+  toast (AV-063).
+- **Essencial × acabamento** (AV-045): o que decide o resultado fica visível; o
+  resto recolhe num bloco com o resumo dos padrões atuais na cara e verbo para
+  abrir (**Ajustar**). Ação principal de tela longa fica fixa embaixo,
+  alcançável sem rolar tudo, com o motivo colado quando desabilitada.
+- **Resultado em camadas** (AV-049): assistir → postar → arquivos recolhidos →
+  refazer recolhido → novo (primário) → excluir discreto em perigo. Nada se
+  repete entre camadas.
+- **Apagar vários** (AV-064): **Selecionar vários** com checks visíveis, barra
+  fixa **Excluir N** em perigo (desabilitada com motivo quando nada marcado) e
+  uma confirmação só dizendo o que sai e que não dá para desfazer.
+- **Estado ativo sem só-cor** (AV-067): chip/aba ativos com check, peso e
+  contorno; botão de expandir com rótulo (**＋ Mais opções**), nunca só símbolo.
+- **Controles nativos no tema:** `color-scheme: dark` global (player de áudio
+  escuro, AV-054).
 
 ## Ícones
 

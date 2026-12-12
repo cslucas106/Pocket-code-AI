@@ -5,3 +5,12 @@ body[data-modo=cinematic] nav button[data-m]{display:none}body[data-modo=cinemat
 .cin-danger{min-height:44px;border-radius:10px;padding:8px 14px;font-weight:650;background:var(--danger-soft);color:var(--danger-text);border:1px solid var(--danger-border)}
 .cin-erro{border:1px solid var(--danger-border);background:var(--danger-soft);border-radius:12px;padding:12px;margin-bottom:12px}
 .cin-erro b{color:var(--danger-text)}
+
+/* AV-064: seleção para apagar vários vídeos (sem mexer na identidade) */
+.cin-sel-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;color:var(--m);font-size:13px}
+.cin-library-item{position:relative}
+.cin-library-item.marcado{border-radius:10px;box-shadow:inset 0 0 0 1px var(--brand);padding-left:8px;padding-right:8px}
+.cin-check{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:2px solid var(--b);color:var(--brand);font-weight:800}
+.cin-sel-barra{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:var(--bg);border-top:1px solid var(--b);padding:10px 0;margin-top:10px;color:var(--m);font-size:13px}
+.cin-sel-barra .cin-danger{flex:1}
+.cin-danger:disabled{opacity:.45}

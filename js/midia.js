@@ -36,7 +36,9 @@ import {
   vozEdgeFallback,
   vozFishDe,
   vozesDoProvedor,
-  excluiRelease
+  excluiRelease,
+  barraEspera,
+  ligaRelogioEspera
 } from './video.js';
 import {
   WF_VOZ,
@@ -67,7 +69,9 @@ const M = carregar('mid', null) || {};
 M.aba = M.aba || 'img';
 M.voz = M.voz || {};
 let ocupado = false,
-  ultima = /** @type {{id:string, url:string}|null} */ (null);
+  ultima = /** @type {{id:string, url:string}|null} */ (null),
+  imgInicio = 0,
+  imgErro = '';
 const guarda = () => salvar('mid', M, 1);
 
 function abaBtn(/** @type {string} */ k, /** @type {string} */ t) {
@@ -78,19 +82,24 @@ function abaBtn(/** @type {string} */ k, /** @type {string} */ t) {
 function telaImagem() {
   /* "Gerar imagem" só fica verde com prompt (v0/Replit/Perplexity): vazio, sem fill
      --brand (.btn.vazio). Continua clicável e avisa com toast, como antes. */
-  const semPrompt = !String(M.prompt || '').trim();
+  const semPrompt = !String(M.prompt || '').trim(),
+    semGerador = !(servidor.image || servidor.imageGemini);
   return juntaHtml(
     html`<div class="sec"><div class="vdr"><span><small class="hint">Gerador</small><br><b>${geradorTxt()}</b></span><button class="lk" data-m="gerador">Trocar</button></div>
 <textarea id="mprompt" rows="3" aria-label="Descreva a imagem" placeholder="Descreva a imagem (em inglês costuma ficar melhor)">${M.prompt || ''}</textarea></div>
-<button class="btn gh${semPrompt ? ' vazio' : ''}" data-m="gera"${servidor.image || servidor.imageGemini ? '' : ' disabled'}>${ocupado ? '⏳ Gerando…' : html`${ic('paleta')} Gerar imagem`}</button>`,
-    ultima
-      ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
+<button class="btn gh${semPrompt ? ' vazio' : ''}" data-m="gera"${semGerador || ocupado ? ' disabled' : ''}>${ocupado ? html`<span class="vgira" aria-hidden="true"></span> Gerando…` : html`${ic('paleta')} Gerar imagem`}</button>`,
+    ocupado
+      ? html`<div class="sec" role="status"><div class="mesqueleto" aria-hidden="true"></div><p class="hint"><b>Gerando sua imagem…</b> Costuma levar alguns segundos. Ela aparece aqui e fica guardada na Galeria.</p>${barraEspera(imgInicio, 0)}</div>`
+      : imgErro
+        ? html`<div class="warn vmal"><b>Não deu para gerar.</b><br>${imgErro}<br><button class="btn gh2" data-m="gera">Tentar de novo</button><p class="hint">Sua descrição continua no campo acima.</p></div>`
+        : ultima
+          ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
+          : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.</div>`,
+    semGerador
+      ? html`<div class="btn-motivo">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</div>`
       : ocupado
-        ? ''
-        : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.</div>`,
-    servidor.image || servidor.imageGemini
-      ? ''
-      : html`<div class="btn-motivo">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</div>`
+        ? html`<div class="btn-motivo">Gerando… o botão libera quando a imagem ficar pronta.</div>`
+        : ''
   );
 }
 
@@ -104,7 +113,7 @@ function telaVoz() {
   const aberto = !!v.aberto,
     prov = v.prov || null;
   const blocoVoz = juntaHtml(
-    html`<div class="vcs vesc"><button class="vc on" data-m="voz" data-x="${voz}" aria-pressed="true">${rotuloVoz(voz)}</button><button class="vc vmais${aberto ? ' on' : ''}" data-m="vozmais" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕' : '＋'}</button></div>`,
+    html`<div class="vcs vesc"><button class="vc on" data-m="voz" data-x="${voz}" aria-pressed="true">${rotuloVoz(voz)}</button><button class="vc vmais${aberto ? ' on' : ''}" data-m="vozmais" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${aberto ? '✕ Fechar opções' : '＋ Mais opções'}</button></div>`,
     !aberto
       ? ''
       : !prov
@@ -135,7 +144,7 @@ function telaVoz() {
   ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Microsoft).</div>`
   : ''}</div>`,
     v.fase === 'gerando'
-      ? html`<div class="sec"><b>⚙️ ${v.msg || 'Gerando…'}</b>${v.run ? html` <a class="lk" href="${v.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>${
+      ? html`<div class="sec" role="status"><b><span class="vgira" aria-hidden="true"></span> ${v.msg || 'Gerando…'}</b>${barraEspera(v.t0 || 0, 90)}<p class="hint">Pode sair desta tela: a narração continua sendo feita e, ao voltar, o app retoma o acompanhamento.</p>${v.run ? html`<a class="lk" href="${v.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>${
           ocupado
             ? ''
             : html`<button class="btn ai" data-m="seguir">Continuar acompanhando</button>`
@@ -175,6 +184,7 @@ async function retomaVoz() {
   if (ocupado || !M.voz.run || M.voz.rel) return;
   ocupado = true;
   M.voz.fase = 'gerando';
+  if (!M.voz.t0) M.voz.t0 = Date.now();
   desenhaMidia();
   try {
     await seguirVoz();
@@ -214,6 +224,7 @@ function desenhaMidia() {
     M.aba === 'voz' ? telaVoz() : telaImagem()
   );
   atualizaContador();
+  ligaRelogioEspera();
 }
 
 /* abre uma aba do modo Mídia (na de Criar, já deixa na sub-aba certa: imagem ou voz) */
@@ -241,6 +252,8 @@ async function geraImg() {
   if (servidor.ok === false || servidor.locked) return toast(offMsg(), 6000);
   if (ocupado) return;
   ocupado = true;
+  imgInicio = Date.now();
+  imgErro = '';
   guarda();
   desenhaMidia();
   try {
@@ -258,7 +271,7 @@ async function geraImg() {
     ultima = { id, url: 'data:' + (j.mime || 'image/jpeg') + ';base64,' + j.image };
   } catch (e) {
     logErr('gerar imagem (Mídia)', e);
-    toast('Não deu para gerar: ' + String((e && e.message) || e), 9000);
+    imgErro = String((e && e.message) || e);
   } finally {
     ocupado = false;
     desenhaMidia();
@@ -282,7 +295,7 @@ async function narra() {
   if (ocupado) return;
   ocupado = true;
   const v = M.voz;
-  Object.assign(v, { fase: 'gerando', msg: 'Conferindo o repositório…', rel: null, run: null });
+  Object.assign(v, { fase: 'gerando', msg: 'Conferindo o repositório…', rel: null, run: null, t0: Date.now() });
   guarda();
   desenhaMidia();
   try {
@@ -328,7 +341,7 @@ async function narra() {
 
 async function seguirVoz() {
   const v = M.voz;
-  v.msg = 'Gerando a narração no GitHub Actions (1 a 2 minutos)…';
+  v.msg = 'Gerando a narração (leva 1 a 2 minutos)…';
   desenhaMidia();
   const fim = await acompanha(
     v.run.id,
@@ -403,6 +416,11 @@ let gal = {
   vozes: /** @type {any[]} */ ([]),
   noGh: /** @type {{nome:string, url:string}[]} */ ([])
 };
+/* AV-056/064: filtro por tipo e seleção para apagar vários de uma vez.
+   Chaves da seleção: img:<id> (aparelho), gh:<nome> (só no GitHub), voz:<tag> (narração). */
+let galSelecionando = false;
+const galMarcados = new Set();
+const galFiltro = () => (['todas', 'imagens', 'narracoes'].includes(M.galFiltro) ? M.galFiltro : 'todas');
 async function desenhaGaleria() {
   const el = $('#mg');
   el.innerHTML = html`<p class="em">Carregando…</p>`;
@@ -423,46 +441,159 @@ async function desenhaGaleria() {
     } catch {}
   }
   gal = { imgs, vozes, noGh };
+  const filtro = galFiltro(),
+    nImgs = imgs.length + noGh.length,
+    total = nImgs + vozes.length,
+    marcados = galMarcados.size,
+    mostraImgs = filtro !== 'narracoes',
+    mostraVozes = filtro !== 'imagens',
+    aba = (/** @type {string} */ k, /** @type {string} */ t, /** @type {number} */ n) =>
+      html`<button class="vaba${filtro === k ? ' on' : ''}" data-g="filtro" data-x="${k}" aria-pressed="${filtro === k}">${t} (${n})</button>`;
   el.innerHTML = juntaHtml(
-    html`<h3 class="mgt">${ic('imagem')} Imagens (${imgs.length})</h3>`,
-    imgs.length
-      ? html`<div class="mgrade">${imgs.map(
-          (g, i) =>
-            html`<button class="mth" data-gi="${i}" aria-label="Opções da imagem: ${g.p}"><img src="${'data:' + g.mime + ';base64,' + g.data}" alt="">${g.gh ? html`<span class="mgok" aria-hidden="true">${ic('nuvem')}</span>` : ''}</button>`
-        )}</div><p class="hint">Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; ☁️ = já está no GitHub.</p>`
-      : html`<div class="em"><b>Nenhuma imagem ainda</b>As imagens que você gerar aparecem aqui.<button class="btn gh" data-g="criarImg">${ic('paleta')} Criar uma imagem</button></div>`,
-    noGh.length
+    html`<div class="vabas" role="group" aria-label="Filtrar a Galeria">${aba('todas', 'Tudo', total)}${aba('imagens', 'Imagens', nImgs)}${aba('narracoes', 'Narrações', vozes.length)}</div>`,
+    total
+      ? html`<div class="sel-topo"><span>${galSelecionando ? marcados + ' marcado(s)' : 'Toque num item para ver as opções'}</span><button class="lk" data-g="selecionar" aria-pressed="${galSelecionando}">${galSelecionando ? 'Cancelar seleção' : 'Selecionar vários'}</button></div>`
+      : '',
+    !total && !erroVoz
+      ? html`<div class="em"><b>Galeria vazia</b>Imagens e narrações que você gerar aparecem aqui.<button class="btn gh" data-g="criarImg">${ic('paleta')} Criar uma imagem</button><button class="btn gh2" data-g="criarVoz">${ic('mic')} Criar narração</button></div>`
+      : '',
+    mostraImgs && total
       ? juntaHtml(
-          html`<h3 class="mgt">${ic('nuvem')} Só no GitHub (${noGh.length})</h3>`,
-          noGh.map(
-            (x, i) =>
-              html`<div class="mgh"><a href="${x.url}" target="_blank" rel="noopener noreferrer">${ic('imagem')} ${x.nome}</a><button class="vdel" data-gh="${i}" aria-label="Excluir ${x.nome} do GitHub">${ic('lixo')}</button></div>`
-          )
+          html`<h3 class="mgt">${ic('imagem')} Imagens (${nImgs})</h3>`,
+          imgs.length
+            ? html`<div class="mgrade">${imgs.map((g, i) => {
+                const marcado = galMarcados.has('img:' + g.id);
+                return html`<button class="mth${marcado ? ' marcado' : ''}" data-gi="${i}"${galSelecionando ? html` role="checkbox" aria-checked="${marcado}" aria-label="Marcar a imagem ${g.p} para excluir"` : html` aria-label="Opções da imagem: ${g.p}"`}><img src="${'data:' + g.mime + ';base64,' + g.data}" alt="">${g.gh ? html`<span class="mgok" aria-hidden="true">${ic('nuvem')}</span>` : ''}${galSelecionando ? html`<span class="sel-check mth-check" aria-hidden="true">${marcado ? '✓' : ''}</span>` : ''}</button>`;
+              })}</div><p class="hint">${galSelecionando ? 'Toque nas imagens para marcar. Imagem salva no GitHub sai dos dois lugares.' : 'Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; ☁️ = já está no GitHub.'}</p>`
+            : html`<div class="em"><b>Nenhuma imagem ainda</b>As imagens que você gerar aparecem aqui.<button class="btn gh" data-g="criarImg">${ic('paleta')} Criar uma imagem</button></div>`,
+          noGh.length
+            ? juntaHtml(
+                html`<h3 class="mgt">${ic('nuvem')} Só no GitHub (${noGh.length})</h3>`,
+                noGh.map((x, i) => {
+                  const marcado = galMarcados.has('gh:' + x.nome);
+                  return html`<div class="mgh${marcado ? ' marcado' : ''}">${galSelecionando ? html`<button class="sel-check" data-gh-sel="${i}" role="checkbox" aria-checked="${marcado}" aria-label="Marcar ${x.nome} para excluir">${marcado ? '✓' : ''}</button>` : ''}<a href="${x.url}" target="_blank" rel="noopener noreferrer">${ic('imagem')} ${x.nome}</a>${galSelecionando ? '' : html`<button class="vdel" data-gh="${i}" aria-label="Excluir ${x.nome} do GitHub">${ic('lixo')}</button>`}</div>`;
+                })
+              )
+            : ''
         )
       : '',
-    html`<h3 class="mgt">${ic('mic')} Narrações (${vozes.length})</h3>`,
-    erroVoz ? html`<div class="warn">${erroVoz}</div>` : '',
-    vozes.length
-      ? vozes.map((r, i) => {
-          const mp3 = arquivo(r, 'narracao.mp3');
-          return html`<div class="sec"><div class="vdr"><b>${r.name || r.tag_name}</b><button class="vdel" data-gv="${i}" aria-label="Excluir a narração ${r.name || r.tag_name}">${ic('lixo')}</button></div><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
-            mp3
-              ? html`<audio class="vplay" controls preload="none" src="${mp3.browser_download_url}"></audio>`
-              : ''
-          }</div>`;
-        })
-      : html`<div class="em"><b>Nenhuma narração ainda</b>As narrações geradas aparecem aqui.<button class="btn gh" data-g="criarVoz">${ic('mic')} Criar narração</button></div>`
+    mostraVozes && (total || erroVoz)
+      ? juntaHtml(
+          html`<h3 class="mgt">${ic('mic')} Narrações (${vozes.length})</h3>`,
+          erroVoz
+            ? html`<div class="em"><b>Não consegui carregar as narrações</b>Confira a conexão e tente de novo. As imagens deste aparelho continuam aqui.<button class="btn gh" data-g="recarrega">${ic('atualizar')} Tentar de novo</button><div class="hint">${erroVoz}</div></div>`
+            : vozes.length
+              ? vozes.map((r, i) => {
+                  const mp3 = arquivo(r, 'narracao.mp3'),
+                    marcado = galMarcados.has('voz:' + r.tag_name);
+                  return html`<div class="sec${marcado ? ' marcado' : ''}"><div class="vdr">${galSelecionando ? html`<button class="sel-check" data-gv-sel="${i}" role="checkbox" aria-checked="${marcado}" aria-label="Marcar a narração ${r.name || r.tag_name} para excluir">${marcado ? '✓' : ''}</button>` : ''}<b class="mg-titulo">${r.name || r.tag_name}</b>${galSelecionando ? '' : html`<button class="vdel" data-gv="${i}" aria-label="Excluir a narração ${r.name || r.tag_name}">${ic('lixo')}</button>`}</div><div class="hint">${new Date(r.created_at).toLocaleString('pt-BR')}</div>${
+                    mp3
+                      ? html`<audio class="vplay" controls preload="metadata" src="${mp3.browser_download_url}"></audio>`
+                      : ''
+                  }</div>`;
+                })
+              : html`<div class="em"><b>Nenhuma narração ainda</b>As narrações geradas aparecem aqui.<button class="btn gh" data-g="criarVoz">${ic('mic')} Criar narração</button></div>`
+        )
+      : '',
+    galSelecionando
+      ? html`<div class="sel-barra"><span>${marcados} marcado(s)</span><button class="btn gh2 perigo-outline" data-g="apagaMarcados"${marcados ? '' : ' disabled'}>${ic('lixo')} Excluir ${marcados || ''} item(ns)</button></div>${marcados ? '' : html`<div class="btn-motivo">Toque nos itens para marcar os que quer excluir.</div>`}`
+      : ''
   );
   el.onclick = cliqueGaleria;
 }
 
-async function cliqueGaleria(/** @type {Event} */ e) {
-  const gBtn = /** @type {HTMLElement|null} */ (
-    /** @type {HTMLElement} */ (e.target).closest('[data-g]')
+/** Apaga os itens marcados da Galeria (confirmação única, dizendo o que sai). */
+async function apagaMarcadosGaleria() {
+  const imgs = gal.imgs.filter(g => galMarcados.has('img:' + g.id)),
+    noGh = gal.noGh.filter(x => galMarcados.has('gh:' + x.nome)),
+    vozes = gal.vozes.filter(r => galMarcados.has('voz:' + r.tag_name)),
+    total = imgs.length + noGh.length + vozes.length;
+  if (!total) return;
+  const partes = [
+    imgs.length ? imgs.length + ' imagem(ns) deste aparelho' + (imgs.some(g => g.gh) ? ' (e do GitHub, as salvas lá)' : '') : '',
+    noGh.length ? noGh.length + ' imagem(ns) só do GitHub' : '',
+    vozes.length ? vozes.length + ' narração(ões) do GitHub' : ''
+  ].filter(Boolean);
+  if (
+    !(await pergunta(
+      `Excluir ${total} item(ns)? Sai: ${partes.join('; ')}. Não dá para desfazer.`,
+      { sim: 'Excluir ' + total, nao: 'Voltar', perigo: 1 }
+    ))
+  )
+    return;
+  toast('Apagando ' + total + ' item(ns)…', 60000);
+  let ok = 0;
+  for (const g of imgs) {
+    try {
+      if (g.gh) await apagaImagemNoGitHub(g.gh.nome);
+      await apagaImagemLocal(g.id);
+      if (ultima && ultima.id === g.id) ultima = null;
+      ok++;
+    } catch (err) {
+      logErr('apagar imagem em lote', err);
+    }
+  }
+  for (const x of noGh) {
+    try {
+      await apagaImagemNoGitHub(x.nome);
+      ok++;
+    } catch (err) {
+      logErr('apagar imagem do GitHub em lote', err);
+    }
+  }
+  for (const r of vozes) if (await excluiRelease(r, null, { silencioso: true })) ok++;
+  galMarcados.clear();
+  galSelecionando = false;
+  toast(
+    ok === total
+      ? ok + ' item(ns) apagado(s). 🗑'
+      : ok + ' de ' + total + ' apagado(s); o resto continua na Galeria.',
+    7000
   );
-  if (gBtn) return abreMidiaAba('midia', gBtn.dataset.g === 'criarVoz' ? 'voz' : 'img');
+  desenhaGaleria();
+}
+
+async function cliqueGaleria(/** @type {Event} */ e) {
+  const alvo = /** @type {HTMLElement} */ (e.target);
+  const gBtn = /** @type {HTMLElement|null} */ (alvo.closest('[data-g]'));
+  if (gBtn) {
+    const a = gBtn.dataset.g;
+    if (a === 'filtro') {
+      M.galFiltro = gBtn.dataset.x;
+      guarda();
+      return desenhaGaleria();
+    }
+    if (a === 'selecionar') {
+      galSelecionando = !galSelecionando;
+      if (!galSelecionando) galMarcados.clear();
+      return desenhaGaleria();
+    }
+    if (a === 'apagaMarcados') return apagaMarcadosGaleria();
+    if (a === 'recarrega') return desenhaGaleria();
+    return abreMidiaAba('midia', a === 'criarVoz' ? 'voz' : 'img');
+  }
+  const selGh = /** @type {HTMLElement|null} */ (alvo.closest('[data-gh-sel]'));
+  if (selGh) {
+    const x = gal.noGh[Number(selGh.dataset.ghSel)];
+    if (x) {
+      const k = 'gh:' + x.nome;
+      galMarcados.has(k) ? galMarcados.delete(k) : galMarcados.add(k);
+      desenhaGaleria();
+    }
+    return;
+  }
+  const selVoz = /** @type {HTMLElement|null} */ (alvo.closest('[data-gv-sel]'));
+  if (selVoz) {
+    const r = gal.vozes[Number(selVoz.dataset.gvSel)];
+    if (r) {
+      const k = 'voz:' + r.tag_name;
+      galMarcados.has(k) ? galMarcados.delete(k) : galMarcados.add(k);
+      desenhaGaleria();
+    }
+    return;
+  }
   const b = /** @type {HTMLButtonElement|null} */ (
-    /** @type {HTMLElement} */ (e.target).closest('[data-gi],[data-gh],[data-gv]')
+    alvo.closest('[data-gi],[data-gh],[data-gv]')
   );
   if (!b) return;
   if (b.dataset.gv != null) {
@@ -492,6 +623,11 @@ async function cliqueGaleria(/** @type {Event} */ e) {
   }
   const g = gal.imgs[Number(b.dataset.gi)];
   if (!g) return;
+  if (galSelecionando) {
+    const k = 'img:' + g.id;
+    galMarcados.has(k) ? galMarcados.delete(k) : galMarcados.add(k);
+    return desenhaGaleria();
+  }
   sheet(
     String(g.p || 'Imagem').slice(0, 80),
     [

@@ -305,7 +305,72 @@ function paraTestar(k, list, inf) {
   const v = separa(k, list, inf, '').vis;
   return v.some(m => custo(k, m, inf) === 'pago') ? v.filter(m => custo(k, m, inf) === 'livre') : v;
 }
+/* AV-063: progresso do "Testar todos" dentro da folha (sem toast cobrindo a tela por
+   minutos) e relatório persistente do último teste, com o erro de cada modelo. */
+let testandoTodos = false;
+const resumoTeste = rel =>
+  rel.ok.length + ' responderam · ' + (rel.total - rel.ok.length) + ' falharam';
+function folhaProgressoTeste(feitos, total, atual, ok, falharam) {
+  const sh = $('#sh');
+  if (!sh || !sh.classList.contains('on') || !$('#sh-t').textContent.startsWith('Testando modelos'))
+    return false;
+  const item = $('#sh-l .it');
+  if (!item) return false;
+  const b = item.querySelector('b'),
+    sm = item.querySelector('small');
+  if (b) b.textContent = feitos + ' de ' + total + ' testados';
+  if (sm)
+    sm.textContent =
+      (atual ? 'agora: ' + atual + ' · ' : '') + ok + ' responderam · ' + falharam + ' falharam';
+  let barra = item.querySelector('.teste-barra');
+  if (!barra) {
+    barra = document.createElement('span');
+    barra.className = 'teste-barra';
+    barra.setAttribute('role', 'progressbar');
+    barra.setAttribute('aria-label', 'Progresso do teste');
+    barra.append(document.createElement('i'));
+    item.append(barra);
+  }
+  barra.setAttribute('aria-valuenow', String(total ? Math.round((feitos / total) * 100) : 0));
+  barra.firstChild.style.width = (total ? Math.round((feitos / total) * 100) : 0) + '%';
+  return true;
+}
+function relatorioTeste(k) {
+  const rel = (prefs.testeTodos || {})[k];
+  if (!rel) return toast('Ainda não houve um “Testar todos” neste provedor.');
+  const grupo = (titulo, lista) =>
+    lista.length ? [{ grupo: titulo + ' (' + lista.length + ')' }, ...lista] : [];
+  const items = [
+    {
+      t: resumoTeste(rel),
+      s:
+        'teste de ' +
+        new Date(rel.quando).toLocaleString('pt-BR') +
+        ' · os que responderam aparecem primeiro na lista, do mais rápido ao mais lento',
+      nop: 1
+    },
+    ...grupo('✅ Responderam', rel.ok.map(m => ({ t: m, nop: 1 }))),
+    ...grupo(
+      '⚠️ Sem cota agora',
+      (rel.cota || []).map(m => ({ t: m, s: 'a cota grátis acabou por enquanto', nop: 1 }))
+    ),
+    ...grupo(
+      '🚫 Sem plano grátis',
+      (rel.semGratis || []).map(m => ({ t: m, s: 'escondido da lista', nop: 1 }))
+    ),
+    ...grupo(
+      '✕ Falharam',
+      Object.entries(rel.falha || {}).map(([m, f]) => ({
+        t: m,
+        s: (TELERR[f.tipo] || f.tipo) + (f.msg ? ' — ' + f.msg : ''),
+        nop: 1
+      }))
+    )
+  ];
+  sheet('Último teste · ' + PROV[k].n, items, () => {});
+}
 async function testAll() {
+  if (testandoTodos) return toast('O teste já está rodando; o resultado fica em “Último teste”.');
   const k = prefs.prov;
   let list, inf;
   try {
@@ -314,13 +379,28 @@ async function testAll() {
     return toast(e.message);
   }
   list = paraTestar(k, list, inf);
+  testandoTodos = true;
+  sheet(
+    'Testando modelos de ' + PROV[k].n,
+    [
+      { t: '0 de ' + list.length + ' testados', s: 'começando…', nop: 1 },
+      {
+        t: 'Pode fechar esta folha',
+        s: 'o teste continua, avisa no fim e o resultado fica guardado em “Último teste” na lista de modelos',
+        nop: 1
+      }
+    ],
+    () => {}
+  );
   const good = [],
     cota = [],
     semGratis = [],
     /** @type {Record<string, string>} */
-    falha = {};
+    falha = {},
+    /** @type {Record<string, {tipo: string, msg: string}>} */
+    falhaDetalhe = {};
   for (let i = 0; i < list.length; i++) {
-    toast('Testando ' + (i + 1) + '/' + list.length + ': ' + list[i], 60000);
+    folhaProgressoTeste(i, list.length, list[i], good.length, i - good.length);
     try {
       const t0 = performance.now();
       await pedeIa(
@@ -333,10 +413,15 @@ async function testAll() {
     } catch (e) {
       const t = telErr(e);
       if (t === 'cota') (semPlanoGratis(e.message) ? semGratis : cota).push(list[i]);
-      else if (t !== 'parado') falha[list[i]] = t;
+      else if (t !== 'parado') {
+        falha[list[i]] = t;
+        falhaDetalhe[list[i]] = { tipo: t, msg: String((e && e.message) || e).slice(0, 160) };
+      }
     }
+    folhaProgressoTeste(i + 1, list.length, '', good.length, i + 1 - good.length);
     await new Promise(r => setTimeout(r, 800));
   }
+  testandoTodos = false;
   prefs.ok = prefs.ok || {};
   prefs.ok[k] = good;
   prefs.cota = prefs.cota || {};
@@ -347,21 +432,28 @@ async function testAll() {
   ];
   prefs.falha = prefs.falha || {};
   prefs.falha[k] = falha;
+  prefs.testeTodos = prefs.testeTodos || {};
+  prefs.testeTodos[k] = {
+    quando: Date.now(),
+    total: list.length,
+    ok: good,
+    cota,
+    semGratis,
+    falha: falhaDetalhe
+  };
   salvar('pf', prefs);
   desenhaCabecalho();
   desenhaAjustes();
-  toast(
-    '✅ ' +
-      good.length +
-      ' de ' +
-      list.length +
-      ' modelos responderam' +
-      (cota.length ? ' · ' + cota.length + ' sem cota' : '') +
-      (semGratis.length ? ' · ' + semGratis.length + ' sem plano grátis (escondidos)' : '') +
-      (Object.keys(falha).length ? ' · ' + Object.keys(falha).length + ' com outro erro' : '') +
-      '. Os que responderam aparecem primeiro, do mais rápido ao mais lento (⚡ = os 3 mais rápidos).',
-    8000
-  );
+  const folhaAberta =
+    $('#sh').classList.contains('on') && $('#sh-t').textContent.startsWith('Testando modelos');
+  if (folhaAberta) relatorioTeste(k);
+  else
+    toast(
+      '✅ Teste pronto: ' +
+        resumoTeste(prefs.testeTodos[k]) +
+        '. O detalhe fica em “Último teste” na lista de modelos.',
+      8000
+    );
 }
 async function pickModel(todos, expandido) {
   const k = prefs.prov,
@@ -395,6 +487,17 @@ async function pickModel(todos, expandido) {
             t: 'Não consegui carregar a lista',
             s: erro + ' · ainda dá para digitar o nome e Enter',
             nop: 1
+          }
+        ]
+      : []),
+    ...((prefs.testeTodos || {})[k]
+      ? [
+          {
+            t: '🧾 Último teste: ' + resumoTeste(prefs.testeTodos[k]),
+            s:
+              new Date(prefs.testeTodos[k].quando).toLocaleString('pt-BR') +
+              ' · toque para ver quem respondeu e o erro de quem falhou',
+            k: '_relatorio'
           }
         ]
       : []),
@@ -440,6 +543,7 @@ async function pickModel(todos, expandido) {
     items,
     m => {
       if (m.k === '_all') return testAll();
+      if (m.k === '_relatorio') return relatorioTeste(k);
       if (m.k === '_fav') {
         alternaFav(k, atual);
         return pickModel(todos, expandido);
