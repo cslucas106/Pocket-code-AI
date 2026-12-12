@@ -227,7 +227,7 @@ O catálogo executável atual oferece **Open-Meteo → previsão**, sem chave e 
 
 O app avisa quando faltam 14 dias para o token vencer.
 1. No GitHub: **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
-2. Dê acesso aos repositórios que o app usa (ou **All repositories**, se for criar repositórios pelo app) e as permissões: **Contents, Pull requests, Pages, Actions e Workflows** (leitura e escrita). Para criar repositórios, também **Repository creation** (leitura e escrita).
+2. Dê acesso aos repositórios que o app usa (ou **All repositories**, se for criar repositórios pelo app) e as permissões: **Contents, Pull requests, Pages, Actions e Workflows** (leitura e escrita). Para criar repositórios, também **Repository creation** (leitura e escrita). Para apagar repositórios pelo modo **🗂️ Repositórios**, também **Administration** (leitura e escrita). Nesse modo você cria um repositório inteiro a partir de um ZIP do celular e apaga os que não usa mais (com o nome completo digitado para confirmar); os repositórios que já existiam são protegidos e não podem ser excluídos pelo app, só pelo site do GitHub — apagar arquivos e pastas dentro deles continua normal.
 3. Copie o token e troque o segredo `GITHUB_TOKEN` no Cloudflare (seção 9.1).
 
 ### 9.3 Ver o que aconteceu no GitHub Actions

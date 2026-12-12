@@ -2,8 +2,10 @@
    Usado pelo roteador functions/api/[[path]].js. */
 import { J } from './resposta.js';
 
-// O proxy usa o seu token, então só repassa as chamadas que o app realmente usa (método + caminho). Todo o resto (apagar repositório,
-// mudar configurações, colaboradores, segredos, webhooks...) é recusado com 403. Se criar uma função nova que chame outra rota, acrescente-a aqui.
+// O proxy usa o seu token, então só repassa as chamadas que o app realmente usa (método + caminho). Todo o resto (mudar configurações,
+// colaboradores, segredos, webhooks...) é recusado com 403. Se criar uma função nova que chame outra rota, acrescente-a aqui.
+// Apagar repositório (DELETE repos/dono/nome) é a exceção vigiada: só com confirmação no corpo igual ao dono/nome,
+// só do próprio dono do token e nunca dos repositórios protegidos (REPOS_PROTEGIDOS_PROXY, abaixo).
 const GHR = 'repos/[\\w.-]+/[\\w.-]+';
 const GH_ROTAS = Object.fromEntries(
   Object.entries({
@@ -48,6 +50,7 @@ const GH_ROTAS = Object.fromEntries(
     // main/master nunca são apagadas por aqui; a branch principal de verdade (qualquer nome) é conferida no GitHub antes de apagar (refApagada).
     // Releases e tags: só os vídeos, narrações e storyboards do app (tags video-*, voz-* e storyboard-*) e só no repositório dos vídeos (videoApagado + repoDosVideos).
     DELETE: [
+      GHR, // apagar o repositório inteiro: proteções extras em rotaGitHub (confirmação, dono e protegidos)
       GHR + '/git/refs/heads/(?!(?:main|master)$).+',
       GHR + '/releases/\\d+',
       GHR + '/git/refs/tags/(?:video|voz|storyboard|cinematic)-[\\w.-]+'
@@ -85,6 +88,52 @@ function repoDosVideos(repo, env) {
       .trim()
       .toLowerCase();
   return v ? r === v : r.split('/')[1] === 'meus-videos';
+}
+/* Repositórios protegidos contra exclusão pelo app (pedido do Lucas, 2026-12-12): todos os que ele já tinha.
+   Cópia da lista de js/repos-protegidos.js (o proxy roda no Cloudflare e não importa da pasta js/);
+   mudou lá, mude aqui: tests/repositorios-zip.test.mjs garante que as duas listas são iguais.
+   Desbloquear um protegido exige editar as duas listas no código. Pelo site do GitHub ele continua
+   podendo apagar: o bloqueio é só do app. */
+const REPOS_PROTEGIDOS_PROXY = [
+  {
+    nome: 'cslucas106/web-amigos-app',
+    id: 1459694249,
+    motivo: 'é o app e o servidor do clube Web Amigos'
+  },
+  {
+    nome: 'cslucas106/meus-cinematic',
+    id: 1492012575,
+    motivo: 'é o motor e os vídeos do Meus Cinematic'
+  },
+  {
+    nome: 'cslucas106/Pocket-code-AI',
+    id: 1466763573,
+    motivo: 'é o código-fonte deste app (PocketCode AI)'
+  },
+  {
+    nome: 'cslucas106/minhas-skills',
+    id: 1469621804,
+    motivo: 'guarda as suas skills, usadas em todos os modos'
+  },
+  {
+    nome: 'cslucas106/meus-apps',
+    id: 1466905578,
+    motivo: 'é o destino dos jogos e apps publicados pelo PocketCode'
+  },
+  {
+    nome: 'cslucas106/meus-videos',
+    id: 1469191717,
+    motivo: 'é o motor de vídeo (GitHub Actions que gera os vídeos)'
+  }
+];
+const repoProtegidoProxy = nomeCompleto =>
+  REPOS_PROTEGIDOS_PROXY.find(
+    r => r.nome.toLowerCase() === String(nomeCompleto || '').toLowerCase()
+  ) || null;
+// DELETE do repositório inteiro: devolve {dono, nome, completo} ou null se o caminho não for exatamente repos/dono/nome
+function repoApagado(sub) {
+  const m = /^repos\/([\w.-]+)\/([\w.-]+)$/.exec(sub);
+  return m ? { dono: m[1], nome: m[2], completo: m[1] + '/' + m[2] } : null;
 }
 // Chamada ao GitHub seguindo os redirecionamentos à mão (até 3). O token (Authorization) só vai para o próprio api.github.com:
 // o log do Actions, por exemplo, redireciona para um endereço temporário de outro domínio, que já traz a permissão no próprio link,
@@ -152,12 +201,16 @@ async function rotaGitHub(request, env, url) {
       },
       403
     );
-  const assetDownload = /^repos\/[\w.-]+\/[\w.-]+\/releases\/assets\/\d+$/.test(sub) && ['GET', 'HEAD'].includes(request.method);
+  const assetDownload =
+    /^repos\/[\w.-]+\/[\w.-]+\/releases\/assets\/\d+$/.test(sub) &&
+    ['GET', 'HEAD'].includes(request.method);
   if (assetDownload && !/^repos\/cslucas106\/meus-cinematic\/releases\/assets\/\d+$/.test(sub))
     return J({ message: 'O player só acessa vídeos do repositório privado meus-cinematic.' }, 403);
   const h = {
     Authorization: 'Bearer ' + env.GITHUB_TOKEN,
-    Accept: assetDownload ? 'application/octet-stream' : request.headers.get('Accept') || 'application/vnd.github+json',
+    Accept: assetDownload
+      ? 'application/octet-stream'
+      : request.headers.get('Accept') || 'application/vnd.github+json',
     'User-Agent': 'pocketcode-ai',
     'X-GitHub-Api-Version': '2022-11-28'
   };
@@ -177,11 +230,75 @@ async function rotaGitHub(request, env, url) {
     }
     if (temForce(j)) return J({ message: 'O proxy não permite atualizar branch com force.' }, 403);
   }
+  // Apagar o repositório inteiro: protegido nunca; os outros só com confirmação digitada igual ao dono/nome
+  // e só se o dono for o próprio usuário do token. Qualquer dúvida = não apaga nada.
+  const apagandoRepo = request.method === 'DELETE' ? repoApagado(sub) : null;
+  if (apagandoRepo) {
+    const protegido = repoProtegidoProxy(apagandoRepo.completo);
+    if (protegido)
+      return J(
+        {
+          message:
+            'O repositório ' +
+            apagandoRepo.completo +
+            ' é protegido e não pode ser excluído pelo app (' +
+            protegido.motivo +
+            '). Para desbloquear, é preciso editar a lista de protegidos no código; pelo site do GitHub você continua podendo apagar.'
+        },
+        403
+      );
+    let confirmacao = '';
+    try {
+      confirmacao = String(JSON.parse(body || '{}').confirmacao || '');
+    } catch {}
+    if (confirmacao !== apagandoRepo.completo)
+      return J(
+        {
+          message:
+            'Exclusão recusada: a confirmação precisa ser exatamente "' +
+            apagandoRepo.completo +
+            '". Nada foi apagado.'
+        },
+        403
+      );
+    let eu = null;
+    try {
+      const ri = await ghBuscar('https://api.github.com/user', {}, h);
+      if (ri.ok) eu = await ri.json();
+    } catch {}
+    if (!eu || !eu.login)
+      return J(
+        {
+          message:
+            'Não consegui conferir de quem é o token do GitHub. Nada foi apagado; tente de novo.'
+        },
+        502
+      );
+    if (String(eu.login).toLowerCase() !== apagandoRepo.dono.toLowerCase())
+      return J(
+        {
+          message:
+            'Exclusão recusada: ' +
+            apagandoRepo.completo +
+            ' não é do usuário do token (' +
+            eu.login +
+            '). Nada foi apagado.'
+        },
+        403
+      );
+  }
   // Releases e tags: só no repositório dos vídeos; o Release é conferido no GitHub (a tag dele precisa ser video-* ou voz-*)
   if (request.method === 'DELETE') {
     const v = videoApagado(sub);
     const cinematicTarget = !!v && v.repo.toLowerCase() === 'cslucas106/meus-cinematic';
-    if (v && (v.tag ? v.tag.startsWith('cinematic-') ? !cinematicTarget : !repoDosVideos(v.repo, env) : !cinematicTarget && !repoDosVideos(v.repo, env)))
+    if (
+      v &&
+      (v.tag
+        ? v.tag.startsWith('cinematic-')
+          ? !cinematicTarget
+          : !repoDosVideos(v.repo, env)
+        : !cinematicTarget && !repoDosVideos(v.repo, env))
+    )
       return J(
         {
           message:
@@ -208,7 +325,11 @@ async function rotaGitHub(request, env, url) {
           },
           502
         );
-      if (!TAG_DO_APP.test(tag) || (tag.startsWith('cinematic-') && !cinematicTarget) || (!tag.startsWith('cinematic-') && cinematicTarget))
+      if (
+        !TAG_DO_APP.test(tag) ||
+        (tag.startsWith('cinematic-') && !cinematicTarget) ||
+        (!tag.startsWith('cinematic-') && cinematicTarget)
+      )
         return J(
           {
             message:
@@ -250,7 +371,8 @@ async function rotaGitHub(request, env, url) {
   }
   const r = await ghBuscar(
     'https://api.github.com/' + sub + url.search,
-    { method: request.method, body },
+    // o corpo da exclusão de repositório é só a confirmação para o proxy: o GitHub não recebe corpo nenhum
+    { method: request.method, body: apagandoRepo ? undefined : body },
     h
   );
   // Se o GitHub/proxy retornar erro, preserve o corpo e o Content-Type originais.
@@ -266,17 +388,27 @@ async function rotaGitHub(request, env, url) {
     });
   }
   const rh = assetDownload
-    ? Object.fromEntries(['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified'].map(k => [k, r.headers.get(k)]).filter(([, v]) => v))
+    ? Object.fromEntries(
+        ['Content-Length', 'Content-Range', 'Accept-Ranges', 'ETag', 'Last-Modified']
+          .map(k => [k, r.headers.get(k)])
+          .filter(([, v]) => v)
+      )
     : { 'Content-Type': r.headers.get('Content-Type') || 'text/plain' };
   if (assetDownload) {
     // O app informa um nome restrito para manter MP4/JPEG reconhecíveis no navegador e no Android.
     const requestedName = url.searchParams.get('filename') || 'cinematic.mp4';
-    const filename = /^[a-zA-Z0-9._-]{1,100}$/.test(requestedName) ? requestedName : 'cinematic.mp4';
+    const filename = /^[a-zA-Z0-9._-]{1,100}$/.test(requestedName)
+      ? requestedName
+      : 'cinematic.mp4';
     const isMp4 = /\.mp4$/i.test(filename);
     const isJpeg = /\.jpe?g$/i.test(filename);
     if (!isMp4 && !isJpeg) return J({ message: 'Formato de arquivo não permitido.' }, 400);
     rh['Content-Type'] = isMp4 ? 'video/mp4' : 'image/jpeg';
-    rh['Content-Disposition'] = (url.searchParams.get('download') === '1' ? 'attachment' : 'inline') + '; filename="' + filename + '"';
+    rh['Content-Disposition'] =
+      (url.searchParams.get('download') === '1' ? 'attachment' : 'inline') +
+      '; filename="' +
+      filename +
+      '"';
     rh['X-Content-Type-Options'] = 'nosniff';
     rh['Cache-Control'] = 'private, no-store';
   }
@@ -292,6 +424,9 @@ export {
   refApagada,
   videoApagado,
   repoDosVideos,
+  REPOS_PROTEGIDOS_PROXY,
+  repoProtegidoProxy,
+  repoApagado,
   ghBuscar,
   ghCaminho,
   rotaGitHub

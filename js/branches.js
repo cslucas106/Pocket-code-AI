@@ -9,15 +9,19 @@ import { undoLast } from './continuar-desfazer.js';
 import { openHistory } from './historico.js';
 import { swChat } from './chat-envio.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
+/* cria um repositório vazio (com README) e o deixa ativo. Devolve o nome completo, ou null se cancelou/falhou. */
 async function newRepo() {
-  if (estado.busy) return toast('Espere a IA terminar antes de criar outro repositório.');
+  if (estado.busy) {
+    toast('Espere a IA terminar antes de criar outro repositório.');
+    return null;
+  }
   const n = await pedeTexto('Nome do novo repositório:', 'meus-apps', { sim: 'Continuar' });
-  if (!n || !n.trim()) return;
+  if (!n || !n.trim()) return null;
   const vis = await escolhe('O repositório ' + n.trim() + ' vai ser público ou privado?', [
     '🔒 Privado',
     '🌐 Público (permite GitHub Pages grátis)'
   ]);
-  if (vis === null) return;
+  if (vis === null) return null;
   const priv = vis === 0;
   try {
     const r = await (
@@ -46,8 +50,10 @@ async function newRepo() {
       (await pergunta('Ativar o GitHub Pages agora?', { sim: 'Ativar', nao: 'Agora não' }))
     )
       enablePages();
+    return estado.repo;
   } catch (e) {
     toast(e.message);
+    return null;
   }
 }
 async function openBranches() {

@@ -33,7 +33,7 @@ Você conversa com diferentes IAs, trabalha em repositórios do GitHub, cria ima
 
 O PocketCode AI é um aplicativo web instalável (PWA) hospedado no **Cloudflare Pages**. A interface roda no navegador; um **proxy** em Cloudflare Pages Functions guarda todas as chaves (IAs, GitHub, bancos de imagens e sons) e fala com os serviços externos no lugar do navegador. Nada é enviado ao GitHub sem você aprovar.
 
-O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
+O app tem seis **modos**, trocados pelo primeiro botão do cabeçalho:
 
 | Modo | Para quê |
 |---|---|
@@ -41,6 +41,8 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 | 💬 **Chat livre** | Conversa com a IA sem GitHub, com prévia de páginas, jogos e cenas 3D em HTML. |
 | 🎬 **Vídeo** | Vídeos curtos com dados públicos conferidos (ou roteiro livre), renderizados de graça no GitHub Actions. |
 | 🎨 **Mídia** | Imagens geradas por IA e narrações em MP3, com galeria. |
+| 🎞️ **Meus Cinematic** | Vídeos com direção visual elaborada com IA. |
+| 🗂️ **Repositórios** | Criar um repositório inteiro a partir de um ZIP do celular, abrir um no Código e apagar os que não usa mais. |
 
 ## Recursos
 
@@ -60,6 +62,7 @@ O app tem quatro **modos**, trocados pelo primeiro botão do cabeçalho:
 - **Jogos com Phaser 3.90.0**: motor padrão para pedidos de jogos sem motor especificado, com geração no Chat livre e Modo Código, prévia isolada, autoverificação declarativa e conferência de dependências para publicação no GitHub Pages.
 - **Histórico de commits**: no menu da branch, **🕘 Histórico de commits** lista os 40 mais recentes; cada versão pode ser aberta no GitHub, comparada com a branch atual ou restaurada (a restauração cria um novo commit, sem apagar nada).
 - **🔍 Inspetor visual da prévia**: toque num elemento da página gerada, ajuste cor, fonte, espaçamento, arredondamento e largura só na prévia, e use **Pedir alteração à IA** para ela aplicar nos arquivos. Nada é enviado ao GitHub automaticamente.
+- **🗂️ Modo Repositórios**: lista os seus repositórios (busca por nome, público/privado, linguagem, tamanho, última atualização) com **Abrir no Código**; **cria um repositório inteiro a partir de um ZIP** do celular (até 200 MB, 2.000 arquivos, 50 MB por arquivo; prévia com nome/visibilidade, pasta raiz única removida, `.git`/`node_modules`/arquivos sensíveis fora por padrão, um único commit inicial e progresso com cancelamento) e **apaga repositórios** com confirmação digitada do nome completo. Os repositórios que já existiam quando a função nasceu são **protegidos**: não podem ser excluídos pelo app (só pelo site do GitHub, ou editando a lista no código) — o bloqueio é só do repositório inteiro e não afeta apagar arquivos, pastas, branches, releases ou tags dentro deles. Apagar pelo app exige a permissão **Administration** (leitura e escrita) no token do GitHub.
 - **Edição sem IA e anexos**: **editar arquivo na mão**, renomear e apagar arquivos; pelo **＋**, mandar imagem para a IA ver, escolher os arquivos que ela lê, **enviar arquivo do celular para o repositório** e gerar imagem.
 - **Conforto no celular**: botão **📐 Tamanho** dos apps (Celular, Tela cheia, Retrato 9:16, Paisagem 16:9 ou Livre), prévia em **⛶ tela cheia**, **🧾 console** do app gerado, busca nas mensagens, **📊 gasto por chat** (tokens aproximados) e tela de **guia de início** no primeiro acesso (reaberta em *Ajustes → Ver guia de início*).
 - **Dados e acesso**: backup dos chats com lembrete, **painel de teste das IAs** (tempo, erros e cortes por modelo, só no aparelho), **🔐 aparelhos conectados** (encerrar um ou todos os outros, com o KV `LOCK`) e **uso do Workers AI** do dia em *Ajustes → Avançado*.
@@ -150,7 +153,7 @@ Depois de criar ou trocar um segredo, faça **Retry deployment**: o valor novo s
 
 - **Chaves fora do aparelho**: tokens e chaves ficam só no Cloudflare; o navegador nunca os vê.
 - **Login por sessão**: a senha é enviada uma vez; o servidor devolve um cookie `HttpOnly`, `Secure`, `SameSite=Strict`, assinado com HMAC. Com o KV `LOCK`, há limite progressivo de tentativas e lista de aparelhos conectados com encerramento remoto.
-- **Proxy restritivo**: só as rotas do GitHub que o app usa (sem apagar repositórios, sem `force`, sem apagar a branch principal); as chaves de IA só vão para domínios liberados; fontes de dados e mídia por listas fechadas de domínios (proteção contra SSRF).
+- **Proxy restritivo**: só as rotas do GitHub que o app usa (sem `force`, sem apagar a branch principal; apagar repositório só com confirmação digitada, só do dono do token e nunca os protegidos); as chaves de IA só vão para domínios liberados; fontes de dados e mídia por listas fechadas de domínios (proteção contra SSRF).
 - **Content-Security-Policy** estrita na página principal; os apps gerados rodam num quadro isolado (`sandbox`).
 - **Revisão humana**: nada é publicado sem aprovação; mudanças em arquivos sensíveis (workflows, `package.json`, `functions/`, segredos) recebem aviso, inclusive na confirmação do merge.
 

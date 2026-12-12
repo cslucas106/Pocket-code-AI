@@ -177,6 +177,7 @@ Grupos de módulos (lista completa em [docs/codigo.md](docs/codigo.md)):
 | Configuração | `painel-apis.js`, `modelos-ia.js`, `ias-personalizadas.js`, `senha.js`, `backup.js` |
 | Skills | `skills.js`, `minhas-skills.js`, `skills-tela.js`, `skills-iniciais.js` |
 | Vídeo e Mídia | `video.js`, `video-ia.js`, `video-github.js`, `video-regras.js`, `video-fotos.js`, `video-sons.js`, `video-fontes.js`, `midia.js`, `modos.js` |
+| Repositórios | `repositorios.js` (tela do modo), `zip-importacao.js` (parser ZIP próprio e plano de importação, puro e testável), `repos-protegidos.js` (lista de protegidos do cliente) |
 
 ## 6. Proxy (Cloudflare Pages Functions)
 
@@ -185,7 +186,7 @@ O roteador `functions/api/[[path]].js` confere a sessão e encaminha; cada assun
 | Arquivo | Rotas | Função |
 |---|---|---|
 | `sessao.js` | `/api/login`, `/api/logout`, `/api/sessoes` | Senha, cookie assinado (HMAC), limite de tentativas, aparelhos conectados. |
-| `github.js` | `/api/github/*` | Lista fechada de rotas (`GH_ROTAS`), bloqueio de `force`, proteção da branch principal, redirecionamentos sem token. |
+| `github.js` | `/api/github/*` | Lista fechada de rotas (`GH_ROTAS`), bloqueio de `force`, proteção da branch principal, redirecionamentos sem token. Apagar repositório (`DELETE repos/dono/nome`, exato) tem proteções próprias: confirmação no corpo igual ao dono/nome, dono igual ao usuário do token e recusa dos protegidos (`REPOS_PROTEGIDOS_PROXY`, cópia de `js/repos-protegidos.js` com teste de igualdade). A lista só intercepta esse DELETE exato: apagar arquivo/pasta (commit com `sha: null`), branch não principal, release e tag dentro de um protegido segue como antes. |
 | `ia.js` | `/api/models`, `/api/chat`, `/api/image` | Provedores, quatro formatos de API, streaming, domínios liberados para chaves, geração de imagem. |
 | `dados.js` | `/api/dados`, `/api/foto` | Fontes de dados públicos (lista fechada) e download de fotos (Brave assinada, Commons, Pixabay, NASA). |
 | `fotos.js` | `/api/fotos` | Busca de imagens no Brave (motor principal, chave no servidor, Safe Search ligável/desligável), no Pixabay e na NASA (fallback), no formato das fotos do Commons. |

@@ -1,4 +1,4 @@
-/* Tela guiada do primeiro acesso: explica os 4 modos do app. Aparece uma vez; depois de vista,
+/* Tela guiada do primeiro acesso: explica os 6 modos do app. Aparece uma vez; depois de vista,
    não aparece de novo — dá para reabrir em Ajustes ("Ver guia de início"). */
 import { $, prefs, salvar } from './base.js';
 /** Mostra a tela guiada (a senha do app, quando pedida, fica por cima: #pwd tem z-index maior). */

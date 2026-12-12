@@ -73,7 +73,10 @@ js/skills-tela.js           📚 telas das minhas skills: botão 📚 Skill, eti
 js/skills-iniciais.js       📚 skills que entram no minhas-skills quando o app cria o repositório (SKILLS_INICIAIS)
 js/voz.js                   🎤 ditado por voz na caixa de mensagem (juntaDitado, ditar)
 js/compartilhar.js          compartilhar para o PocketCode: texto que chega pelo share_target do manifesto (textoCompartilhado)
-js/modos.js                 modos do app (🧑‍💻 Código, 💬 Chat livre, 🎬 Vídeo, 🎨 Mídia): botão do cabeçalho, body[data-modo] e o menu de baixo de cada modo (trocaModo, abreModos)
+js/modos.js                 modos do app (🧑‍💻 Código, 💬 Chat livre, 🎬 Vídeo, 🎨 Mídia, 🎞️ Cinematic, 🗂️ Repositórios): botão do cabeçalho, body[data-modo] e o menu de baixo de cada modo (trocaModo, abreModos)
+js/repositorios.js          modo Repositórios: lista com busca, criar de ZIP (prévia, progresso, retomar/apagar/manter em caso de falha), novo vazio e excluir com confirmação digitada (protegidos sem botão)
+js/zip-importacao.js        parser ZIP próprio sem biblioteca (diretório central, store/deflate, ZIP64) e plano de importação com limpezas, limites e trava anti zip-bomba; módulo puro, testado no Node
+js/repos-protegidos.js      os 6 repositórios que não podem ser excluídos pelo app (cópia no proxy, com teste de igualdade das listas)
 js/video.js                 🎬 telas do modo Vídeo: pedido → dados e roteiro → gerando → pronto; abas Vídeos, Fontes e Ajustes do vídeo (estado no localStorage 'vid')
 js/video-ia.js              🎬 a IA do Vídeo: plano de buscas, /api/dados, roteiro, correção e a conferência (checaPedido, valorNaFonte, compacta)
 js/video-github.js          🎬 o GitHub do Vídeo e da Mídia: pastas videos/ audios/ imagens/ do meus-videos (pastaDoItem, enviaArquivos), dispara video.yml/voz.yml, acompanha, acha o Release, lê o storyboard (storyboardDoRelease), apaga (apagaItem, apagaStoryboard, apagaCaminhos) e salva imagens

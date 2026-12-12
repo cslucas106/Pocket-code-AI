@@ -51,11 +51,19 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
   const nao = () => J({ message: 'Not Found' }, 404);
   const repoInfo = (n = nome) => ({
+    id: [...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 1000000000,
     full_name: n,
     name: n.split('/')[1],
     private: false,
+    description: 'Repositório de mentira ' + n,
+    language: 'JavaScript',
+    size: 123,
+    updated_at: '2026-12-10T12:00:00Z',
     default_branch: 'main'
   });
+  /* repositórios criados durante o teste (POST user/repos) e apagados (DELETE repos/dono/nome) */
+  const extras = new Map(),
+    apagados = new Set();
   const prJson = p => ({
     number: p.number,
     title: p.title,
@@ -73,9 +81,48 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       corpo = o.body ? JSON.parse(o.body) : {};
     pedidos.push({ metodo: m, caminho: cam });
     if (cam === 'user') return J({ login: dono });
-    if (cam === 'user/repos') {
-      const pg = +(u.searchParams.get('page') || 1);
-      return J(pg === 1 ? [repoInfo(), ...outros.map(n => repoInfo(n))] : []);
+    if (cam === 'user/repos' && m === 'GET') {
+      const pg = +(u.searchParams.get('page') || 1),
+        lista = [
+          ...(apagados.has(nome) ? [] : [repoInfo()]),
+          ...outros.filter(n => !apagados.has(n)).map(n => repoInfo(n)),
+          ...[...extras.keys()].map(n => repoInfo(n))
+        ];
+      return J(pg === 1 ? lista : []);
+    }
+    if (cam === 'user/repos' && m === 'POST') {
+      const novo = dono + '/' + corpo.name;
+      if (novo === nome || outros.includes(novo) || extras.has(novo))
+        return J({ message: 'name already exists on this account' }, 422);
+      extras.set(novo, criaGitHub({ dono, repo: corpo.name, arquivos: {} }));
+      const info = repoInfo(novo);
+      info.private = !!corpo.private;
+      info.description = corpo.description || '';
+      return J(info, 201);
+    }
+    /* repositório criado no teste: tudo dele vai para a instância dele; apagar tira da lista */
+    const mRepo = /^repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(cam);
+    if (mRepo) {
+      const completo = mRepo[1] + '/' + mRepo[2];
+      if (extras.has(completo)) {
+        if (!mRepo[3] && m === 'DELETE') {
+          extras.delete(completo);
+          apagados.add(completo);
+          return new Response(null, { status: 204 });
+        }
+        return extras.get(completo).responder(url, o);
+      }
+      if (outros.includes(completo) && !apagados.has(completo)) {
+        if (!mRepo[3] && m === 'GET') return J(repoInfo(completo));
+        if (!mRepo[3] && m === 'DELETE') {
+          apagados.add(completo);
+          return new Response(null, { status: 204 });
+        }
+      }
+      if (completo === nome && !mRepo[3] && m === 'DELETE') {
+        apagados.add(nome);
+        return new Response(null, { status: 204 });
+      }
     }
     const base = 'repos/' + nome;
     const baseDestino = 'repos/cslucas106/meus-apps';
@@ -393,6 +440,8 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     execucoes,
     releases,
     tags,
+    extras,
+    apagados,
     demora: 0
   };
   return api;

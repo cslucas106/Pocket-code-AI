@@ -8,6 +8,50 @@ import { test, before, after, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { criaGitHub } from './github-falso.mjs';
 import { iniciaServidor, iaFalsa, SENHA } from './servidor.mjs';
+import zlib from 'node:zlib';
+import { crc32 } from '../../js/zip-importacao.js';
+
+/* ZIP de verdade (deflate) para o teste do modo Repositórios */
+function zipDeTeste(arquivos) {
+  const partes = [],
+    central = [];
+  let deslocamento = 0;
+  for (const [nome, texto] of Object.entries(arquivos)) {
+    const n = Buffer.from(nome),
+      dados = Buffer.from(texto),
+      comp = zlib.deflateRawSync(dados),
+      crc = crc32(new Uint8Array(dados));
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(0x800, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(dados.length, 22);
+    local.writeUInt16LE(n.length, 26);
+    partes.push(local, n, comp);
+    const cen = Buffer.alloc(46);
+    cen.writeUInt32LE(0x02014b50, 0);
+    cen.writeUInt16LE(0x800, 8);
+    cen.writeUInt16LE(8, 10);
+    cen.writeUInt32LE(crc, 16);
+    cen.writeUInt32LE(comp.length, 20);
+    cen.writeUInt32LE(dados.length, 24);
+    cen.writeUInt16LE(n.length, 28);
+    cen.writeUInt32LE((0o100644 << 16) >>> 0, 38);
+    cen.writeUInt32LE(deslocamento, 42);
+    central.push(cen, n);
+    deslocamento += local.length + n.length + comp.length;
+  }
+  const eocd = Buffer.alloc(22),
+    qtd = Object.keys(arquivos).length;
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(qtd, 8);
+  eocd.writeUInt16LE(qtd, 10);
+  eocd.writeUInt32LE(central.reduce((a, b) => a + b.length, 0), 12);
+  eocd.writeUInt32LE(deslocamento, 16);
+  return Buffer.concat([...partes, ...central, eocd]);
+}
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const alvo = { github: null, ia: null };
@@ -1833,4 +1877,74 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   await pg.locator('#cl [data-a=openchat]', { hasText: 'Conversa que precisa de backup' }).click();
   await texto('#msgs', 'Conversa que precisa de backup');
   await texto('#msgs', 'Pronto, criei a página.');
+});
+
+
+test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga só o não protegido', async () => {
+  alvo.github = criaGitHub({
+    dono: 'cslucas106',
+    repo: 'Pocket-code-AI',
+    arquivos: { 'README.md': '# PocketCode' },
+    outros: ['cslucas106/meus-videos', 'cslucas106/projeto-velho']
+  });
+  await pg.setViewportSize({ width: 390, height: 844 });
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await texto('#rp', 'cslucas106/meus-videos');
+  await texto('#rp', 'Protegido');
+  const protegido = pg.locator('.rp-item', { hasText: 'cslucas106/meus-videos' });
+  assert.equal(await protegido.locator('[data-rp=excluir]').count(), 0, 'protegido sem Excluir');
+  assert.ok(await protegido.locator('[data-rp=protegido]').isVisible());
+  const velho = pg.locator('.rp-item', { hasText: 'cslucas106/projeto-velho' });
+  assert.ok(await velho.locator('[data-rp=excluir]').isVisible(), 'não protegido pode excluir');
+  assert.ok(
+    await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    'sem overflow horizontal em 390px'
+  );
+  await protegido.locator('[data-rp=protegido]').click();
+  await toast('é protegido e não pode ser excluído pelo app');
+  /* criar o repositório inteiro a partir do ZIP */
+  await pg.locator('[data-rp=zip]').click();
+  const seletor = pg.locator('input[type=file]').last();
+  await seletor.waitFor({ state: 'attached' });
+  await seletor.setInputFiles({
+    name: 'meu-projeto.zip',
+    mimeType: 'application/zip',
+    buffer: zipDeTeste({
+      'meu-projeto/index.html': '<h1>Meu projeto</h1>',
+      'meu-projeto/js/app.js': 'console.log(1);',
+      'meu-projeto/.env': 'SEGREDO=nao-sobe',
+      'meu-projeto/node_modules/lib/index.js': 'module.exports = 1;'
+    })
+  });
+  await texto('#rp', '2 arquivo(s)');
+  assert.equal(await pg.locator('#rp-nome').inputValue(), 'meu-projeto');
+  await texto('#rp', 'arquivo sensível');
+  await pg.locator('[data-rp=confirmar-zip]').click();
+  await toast('Repositório criado do ZIP: cslucas106/meu-projeto');
+  await texto('#repoT', 'meu-projeto');
+  const criado = alvo.github.extras.get('cslucas106/meu-projeto');
+  assert.ok(criado, 'repositório criado no GitHub falso');
+  const arvore = criado.arvoreDe('main');
+  assert.equal(arvore['index.html'], '<h1>Meu projeto</h1>');
+  assert.equal(arvore['js/app.js'], 'console.log(1);');
+  assert.ok(!('.env' in arvore), '.env ficou fora');
+  assert.ok(!Object.keys(arvore).some(k => k.includes('node_modules')), 'node_modules ficou fora');
+  /* voltar e apagar o não protegido, com o nome completo digitado */
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await texto('#rp', 'cslucas106/projeto-velho');
+  await pg
+    .locator('.rp-item', { hasText: 'cslucas106/projeto-velho' })
+    .locator('[data-rp=excluir]')
+    .click();
+  await janela(/Apagar o repositório cslucas106\/projeto-velho/, {
+    campo: 'cslucas106/projeto-velho'
+  });
+  await toast('Repositório apagado: cslucas106/projeto-velho');
+  assert.ok(alvo.github.apagados.has('cslucas106/projeto-velho'));
+  await pg.waitForFunction(
+    () => !document.querySelector('#rp').textContent.includes('projeto-velho')
+  );
 });

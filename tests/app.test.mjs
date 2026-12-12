@@ -450,11 +450,11 @@ test('ghPermitido: só as rotas da lista', () => {
     ['POST', 'repos/a/b/pulls'],
     ['PUT', 'repos/a/b/pulls/12/merge'],
     ['DELETE', 'repos/a/b/git/refs/heads/ai/minha-branch'],
+    ['DELETE', 'repos/a/b'], // apagar o repositório: rota liberada, proteções conferidas no rotaGitHub
     ['POST', 'repos/a/b/actions/workflows/pocketcode.yml/dispatches'],
     ['HEAD', 'user']
   ];
   const no = [
-    ['DELETE', 'repos/a/b'],
     ['DELETE', 'repos/a/b/git/refs/heads/main'],
     ['DELETE', 'repos/a/b/git/refs/heads/master'],
     ['DELETE', 'repos/a/b/contents/x.js'],
@@ -861,7 +861,7 @@ const HTML_A_MAO = {
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
   'tamanhos.js': 1, // texto para a IA
-  'icones.js': 35 // caminhos SVG fixos da interface (nunca vêm de texto da IA, do GitHub ou do usuário)
+  'icones.js': 37 // caminhos SVG fixos da interface (nunca vêm de texto da IA, do GitHub ou do usuário)
 };
 const ESC_PERMITIDO = { 'base.js': 1, 'markdown.js': 1 };
 test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora dos casos conhecidos', () => {

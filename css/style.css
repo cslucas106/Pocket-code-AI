@@ -7,7 +7,7 @@
 --accent:#6366f1;--accent-strong:#4f46e5;--accent-text:#a5b4fc;--accent-soft:#6366f11f;
 --success:#34d399;--danger:#f85149;--danger-text:#ffa198;--danger-solid:#da3633;
 --warning:#f0b429;--warning-text:#ffd479;--info:#7db8ff;--link:#7db8ff;
---mode-code:#10b981;--mode-chat:#a5b4fc;--mode-video:#f97316;--mode-video-text:#fdba74;--mode-media:#67e8f9;
+--mode-code:#10b981;--mode-chat:#a5b4fc;--mode-video:#f97316;--mode-video-text:#fdba74;--mode-media:#67e8f9;--mode-repos:#f0b429;
 --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;
 --raio-s:8px;--raio-m:12px;--raio-l:16px;
 --sombra-1:0 8px 24px rgba(0,0,0,.45);--sombra-2:0 12px 32px rgba(0,0,0,.55);
@@ -30,6 +30,7 @@ body[data-modo=codigo] header{border-top-color:var(--mode-code)}
 body[data-modo=livre] header{border-top-color:var(--mode-chat)}
 body[data-modo=video] header{border-top-color:var(--mode-video)}
 body[data-modo=midia] header{border-top-color:var(--mode-media)}
+body[data-modo=repositorios] header{border-top-color:var(--mode-repos)}
 body[data-modo=video] .pill,body[data-modo=video] .rb{border-color:var(--mode-video)}
 body[data-modo=midia] .pill,body[data-modo=midia] .rb{border-color:var(--mode-media)}
 .rb,.pill{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;border-radius:12px;padding:6px 10px;text-align:left}
@@ -329,7 +330,7 @@ details[open]>summary>.aj-chev{transform:rotate(90deg)}
 /* Modos (modos.js): botão do modo e menu de baixo de cada modo */
 .mb{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid var(--b);background:var(--bg);font-size:22px;line-height:1}
 nav button[data-m]{display:none}
-body[data-modo=codigo] nav button[data-m~=codigo],body[data-modo=livre] nav button[data-m~=livre],body[data-modo=video] nav button[data-m~=video],body[data-modo=midia] nav button[data-m~=midia]{display:flex}
+body[data-modo=codigo] nav button[data-m~=codigo],body[data-modo=livre] nav button[data-m~=livre],body[data-modo=video] nav button[data-m~=video],body[data-modo=midia] nav button[data-m~=midia],body[data-modo=repositorios] nav button[data-m~=repositorios]{display:flex}
 /* Vídeo e Mídia (video.js, midia.js) */
 #vv textarea,#mm textarea{width:100%;max-height:none}
 .vcs{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
@@ -445,7 +446,7 @@ audio.vplay{background:none}
 .mth img{width:100%;height:100%;object-fit:cover;display:block}
 #v-vlist .it span{font:600 14px system-ui,sans-serif}
 details summary{cursor:pointer;color:var(--m);font-size:13px;margin-top:6px;min-height:44px}
-body[data-modo=video] .rb .ic,body[data-modo=midia] .rb .ic{display:none}
+body[data-modo=video] .rb .ic,body[data-modo=midia] .rb .ic,body[data-modo=repositorios] .rb .ic{display:none}
 .vmini{padding:2px 8px;font-size:12px;margin-left:4px;min-height:44px}
 .vform input{margin-bottom:2px}
 .vform .vcs .btn{flex:1;width:auto;margin:8px 0 0}
@@ -484,3 +485,37 @@ button:active,.chips button:active,.vc:active,.vaba:active{transform:scale(.98);
 /* Etapa 4 — grupo de seções da gaveta de Vídeo */
 .vgrupo{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:16px 4px 4px}
 .vgrupo:first-child{margin-top:4px}
+
+/* Modo Repositórios (repositorios.js): lista, prévia do ZIP e progresso do envio */
+#rp{max-width:720px;margin:0 auto;width:100%}
+.rp-topo h2{margin:4px 0 6px;font-size:20px;display:flex;align-items:center;gap:8px}
+.rp-topo h2 svg{width:20px;height:20px;flex:none}
+.rp-topo .btn{width:100%;margin:8px 0 0;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+.rp-topo .btn svg,.rp-acoes .btn svg{width:18px;height:18px;flex:none}
+.rp-busca{display:flex;gap:8px;margin-top:12px}
+.rp-busca input{flex:1;min-width:0}
+.rp-busca .lk{flex:none;min-width:44px}
+.rp-item{border:1px solid var(--b);border-radius:var(--raio-l);background:var(--c);padding:12px;margin:10px 0}
+.rp-item.ativo{border-color:var(--g)}
+.rp-nome{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.rp-nome b{font-size:15px}
+.rp-selo{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;border:1px solid var(--b);border-radius:99px;padding:2px 8px;color:var(--m)}
+.rp-selo svg{width:13px;height:13px}
+.rp-selo.uso{color:var(--g2);border-color:var(--g)}
+.rp-selo.protegido{color:var(--warning-text);border-color:var(--warning)}
+.rp-desc{margin:6px 0 0;color:var(--t);overflow-wrap:anywhere}
+.rp-meta{margin:6px 0 0;font-size:12px;color:var(--m);overflow-wrap:anywhere}
+.rp-acoes{display:flex;gap:8px;margin-top:10px}
+.rp-acoes .btn{flex:1;width:auto;margin:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:10px 6px;font-size:14px}
+.rp-campo{display:block;margin-top:12px;font-size:13px;color:var(--m)}
+.rp-campo input,.rp-campo select{display:block;width:100%;margin-top:4px;background:var(--bg);border:1px solid var(--b);border-radius:8px;padding:11px 12px;color:var(--t);outline:none;min-height:48px}
+.rp-check{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font-size:14px;min-height:44px}
+.rp-check input{flex:none;width:24px;height:24px;accent-color:var(--g)}
+.rp-check.perigo-txt{color:var(--danger-text)}
+.rp-detalhes{margin-top:8px}
+.rp-arquivos{font:12px var(--mono);color:var(--m);max-height:220px;overflow:auto;border:1px solid var(--b);border-radius:8px;padding:8px 10px}
+.rp-arquivos div{display:flex;justify-content:space-between;gap:10px;padding:2px 0;overflow-wrap:anywhere}
+.rp-arquivos span{flex:none}
+.rp-barra{height:12px;border:1px solid var(--b);border-radius:99px;background:var(--bg);overflow:hidden;margin:12px 0}
+.rp-barra i{display:block;height:100%;background:var(--g);transition:width .2s ease-out}
+@media (prefers-reduced-motion:reduce){.rp-barra i{transition:none}}

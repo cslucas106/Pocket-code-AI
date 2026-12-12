@@ -1,4 +1,4 @@
-/* Modos do app: 🧑‍💻 Código (repositório), 💬 Chat livre, 🎬 Vídeo e 🎨 Mídia.
+/* Modos do app: 🧑‍💻 Código (repositório), 💬 Chat livre, 🎬 Vídeo, 🎨 Mídia, 🎞️ Cinematic e 🗂️ Repositórios.
    O botão quadrado no começo do cabeçalho troca o modo. Cada modo tem o próprio menu de baixo (nav button[data-m])
    e o body ganha data-modo, que o CSS usa para mostrar só os botões do modo. */
 import { $, carregar, estado, ganchos, html, prefs, salvar, servidor, toast } from './base.js';
@@ -9,6 +9,7 @@ import { desenhaAbaVideo } from './video.js';
 import { desenhaGaleria, desenhaMidia } from './midia.js';
 import { repoVideos } from './video-github.js';
 import { desenhaCinematic } from './cinematic.js';
+import { desenhaRepositorios } from './repositorios.js';
 
 const MODOS = {
   codigo: { ic: '🧑‍💻', n: 'Código', s: 'agente de código no repositório escolhido', aba: 'chat' },
@@ -20,9 +21,20 @@ const MODOS = {
     aba: 'video'
   },
   midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' },
-  cinematic: { ic: '🎞️', n: 'Meus Cinematic', s: 'direção visual elaborada com IA', aba: 'cinematic' }
+  cinematic: {
+    ic: '🎞️',
+    n: 'Meus Cinematic',
+    s: 'direção visual elaborada com IA',
+    aba: 'cinematic'
+  },
+  repositorios: {
+    ic: '🗂️',
+    n: 'Repositórios',
+    s: 'criar de um ZIP, abrir e apagar repositórios',
+    aba: 'repositorios'
+  }
 };
-/** @type {'codigo'|'livre'|'video'|'midia'|'cinematic'} */
+/** @type {'codigo'|'livre'|'video'|'midia'|'cinematic'|'repositorios'} */
 let modo = carregar('modo', 'codigo');
 if (!(modo in MODOS)) modo = 'codigo';
 /* o Chat livre antigo (estado.free) continua valendo: quem estava nele abre no modo livre */
@@ -30,7 +42,9 @@ if ((modo === 'codigo' || modo === 'livre') && estado.free !== (modo === 'livre'
   modo = estado.free ? 'livre' : 'codigo';
 
 const modoAtual = () => modo;
-const ehCriacao = () => modo === 'video' || modo === 'midia' || modo === 'cinematic';
+/* modos em que o cabeçalho mostra o modo (e tocar nele abre o seletor de modos, não a lista de branches) */
+const ehCriacao = () =>
+  modo === 'video' || modo === 'midia' || modo === 'cinematic' || modo === 'repositorios';
 
 function aplica() {
   document.body.dataset.modo = modo;
@@ -46,6 +60,17 @@ function aplica() {
 let config = '';
 function cabecalhoModo() {
   if (!ehCriacao()) return;
+  if (modo === 'repositorios') {
+    $('#repoT').textContent = 'Repositórios';
+    $('#brT').textContent = estado.repo ? 'ativo: ' + estado.repo : 'nenhum ativo';
+    $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: Repositórios');
+    const c = [servidor.ok, servidor.locked, servidor.github].join();
+    if (c !== config) {
+      config = c;
+      desenhaRepositorios();
+    }
+    return;
+  }
   if (modo === 'cinematic') {
     $('#repoT').textContent = 'Meus Cinematic';
     $('#brT').textContent = 'motor Remotion';
@@ -86,7 +111,7 @@ function trocaModo(/** @type {string} */ novo) {
   aplica();
   if (novo === 'codigo' || novo === 'livre') ganchos.desenhaCabecalho();
   abreAba(MODOS[modo].aba);
-  /* um só aviso de troca de modo, igual nos 4 modos (antes, nenhum modo avisava:
+  /* um só aviso de troca de modo, igual em todos os modos (antes, nenhum modo avisava:
      a validação ao vivo esperava o toast e o da Mídia não aparecia) */
   if (novo !== antes) toast(MODOS[novo].ic + ' Modo ' + MODOS[novo].n, 4000);
 }
@@ -105,7 +130,14 @@ function abreModos() {
 
 /* Desenha o conteúdo das abas novas quando são abertas */
 ganchos.abaAberta = (/** @type {string} */ n) => {
-  if (n === 'cinematic' || n === 'cinematic-videos' || n === 'cinematic-process' || n === 'cinematic-player') desenhaCinematic(n);
+  if (n === 'repositorios') desenhaRepositorios();
+  else if (
+    n === 'cinematic' ||
+    n === 'cinematic-videos' ||
+    n === 'cinematic-process' ||
+    n === 'cinematic-player'
+  )
+    desenhaCinematic(n);
   else if (n === 'midia') desenhaMidia();
   else if (n === 'mgal') desenhaGaleria();
   else desenhaAbaVideo(n);
