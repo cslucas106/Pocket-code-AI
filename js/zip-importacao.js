@@ -399,6 +399,13 @@ function bytesParaBase64(bytes) {
   return btoa(bin);
 }
 
+/* normaliza o nome digitado igual ao resto do app (newRepo): espaços viram hífen.
+   "muse design" → "muse-design"; espaços repetidos ou nas bordas somem num hífen só/sem hífen. */
+function normalizaNomeRepo(nome) {
+  return String(nome || '')
+    .trim()
+    .replace(/\s+/g, '-');
+}
 /* nome de repositório válido no GitHub: letras, números, hífen, sublinhado e ponto; até 100; não pode ser só . ou .. */
 function nomeRepoValido(nome) {
   const n = String(nome || '').trim();
@@ -440,6 +447,7 @@ export {
   caminhoSeguro,
   bytesParaBase64,
   nomeRepoValido,
+  normalizaNomeRepo,
   sugereNomeRepo,
   formataBytes,
   crc32,

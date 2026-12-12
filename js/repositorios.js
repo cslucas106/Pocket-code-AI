@@ -29,6 +29,7 @@ import {
   formataBytes,
   leZip,
   nomeRepoValido,
+  normalizaNomeRepo,
   planoImportacao,
   sugereNomeRepo
 } from './zip-importacao.js';
@@ -49,7 +50,10 @@ const tamanhoRepo = kb => formataBytes((Number(kb) || 0) * 1024);
 
 function itemHtml(r) {
   const protegido = repoProtegido(r.full_name, r.id),
-    ativo = estado.repo === r.full_name;
+    ativo = estado.repo === r.full_name,
+    /* vazio de verdade (0 B, como o muse-design recém-criado): dá para importar um ZIP
+       direto para dentro dele, sem precisar digitar o nome na prévia */
+    vazio = !protegido && !(Number(r.size) || 0);
   const meta = [
     r.private ? 'Privado' : 'Público',
     r.language || '',
@@ -76,6 +80,13 @@ function itemHtml(r) {
       <button class="btn gh2" data-rp="abrir" data-repo="${r.full_name}" data-branch="${r.default_branch || 'main'}">
         ${ic('console')} Abrir no Código
       </button>
+      ${
+        vazio
+          ? html`<button class="btn gh" data-rp="importar-aqui" data-repo="${r.full_name}" data-branch="${r.default_branch || 'main'}">
+            ${ic('nuvem')} Importar ZIP aqui
+          </button>`
+          : ''
+      }
       ${
         protegido
           ? html`<button class="btn gh2" data-rp="protegido" data-repo="${r.full_name}" aria-label="Por que ${r.full_name} não pode ser excluído pelo app">
@@ -158,29 +169,42 @@ function telaPreviaHtml() {
     temNode = imp.entradas.some(e => e.nome.split('/').includes('node_modules')),
     temSensivel =
       plano.excluidos.some(x => x.motivo.startsWith('arquivo sensível')) || imp.incluirSensiveis;
+  const alvo = imp.alvoRepo || '';
   return juntaHtml(
     html`<div class="rp-topo">
-      <h2>Criar repositório do ZIP</h2>
+      <h2>${alvo ? 'Importar ZIP para ' + alvo : 'Criar repositório do ZIP'}</h2>
       <p class="hint">
         ${imp.arquivoNome} · ${plano.arquivos.length} arquivo(s) · ${formataBytes(plano.totalBytes)}
-        descompactados${plano.raiz ? ' · pasta raiz "' + plano.raiz + '" removida' : ''}. Nada foi
-        criado ainda: confira e confirme.
+        descompactados${plano.raiz ? ' · pasta raiz "' + plano.raiz + '" removida' : ''}.${
+          alvo
+            ? ' O projeto entra inteiro nesse repositório vazio, num commit só: confira e confirme.'
+            : ' Nada foi criado ainda: confira e confirme.'
+        }
       </p>
       <label class="rp-campo"
         >Nome do repositório
-        <input type="text" id="rp-nome" value="${imp.nome}" autocapitalize="off" autocomplete="off" spellcheck="false" />
+        <input type="text" id="rp-nome" value="${imp.nome}" autocapitalize="off" autocomplete="off" spellcheck="false"${alvo ? html` disabled` : ''} />
       </label>
-      <label class="rp-campo"
-        >Descrição (opcional)
-        <input type="text" id="rp-desc" value="${imp.descricao}" autocomplete="off" />
-      </label>
-      <label class="rp-campo"
-        >Visibilidade
-        <select id="rp-vis">
-          <option value="privado"${imp.privado ? html` selected` : ''}>Privado</option>
-          <option value="publico"${imp.privado ? '' : html` selected`}>Público (permite GitHub Pages grátis)</option>
-        </select>
-      </label>
+      ${
+        alvo
+          ? html`<p class="hint">Destino fixo: o ZIP vai para dentro de <b>${alvo}</b>, que está vazio.</p>`
+          : html`<p class="hint">Espaços no nome viram hífen automaticamente: “muse design” vira “muse-design”.</p>`
+      }
+      ${
+        alvo
+          ? ''
+          : html`<label class="rp-campo"
+              >Descrição (opcional)
+              <input type="text" id="rp-desc" value="${imp.descricao}" autocomplete="off" />
+            </label>
+            <label class="rp-campo"
+              >Visibilidade
+              <select id="rp-vis">
+                <option value="privado"${imp.privado ? html` selected` : ''}>Privado</option>
+                <option value="publico"${imp.privado ? '' : html` selected`}>Público (permite GitHub Pages grátis)</option>
+              </select>
+            </label>`
+      }
       ${
         imp.raizDetectada
           ? html`<label class="rp-check"
@@ -224,8 +248,12 @@ function telaPreviaHtml() {
           }
         </div>
       </details>
-      ${imp.erro ? html`<p class="warn">${imp.erro}</p>` : ''}
-      <button class="btn gh" data-rp="confirmar-zip">${ic('foguete')} Criar repositório com ${plano.arquivos.length} arquivo(s)</button>
+      ${imp.erro ? html`<p class="warn" role="alert">${imp.erro}</p>` : ''}
+      <button class="btn gh" data-rp="confirmar-zip">${ic('foguete')} ${
+        alvo
+          ? 'Importar ' + plano.arquivos.length + ' arquivo(s) para ' + alvo.split('/')[1]
+          : 'Criar repositório com ' + plano.arquivos.length + ' arquivo(s)'
+      }</button>
       <button class="btn gh2" data-rp="cancelar-zip">Cancelar</button>
     </div>`
   );
@@ -373,7 +401,9 @@ async function pedeExclusao(nomeCompleto) {
 }
 
 /* ---------- criar a partir de ZIP ---------- */
-function escolheZip() {
+/* alvo opcional: {repo: 'dono/nome', branch, privado} de um repositório vazio da lista
+   (botão "Importar ZIP aqui"); sem alvo, cria um repositório novo a partir do ZIP */
+function escolheZip(alvo) {
   if (estado.busy) return toast('Espere a IA terminar antes de importar um ZIP.');
   const i = document.createElement('input');
   i.type = 'file';
@@ -399,7 +429,10 @@ function escolheZip() {
         arquivoNome: f.name,
         buffer,
         entradas,
-        nome: sugereNomeRepo(f.name),
+        nome: alvo ? alvo.repo.split('/')[1] : sugereNomeRepo(f.name),
+        alvoRepo: alvo ? alvo.repo : '',
+        alvoBranch: alvo ? alvo.branch || 'main' : 'main',
+        alvoPrivado: alvo ? alvo.privado !== false : true,
         descricao: '',
         privado: true,
         removerRaiz: true,
@@ -444,7 +477,12 @@ function lePrevia() {
     raiz = $('#rp-raiz'),
     node = $('#rp-node'),
     sens = $('#rp-sens');
-  if (nome) imp.nome = nome.value.trim();
+  if (nome && !imp.alvoRepo) {
+    /* espaços viram hífen, igual ao newRepo: "muse design" chega como "muse-design"
+       na validação e na checagem de repositório existente */
+    imp.nome = normalizaNomeRepo(nome.value);
+    if (nome.value !== imp.nome) nome.value = imp.nome;
+  }
   if (desc) imp.descricao = desc.value.trim();
   if (vis) imp.privado = vis.value !== 'publico';
   if (raiz) imp.removerRaiz = raiz.checked;
@@ -572,10 +610,19 @@ async function importaZip(retomando) {
   lePrevia();
   imp.erro = '';
   if (!nomeRepoValido(imp.nome)) {
+    /* erro bem visível na prévia (perto do botão, com role=alert), toast e foco no campo:
+       nunca falha silenciosa — foi assim que "muse design" com espaço travou sem explicação */
     imp.erro =
-      'Nome inválido: use letras, números, hífen, sublinhado ou ponto (até 100 caracteres), sem espaços.';
+      'Nome inválido: use letras, números, hífen, sublinhado ou ponto (até 100 caracteres). Espaços viram hífen sozinhos.';
     imp.fase = 'previa';
-    return desenhaRepositorios();
+    desenhaRepositorios();
+    toast(imp.erro, 8000);
+    const campo = $('#rp-nome');
+    if (campo) {
+      campo.setAttribute('aria-invalid', 'true');
+      campo.focus();
+    }
+    return;
   }
   try {
     recomputaPlano();
@@ -590,65 +637,97 @@ async function importaZip(retomando) {
   desenhaRepositorios();
   try {
     if (!retomando || !imp.repoCriado) {
-      /* nome já existente é tratado antes de enviar qualquer arquivo */
-      const eu = await (await gh('/user')).json();
-      const completo = eu.login + '/' + imp.nome;
-      let existente = null;
-      try {
-        existente = await (await gh('/repos/' + completo)).json();
-      } catch (e) {
-        if (!e || e.st !== 404) throw e;
-      }
-      if (existente) {
-        const branch = existente.default_branch || 'main';
-        /* repositório existente NÃO vazio nunca é sobrescrito; o vazio (ex.: criado por uma
-           importação que parou antes de inicializar) pode ser reaproveitado, se ele aceitar */
-        if (repoProtegido(completo, existente.id) || (await leHead(completo, branch)))
+      if (imp.alvoRepo) {
+        /* "Importar ZIP aqui": destino já escolhido na lista, sem diálogo de reaproveitamento.
+           Revalida no GitHub que ele continua vazio antes de enviar qualquer arquivo. */
+        let existente = null;
+        try {
+          existente = await (await gh('/repos/' + imp.alvoRepo)).json();
+        } catch (e) {
+          if (e && e.st === 404)
+            throw Object.assign(
+              Error('O repositório ' + imp.alvoRepo + ' não existe mais. Volte e tente de novo.'),
+              { antesDeCriar: true }
+            );
+          throw e;
+        }
+        const branch = existente.default_branch || imp.alvoBranch || 'main';
+        if (repoProtegido(imp.alvoRepo, existente.id) || (await leHead(imp.alvoRepo, branch)))
           throw Object.assign(
             Error(
-              'Já existe um repositório chamado ' +
-                completo +
-                ' e ele não está vazio. Escolha outro nome para não sobrescrever nada.'
+              'O repositório ' +
+                imp.alvoRepo +
+                ' não está mais vazio, então nada foi importado para não sobrescrever o conteúdo dele.'
             ),
             { antesDeCriar: true }
           );
-        const usar = await pergunta(
-          'Já existe um repositório vazio chamado ' +
-            completo +
-            '.\nQuer importar o ZIP para dentro dele? Ele mantém a visibilidade atual (' +
-            (existente.private ? 'privado' : 'público') +
-            ') e ganha o projeto inteiro num commit só.',
-          { sim: 'Usar esse repositório', nao: 'Escolher outro nome' }
-        );
-        if (!usar)
-          throw Object.assign(
-            Error('Já existe um repositório vazio chamado ' + completo + '. Escolha outro nome.'),
-            { antesDeCriar: true }
-          );
-        imp.repoCriado = completo;
+        imp.repoCriado = imp.alvoRepo;
         imp.branchCriada = branch;
         imp.repoReaproveitado = true;
         imp.publicoExistente = !existente.private;
+        imp.headInicial = '';
+        desenhaRepositorios();
       } else {
-        /* auto_init: sem um commit inicial o GitHub recusa os blobs (409 "Git Repository is
+        /* nome já existente é tratado antes de enviar qualquer arquivo */
+        const eu = await (await gh('/user')).json();
+        const completo = eu.login + '/' + imp.nome;
+        let existente = null;
+        try {
+          existente = await (await gh('/repos/' + completo)).json();
+        } catch (e) {
+          if (!e || e.st !== 404) throw e;
+        }
+        if (existente) {
+          const branch = existente.default_branch || 'main';
+          /* repositório existente NÃO vazio nunca é sobrescrito; o vazio (ex.: criado por uma
+           importação que parou antes de inicializar) pode ser reaproveitado, se ele aceitar */
+          if (repoProtegido(completo, existente.id) || (await leHead(completo, branch)))
+            throw Object.assign(
+              Error(
+                'Já existe um repositório chamado ' +
+                  completo +
+                  ' e ele não está vazio. Escolha outro nome para não sobrescrever nada.'
+              ),
+              { antesDeCriar: true }
+            );
+          const usar = await pergunta(
+            'Já existe um repositório vazio chamado ' +
+              completo +
+              '.\nQuer importar o ZIP para dentro dele? Ele mantém a visibilidade atual (' +
+              (existente.private ? 'privado' : 'público') +
+              ') e ganha o projeto inteiro num commit só.',
+            { sim: 'Usar esse repositório', nao: 'Escolher outro nome' }
+          );
+          if (!usar)
+            throw Object.assign(
+              Error('Já existe um repositório vazio chamado ' + completo + '. Escolha outro nome.'),
+              { antesDeCriar: true }
+            );
+          imp.repoCriado = completo;
+          imp.branchCriada = branch;
+          imp.repoReaproveitado = true;
+          imp.publicoExistente = !existente.private;
+        } else {
+          /* auto_init: sem um commit inicial o GitHub recusa os blobs (409 "Git Repository is
            empty."). O README automático some na tree final se o ZIP não tiver um. */
-        const r = await (
-          await gh('/user/repos', {
-            method: 'POST',
-            body: JSON.stringify({
-              name: imp.nome,
-              private: imp.privado,
-              description: imp.descricao || undefined,
-              auto_init: true
+          const r = await (
+            await gh('/user/repos', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: imp.nome,
+                private: imp.privado,
+                description: imp.descricao || undefined,
+                auto_init: true
+              })
             })
-          })
-        ).json();
-        imp.repoCriado = r.full_name;
-        imp.branchCriada = r.default_branch || 'main';
-        imp.repoReaproveitado = false;
+          ).json();
+          imp.repoCriado = r.full_name;
+          imp.branchCriada = r.default_branch || 'main';
+          imp.repoReaproveitado = false;
+        }
+        imp.headInicial = '';
+        desenhaRepositorios();
       }
-      imp.headInicial = '';
-      desenhaRepositorios();
     }
     await garanteHeadInicial();
     await enviaArquivos();
@@ -712,7 +791,14 @@ if (raizEl) {
     if (!b) return;
     const a = b.dataset.rp;
     if (a === 'zip') escolheZip();
-    else if (a === 'vazio') criaVazio();
+    else if (a === 'importar-aqui') {
+      const r = (repos || []).find(x => x.full_name === b.dataset.repo);
+      escolheZip({
+        repo: b.dataset.repo,
+        branch: b.dataset.branch || 'main',
+        privado: r ? !!r.private : true
+      });
+    } else if (a === 'vazio') criaVazio();
     else if (a === 'recarregar') {
       repos = null;
       desenhaRepositorios();
@@ -751,6 +837,10 @@ if (raizEl) {
   });
   raizEl.addEventListener('change', e => {
     if (!imp || imp.fase !== 'previa') return;
+    if (e.target.id === 'rp-nome') {
+      lePrevia(); /* normaliza espaços para hífen e mostra o nome já normalizado */
+      return;
+    }
     if (['rp-raiz', 'rp-node', 'rp-sens'].includes(e.target.id)) {
       lePrevia();
       try {

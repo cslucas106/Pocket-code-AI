@@ -1969,7 +1969,7 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
   await texto('#rp', 'cslucas106/muse-design');
-  const importa = async nomeZip => {
+  const importa = async (nomeZip, nomeDigitado) => {
     await pg.locator('[data-rp=zip]').click();
     const seletor = pg.locator('input[type=file]').last();
     await seletor.waitFor({ state: 'attached' });
@@ -1983,6 +1983,7 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
       })
     });
     await texto('#rp', '3 arquivo(s)');
+    if (nomeDigitado) await pg.locator('#rp-nome').fill(nomeDigitado);
     await pg.locator('[data-rp=confirmar-zip]').click();
   };
   /* nome de repositório existente NÃO vazio: recusa e volta para a prévia, sem enviar nada */
@@ -1990,8 +1991,15 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
   await texto('#rp', 'não está vazio');
   await pg.locator('[data-rp=cancelar-zip]').click();
   await texto('#rp', 'cslucas106/muse-design');
-  /* nome do vazio existente: oferece usar esse repositório e conclui a importação nele */
-  await importa('muse-design.zip');
+  /* nome inválido de verdade: erro visível na prévia, sem falhar em silêncio */
+  await importa('muse-design.zip', 'nome!');
+  await texto('#rp', 'Nome inválido');
+  assert.ok(await pg.locator('#rp .warn[role=alert]').isVisible(), 'erro de nome visível na prévia');
+  await pg.locator('[data-rp=cancelar-zip]').click();
+  await texto('#rp', 'cslucas106/muse-design');
+  /* nome com espaço, como ele digitou ("muse design"): normaliza para muse-design,
+     oferece usar o vazio existente e conclui a importação nele */
+  await importa('muse-skills-design-20261122.zip', 'muse design');
   await janela(/Já existe um repositório vazio chamado cslucas106\/muse-design/);
   await toast('Projeto importado do ZIP para cslucas106/muse-design');
   await texto('#repoT', 'muse-design');
@@ -2001,4 +2009,56 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
   assert.equal(arvore['design/DESIGN.md'], '# Atmospheric Glass');
   assert.equal(arvore['README.md'], '# Skills de design', 'vale o README do ZIP, não o temporário');
   assert.equal(Object.keys(arvore).length, 3, 'nada além do ZIP na tree final');
+});
+
+test('modo Repositórios: botão Importar ZIP aqui num repositório vazio da lista', async () => {
+  alvo.github = criaGitHub({
+    dono: 'cslucas106',
+    repo: 'Pocket-code-AI',
+    arquivos: { 'README.md': '# PocketCode' },
+    outros: ['cslucas106/meus-videos', 'cslucas106/projeto-cheio'],
+    vazios: ['cslucas106/muse-design']
+  });
+  await pg.setViewportSize({ width: 390, height: 844 });
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await texto('#rp', 'cslucas106/muse-design');
+  const cartao = nome => pg.locator('.rp-item', { hasText: nome });
+  assert.ok(
+    await cartao('cslucas106/muse-design').locator('[data-rp=importar-aqui]').isVisible(),
+    'vazio não protegido tem Importar ZIP aqui'
+  );
+  assert.equal(
+    await cartao('cslucas106/projeto-cheio').locator('[data-rp=importar-aqui]').count(),
+    0,
+    'não vazio não tem Importar ZIP aqui'
+  );
+  assert.equal(
+    await cartao('cslucas106/meus-videos').locator('[data-rp=importar-aqui]').count(),
+    0,
+    'protegido não tem Importar ZIP aqui'
+  );
+  await cartao('cslucas106/muse-design').locator('[data-rp=importar-aqui]').click();
+  const seletor = pg.locator('input[type=file]').last();
+  await seletor.waitFor({ state: 'attached' });
+  await seletor.setInputFiles({
+    name: 'muse-skills-design-20261122.zip',
+    mimeType: 'application/zip',
+    buffer: zipDeTeste({
+      'skills/frontend/SKILL.md': '# Frontend',
+      'README.md': '# Skills de design'
+    })
+  });
+  await texto('#rp', 'Importar ZIP para cslucas106/muse-design');
+  assert.equal(await pg.locator('#rp-nome').inputValue(), 'muse-design', 'nome fixo no destino');
+  assert.ok(await pg.locator('#rp-nome').isDisabled(), 'nome do destino não é editável');
+  await pg.locator('[data-rp=confirmar-zip]').click();
+  /* sem diálogo de reaproveitamento: ele já escolheu o destino na lista */
+  await toast('Projeto importado do ZIP para cslucas106/muse-design');
+  await texto('#repoT', 'muse-design');
+  const arvore = alvo.github.extras.get('cslucas106/muse-design').arvoreDe('main');
+  assert.equal(arvore['skills/frontend/SKILL.md'], '# Frontend');
+  assert.equal(arvore['README.md'], '# Skills de design');
+  assert.equal(Object.keys(arvore).length, 2, 'nada além do ZIP na tree final');
 });

@@ -70,7 +70,7 @@ export function criaGitHub({
     private: false,
     description: 'Repositório de mentira ' + n,
     language: 'JavaScript',
-    size: 123,
+    size: refs.size ? 123 : 0,
     updated_at: '2026-12-10T12:00:00Z',
     default_branch: 'main'
   });
@@ -115,7 +115,7 @@ export function criaGitHub({
         lista = [
           ...(apagados.has(nome) ? [] : [repoInfo()]),
           ...outros.filter(n => !apagados.has(n)).map(n => repoInfo(n)),
-          ...[...extras.keys()].map(n => repoInfo(n))
+          ...[...extras.entries()].map(([n, inst]) => ({ ...repoInfo(n), size: inst.refs.size ? 123 : 0 }))
         ];
       return J(pg === 1 ? lista : []);
     }

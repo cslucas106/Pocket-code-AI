@@ -9,6 +9,7 @@ import {
   extraiEntrada,
   leZip,
   nomeRepoValido,
+  normalizaNomeRepo,
   planoImportacao,
   segredoProvavel,
   sugereNomeRepo
@@ -204,6 +205,14 @@ test('nome do repositório: sugestão a partir do ZIP e validação', () => {
   assert.equal(sugereNomeRepo('.zip'), 'meu-projeto');
   assert.equal(nomeRepoValido('meu-projeto_2.0'), true);
   assert.equal(nomeRepoValido('com espaço'), false);
+  /* espaços digitados viram hífen antes de validar (caso "muse design" da prévia) */
+  assert.equal(normalizaNomeRepo('muse design'), 'muse-design');
+  assert.equal(normalizaNomeRepo('muse   design'), 'muse-design');
+  assert.equal(normalizaNomeRepo('  muse design  '), 'muse-design');
+  assert.equal(normalizaNomeRepo('a b c'), 'a-b-c');
+  assert.equal(normalizaNomeRepo('muse-design'), 'muse-design');
+  assert.equal(normalizaNomeRepo(''), '');
+  assert.equal(nomeRepoValido(normalizaNomeRepo('muse design')), true);
   assert.equal(nomeRepoValido('..'), false);
   assert.equal(nomeRepoValido('termina.git'), false);
   assert.equal(nomeRepoValido(''), false);
