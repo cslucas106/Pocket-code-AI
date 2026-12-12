@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.41.2',
+const VERSAO = '1.41.3',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -445,8 +445,8 @@ const telMed = a => {
 /* resumo por provedor+modelo. Registros de teste e respostas paradas por você ficam fora das contas. */
 function telSum(list) {
   const g = {};
-  for (const r of list) {
-    if (!r || r.k === 'teste' || r.e === 'parado') continue;
+  for (const r of Array.isArray(list) ? list : []) {
+    if (!r || typeof r !== 'object' || r.k === 'teste' || r.e === 'parado') continue;
     const key = r.p + '\n' + r.m,
       x =
         g[key] ||
@@ -468,7 +468,8 @@ function telSum(list) {
         });
     x.n++;
     if (r.pi) x.pi++;
-    if (r.e) x.err[r.e] = (r.err[r.e] || 0) + 1;
+    /* o contador de erros é do grupo (x.err); o registro (r) só tem o tipo em r.e */
+    if (r.e) x.err[r.e] = (x.err[r.e] || 0) + 1;
     else {
       if (r.c) x.cut++;
       else x.ok++;

@@ -1,3 +1,10 @@
+## 1.41.3 — 12/12/2026
+
+### Ajustes abre com telemetria de erro salva
+
+- **Causa do “reading 'pedido'”**: o resumo do painel Teste das IAs contava os erros no lugar errado (`r.err[...]` num registro que só tem o tipo do erro em `r.e`). Qualquer resposta registrada com erro derrubava os Ajustes gerais inteiros para a tela de recuperação. Agora conta no grupo certo e a tela abre normal, com os erros contados por tipo.
+- Testes: caso novo no navegador com o estado exato que quebrava (telemetria salva com erro do tipo `pedido`).
+
 ## 1.41.2 — 12/12/2026
 
 ### Entrar funciona de verdade e Ajustes aguenta estado salvo antigo

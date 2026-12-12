@@ -235,6 +235,32 @@ test('bloqueado: senha errada pede de novo; Ajustes tem Entrar e não diz "sem c
   await pg.locator('#ready-wrap').waitFor({ state: 'hidden' });
 });
 
+test('ajustes: telemetria salva com erro não derruba a tela (regressão do r.err)', async () => {
+  /* estado exato que quebrava em produção: registro de telemetria com tipo de erro
+     ('pedido') fazia telSum ler r.err[...] de um registro que não tem .err */
+  await pg.goto(srv.url);
+  await pg.evaluate(() => {
+    localStorage.setItem(
+      'tel',
+      JSON.stringify([
+        { id: 'a1', ts: 1, k: 'chat', p: 'Gemini', m: 'gemini-3.1-flash-lite', e: 'pedido', t1: 100, tt: 200 },
+        { id: 'a2', ts: 2, k: 'chat', p: 'Gemini', m: 'gemini-3.1-flash-lite', e: 'vazia' },
+        { id: 'a3', ts: 3, k: 'chat', p: 'Gemini', m: 'gemini-3.1-flash-lite', t1: 90, tt: 180 }
+      ])
+    );
+  });
+  await pg.reload();
+  await pg.locator('#pwd-i').fill(SENHA);
+  await pg.locator('#pwd-f button[type=submit]').click();
+  await pg.locator('#ready-wrap').waitFor({ state: 'hidden' });
+  await pg.locator('nav [data-tab=set]').click();
+  const ajustes = await pg.evaluate(() => document.querySelector('#st')?.textContent || '');
+  assert.doesNotMatch(ajustes, /Detalhe do erro/, 'Ajustes não pode cair na tela de recuperação');
+  assert.match(ajustes, /Conexão/);
+  assert.match(ajustes, /pedido recusado 1/, 'o painel conta o erro do tipo pedido');
+  assert.match(ajustes, /resposta vazia 1/);
+});
+
 test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivos, com o limite do modelo', async () => {
   await entra();
   await escolheRepo();
