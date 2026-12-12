@@ -414,3 +414,62 @@ test('protegidos: só o DELETE exato do repositório inteiro é interceptado pel
     assert.equal(ghPermitido('GET', 'repos/' + r.nome + '/contents/videos/pasta'), true);
   }
 });
+
+/* Regressão do bug de 2026-12-12 (muse-design): repositório vazio recusa a API de dados do Git
+   com 409 "Git Repository is empty."; o GitHub falso precisa emular isso, senão o e2e passa
+   com um fluxo que quebra no GitHub de verdade. */
+test('GitHub falso: vazio recusa blobs/trees/commits/refs com 409; auto_init e Contents inicializam', async () => {
+  const { criaGitHub } = await import('./navegador/github-falso.mjs');
+  const gh = criaGitHub({
+    dono: 'cslucas106',
+    repo: 'Pocket-code-AI',
+    vazios: ['cslucas106/muse-design']
+  });
+  const chama = (metodo, caminho, corpo) =>
+    gh.responder('https://api.github.com/' + caminho, {
+      method: metodo,
+      body: corpo ? JSON.stringify(corpo) : undefined
+    });
+  for (const rota of ['git/blobs', 'git/trees', 'git/commits', 'git/refs']) {
+    const r = await chama('POST', 'repos/cslucas106/muse-design/' + rota, {});
+    assert.equal(r.status, 409, rota + ' num vazio é 409');
+    assert.match((await r.json()).message, /Git Repository is empty/);
+  }
+  /* Contents PUT inicializa; depois os blobs passam */
+  const init = await chama('PUT', 'repos/cslucas106/muse-design/contents/README.md', {
+    message: 'init',
+    content: Buffer.from('# muse-design').toString('base64'),
+    branch: 'main'
+  });
+  assert.equal(init.status, 201);
+  const blob = await chama('POST', 'repos/cslucas106/muse-design/git/blobs', {
+    content: Buffer.from('oi').toString('base64'),
+    encoding: 'base64'
+  });
+  assert.equal(blob.status, 201);
+  /* repo novo com auto_init já nasce inicializado; sem auto_init, nasce vazio e recusa blob */
+  await chama('POST', 'user/repos', { name: 'novo-com-init', auto_init: true });
+  assert.equal(
+    (
+      await chama('POST', 'repos/cslucas106/novo-com-init/git/blobs', {
+        content: 'eA==',
+        encoding: 'base64'
+      })
+    ).status,
+    201
+  );
+  await chama('POST', 'user/repos', { name: 'novo-vazio', auto_init: false });
+  assert.equal(
+    (
+      await chama('POST', 'repos/cslucas106/novo-vazio/git/blobs', {
+        content: 'eA==',
+        encoding: 'base64'
+      })
+    ).status,
+    409
+  );
+  /* e o app não pode voltar a criar o repo da importação sem auto_init */
+  const fonte = fs.readFileSync(new URL('../js/repositorios.js', import.meta.url), 'utf8');
+  assert.match(fonte, /auto_init: true/);
+  assert.doesNotMatch(fonte, /auto_init: false/);
+});

@@ -1931,6 +1931,11 @@ test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga 
   assert.equal(arvore['js/app.js'], 'console.log(1);');
   assert.ok(!('.env' in arvore), '.env ficou fora');
   assert.ok(!Object.keys(arvore).some(k => k.includes('node_modules')), 'node_modules ficou fora');
+  /* regressão do 409 "Git Repository is empty.": nasce com auto_init e o README automático
+     não sobra na tree final (o ZIP não tinha README); o commit de importação tem o inicial como pai */
+  assert.ok(!('README.md' in arvore), 'README automático do auto_init não sobrou');
+  const headCriado = criado.commits.get(criado.refs.get('main'));
+  assert.equal(headCriado.parents.length, 1, 'commit de importação tem o commit inicial como pai');
   /* voltar e apagar o não protegido, com o nome completo digitado */
   await pg.locator('#modoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
@@ -1947,4 +1952,53 @@ test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga 
   await pg.waitForFunction(
     () => !document.querySelector('#rp').textContent.includes('projeto-velho')
   );
+});
+
+test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-design) e recusa não vazio', async () => {
+  /* muse-design já existe e está vazio (criado pela importação que parou no 409);
+     projeto-cheio já existe com conteúdo e nunca pode ser sobrescrito */
+  alvo.github = criaGitHub({
+    dono: 'cslucas106',
+    repo: 'Pocket-code-AI',
+    arquivos: { 'README.md': '# PocketCode' },
+    outros: ['cslucas106/projeto-cheio'],
+    vazios: ['cslucas106/muse-design']
+  });
+  await pg.setViewportSize({ width: 390, height: 844 });
+  await entra();
+  await pg.locator('#modoBtn').click();
+  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await texto('#rp', 'cslucas106/muse-design');
+  const importa = async nomeZip => {
+    await pg.locator('[data-rp=zip]').click();
+    const seletor = pg.locator('input[type=file]').last();
+    await seletor.waitFor({ state: 'attached' });
+    await seletor.setInputFiles({
+      name: nomeZip,
+      mimeType: 'application/zip',
+      buffer: zipDeTeste({
+        'skills/frontend/SKILL.md': '# Frontend',
+        'README.md': '# Skills de design',
+        'design/DESIGN.md': '# Atmospheric Glass'
+      })
+    });
+    await texto('#rp', '3 arquivo(s)');
+    await pg.locator('[data-rp=confirmar-zip]').click();
+  };
+  /* nome de repositório existente NÃO vazio: recusa e volta para a prévia, sem enviar nada */
+  await importa('projeto-cheio.zip');
+  await texto('#rp', 'não está vazio');
+  await pg.locator('[data-rp=cancelar-zip]').click();
+  await texto('#rp', 'cslucas106/muse-design');
+  /* nome do vazio existente: oferece usar esse repositório e conclui a importação nele */
+  await importa('muse-design.zip');
+  await janela(/Já existe um repositório vazio chamado cslucas106\/muse-design/);
+  await toast('Projeto importado do ZIP para cslucas106/muse-design');
+  await texto('#repoT', 'muse-design');
+  const reaproveitado = alvo.github.extras.get('cslucas106/muse-design');
+  const arvore = reaproveitado.arvoreDe('main');
+  assert.equal(arvore['skills/frontend/SKILL.md'], '# Frontend');
+  assert.equal(arvore['design/DESIGN.md'], '# Atmospheric Glass');
+  assert.equal(arvore['README.md'], '# Skills de design', 'vale o README do ZIP, não o temporário');
+  assert.equal(Object.keys(arvore).length, 3, 'nada além do ZIP na tree final');
 });

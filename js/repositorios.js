@@ -252,7 +252,7 @@ function telaErroHtml() {
     <h2>${imp.cancelado ? 'Envio cancelado' : 'A importação parou no meio'}</h2>
     <p class="warn">${imp.erro}</p>
     <p class="hint">
-      O repositório <b>${imp.repoCriado}</b> já foi criado no GitHub, mas o projeto ainda não entrou
+      O repositório <b>${imp.repoCriado}</b> já existe no GitHub, mas o projeto ainda não entrou
       inteiro (${imp.enviados.size} de ${imp.plano ? imp.plano.arquivos.length : 0} arquivos enviados). Você pode
       tentar de novo (os já enviados não sobem outra vez), apagar esse repositório recém-criado ou
       manter como está e resolver depois.
@@ -410,6 +410,8 @@ function escolheZip() {
         erro: '',
         repoCriado: '',
         branchCriada: 'main',
+        headInicial: '',
+        repoReaproveitado: false,
         enviados: new Map(),
         atual: '',
         cancelar: false,
@@ -466,6 +468,47 @@ function atualizaProgresso() {
     barra.parentElement.setAttribute('aria-valuenow', String(feitos));
   }
 }
+/* O GitHub recusa a API de dados do Git (blobs/trees/commits/refs) num repositório totalmente
+   vazio, com 409 "Git Repository is empty." — foi o erro da primeira importação de verdade
+   (muse-design, 2026-12-12). Antes de enviar qualquer blob, o repositório precisa ter um commit
+   inicial: o do auto_init (repo novo) ou um criado pela Contents API (repo vazio já existente,
+   ou retomada de uma importação que parou antes de inicializar). Esse commit vira o pai do
+   commit de importação, cuja tree (sem base_tree) é só o conteúdo do ZIP: o README automático
+   ou temporário não sobra se não estiver no ZIP. */
+async function leHead(repo, branch) {
+  try {
+    const ref = await (
+      await gh('/repos/' + repo + '/git/ref/heads/' + encodeURIComponent(branch))
+    ).json();
+    return (ref.object && ref.object.sha) || '';
+  } catch (e) {
+    if (e && (e.st === 404 || e.st === 409)) return '';
+    throw e;
+  }
+}
+async function garanteHeadInicial() {
+  if (imp.headInicial) return;
+  imp.headInicial = await leHead(imp.repoCriado, imp.branchCriada);
+  if (imp.headInicial) return;
+  const nome = imp.repoCriado.split('/')[1] || imp.nome;
+  const r = await (
+    await gh('/repos/' + imp.repoCriado + '/contents/README.md', {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'Inicializar repositório para importação do ZIP pelo PocketCode',
+        content: bytesParaBase64(
+          new TextEncoder().encode(
+            '# ' + nome + '\n\nImportando o projeto do ZIP pelo PocketCode…\n'
+          )
+        ),
+        branch: imp.branchCriada
+      })
+    })
+  ).json();
+  imp.headInicial = (r.commit && r.commit.sha) || (await leHead(imp.repoCriado, imp.branchCriada));
+  if (!imp.headInicial)
+    throw Error('Não consegui inicializar o repositório ' + imp.repoCriado + '.');
+}
 async function enviaArquivos() {
   const fila = imp.plano.arquivos.filter(x => !imp.enviados.has(x.caminho));
   let proximo = 0,
@@ -514,19 +557,16 @@ async function fechaImportacao() {
       body: JSON.stringify({
         message: 'Importar projeto do ZIP ' + imp.arquivoNome + ' pelo PocketCode',
         tree: arvore.sha,
-        parents: []
+        parents: imp.headInicial ? [imp.headInicial] : []
       })
     })
   ).json();
-  try {
-    await gh('/repos/' + imp.repoCriado + '/git/refs', {
-      method: 'POST',
-      body: JSON.stringify({ ref: 'refs/heads/' + imp.branchCriada, sha: commit.sha })
-    });
-  } catch (e) {
-    /* tentando de novo depois de uma falha tardia: se a branch já existe, a importação já tinha fechado */
-    if (!/already exists/i.test(e.message)) throw e;
-  }
+  /* a branch já existe (commit inicial): avança sem force. Se alguém mexeu no repositório no
+     meio da importação, o GitHub recusa o avanço e o erro aparece, sem sobrescrever nada. */
+  await gh('/repos/' + imp.repoCriado + '/git/refs/heads/' + encodeURIComponent(imp.branchCriada), {
+    method: 'PATCH',
+    body: JSON.stringify({ sha: commit.sha, force: false })
+  });
 }
 async function importaZip(retomando) {
   lePrevia();
@@ -553,35 +593,64 @@ async function importaZip(retomando) {
       /* nome já existente é tratado antes de enviar qualquer arquivo */
       const eu = await (await gh('/user')).json();
       const completo = eu.login + '/' + imp.nome;
-      let existe = (repos || []).some(r => r.full_name.toLowerCase() === completo.toLowerCase());
-      if (!existe) {
-        try {
-          await gh('/repos/' + completo);
-          existe = true;
-        } catch (e) {
-          if (!e || e.st !== 404) throw e;
-        }
+      let existente = null;
+      try {
+        existente = await (await gh('/repos/' + completo)).json();
+      } catch (e) {
+        if (!e || e.st !== 404) throw e;
       }
-      if (existe)
-        throw Object.assign(
-          Error('Já existe um repositório chamado ' + completo + '. Escolha outro nome.'),
-          { antesDeCriar: true }
+      if (existente) {
+        const branch = existente.default_branch || 'main';
+        /* repositório existente NÃO vazio nunca é sobrescrito; o vazio (ex.: criado por uma
+           importação que parou antes de inicializar) pode ser reaproveitado, se ele aceitar */
+        if (repoProtegido(completo, existente.id) || (await leHead(completo, branch)))
+          throw Object.assign(
+            Error(
+              'Já existe um repositório chamado ' +
+                completo +
+                ' e ele não está vazio. Escolha outro nome para não sobrescrever nada.'
+            ),
+            { antesDeCriar: true }
+          );
+        const usar = await pergunta(
+          'Já existe um repositório vazio chamado ' +
+            completo +
+            '.\nQuer importar o ZIP para dentro dele? Ele mantém a visibilidade atual (' +
+            (existente.private ? 'privado' : 'público') +
+            ') e ganha o projeto inteiro num commit só.',
+          { sim: 'Usar esse repositório', nao: 'Escolher outro nome' }
         );
-      const r = await (
-        await gh('/user/repos', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: imp.nome,
-            private: imp.privado,
-            description: imp.descricao || undefined,
-            auto_init: false
+        if (!usar)
+          throw Object.assign(
+            Error('Já existe um repositório vazio chamado ' + completo + '. Escolha outro nome.'),
+            { antesDeCriar: true }
+          );
+        imp.repoCriado = completo;
+        imp.branchCriada = branch;
+        imp.repoReaproveitado = true;
+        imp.publicoExistente = !existente.private;
+      } else {
+        /* auto_init: sem um commit inicial o GitHub recusa os blobs (409 "Git Repository is
+           empty."). O README automático some na tree final se o ZIP não tiver um. */
+        const r = await (
+          await gh('/user/repos', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: imp.nome,
+              private: imp.privado,
+              description: imp.descricao || undefined,
+              auto_init: true
+            })
           })
-        })
-      ).json();
-      imp.repoCriado = r.full_name;
-      imp.branchCriada = r.default_branch || 'main';
+        ).json();
+        imp.repoCriado = r.full_name;
+        imp.branchCriada = r.default_branch || 'main';
+        imp.repoReaproveitado = false;
+      }
+      imp.headInicial = '';
       desenhaRepositorios();
     }
+    await garanteHeadInicial();
     await enviaArquivos();
     imp.atual = 'montando o commit inicial…';
     atualizaProgresso();
@@ -594,13 +663,19 @@ async function importaZip(retomando) {
   }
   const criado = imp.repoCriado,
     branch = imp.branchCriada,
-    publico = !imp.privado,
+    reaproveitado = imp.repoReaproveitado,
+    publico = reaproveitado ? imp.publicoExistente : !imp.privado,
     temIndex = imp.plano.arquivos.some(x => x.caminho === 'index.html');
   imp = null;
   repos = null;
   abreNoCodigo(criado, branch);
   /* depois da troca de modo, senão o toast "Modo Código" cobre este aviso */
-  toast('Repositório criado do ZIP: ' + criado, 7000);
+  toast(
+    reaproveitado
+      ? 'Projeto importado do ZIP para ' + criado
+      : 'Repositório criado do ZIP: ' + criado,
+    7000
+  );
   if (
     publico &&
     temIndex &&

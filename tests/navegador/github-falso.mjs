@@ -11,9 +11,19 @@ const sha = (...p) =>
 const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 const deB64 = s => Buffer.from(String(s || '').replace(/\s/g, ''), 'base64').toString('utf8');
 
-export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = [] } = {}) {
+export function criaGitHub({
+  dono = 'eu',
+  repo = 'app',
+  arquivos = {},
+  outros = [],
+  vazios = [],
+  vazio = false
+} = {}) {
   const nome = dono + '/' + repo;
-  const destinoMeusApps = dono === 'cslucas106' && repo === 'meus-apps' ? null : criaGitHub({ dono: 'cslucas106', repo: 'meus-apps' });
+  const destinoMeusApps =
+    dono === 'cslucas106' && repo === 'meus-apps'
+      ? null
+      : criaGitHub({ dono: 'cslucas106', repo: 'meus-apps' });
   const arvores = new Map(); // sha da árvore -> {caminho: texto}
   const commits = new Map(); // sha do commit -> {tree, parents, message}
   const blobs = new Map(); // sha do blob -> texto
@@ -33,7 +43,10 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     commits.set(s, { tree, parents, message, date: new Date().toISOString() });
     return s;
   };
-  refs.set('main', novoCommit(novaArvore(arquivos), [], 'Primeiro commit'));
+  /* vazio = repositório sem nenhum commit, como o GitHub deixa um criado com auto_init: false:
+     a API de dados do Git recusa blobs/trees/commits/refs com 409 "Git Repository is empty."
+     (foi o bug da primeira importação de ZIP de verdade); só a Contents API inicializa. */
+  if (!vazio) refs.set('main', novoCommit(novaArvore(arquivos), [], 'Primeiro commit'));
 
   const arvoreDe = br => {
     const c = commits.get(refs.get(br));
@@ -64,6 +77,22 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
   /* repositórios criados durante o teste (POST user/repos) e apagados (DELETE repos/dono/nome) */
   const extras = new Map(),
     apagados = new Set();
+  /* repositórios vazios que já existem antes do teste (ex.: muse-design, criado por uma
+     importação que parou no 409): entram como extras sem nenhum commit */
+  for (const n of vazios)
+    extras.set(n, criaGitHub({ dono: n.split('/')[0], repo: n.split('/')[1], vazio: true }));
+  /* os "outros" são repositórios de verdade, com conteúdo: sem instância própria, o head deles
+     respondia 404 e eles pareciam vazios para quem confere antes de importar um ZIP */
+  const outrosInst = new Map(
+    outros.map(n => [
+      n,
+      criaGitHub({
+        dono: n.split('/')[0],
+        repo: n.split('/')[1],
+        arquivos: { 'README.md': '# ' + n.split('/')[1] }
+      })
+    ])
+  );
   const prJson = p => ({
     number: p.number,
     title: p.title,
@@ -94,7 +123,13 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
       const novo = dono + '/' + corpo.name;
       if (novo === nome || outros.includes(novo) || extras.has(novo))
         return J({ message: 'name already exists on this account' }, 422);
-      extras.set(novo, criaGitHub({ dono, repo: corpo.name, arquivos: {} }));
+      /* auto_init: true nasce com commit inicial (README); sem ele, nasce vazio de verdade */
+      extras.set(
+        novo,
+        corpo.auto_init
+          ? criaGitHub({ dono, repo: corpo.name, arquivos: { 'README.md': '# ' + corpo.name } })
+          : criaGitHub({ dono, repo: corpo.name, vazio: true })
+      );
       const info = repoInfo(novo);
       info.private = !!corpo.private;
       info.description = corpo.description || '';
@@ -112,12 +147,13 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         }
         return extras.get(completo).responder(url, o);
       }
-      if (outros.includes(completo) && !apagados.has(completo)) {
-        if (!mRepo[3] && m === 'GET') return J(repoInfo(completo));
+      if (outrosInst.has(completo) && !apagados.has(completo)) {
         if (!mRepo[3] && m === 'DELETE') {
           apagados.add(completo);
+          outrosInst.delete(completo);
           return new Response(null, { status: 204 });
         }
+        return outrosInst.get(completo).responder(url, o);
       }
       if (completo === nome && !mRepo[3] && m === 'DELETE') {
         apagados.add(nome);
@@ -130,6 +166,13 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
     if (!cam.startsWith(base)) return nao();
     const r = cam.slice(base.length).replace(/^\//, '');
     if (r === '' && m === 'GET') return J(repoInfo());
+    /* repositório vazio: a API de dados do Git recusa tudo com 409, igual ao GitHub de verdade */
+    if (
+      refs.size === 0 &&
+      ((m === 'POST' && ['git/blobs', 'git/trees', 'git/commits', 'git/refs'].includes(r)) ||
+        (m === 'GET' && r === 'commits'))
+    )
+      return J({ message: 'Git Repository is empty.' }, 409);
     if (r === 'branches')
       return J(
         +(u.searchParams.get('page') || 1) === 1
@@ -217,12 +260,27 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         ? J({ ref: 'refs/heads/' + x[1], object: { sha: refs.get(x[1]) } })
         : nao();
     if (r === 'git/refs' && m === 'POST') {
-      refs.set(corpo.ref.replace('refs/heads/', ''), corpo.sha);
+      const br = corpo.ref.replace('refs/heads/', '');
+      if (refs.has(br)) return J({ message: 'Reference already exists' }, 422);
+      refs.set(br, corpo.sha);
       return J({ ref: corpo.ref }, 201);
     }
     if ((x = /^git\/refs\/heads\/(.+)$/.exec(r))) {
       if (m === 'PATCH') {
         if (corpo.force) return J({ message: 'force não' }, 422);
+        if (!refs.has(x[1])) return J({ message: 'Reference does not exist' }, 422);
+        /* sem force, só avança se o commit novo descende do head atual (fast-forward) */
+        let atual = corpo.sha,
+          alcanca = false;
+        for (let passos = 0; atual && passos++ < 500;) {
+          if (atual === refs.get(x[1])) {
+            alcanca = true;
+            break;
+          }
+          const c = commits.get(atual);
+          atual = c && c.parents[0];
+        }
+        if (!alcanca) return J({ message: 'Update is not a fast forward' }, 422);
         refs.set(x[1], corpo.sha);
         return J({ object: { sha: corpo.sha } });
       }
@@ -254,7 +312,13 @@ export function criaGitHub({ dono = 'eu', repo = 'app', arquivos = {}, outros = 
         );
       }
       if (m === 'PUT') {
-        if (!refs.has(br)) return nao();
+        /* Contents API é o caminho que inicializa um repositório vazio: cria o 1º commit */
+        if (!refs.has(br)) {
+          if (refs.size) return nao();
+          const c0 = novoCommit(novaArvore({ [p]: deB64(corpo.content) }), [], corpo.message);
+          refs.set(br, c0);
+          return J({ commit: { sha: c0 }, content: { path: p } }, 201);
+        }
         const c = commitaEm(
           br,
           t => {
