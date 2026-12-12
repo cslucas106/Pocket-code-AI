@@ -1,3 +1,11 @@
+## 1.41.2 — 12/12/2026
+
+### Entrar funciona de verdade e Ajustes aguenta estado salvo antigo
+
+- **Senha aceita entra**: a sessão recém-criada pode levar segundos para valer em todo o Cloudflare (KV); agora ela vale pela assinatura nessa janela e o app confere a configuração de novo por ~15 s depois do login. Antes, o cartão de senha fechava e nada mudava na tela, sem mensagem.
+- **Estado salvo torto não quebra Ajustes**: preferências, erros registrados, telemetria e respostas do servidor com campo faltando ou de outro tipo (versão antiga, backup importado) são normalizados ao abrir; a tela de recuperação vira só último recurso e mostra o detalhe do erro.
+- Testes: novo `tests/ajustes-estado.test.mjs` (estado torto, sessão recém-criada com KV atrasado, limite de tentativas).
+
 ## 1.41.1 — 12/12/2026
 
 ### Sem sessão, o app pede a senha de novo (não fica "sem chave" nem em branco)

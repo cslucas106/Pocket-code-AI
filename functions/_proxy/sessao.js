@@ -70,6 +70,7 @@ async function sessaoOk(c, pw) {
 // (sem id) criados antes dela deixam de valer. KV fora do ar (erro ao ler ou gravar): vale só a assinatura do cookie, como sem KV,
 // igual ao limite de tentativas (o app não fica inacessível por uma falha do Cloudflare; o cookie continua exigindo a senha certa).
 const SESS_KV = 'sess:',
+  SESS_REVOG = 'revog:',
   SESS_CORTE = 'sess-corte',
   SESS_TOQUE = 3600e3;
 const novoId = () =>
@@ -118,6 +119,12 @@ async function criaSessao(env, request, chave) {
   }
   return novaSessao(chave, id);
 }
+/* encerra uma sessão: apaga o registro e deixa a marca revog:<id>, para a janela de
+   propagação do login (sessaoDoPedido) não ressuscitar sessão encerrada de propósito */
+async function encerraSessaoKv(env, id) {
+  await env.LOCK.put(SESS_REVOG + id, '1', { expirationTtl: SESS_DIAS * 86400 });
+  await env.LOCK.delete(SESS_KV + id);
+}
 // a sessão do pedido, já conferida no KV: {exp, id, dados} ou null
 async function sessaoDoPedido(env, request, chave) {
   const s = await lerSessao(cookieDe(request, SESS), chave);
@@ -128,7 +135,15 @@ async function sessaoDoPedido(env, request, chave) {
       return corte && s.exp - SESS_DIAS * 864e5 <= corte ? null : s; // <= : cookie criado no mesmo milissegundo do corte também cai
     }
     const v = await env.LOCK.get(SESS_KV + s.id);
-    if (!v) return null;
+    if (!v) {
+      /* KV é consistente só com o tempo: logo depois do login, a leitura pode ainda não enxergar
+         a sessão recém-gravada e o app voltava bloqueado em silêncio (senha aceita, nada mudava).
+         Sessão criada há pouco vale pela assinatura enquanto o KV espalha; depois da janela,
+         faltar no KV significa encerrada. */
+      const criadaEm = s.exp - SESS_DIAS * 864e5;
+      if (Date.now() - criadaEm >= 15 * 60e3) return null;
+      return (await env.LOCK.get(SESS_REVOG + s.id)) ? null : s;
+    }
     const dados = JSON.parse(v);
     if (Date.now() - (dados.u || 0) > SESS_TOQUE) {
       dados.u = Date.now();
@@ -260,7 +275,7 @@ async function rotaLogin(path, request, env, pw, chave, sessao) {
   if (path === 'logout' && request.method === 'POST') {
     if (sessao && sessao.id && env.LOCK)
       try {
-        await env.LOCK.delete(SESS_KV + sessao.id);
+        await encerraSessaoKv(env, sessao.id);
       } catch {}
     return J({ ok: true }, 200, { 'Set-Cookie': setCookie('', 0), 'Cache-Control': 'no-store' });
   }
@@ -285,7 +300,7 @@ async function rotaSessoes(path, request, env, chave, sessao) {
     } catch {}
     const id = String((b && b.id) || '');
     if (!/^[0-9a-f]{16}$/.test(id)) return J({ error: 'Sessão inválida.' }, 400);
-    await env.LOCK.delete(SESS_KV + id);
+    await encerraSessaoKv(env, id);
     const minha = id === sessao.id;
     return J({ ok: true, minha }, 200, minha ? { 'Set-Cookie': setCookie('', 0) } : {});
   }
@@ -296,7 +311,7 @@ async function rotaSessoes(path, request, env, chave, sessao) {
     let n = 0;
     for (const x of await listaSessoes(env, sessao.id))
       if (!x.atual) {
-        await env.LOCK.delete(SESS_KV + x.id);
+        await encerraSessaoKv(env, x.id);
         n++;
       }
     await env.LOCK.put(SESS_CORTE, String(agora), { expirationTtl: SESS_DIAS * 86400 });

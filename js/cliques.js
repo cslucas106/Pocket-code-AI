@@ -195,7 +195,7 @@ document.addEventListener('click', async e => {
     pickModel();
   } else if (a === 'pw') {
     estado.askedPw = 1;
-    if (await loginFlow()) loadCfg();
+    if (await loginFlow()) loadCfg(true);
   } else if (a === 'logout') logout();
   else if (a === 'sessend') encerraSessao(ds.id);
   else if (a === 'sessout') encerraOutras();

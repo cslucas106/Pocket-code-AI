@@ -6412,7 +6412,7 @@ test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da 
   assert.match(changelog, /## 1\.39\.0/);
   assert.match(changelog, /## 1\.40\.0/);
   assert.match(leiame, /Projeto 2 — Central inteligente de APIs[\s\S]*5\. \*\*Documentação e acabamento — concluída\*\*/);
-  assert.match(base, /const VERSAO = '1\.41\.1'/);
+  assert.match(base, /const VERSAO = '1\.41\.2'/);
 });
 
 test('modelos favoritos: ficam no topo do menu, mesmo sem vir na lista do provedor', () => {

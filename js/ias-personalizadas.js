@@ -56,8 +56,9 @@ function hostLib(u) {
   if (!Array.isArray(servidor.hosts)) return true;
   const h = hostDe(u);
   if (!h) return true;
-  return servidor.hosts.some(x =>
-    x.startsWith('.') ? h.endsWith(x) && h.length > x.length : h === x
+  return servidor.hosts.some(
+    x =>
+      typeof x === 'string' && (x.startsWith('.') ? h.endsWith(x) && h.length > x.length : h === x)
   );
 }
 /* completa o endereço do jeito que cada formato precisa */

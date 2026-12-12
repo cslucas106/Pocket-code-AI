@@ -23,7 +23,8 @@ function recarregaUso() {
   ganchos.desenhaAjustes();
 }
 /** "11:30" no relógio do aparelho */
-const horaDe = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const horaDe = iso =>
+  new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 /** miolo da seção "Uso da Cloudflare" (temUso = o Cloudflare tem os dois segredos) */
 function usoHtml(temUso) {
   if (!temUso)
@@ -36,20 +37,28 @@ function usoHtml(temUso) {
     carregaUso();
     return html`<div class="hint">Carregando…</div>`;
   }
-  if (uso.erro) return juntaHtml(html`<div class="hint" style="color:var(--danger)">${uso.erro}</div>`, botoes());
-  const gasto = uso.neurons || 0,
+  if (uso.erro)
+    return juntaHtml(
+      html`<div class="hint" style="color:var(--danger)">${uso.erro}</div>`,
+      botoes()
+    );
+  const gasto = Number(uso.neurons) || 0,
     lim = uso.limite || 10000,
     pct = Math.min(100, Math.round((gasto / lim) * 100));
   const cor = pct >= 90 ? 'var(--danger)' : pct >= 70 ? 'var(--warning)' : 'var(--brand)';
-  const linhas = (uso.modelos || []).map(
-    m =>
-      html`<div class="aj-row"><span class="aj-tt"><b>${m.modelo}</b><small>${m.chamadas} chamada(s)</small></span><span>${m.neurons.toLocaleString('pt-BR')}</span></div>`
-  );
+  const linhas = (Array.isArray(uso.modelos) ? uso.modelos : [])
+    .filter(m => m && typeof m === 'object')
+    .map(
+      m =>
+        html`<div class="aj-row"><span class="aj-tt"><b>${m.modelo || '?'}</b><small>${m.chamadas || 0} chamada(s)</small></span><span>${(Number(m.neurons) || 0).toLocaleString('pt-BR')}</span></div>`
+    );
   return juntaHtml(
     html`<div class="aj-row"><span class="aj-tt"><b>${gasto.toLocaleString('pt-BR')} de ${lim.toLocaleString('pt-BR')} neurons (${pct}%)</b>`,
     html`<small>${uso.chamadas || 0} chamada(s) hoje · atualizado às ${uso.em ? horaDe(uso.em) : '?'}</small></span></div>`,
     html`<div style="height:8px;border-radius:var(--raio-full);background:var(--surface-2);overflow:hidden;margin:8px 0"><div style="height:100%;width:${pct}%;background:${cor}"></div></div>`,
-    linhas.length ? juntaHtml(...linhas) : html`<div class="hint">Nenhuma chamada hoje (UTC).</div>`,
+    linhas.length
+      ? juntaHtml(...linhas)
+      : html`<div class="hint">Nenhuma chamada hoje (UTC).</div>`,
     botoes(),
     html`<div class="hint">A cota zera às 00:00 UTC (21:00 em Brasília). O número pode atrasar alguns minutos. Quem passa do limite no plano grátis recebe o erro 4006.</div>`
   );

@@ -17,8 +17,11 @@ const PASTA_SKILLS = '.pocketcode/skills/',
   SKILLS_MAX = 30;
 /** arquivos de skill da branch ativa */
 const skillsDaArvore = () =>
-  estado.tree
-    .filter(f => f.path.startsWith(PASTA_SKILLS) && /\.md$/i.test(f.path))
+  (Array.isArray(estado.tree) ? estado.tree : [])
+    .filter(
+      f =>
+        f && typeof f.path === 'string' && f.path.startsWith(PASTA_SKILLS) && /\.md$/i.test(f.path)
+    )
     .slice(0, SKILLS_MAX);
 /* Valor de uma linha do cabeçalho em YAML: texto com ": " ou " #" (ou que começa com um símbolo do YAML) vai entre aspas, senão o GitHub
    mostra "Error in user YAML" no arquivo. desaspa faz o contrário na leitura. */

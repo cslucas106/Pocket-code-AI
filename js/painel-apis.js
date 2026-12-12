@@ -77,11 +77,12 @@ function errsHtml() {
       hour: '2-digit',
       minute: '2-digit'
     });
-  const li = ERRS.slice()
+  const li = ERRS.filter(e => e && typeof e === 'object')
+    .slice()
     .reverse()
     .map(
       e =>
-        html`<div class="hint" style="margin:6px 0"><b>${hh(e.t)}</b> · ${e.w}<br><code>${e.m}</code></div>`
+        html`<div class="hint" style="margin:6px 0"><b>${hh(e.t)}</b> · ${e.w || ''}<br><code>${e.m || ''}</code></div>`
     );
   return juntaHtml(
     html`<div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). `,
@@ -256,6 +257,7 @@ function desenhaAjustes() {
       html`<div class="aj-top"><h2>Ajustes <small class="aj-ver">${versaoTxt()}</small></h2></div>`,
       html`<div class="aj-card"><div class="aj-row"><span class="aj-tt"><b>Conexão</b><small>${servidor.locked ? 'Entre com a senha do app para voltar a usar as chaves já configuradas.' : 'Algo salvo neste aparelho atrapalhou esta tela. Atualizar o app costuma resolver; seus chats continuam.'}</small></span>`,
       html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button></div>`,
+      html`<div class="hint">Detalhe do erro: <code>${String((e && e.message) || e || 'erro').slice(0, 200)}</code></div>`,
       html`<button class="aj-row aj-ir" data-a="reload"><span class="aj-tt"><b>Atualizar app</b><small>carrega a versão nova; os chats continuam</small></span>${CHEV}</button></div>`
     );
   }

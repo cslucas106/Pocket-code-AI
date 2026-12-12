@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.41.1',
+const VERSAO = '1.41.2',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -72,7 +72,8 @@ const salvar = (k, v, q) => {
 /* Erros que não aparecem na tela: guarda os últimos ERRMAX (aba Ajustes → Últimos erros). onde = texto curto; aviso = texto de toast (opcional) */
 const ERRMAX = 20;
 let ERRS = carregar('errs', []);
-if (!Array.isArray(ERRS)) ERRS = [];
+/* entrada torta de versão antiga (ex.: null na lista) quebrava o desenho dos Ajustes inteiros */
+ERRS = (Array.isArray(ERRS) ? ERRS : []).filter(e => e && typeof e === 'object');
 /** @param {string} onde @param {any} e erro ou texto @param {string} [aviso] texto de toast */
 function logErr(onde, e, aviso) {
   try {
@@ -157,6 +158,27 @@ const CHIPS = [
 let prefs = /** @type {Prefs} */ (carregar('pf', { prov: '', models: {} })),
   /** o que o servidor tem configurado (/api/config) */
   servidor = /** @type {Servidor} */ ({ github: false, protected: false, ai: {}, ok: null });
+/* Estado salvo de versão antiga (ou backup importado) pode vir com campo faltando ou de outro
+   tipo; sem arrumar aqui, um campo torto quebrava telas inteiras (Ajustes em branco/recuperação).
+   Normaliza uma vez ao abrir: o resto do app pode confiar nos tipos. */
+const ehObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+if (!ehObj(prefs)) prefs = /** @type {Prefs} */ ({ prov: '', models: {} });
+if (typeof prefs.prov !== 'string') prefs.prov = '';
+if (!ehObj(prefs.models)) prefs.models = {};
+for (const k of Object.keys(prefs.models))
+  if (typeof prefs.models[k] !== 'string') delete prefs.models[k];
+prefs.custom = (Array.isArray(prefs.custom) ? prefs.custom : []).filter(
+  c => ehObj(c) && typeof c.id === 'string' && c.id
+);
+for (const campo of ['ok', 'cota', 'zero']) {
+  if (!ehObj(prefs[campo])) prefs[campo] = {};
+  for (const k of Object.keys(prefs[campo]))
+    prefs[campo][k] = (Array.isArray(prefs[campo][k]) ? prefs[campo][k] : []).filter(
+      m => typeof m === 'string'
+    );
+}
+for (const campo of ['falha', 'ctx', 'ctxT']) if (!ehObj(prefs[campo])) prefs[campo] = {};
+if (!Array.isArray(prefs.cmds)) prefs.cmds = [];
 /* IAs personalizadas: o app guarda nome, endereço, modelo, formato (f) e autenticação (a) em prefs.custom; a chave fica no Cloudflare como segredo CUSTOM_..._KEY.
    Cada uma entra em PROV com a chave 'c_<id>' e c:1, então o resto do app trata como qualquer provedor. */
 function mergeCustom() {
@@ -231,7 +253,7 @@ const indiceChats = r => {
 };
 /* Chat livre: conversa com a IA sem repositório. Usa o espaço de chats '_livre' (chat:_livre, chats:_livre) em vez do repositório. */
 const FREE = '_livre';
-estado.free = carregar('free', false);
+estado.free = carregar('free', false) === true;
 const exitFree = () => {
   if (estado.free) {
     estado.free = false;
@@ -241,8 +263,12 @@ const exitFree = () => {
 estado.listaChats = indiceChats(estado.free ? FREE : carregar('repo', ''));
 /* chat começa vazio: as mensagens são carregadas do IndexedDB (armazem-chats.js) e postas aqui por chatInicial(), chamado pelo iniciar.js */
 estado.repo = carregar('repo', '');
+if (typeof estado.repo !== 'string') estado.repo = '';
 estado.branch = carregar('branch', '');
+if (typeof estado.branch !== 'string') estado.branch = '';
 estado.ctx = carregar('ctx', []);
+if (!Array.isArray(estado.ctx)) estado.ctx = [];
+estado.ctx = estado.ctx.filter(p => typeof p === 'string');
 estado.chat = [];
 /** @returns {string} '_livre' (Chat livre) ou o repositório */
 const donoDosChats = () =>
@@ -469,7 +495,10 @@ function telSum(list) {
     .sort((a, b) => b.n - a.n);
 }
 /** modelo em uso no provedor atual @returns {string} */
-const model = () => prefs.models[prefs.prov] || (PROV[prefs.prov] || {}).m || '';
+const model = () => {
+  const m = (prefs.models || {})[prefs.prov] || (PROV[prefs.prov] || {}).m || '';
+  return typeof m === 'string' ? m : '';
+};
 /* Limite de contexto por modelo. prefs.ctx[provedor][modelo] = janela do modelo em tokens, como o provedor informa no /api/models
    (Gemini inputTokenLimit, OpenRouter context_length, Groq context_window...; guardada por listaModelos em modelos-ia.js).
    ctxLim() = caracteres por arquivo enviados à IA: ~35% da janela, a ~3,5 caracteres por token (sobra espaço para o histórico,
@@ -670,7 +699,7 @@ const offMsg = () =>
       : 'Proxy /api não respondeu (código ' +
         (servidor.err || '?') +
         '). Confira a pasta functions/ e o deploy.';
-async function loadCfg() {
+async function buscaCfg() {
   try {
     const r = await fetch('/api/config', { headers: cabecalhosApp() });
     if (!r.ok) {
@@ -678,13 +707,39 @@ async function loadCfg() {
       throw 0;
     }
     servidor = { ai: {}, ...(await r.json()), ok: true };
+    if (!ehObj(servidor.ai)) servidor.ai = {};
+    servidor.custom = (Array.isArray(servidor.custom) ? servidor.custom : []).filter(
+      k => typeof k === 'string'
+    );
+    servidor.hosts = (Array.isArray(servidor.hosts) ? servidor.hosts : []).filter(
+      h => typeof h === 'string'
+    );
   } catch {
     servidor.ok = false;
   }
   syncCustom();
+}
+async function loadCfg(depoisDoLogin) {
+  await buscaCfg();
+  if (servidor.locked && depoisDoLogin) {
+    /* Senha aceita mas a configuração ainda veio bloqueada: a sessão recém-criada pode levar
+       alguns segundos para valer em todo o Cloudflare (KV). Confere de novo por ~15 s antes de
+       desistir — antes, o cartão fechava e nada mudava na tela, sem mensagem nenhuma. */
+    for (let i = 0; i < 6 && servidor.locked; i++) {
+      await new Promise(f => setTimeout(f, 2500));
+      await buscaCfg();
+    }
+    if (servidor.locked) {
+      estado.askedPw = 0;
+      toast(
+        'A senha foi aceita, mas a sessão ainda não valeu neste aparelho. Toque em Entrar de novo; se continuar, feche e reabra o app.',
+        9000
+      );
+    }
+  }
   if (servidor.locked && !servidor.setup && !estado.askedPw) {
     estado.askedPw = 1;
-    if (await ganchos.loginFlow()) return loadCfg();
+    if (await ganchos.loginFlow()) return loadCfg(true);
   }
   if (!servidor.ok || !prefs.prov || !servidor.ai[prefs.prov]) {
     const f = Object.keys(PROV).find(k => servidor.ai[k]);
