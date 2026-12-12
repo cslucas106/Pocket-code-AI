@@ -3,22 +3,22 @@
    (--mode-cinematic), como o laranja do Vídeo e o ciano da Mídia — nada de tema
    paralelo, hero de marketing ou cor solta fora do :root. */
 #v-cinematic,#v-cinematic-process,#v-cinematic-player,#v-cinematic-videos{overflow:auto}
-#cinematic-content,#cinematic-process-content,#cinematic-player-content,#cinematic-videos-content{max-width:720px;margin:0 auto;padding:12px 12px 28px}
+#cinematic-content,#cinematic-process-content,#cinematic-player-content,#cinematic-videos-content{max-width:720px;margin:0 auto;padding:12px 12px 24px}
 /* Título de tela compacto (AV-052: sem hero; a criação começa na primeira tela) */
 .cin-topo{margin:4px 0 12px}
 .cin-topo h1{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .cin-topo h1 svg{width:24px;height:24px;flex:none;color:var(--mode-cinematic)}
 .cin-topo p{color:var(--muted);font-size:13px;line-height:1.45;margin:0}
 .cin-kicker{font-size:13px;font-weight:600;color:var(--mode-cinematic)}
-.cin-panel{padding:16px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--raio-l);background:var(--surface)}
+.cin-panel{padding:12px;margin-bottom:12px;border:1px solid var(--border);border-radius:var(--raio-m);background:var(--surface)}
 .cin-panel p{color:var(--muted);line-height:1.5;margin:0}
 .cin-panel label{display:block;font-weight:600;margin-bottom:8px}
-.cin-panel textarea{width:100%;min-height:110px;padding:12px;border:1px solid var(--border-strong);border-radius:var(--raio-m);background:var(--bg);color:var(--text);font:inherit;resize:vertical}
+.cin-panel textarea{width:100%;min-height:110px;padding:12px;border:1px solid var(--border-input);border-radius:var(--raio-m);background:var(--bg);color:var(--text);font:inherit;resize:vertical}
 .cin-panel textarea:focus{border-color:var(--accent)}
 .cin-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 /* Um primário por tela, na marca (dicionário de cor); secundário com borda;
    perigo sempre vermelho. Ícone de linha de 20 px ao lado do rótulo (AV-041). */
-.cin-primary,.cin-secondary,.cin-danger{min-height:44px;border-radius:var(--raio-m);padding:8px 14px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.cin-primary,.cin-secondary,.cin-danger{min-height:44px;border-radius:var(--raio-m);padding:12px 16px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .cin-primary svg,.cin-secondary svg,.cin-danger svg,.cin-delete svg,.cin-release svg{width:20px;height:20px;flex:none}
 .cin-primary{background:var(--brand);color:var(--brand-ink);border:1px solid var(--brand);flex:1}
 .cin-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border-strong)}
@@ -27,13 +27,13 @@
 .cin-hint,.cin-status{font-size:13px;color:var(--muted);margin-top:10px;line-height:1.45}
 .cin-panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 .cin-panel h2{font-size:17px;font-weight:600;margin:4px 0 0}
-.cin-count{font-size:13px;padding:5px 10px;border:1px solid var(--mode-cinematic-border);background:var(--mode-cinematic-soft);border-radius:var(--raio-full);color:var(--mode-cinematic);white-space:nowrap}
+.cin-count{font-size:13px;padding:4px 8px;border:1px solid var(--mode-cinematic-border);background:var(--mode-cinematic-soft);border-radius:var(--raio-full);color:var(--mode-cinematic);white-space:nowrap}
 .cin-scenes{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .cin-scene{display:grid;gap:4px;padding:12px;border:1px solid var(--border);border-radius:var(--raio-m);background:var(--bg)}
 .cin-scene span,.cin-scene small{font-size:13px;color:var(--muted)}
 .cin-scene span{font-weight:600;color:var(--mode-cinematic)}
 .cin-scene b{font-size:15px}
-.cin-empty{font-size:13px;color:var(--muted)}
+.cin-empty{font-size:13px;color:var(--muted);text-align:center;padding:24px 16px;border:1px dashed var(--border-strong);border-radius:var(--raio-m);margin:12px 0}
 .cin-release{display:inline-flex;align-items:center;gap:8px;margin-top:8px;color:var(--link);font-size:13px;min-height:44px}
 .cin-steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .cin-step{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:12px;border:1px solid var(--border);border-radius:var(--raio-m);background:var(--bg);color:var(--muted)}
@@ -65,7 +65,7 @@
 /* AV-064: seleção para apagar vários vídeos */
 .cin-sel-topo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;color:var(--muted);font-size:13px}
 .cin-library-item.marcado{border-radius:var(--raio-m);box-shadow:inset 0 0 0 1px var(--brand);padding-left:8px;padding-right:8px}
-.cin-check{flex:none;align-self:center;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--raio-s);border:2px solid var(--border);color:var(--brand);font-weight:800}
-.cin-sel-barra{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:var(--bg);border-top:1px solid var(--border);padding:10px 0;margin-top:10px;color:var(--muted);font-size:13px}
+.cin-check{flex:none;align-self:center;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:var(--raio-s);border:2px solid var(--border);color:var(--brand);font-weight:800;background:var(--bg);font-size:20px}
+.cin-sel-barra{position:sticky;bottom:0;display:flex;align-items:center;gap:10px;background:var(--bg);border-top:1px solid var(--border);padding:12px 0;margin-top:12px;color:var(--muted);font-size:13px}
 .cin-sel-barra .cin-danger{flex:1}
 @media (max-width:420px){.cin-poster{width:92px}.cin-library-item{gap:8px}}

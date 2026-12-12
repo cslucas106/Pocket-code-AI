@@ -1,5 +1,13 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual — Onda 3 (identidade unificada)
+
+- **Um app só, seis acentos**: cada modo pinta cabeçalho, aba ativa do menu inferior e ícone na folha de modos/guia com o seu acento (`--modo`/`--modo-texto`); a ação primária continua verde da marca em todos os modos, e a aba ativa também ganha peso, não só cor.
+- **Sistema fechado**: escala de tipo única (13/14/15/16/17/20 px), raios únicos (4/8/12/16/pílula — botão e cartão em 12, diálogo/senha/guia/folha em 16), cartão/painel igual em todos os modos e campo igual (fundo, borda, raio e altura) inclusive no Cinematic e no ZIP. Interruptor, barra de progresso e check de seleção em lote com um desenho só; estado vazio do Cinematic com a mesma moldura dos outros modos.
+- **Sem cor solta nem alias legado**: CSS e JS usam só os tokens semânticos; páginas geradas (diff e **Meus apps**) na mesma paleta do app.
+- **Guia e senha**: a senha é tela própria, sem o guia atrás, e o guia abre do topo mostrando o primeiro modo inteiro.
+- Testes: novo `tests/onda-3.test.mjs` guardando acento por modo, escala de tipo/raio, campos/interruptores e guia/senha.
+
 ### Auditoria visual — Pacote E (Onda 2 da passada 1 + dados reais AV-035–040)
 
 - **Ordem dos modos**: **Chat livre primeiro, Código em segundo** na folha de modos e no guia inicial (demais na mesma ordem relativa). A abertura do app não mudou: sem modo salvo continua abrindo no Código, e o último modo usado continua valendo.

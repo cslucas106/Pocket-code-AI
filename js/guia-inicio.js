@@ -7,8 +7,11 @@ function mostraGuia() {
   const g = $('#guia');
   if (!g) return;
   g.hidden = false;
+  /* o cartão abre do topo: focar o botão final rolava o guia e cortava o primeiro modo */
+  const card = g.querySelector('.guia-card');
+  if (card) card.scrollTop = 0;
   const b = $('#guia-fechar');
-  if (b) b.focus();
+  if (b) b.focus({ preventScroll: true });
 }
 /** Fecha a tela e marca como vista, para não aparecer de novo no próximo acesso. */
 function escondeGuia() {
@@ -22,7 +25,9 @@ function escondeGuia() {
     (janela de senha aberta ou servidor trancado), espera o loadCfg chamar de novo. */
 function mostraGuiaSePreciso() {
   if (prefs.guiaVista) return;
-  if (document.querySelector('#pwd') || servidor.locked) return;
+  /* antes de a configuração chegar, servidor.locked ainda é desconhecido: esperar o loadCfg,
+     senão o guia nasce atrás da janela de senha (login sobre o guia) */
+  if (!servidor.ok || document.querySelector('#pwd') || servidor.locked) return;
   mostraGuia();
 }
 const fechar = $('#guia-fechar');
@@ -32,7 +37,8 @@ document.addEventListener('click', e => {
   const modo = alvo.closest('[data-guia-modo]');
   if (modo) {
     escondeGuia();
-    ganchos.trocaModo(modo.getAttribute('data-guia-modo'));
+    const destino = modo.getAttribute('data-guia-modo');
+    if (destino) ganchos.trocaModo(destino);
     return;
   }
   if (alvo.closest('[data-a="guia"]')) mostraGuia();

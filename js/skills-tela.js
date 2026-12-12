@@ -390,7 +390,7 @@ async function salvaDoCard(/** @type {string} */ key, /** @type {HTMLButtonEleme
   try {
     const r = await salvaSkill(c.skill, String(c.code || ''));
     mostra(
-      html`<span style="color:var(--g2)">✅ ${r.novo ? 'Skill salva' : 'Skill atualizada'} em ${NOME_REPO}/${c.skill}.</span>${r.url ? html` <a href="${r.url}" target="_blank" rel="noopener noreferrer">ver</a>` : ''}`
+      html`<span style="color:var(--brand)">✅ ${r.novo ? 'Skill salva' : 'Skill atualizada'} em ${NOME_REPO}/${c.skill}.</span>${r.url ? html` <a href="${r.url}" target="_blank" rel="noopener noreferrer">ver</a>` : ''}`
     );
     toast(
       '📚 Pronto: a skill já vale em todos os modos. Para seguir sempre neste chat, fixe no 📚 Skill.',
@@ -398,7 +398,7 @@ async function salvaDoCard(/** @type {string} */ key, /** @type {HTMLButtonEleme
     );
   } catch (e) {
     b.disabled = false;
-    mostra(html`<span style="color:var(--r)">${String((e && e.message) || e)}</span>`);
+    mostra(html`<span style="color:var(--danger)">${String((e && e.message) || e)}</span>`);
   }
 }
 

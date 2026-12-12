@@ -75,7 +75,7 @@ async function mkRepo(k, priv) {
     ok = true;
     mostraStatusCard(
       k,
-      html`<span style="color:var(--g2)">Criado:</span> <code>${r.full_name}</code> (${r.private ? 'privado' : 'público'})<button class="btn gh" data-a="openrepo" data-r="${r.full_name}" data-b="${r.default_branch || 'main'}">Abrir este repositório</button>`
+      html`<span style="color:var(--brand)">Criado:</span> <code>${r.full_name}</code> (${r.private ? 'privado' : 'público'})<button class="btn gh" data-a="openrepo" data-r="${r.full_name}" data-b="${r.default_branch || 'main'}">Abrir este repositório</button>`
     );
   } catch (e) {
     const m = /not accessible|forbidden|403/i.test(e.message)
@@ -83,7 +83,7 @@ async function mkRepo(k, priv) {
       : /creation failed|already|422/i.test(e.message)
         ? 'Não deu para criar: talvez já exista um repositório com esse nome.'
         : e.message;
-    mostraStatusCard(k, html`<span style="color:var(--r)">${m}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--danger)">${m}</span>`);
   }
   if (!ok) btns.forEach(b => (b.disabled = false));
 }

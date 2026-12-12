@@ -54,14 +54,14 @@ function diffHtml(path, old, code) {
   const nw = emLinhas(code);
   if (old === null)
     return juntaHtml(
-      html`<h3>${path} <span style="color:#3fb950">· arquivo novo · ${nw.length} linhas</span></h3>`,
+      html`<h3>${path} <span style="color:var(--success)">· arquivo novo · ${nw.length} linhas</span></h3>`,
       nw.slice(0, 60).map(x => html`<div class="l a">+ ${x}</div>`),
       nw.length > 60 ? html`<div class="g">… mais ${nw.length - 60} linhas</div>` : ''
     );
   const d = diffLines(emLinhas(old), nw),
     ad = d.filter(x => x[0] === '+').length,
     rm = d.filter(x => x[0] === '-').length;
-  if (!ad && !rm) return html`<h3>${path} <span style="color:#8b949e">· sem mudanças</span></h3>`;
+  if (!ad && !rm) return html`<h3>${path} <span style="color:var(--muted)">· sem mudanças</span></h3>`;
   const keep = new Array(d.length).fill(false),
     rows = [];
   let gap = false;
@@ -83,7 +83,7 @@ function diffHtml(path, old, code) {
     );
   });
   return juntaHtml(
-    html`<h3>${path} <span style="color:#3fb950">+${ad}</span> <span style="color:#f85149">−${rm}</span></h3>`,
+    html`<h3>${path} <span style="color:var(--success)">+${ad}</span> <span style="color:var(--danger)">−${rm}</span></h3>`,
     rows.slice(0, 800),
     rows.length > 800 ? html`<div class="g">… mostrando as primeiras 800 linhas</div>` : ''
   );
@@ -116,7 +116,7 @@ async function showDiff(k) {
     $('#pvt').textContent = 'Mudanças · ' + (fl.length > 1 ? fl.length + ' arquivos' : fl[0].path);
     $('#pvf').srcdoc =
       '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>body{margin:0;padding:10px;background:#0d1117;color:#e6edf3;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#23863640}.d{background:#f8514940}.g{color:#8b949e;padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:8px;background:#f0b42918;color:#f0b429;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:12px}</style>' +
+      '<style>body{margin:0;padding:12px;background:#0b1220;color:#e6edf3;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace}h3{font:600 13px system-ui,sans-serif;margin:16px 0 6px;overflow-wrap:anywhere}.l{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}.a{background:#10b98133}.d{background:#f8514933}.g{color:var(--muted);padding:2px 6px}.warn{margin:0 0 10px;padding:8px 10px;border:1px solid #f0b429;border-radius:12px;background:#f0b42918;color:#ffd479;font:13px/1.5 system-ui,sans-serif}.warn .wm{font-size:13px}</style>' +
       '</head><body>' +
       juntaHtml(...partes) +
       '</body></html>'; /* moldura fixa (sem nada de fora) + o corpo montado com html`` */

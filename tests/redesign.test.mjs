@@ -32,9 +32,9 @@ test('redesign: tokens da Opção B existem em css/style.css', () => {
       new RegExp(token.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&') + ':\\s*' + valor),
       token + ' = ' + valor
     );
-  // aliases legados continuam existindo para o CSS e o JS antigos
+  // Onda 3: aliases legados aposentados — CSS e JS usam os tokens semânticos
   for (const alias of ['--c:', '--b:', '--t:', '--m:', '--g:', '--g2:', '--i:', '--r:'])
-    assert.ok(c.includes(alias), 'alias legado ' + alias);
+    assert.ok(!c.includes(alias), 'sem alias legado ' + alias);
 });
 
 test('redesign: nenhum texto abaixo de 12px e sem meios-pixels', () => {
@@ -229,7 +229,7 @@ test('lote-pequeno: seletor de modelo visível também no modo Mídia', () => {
     /body\[data-modo=midia\] \.pill\{display:none\}/,
     'pill não é escondido em Mídia'
   );
-  assert.match(c, /\.pill\{[^}]*border:1px solid var\(--b\)/, 'AV-026: pílula com borda neutra');
+  assert.match(c, /\.pill\{[^}]*border:1px solid var\(--border\)/, 'AV-026: pílula com borda neutra');
 });
 
 test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Ajustes', () => {

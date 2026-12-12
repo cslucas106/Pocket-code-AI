@@ -292,7 +292,7 @@ function cardImagem(m) {
       : html`<div class="hint">Carregando imagem…</div>`;
   }
   return juntaHtml(
-    html`<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${g.p}" style="width:100%;display:block;border-radius:8px">`,
+    html`<div class="card"><img src="data:${g.mime};base64,${g.data}" alt="${g.p}" style="width:100%;display:block;border-radius:var(--raio-s)">`,
     html`<div class="st" id="s-${m.gimg}">${estado.statusCards[m.gimg] || ''}</div><button class="btn gh2" data-a="gdl" data-id="${m.gimg}">`,
     html`⬇️ Baixar</button>${estado.free ? '' : html`<button class="btn gh" data-a="gsave" data-id="${m.gimg}">${ic('salvar')} Salvar no repositório</button>`}</div>`
   );
@@ -362,13 +362,13 @@ async function salvaImagemNoRepo(id, btn) {
     mostraStatusCard(
       id,
       juntaHtml(
-        html`<span style="color:var(--g2)">Salvo em</span> <code>${path}</code> (commit em <code>`,
+        html`<span style="color:var(--brand)">Salvo em</span> <code>${path}</code> (commit em <code>`,
         html`${estado.branch}</code>)<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
         html`↩ Desfazer este commit</button>`
       )
     );
   } catch (e) {
-    mostraStatusCard(id, html`<span style="color:var(--r)">${e.message}</span>`);
+    mostraStatusCard(id, html`<span style="color:var(--danger)">${e.message}</span>`);
   } finally {
     if (btn) btn.disabled = false;
   }

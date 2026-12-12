@@ -115,7 +115,7 @@ function patchCard(key, path, pairs, raw, h) {
   };
   const pv = pairs.map(
     (p, i) =>
-      html`<div class="hint" style="padding:6px 10px 0">Alteração ${i + 1}</div><pre>${ln(p.a, '-', 'var(--r)')}${ln(p.n, '+', 'var(--g2)')}</pre>`
+      html`<div class="hint" style="padding:6px 10px 0">Alteração ${i + 1}</div><pre>${ln(p.a, '-', 'var(--danger)')}${ln(p.n, '+', 'var(--brand)')}</pre>`
   );
   return juntaHtml(
     html`<div class="card" id="pc-${key}"><div class="cp">🩹 ${path} · ${pairs.length} alteração(ões)</div>`,

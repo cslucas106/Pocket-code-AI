@@ -265,7 +265,7 @@ function fixMsg(path, m, src, pairs, lvl, d, key) {
 /* texto e botão do card quando o patch não bate */
 function failHtml(m, src, d, lvl, big, k) {
   if (!src || !d)
-    return html`<span style="color:var(--r)">${m}</span><button class="btn ai" data-pa="again" data-k="${k}">${ic('atualizar')} Pedir os trechos de novo</button>`;
+    return html`<span style="color:var(--danger)">${m}</span><button class="btn ai" data-pa="again" data-k="${k}">${ic('atualizar')} Pedir os trechos de novo</button>`;
   const mot = d.items.map((it, n) => html`${n ? html`<br>` : ''}• ${motivoTxt(it)}`);
   const bate = d.okI.length
     ? html`<div class="hint">${d.okI.length > 1 ? 'Batem sem problema: alterações ' : 'Bate sem problema: alteração '}${d.okI.join(', ')}.</div>`
@@ -287,7 +287,7 @@ function failHtml(m, src, d, lvl, big, k) {
         ? html`${ic('atualizar')} Pedir de novo, com mais contexto`
         : html`${ic('arquivo')} Pedir o arquivo inteiro`;
   return juntaHtml(
-    html`<span style="color:var(--r)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--r)">`,
+    html`<span style="color:var(--danger)"><b>Não consegui aplicar a alteração.</b></span><div class="hint" style="color:var(--danger)">`,
     html`${mot}</div>${bate}<div class="hint">Tentativa ${lvl} de 3: ao tocar no botão, ${nx}${big && lvl === 2 ? ' Se falhar de novo, use ⋯ → 📝 Editar na mão (o arquivo passa do limite de contexto, então não dá para pedir inteiro).' : ''}</div>`,
     html`<button class="btn ai" data-pa="again" data-k="${k}">${lb}</button>`
   );
@@ -346,7 +346,7 @@ async function preparePatch(k, btn) {
     const el = document.getElementById('pc-' + k);
     if (el) el.outerHTML = patchCard(k, c.path, c.pairs);
   } catch (e) {
-    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--danger)">${e.message}</span>`);
   } finally {
     if (btn) btn.disabled = false;
   }

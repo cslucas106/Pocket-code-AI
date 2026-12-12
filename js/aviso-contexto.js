@@ -28,7 +28,7 @@ function ctxInfo() {
     y = lim >= 120000 ? [lt, lt * 3.3] : [lt * 0.6, lt * 1.2],
     k = milTxt;
   e.style.display = 'block';
-  e.style.color = tk > y[1] ? 'var(--danger-text)' : tk > y[0] ? 'var(--warning-text)' : 'var(--t)';
+  e.style.color = tk > y[1] ? 'var(--danger-text)' : tk > y[0] ? 'var(--warning-text)' : 'var(--text)';
   const pesado =
     tk > y[1]
       ? '. Muito pesado: pode estourar a cota.'

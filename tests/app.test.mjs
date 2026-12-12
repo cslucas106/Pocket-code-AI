@@ -1496,7 +1496,7 @@ test('failHtml: card do patch que não bate escapa o motivo e põe a chave do ca
   assert.ok(!/<b>"|nada <b>/.test(h), 'o texto da IA não vira HTML');
   assert.equal(
     run(F, 'failHtml("erro <i>", "", null, 0, false, "k")'),
-    '<span style="color:var(--r)">erro &lt;i&gt;</span><button class="btn ai" data-pa="again" data-k="k"><svg aria-hidden="true" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g></svg> Pedir os trechos de novo</button>'
+    '<span style="color:var(--danger)">erro &lt;i&gt;</span><button class="btn ai" data-pa="again" data-k="k"><svg aria-hidden="true" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g></svg> Pedir os trechos de novo</button>'
   );
 });
 test('html``: escapa cada valor; aninhado, listas e bruto() entram como HTML', () => {

@@ -576,7 +576,7 @@ function tokExp() {
   const t = tokTime();
   if (isNaN(t)) return html`<div class="hint">Validade do token: ${tokenExpiraEm}</div>`;
   const d = Math.ceil((t - Date.now()) / 864e5),
-    c = d <= 14 ? 'var(--r)' : d <= 30 ? '#f0b429' : 'var(--g2)';
+    c = d <= 14 ? 'var(--danger)' : d <= 30 ? 'var(--warning)' : 'var(--brand)';
   return html`<div class="hint" style="color:${c}">Token expira em ${new Date(t).toLocaleDateString('pt-BR')}${d >= 0 ? ' (' + d + ' dia' + (d === 1 ? '' : 's') + ')' : ' (já expirou)'}</div>`;
 }
 /* Proxy (as chaves ficam no Cloudflare) */

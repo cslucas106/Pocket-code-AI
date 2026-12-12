@@ -13,7 +13,7 @@ test('AV-051/052: Cinematic no sistema comum, sem hero e sem cor solta', () => {
   assert.doesNotMatch(css, /cin-hero|cin-tags|radial-gradient|linear-gradient/, 'sem hero/gradiente de marketing');
   assert.match(css, /--mode-cinematic/, 'violeta só como acento do modo');
   assert.match(css, /\.cin-primary\{[^}]*background:var\(--brand\)/, 'primário na marca, como o resto');
-  assert.match(css, /border-radius:var\(--raio-l\)/, 'raios do sistema');
+  assert.match(css, /\.cin-panel\{[^}]*border-radius:var\(--raio-m\)/, 'painel com raio de cartão (Onda 3)');
   const js = ler('js/cinematic.js');
   assert.doesNotMatch(js, /cin-hero|cin-tags|Tipografia cinética/, 'hero e tags em inglês fora');
   assert.match(js, /Criar vídeo cinematográfico/, 'título compacto de tela');

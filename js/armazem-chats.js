@@ -293,10 +293,10 @@ async function chatProteger(pedir) {
 /* texto para a aba Ajustes (Últimos erros) */
 function chatProtHtml() {
   if (CHATPER === 'sim')
-    return html` Proteção: <b style="color:var(--g2)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).`;
+    return html` Proteção: <b style="color:var(--brand)">ativa</b> (o navegador não apaga os chats sozinho, nem com o aparelho sem espaço).`;
   if (CHATPER === 'nao')
     return juntaHtml(
-      html` Proteção: <b style="color:#f0b429">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; `,
+      html` Proteção: <b style="color:var(--warning)">comum</b> (com o aparelho quase sem espaço, o navegador pode apagar os chats sozinho; `,
       html`instalar o app na tela inicial costuma liberar a proteção).`,
       html`<div class="aj-bts"><button class="btn gh2" data-a="proteger">Pedir proteção</button></div>`
     );

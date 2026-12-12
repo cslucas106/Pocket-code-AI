@@ -151,7 +151,7 @@ function sessoesHtml(temKv) {
     carregaSessoes();
     return html`<div class="hint">Carregando…</div>`;
   }
-  if (sessoes.erro) return html`<div class="hint" style="color:var(--r)">${sessoes.erro}</div>`;
+  if (sessoes.erro) return html`<div class="hint" style="color:var(--danger)">${sessoes.erro}</div>`;
   const linhas = sessoes.sessoes.map(x =>
     juntaHtml(
       html`<div class="aj-row"><span class="aj-tt"><b>${x.aparelho}${x.atual ? html` <em>este aparelho</em>` : ''}</b>`,

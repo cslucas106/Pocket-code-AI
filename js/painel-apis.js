@@ -83,7 +83,7 @@ function errsHtml() {
     );
   return juntaHtml(
     html`<div class="hint">Falhas que o app não mostra na tela (ex.: não conseguiu apagar uma branch). `,
-    html`Espaço usado no localStorage (preferências${CHATLS ? ' e chats' : ''}): <b style="color:${pc >= 80 ? 'var(--r)' : 'inherit'}">`,
+    html`Espaço usado no localStorage (preferências${CHATLS ? ' e chats' : ''}): <b style="color:${pc >= 80 ? 'var(--danger)' : 'inherit'}">`,
     html`${kb} KB de ~5.000 KB (${pc}%)</b>${pc >= 80 ? '. Perto do limite: exporte o backup e apague chats antigos.' : '.'}</div>`,
     li.length ? li : html`<div class="hint">Nenhum erro registrado.</div>`,
     ERRS.length
@@ -204,7 +204,7 @@ function provCard(k, p) {
     );
     if (!hostLib(p.url))
       extra.push(
-        html`<span style="color:var(--r)">Domínio ${hostDe(p.url)} não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio.</span>`
+        html`<span style="color:var(--danger)">Domínio ${hostDe(p.url)} não liberado: crie a variável CUSTOM_HOSTS no Cloudflare com esse domínio.</span>`
       );
   }
   return juntaHtml(
@@ -245,7 +245,7 @@ function desenhaAjustes() {
     html`<div class="aj-card">
 <div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>`,
     html`Conexão</b><small>${conTxt}</small></span>${!servidor.session && !off ? html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button>` : ''}</div>`,
-    html`${segr ? html`<div class="hint" style="color:#f0b429">${segr}</div>` : ''}
+    html`${segr ? html`<div class="hint" style="color:var(--warning)">${segr}</div>` : ''}
 <div class="aj-row">`,
     html`${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Conectado' : 'Falta conectar: adicione o segredo GITHUB_TOKEN no Cloudflare'}</small>`,
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
@@ -364,10 +364,10 @@ function desenhaAjustes() {
     `${nchTxt} · proteção: ${prot}`,
     juntaHtml(
       html`<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div>`,
-      html`<b style="color:${CHATPER === 'sim' ? 'var(--g2)' : CHATPER === 'nao' ? '#f0b429' : 'inherit'}">`,
+      html`<b style="color:${CHATPER === 'sim' ? 'var(--brand)' : CHATPER === 'nao' ? 'var(--warning)' : 'inherit'}">`,
       html`${prot}</b><small>Proteção</small></div></div>`,
       detalheChats ? html`<div class="hint">Chats por lugar: ${detalheChats}.</div>` : '',
-      html`<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto ? 'carregando…' : CHATLS ? html`<b style="color:#f0b429">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>` : 'no IndexedDB do navegador, sem o limite de 5 MB'}). `,
+      html`<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto ? 'carregando…' : CHATLS ? html`<b style="color:var(--warning)">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>` : 'no IndexedDB do navegador, sem o limite de 5 MB'}). `,
       html`Limpar os dados do navegador apaga tudo: faça backup.${chatPronto ? chatProtHtml() : ''}</div>`,
       html`<div class="aj-bts"><button class="btn gh" data-a="bkexp">⬇️ Exportar backup</button>`,
       html`<button class="btn gh2" data-a="bkimp">⬆️ Importar</button></div><div class="hint">`,

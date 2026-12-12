@@ -62,9 +62,9 @@ e a prévia isolada com fundo branco.
 | Meus Cinematic | `--mode-cinematic` | `#c4b5fd` (violeta só como acento do modo) |
 | Repositórios | `--mode-repos` | `#f0b429` |
 
-**Aliases legados:** `--c`, `--b`, `--t`, `--m`, `--g`, `--g2`, `--i`, `--r` continuam
-existindo e apontam para os tokens novos, para o CSS e o JS antigos não quebrarem.
-Não crie novos usos com os nomes antigos.
+**Sem aliases legados (Onda 3):** os nomes curtos antigos (`--c`, `--b`, `--t`,
+`--m`, `--g`, `--g2`, `--i`, `--r`) foram aposentados; CSS e JS usam só os tokens
+semânticos acima, e cor solta fora do `:root` é proibida (teste `onda-3`).
 
 ## Tipografia
 
@@ -73,23 +73,28 @@ modelo (`--mono`) — folha de escolha, título de chat e status em fonte normal
 
 | Uso | Tamanho / peso / altura de linha |
 |---|---|
-| Título de tela | 20 px / 700 / 1,3 |
-| Título de seção (`.sec h3`) | 17 px / 600 / 1,4 |
-| Corpo / mensagem | 15 px / 400 / 1,5 |
-| Campo, botão, chip | 15 px / 600 para botão, 400 para campo / 1,4 |
-| Rótulo / etiqueta | 13 px / 600 / 1,4 |
-| Metadados / selo / nota | 13 px / 400 / 1,4 — **mínimo absoluto** (AV-027); nada menor nem meios-pixels |
+| Título de tela (`--fs-tela`) | 20 px / 700 / 1,3 |
+| Título de seção (`--fs-secao`, `.sec h3`) | 17 px / 600 / 1,4 |
+| Campo (`--fs-campo`) | 16 px — abaixo disso o iOS dá zoom ao focar |
+| Corpo / mensagem (`--fs-corpo`) | 15 px / 400 / 1,5 |
+| Controle compacto (`--fs-compacto`) | 14 px — chip, valor de ajuste, linha densa |
+| Rótulo / metadados / selo (`--fs-meta`) | 13 px / 1,4 — **mínimo absoluto** (AV-027); nada menor nem meios-pixels |
+
+A escala é fechada: 13/14/15/16/17/20 px, e só ela (teste `onda-3`).
 
 Truncamento com `…` sempre com o valor completo acessível (título/`aria-label`).
 
 ## Espaçamento, raio, elevação e movimento
 
 - **Espaçamento:** escala `4 / 8 / 12 / 16 / 24 px` (`--sp-1` a `--sp-5`).
-- **Raio:** `8 px` (campo pequeno / selo), `12 px` (botão, cartão, campo) e `16 px`
-  (diálogo, sheet, prévia); `999 px` só para pílula/chip.
+- **Raio:** `4 px` (`--raio-xs`, código inline e marca), `8 px` (`--raio-s`, selo e
+  controle pequeno), `12 px` (`--raio-m`, botão, cartão, campo e painel de conteúdo)
+  e `16 px` (`--raio-l`, só sobreposição: diálogo, senha, guia e folha);
+  `999 px` só para pílula/chip e interruptor. Nenhum raio fora dessa escala.
 - **Elevação:** nível 0 (fundo plano); nível 1, diálogos/sheet/prévia, sombra
   `0 8px 24px rgba(0,0,0,.45)`; nível 2, toast, `0 12px 32px rgba(0,0,0,.55)`.
-- **Desktop:** largura máxima de **720 px** centrada; o fundo `--bg` fica nas laterais.
+- **Desktop:** coluna de **880 px** a partir de 900 px de largura (AV-040), folhas
+  centralizadas com no máximo 720 px; o fundo `--bg` fica nas laterais.
 - **Movimento:** transições de 150 ms só em cor, fundo e borda.
   `prefers-reduced-motion: reduce` desliga **todas** as animações e transições.
 
@@ -244,10 +249,7 @@ próprio de desabilitado em vez de `opacity` sobre a marca), v0 (`button-send-di
 seta sem fill enquanto o campo está vazio), Replit e Perplexity (botão de envio
 neutro antes de haver texto).
 
-- Toast no topo, abaixo do cabeçalho: a posição vem da altura real do `header`
-  medida em `toast()` — o valor fixo de 184 px no rodapé cobria a fileira de
-  atalhos ao trocar de modo, e só subir alguns px (PR #48) não resolveu. Um só
-  toast, mesma posição, duração e variantes `ok` / `erro` / `aviso` para todo o app.
+- Toast embaixo, acima do menu inferior (AV-005): nunca sobre o título nem sobre o campo com erro; trocar de modo não mostra toast.
 - Atalhos do Código com snap obrigatório (`scroll-snap-type: x mandatory`) e
   `scroll-padding: 0 10px`: a rolagem nunca para no meio de um botão e o último
   entra inteiro; o fade na borda direita continua.
@@ -256,11 +258,7 @@ neutro antes de haver texto).
 - Enviar e "Gerar narração" sem fill `--brand` com o campo vazio: usam a superfície
   `--disabled` com seta/rótulo `--muted` e só ficam verdes quando há texto. O
   `.btn-motivo` continua para os outros motivos.
-- Troca de modo com um só toast, igual nos 4 modos (`trocaModo()`): antes nenhum
-  modo avisava, e a validação esperava o aviso ao ir para a Mídia. Texto-padrão
-  por modo (`🧑‍💻 Modo Código`, `💬 Modo Chat livre`, `🎬 Modo Vídeo`,
-  `🎨 Modo Mídia`), duração de 4 s; não avisa quando o modo não muda nem quando
-  a troca é bloqueada (nesse caso o aviso é o de "Espere a IA terminar").
+- Troca de modo sem toast (AV-005): o cabeçalho e a tela já mostram onde a pessoa está.
 
 ## O que não mudou
 
@@ -290,3 +288,31 @@ seletores e eventos. Não há tema claro nesta etapa; o app continua escuro.
   (a folha do topo é só troca rápida e aponta para lá); fixar skill no chat é o
   chip **Skills deste chat**, gerenciar é **Gerenciar skills** em Ajustes; gerar
   imagem pelo **+** entra na conversa e fica na Galeria da Mídia.
+
+## Identidade unificada (Onda 3 da passada 1, 2026-12-12)
+
+A Onda 3 fechou o que restava de identidade depois do Pacote D, sem trocar a
+direção: **um app só, seis acentos**. Cada modo define `--modo` (acento) e
+`--modo-texto` (versão legível em texto pequeno) a partir do `data-modo` do
+`body`, e é esse par que pinta a barrinha do cabeçalho, o botão de modo, o
+subtítulo do contexto, a aba ativa do menu inferior (com peso 700, nunca só
+cor) e o ícone de cada modo na folha de modos e no guia. A ação primária
+continua verde da marca em todos os modos; cor de modo é acento, não ação.
+
+Regras que valem para tela nova nascer igual às outras:
+
+- **Superfície:** cartão/painel de conteúdo é `--surface` + borda `--border` +
+  raio `--raio-m` + respiro de 12 px, em qualquer modo (`.sec`, `.cin-panel`,
+  `.rp-item`, `.aj-card`); sobreposição (diálogo, senha, guia, folha) usa
+  `--raio-l`. Campo é sempre fundo `--bg`, borda `--border-input`, raio
+  `--raio-m` e altura mínima de 44 px, inclusive no Cinematic e no ZIP.
+- **Controles gêmeos:** interruptor é um só desenho (52×32 px, pílula, botão de
+  26 px) nos Ajustes e no Vídeo; barra de progresso tem 8 px de altura e raio
+  cheio em espera, importação, contexto e teste de modelos; check de seleção
+  em lote é o mesmo quadrado de 28 px na Galeria, nos Vídeos e no Cinematic.
+- **Estado vazio:** `.em` (tracejado, título de seção, texto curto e ação quando
+  houver) também no Cinematic — nada de texto solto sem moldura.
+- **Páginas geradas** (diff na prévia e “Meus apps”) usam a mesma paleta e a
+  mesma escala de tipo do app, não a paleta antiga do GitHub.
+- **Guia e senha:** a senha é tela própria opaca e o guia só aparece depois de
+  entrar, abrindo do topo com o primeiro modo inteiro (Chat livre).

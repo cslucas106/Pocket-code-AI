@@ -54,8 +54,8 @@ async function commitDoCard(k, mode, auto) {
     if (ehJogo([{ path, code }])) {
       const publicado = await publicaJogo([{ path, code }], msg, mode);
       mostraStatusCard(k, mode === 'pr'
-        ? html`<span style="color:var(--g2)">Jogo enviado para meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/. O repositório do PocketCode AI não foi alterado.</div>`
-        : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados. O repositório do PocketCode AI não foi alterado.</div>`);
+        ? html`<span style="color:var(--brand)">Jogo enviado para meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/. O repositório do PocketCode AI não foi alterado.</div>`
+        : html`<span style="color:var(--brand)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados. O repositório do PocketCode AI não foi alterado.</div>`);
     } else {
     let target = estado.branch;
     if (mode === 'pr') {
@@ -106,7 +106,7 @@ async function commitDoCard(k, mode, auto) {
       mostraStatusCard(
         k,
         juntaHtml(
-          html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
+          html`<span style="color:var(--brand)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
           html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
           html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
           html`✖ Fechar sem aceitar</button>${actBtn(target, [path])}`
@@ -117,7 +117,7 @@ async function commitDoCard(k, mode, auto) {
       mostraStatusCard(
         k,
         juntaHtml(
-          html`<span style="color:var(--g2)">Commit feito em</span> <code>${estado.branch}</code>`,
+          html`<span style="color:var(--brand)">Commit feito em</span> <code>${estado.branch}</code>`,
           html`${siteLink([path])}<button class="btn gh2" data-a="undo" data-sha="${put.commit.sha}" data-br="${estado.branch}">`,
           html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
         )
@@ -126,7 +126,7 @@ async function commitDoCard(k, mode, auto) {
     }
     }
   } catch (e) {
-    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--danger)">${e.message}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }

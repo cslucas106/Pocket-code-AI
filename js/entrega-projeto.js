@@ -183,8 +183,8 @@ async function applyProject(k, mode, auto) {
       mostraStatusCard(
         k,
         mode === 'pr'
-          ? html`<span style="color:var(--g2)">Jogo preparado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/ · ${publicado.arquivos} arquivos. O Pocket-code-AI não recebeu nenhum arquivo do jogo.</div>`
-          : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados para ${publicado.repo}. O Pocket-code-AI não foi alterado.</div>`
+          ? html`<span style="color:var(--brand)">Jogo preparado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">PR #${publicado.pr}</a><div class="hint">Pasta: ${publicado.pasta}/ · ${publicado.arquivos} arquivos. O Pocket-code-AI não recebeu nenhum arquivo do jogo.</div>`
+          : html`<span style="color:var(--brand)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados para ${publicado.repo}. O Pocket-code-AI não foi alterado.</div>`
       );
     } else {
       mostraStatusCard(k, 'Lendo branch…');
@@ -231,7 +231,7 @@ async function applyProject(k, mode, auto) {
         mostraStatusCard(
           k,
           juntaHtml(
-            html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
+            html`<span style="color:var(--brand)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
             html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
             html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
             html`✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
@@ -246,7 +246,7 @@ async function applyProject(k, mode, auto) {
         mostraStatusCard(
           k,
           juntaHtml(
-            html`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>`,
+            html`<span style="color:var(--brand)">${paths.length} arquivos enviados em</span> <code>`,
             html`${estado.branch}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`,
             html`<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${estado.branch}">`,
             html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
@@ -260,7 +260,7 @@ async function applyProject(k, mode, auto) {
       desenhaArquivos();
     }
   } catch (e) {
-    mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
+    mostraStatusCard(k, html`<span style="color:var(--danger)">${e.message}</span>`);
   }
   btns.forEach(b => (b.disabled = false));
 }
