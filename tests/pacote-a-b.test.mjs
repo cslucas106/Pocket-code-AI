@@ -11,7 +11,7 @@ test('AV-042/043: revisão com resumo/estado no topo, problemas primeiro e motiv
   const rev = v.slice(v.indexOf('function telaRevisao'), v.indexOf('function telaGerando'));
   assert.match(rev, /vrev-topo/, 'topo de resumo da revisão');
   assert.match(rev, /Pronto para gerar/, 'estado liberado dito no topo');
-  assert.match(rev, /problema\(s\) impedem aprovar/, 'estado travado dito no topo');
+  assert.match(rev, /problema\(s\)<\/span>/, 'estado travado dito no topo, selo curto');
   assert.ok(
     rev.indexOf('A conferência achou') < rev.indexOf('Roteiro (${cenas.length} cenas)'),
     'problemas antes das cenas'
@@ -107,4 +107,21 @@ test('AV-065/068: vazios curtos e bastidor fora do resultado', () => {
   assert.match(v, /Texto para postar', 'post\.txt'/);
   assert.doesNotMatch(v, /Vai junto do vídeo no Release/);
   assert.match(v, /Abrir no GitHub \(Release\)/);
+});
+
+test('Correção da revisão: topo fixo encolhe ao rolar sem vazar cena, Cancelar preserva o tema', () => {
+  const v = ler('js/video.js');
+  const rev = v.slice(v.indexOf('function telaRevisao'), v.indexOf('function telaGerando'));
+  assert.match(rev, /id="vrevTopo"/, 'topo identificável para encolher');
+  assert.match(rev, /vrev-linha/, 'título e estado na mesma linha');
+  assert.doesNotMatch(rev, /btn-motivo">Pronto para gerar\./, 'sem repetir o estado sob o Aprovar');
+  assert.match(rev, /data-v="cancelarRevisao">Cancelar</, 'revisão cancela, não recomeça');
+  assert.doesNotMatch(rev, /data-v="recomecar"/, 'sem Recomeçar na revisão');
+  assert.match(v, /function ajustaTopoRevisao/, 'encolhe ao rolar');
+  assert.match(v, /Cancelar este roteiro\? As cenas são descartadas e nenhum vídeo é gerado\. O tema que você digitou continua/);
+  assert.match(v, /sim: 'Cancelar roteiro'/);
+  const css = ler('css/style.css');
+  assert.match(css, /\.vrev-topo\{position:sticky;top:-12px;z-index:6;margin:0 -12px/, 'topo cobre o respiro da rolagem');
+  assert.match(css, /\.vrev-topo\.compacto \.vrev-resumo\{white-space:nowrap/, 'resumo em uma linha ao rolar');
+  assert.match(css, /scroll-margin-top:92px/, 'ver onde não para atrás do topo');
 });

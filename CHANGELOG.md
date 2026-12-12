@@ -1,5 +1,10 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Correção da revisão do roteiro (print do Lucas no S24)
+
+- **Topo fixo sem cobrir as cenas**: o resumo da revisão vai de ponta a ponta e cobre o respiro da área rolável (nada de texto de cena vazando por cima ou pelas laterais) e **encolhe ao rolar** para uma faixa baixa com título, estado e resumo em uma linha; no início da página o resumo completo continua visível. Selo de estado curto (**✓ Pronto para gerar** / **⚠ N problema(s)**) ao lado do título, sem repetir “Pronto para gerar.” embaixo do **Aprovar** (o motivo de estar travado continua colado no botão).
+- **Cancelar na revisão** (era **Recomeçar**): confirma dizendo que as cenas são descartadas, nenhum vídeo é gerado e **o tema digitado continua** na tela de criar. O **Recomeçar do zero** da tela de erro e o **Recomeçar** do storyboard continuam como estavam.
+
 ### Auditoria visual, passada 2 — Pacote A + Pacote B (Vídeo, Mídia, Cinematic)
 
 - **Revisão do roteiro redesenhada** (AV-042/043): topo fixo com resumo e estado de aprovação (**✓ Pronto para gerar** / **⚠ N problema(s) impedem aprovar**), problemas primeiro com **ver onde** para a cena/dado e **Corrigir com a IA** ali, cenas compactas expansíveis com a narração visível, **Dados**/**Texto para postar**/**Ajustes deste vídeo** recolhidos e motivo colado no **Aprovar**.

@@ -1179,11 +1179,13 @@ function telaRevisao() {
   const semFonte = dados.filter(
     (/** @type {any} */ d) => !d.manual && d.calculo == null && !(V.ok && V.ok[d.id])
   ).length;
+  /* selo curto: cabe ao lado do título também com o topo encolhido ao rolar; o motivo completo
+     fica junto do Aprovar (AV-043), sem repetir “Pronto para gerar” embaixo do botão */
   const estado = pode
     ? html`<span class="vs ok">✓ Pronto para gerar</span>`
     : erros.length
-      ? html`<span class="vs mal">⚠ ${erros.length} problema(s) impedem aprovar</span>`
-      : html`<span class="vs mal">⚠ Resolva o aviso “Não achei” para aprovar</span>`;
+      ? html`<span class="vs mal" title="Estes problemas impedem aprovar">⚠ ${erros.length} problema(s)</span>`
+      : html`<span class="vs mal" title="Resolva o aviso “Não achei” para aprovar">⚠ Falta um dado</span>`;
   const resumo = [
     `${cenas.length} cenas`,
     `~${V.o.duracao}s`,
@@ -1206,7 +1208,7 @@ function telaRevisao() {
     .replace(/^\S+\s/, '')
     .toLowerCase()}${o.fundos ? ' · ' + cenas.filter((/** @type {any} */ c) => c.fundo).length + ' imagens de fundo' : ''} · tema ${o.tema === 'ia' ? nomeTema(p.tema || 'escuro') + ' (a IA escolheu)' : nomeTema(o.tema)} · efeitos: ${o.efeitos === 'ia' ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)' : nomeEfeitos(o.efeitos)} · transição: ${o.transicao === 'ia' ? 'a IA escolhe' : nomeTransicao(o.transicao)}${o.estilo ? ' · direção ' + nomeEstilo(o.estilo) : ''} · fim: ${resumoFinal(o)}`;
   return juntaHtml(
-    html`<div class="sec vrev-topo"><h3>${p.titulo || 'Roteiro'}</h3><div class="vrev-estado">${estado}</div><div class="hint">${resumo}</div>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${o.avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}</div>`,
+    html`<div class="sec vrev-topo" id="vrevTopo"><div class="vrev-linha"><h3>${p.titulo || 'Roteiro'}</h3><div class="vrev-estado">${estado}</div></div><div class="hint vrev-resumo">${resumo}</div>${p.livre ? html`<div class="vs conta vrev-livre">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${o.avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}</div>`,
     erros.length
       ? html`<div class="warn vmal"><b>A conferência achou ${erros.length} problema(s):</b><ul>${erros.map(
           (/** @type {string} */ e) => {
@@ -1242,9 +1244,9 @@ function telaRevisao() {
       ? html`<details class="sec vdet"><summary>${ic('anuncio')} Texto para postar</summary><div class="vdet-corpo"><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">O texto e a capa para postar vão junto do vídeo, com as fontes. <small>arquivos post.txt e capa.jpg</small></div></div></details>`
       : '',
     html`<details class="sec vdet"><summary>${ic('ajustes')} Ajustes deste vídeo</summary><div class="vdet-corpo hint">${metadados}</div></details>`,
-    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${o.storyboard ? html`${ic('check')} Aprovar e ver o storyboard` : html`${ic('check')} Aprovar e gerar o vídeo`}</button>${pode ? html`<div class="btn-motivo">Pronto para gerar.</div>` : html`<div class="btn-motivo">${pendente ? 'Resolva o aviso “Não achei” (no topo) para liberar.' : `Corrija os ${erros.length} problema(s) (no topo) para liberar.`}</div>`}
+    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${o.storyboard ? html`${ic('check')} Aprovar e ver o storyboard` : html`${ic('check')} Aprovar e gerar o vídeo`}</button>${pode ? '' : html`<div class="btn-motivo">${pendente ? 'Resolva o aviso “Não achei” (no topo) para liberar.' : `Corrija os ${erros.length} problema(s) (no topo) para liberar.`}</div>`}
 <button class="btn gh2" data-v="mudar">${ic('editar')} Pedir uma mudança à IA</button>
-<button class="btn gh2" data-v="recomecar">Recomeçar</button>`
+<button class="btn gh2" data-v="cancelarRevisao">Cancelar</button>`
   );
 }
 
@@ -1465,11 +1467,26 @@ const avisoRepo = () =>
   repoAviso
     ? html`<div class="warn">${repoAviso} <button class="lk" data-v="vset">Ajustes do vídeo</button></div>`
     : '';
+/* Encolhe o topo fixo da revisão depois de rolar um pouco (e volta ao tamanho cheio no início).
+   Histerese para não piscar quando a altura muda na fronteira. */
+function ajustaTopoRevisao(/** @type {HTMLElement} */ el) {
+  const topo = el.querySelector('#vrevTopo');
+  if (!topo) return;
+  const compacto = topo.classList.contains('compacto');
+  if (!compacto && el.scrollTop > 56) topo.classList.add('compacto');
+  else if (compacto && el.scrollTop < 8) topo.classList.remove('compacto');
+}
 function desenhaVideo() {
   const el = $('#vv');
   if (!el) return;
   if (V.fase === 'buscando' && !ocupado) V.fase = V.pedido ? 'revisao' : 'pedido';
   el.innerHTML = (TELAS[V.fase] || telaPedido)();
+  /* topo da revisão encolhe ao rolar para não cobrir as cenas (correção do print do Lucas) */
+  if (!el.dataset.revScroll) {
+    el.dataset.revScroll = '1';
+    el.addEventListener('scroll', () => ajustaTopoRevisao(el), { passive: true });
+  }
+  ajustaTopoRevisao(el);
   /* voltou ao app com um vídeo sendo feito (o celular tinha parado a página): volta a acompanhar sozinho */
   if (V.fase === 'gerando' && V.run && !ocupado && servidor.github) setTimeout(continuar, 0);
   if (V.fase === 'pedido' && servidor.github)
@@ -2602,6 +2619,22 @@ async function cliqueVideo(/** @type {Event} */ e) {
         });
       }
     );
+    return;
+  }
+  if (a === 'cancelarRevisao') {
+    /* Cancelar na revisão: descarta só o roteiro; o tema digitado continua na tela de criar */
+    if (
+      !(await pergunta(
+        'Cancelar este roteiro? As cenas são descartadas e nenhum vídeo é gerado. O tema que você digitou continua na tela de criar.',
+        { sim: 'Cancelar roteiro', nao: 'Voltar', perigo: 1 }
+      ))
+    )
+      return;
+    V = { fase: 'pedido', o: { ...V.o } };
+    guarda();
+    desenhaVideo();
+    const vv = $('#vv');
+    if (vv) vv.scrollTop = 0;
     return;
   }
   if (a === 'novo' || a === 'recomecar') {
