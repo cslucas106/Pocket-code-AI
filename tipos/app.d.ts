@@ -120,6 +120,8 @@ declare global {
     equipeAgentes?: string[];
     /** tamanho dos apps gerados (📐) */
     tam?: string;
+    /** pensamento das IAs: auto (provedor decide) | off | low | medium | high */
+    pensamento?: string;
     /** Safe Search da busca de imagens do Brave (padrão ligado; false desliga) */
     safeSearch?: boolean;
     /** gerador de imagens: gemini (Nano Banana) ou cloudflare (FLUX) */

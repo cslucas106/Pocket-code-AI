@@ -109,6 +109,7 @@ Em arquivos já existentes, a IA costuma mandar só os trechos que mudam. Toque 
 - **Memória do projeto**: um `PROJETO.md` na raiz é lido a cada pedido. No **⋯** de um chat, **📝 Resumir no PROJETO.md** propõe a atualização dele.
 - **⚡ Comandos**: crie atalhos de texto (ex.: `/revisar`) em **⚡ Criar comando**.
 - **📐 Tamanho dos apps**: define como a IA dimensiona páginas e jogos (Celular, Tela cheia, Retrato, Paisagem ou Livre).
+- **Pensamento das IAs**: quanto a IA pensa antes de responder (Automático, Desligado, Low, Medium ou High), no chip acima da caixa de mensagem e em Ajustes. Se ela gastar o limite todo pensando e não responder, o app tenta de novo com menos pensamento e avisa.
 
 ### 3.6 Publicar o site
 

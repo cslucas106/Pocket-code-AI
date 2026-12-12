@@ -23,6 +23,7 @@ import { cacheChats, CHATLS, CHATPER, chatPronto, chatProtHtml } from './armazem
 import { geradorTxt } from './imagens.js';
 import { skillsDaArvore } from './skills.js';
 import { TAMS, tamAtual } from './tamanhos.js';
+import { NIVEIS_PENSAMENTO, nomePensamento, pensamentoAtual } from './pensamento.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { pergunta } from './dialogos.js';
 import { AUTENTICACOES_IA, FORMATOS_IA, hostDe, hostLib } from './ias-personalizadas.js';
@@ -101,6 +102,7 @@ function telHtml() {
       .join(', ');
     const ex = [];
     if (x.cut) ex.push('cortadas ' + x.cut);
+    if (x.pi) ex.push('pensamento ignorado pelo provedor ' + x.pi + 'x');
     if (x.paN) ex.push('patch bateu ' + x.paOk + '/' + x.paN);
     if (x.vN)
       ex.push(
@@ -118,6 +120,21 @@ function telHtml() {
       html`(medianas)</small>${er ? html`<br>erros: ${er}` : ''}${ex.length ? html`<br>${ex.join(' · ')}` : ''}</div>`
     );
   });
+  const ultimas = estado.telemetria
+    .filter(x => x.k !== 'teste')
+    .slice(-8)
+    .reverse()
+    .map(x => {
+      const partes = [
+        'pensamento ' + nomePensamento(x.pn || 'auto'),
+        x.mt ? 'teto ' + Number(x.mt).toLocaleString('pt-BR') + ' tokens' : '',
+        x.pc ? Math.round(x.pc / 100) / 10 + ' mil caracteres pensando' : '',
+        x.fr ? 'fim: ' + x.fr : '',
+        x.pi ? 'parâmetro de pensamento ignorado' : '',
+        x.e ? 'erro: ' + (TELERR[x.e] || x.e) : x.c ? 'cortada' : 'ok'
+      ].filter(Boolean);
+      return html`<div class="hint" style="margin:6px 0"><b>${x.p}</b> · <code>${x.m}</code><br>${partes.join(' · ')}</div>`;
+    });
   const semReg = estado.telemetria.length ? '' : html` disabled`;
   return juntaHtml(
     html`<div class="hint">Cada resposta do chat é registrada <b>só neste aparelho</b> (provedor, modelo, tempos, tipo de erro, se foi cortada, se o patch bateu e o resultado da autoverificação; `,
@@ -126,6 +143,12 @@ function telHtml() {
     cards.length
       ? cards
       : html`<div class="hint" style="margin-top:10px">Ainda não há respostas registradas. Use o chat e volte aqui.</div>`,
+    ultimas.length
+      ? juntaHtml(
+          html`<div class="hint" style="margin-top:12px"><b>Últimas respostas</b> (pensamento, teto e motivo do fim de cada tentativa)</div>`,
+          ultimas
+        )
+      : '',
     html`<button class="btn gh2" data-a="telexp" style="width:100%;margin:10px 0 0"${semReg}>⬇️ Exportar registros (.json)</button>`,
     html`<button class="btn gh2" data-a="telclr" style="width:100%;margin:10px 0 0"${semReg}>${ic('lixo')} Limpar registros</button>`,
     semReg ? html`<div class="btn-motivo">Sem registros para exportar ou limpar ainda.</div>` : ''
@@ -331,6 +354,8 @@ function desenhaAjustes() {
       ),
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
       html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
+      html`<button class="aj-row aj-ir" data-a="pens"><span class="aj-tt"><b>${ic('raio')} Pensamento das IAs</b>`,
+      html`<small>${nomePensamento(pensamentoAtual(prefs))} · ${NIVEIS_PENSAMENTO[pensamentoAtual(prefs)].s}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>${ic('livro')} Gerenciar skills</b>`,
       html`<small>${estado.free || !estado.repo ? 'minhas skills (valem em todos os modos)' : skillsDaArvore().length + ' neste repositório + minhas skills · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
@@ -380,7 +405,8 @@ function desenhaAjustes() {
     ic('nuvem'),
     'Central de APIs',
     servidor.conectores
-      ? 'Ligada' + (servidor.limiteAtomico ? ' · limite de uso exato' : ' · limite de uso aproximado')
+      ? 'Ligada' +
+          (servidor.limiteAtomico ? ' · limite de uso exato' : ' · limite de uso aproximado')
       : 'Falta ligar (segredo KV CONNECTORS no Cloudflare)',
     juntaHtml(
       html`<div class="hint">Aprove conectores por projeto, escolha operações e decida se o uso será privado ou público. Projetos publicados usam um token de visitante por projeto, gerado na aprovação. Nesta versão, Open-Meteo é a primeira integração disponível; conectores com segredos e escrita continuam bloqueados no gateway público.</div>`,

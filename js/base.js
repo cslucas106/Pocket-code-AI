@@ -8,7 +8,7 @@
    pvErrs/pvLog/pvFiles/pvPR: erros, console, arquivos e PR da prévia aberta. Os valores iniciais são postos no arquivo de cada assunto, ao carregar. */
 /* Versão do app (mostrada em Ajustes; o que mudou em cada uma está no CHANGELOG.md). Ao publicar uma mudança que a pessoa vá notar,
    suba a versão e escreva no CHANGELOG. COMMIT é trocado pelo GitHub Actions no deploy (os 7 primeiros caracteres do commit). */
-const VERSAO = '1.40.0',
+const VERSAO = '1.41.0',
   COMMIT = '__COMMIT__';
 /** "v1.0.0 · a1b2c3d" (sem o commit quando o app não veio do deploy) */
 const versaoTxt = () => 'v' + VERSAO + (/^[0-9a-f]{7}$/.test(COMMIT) ? ' · ' + COMMIT : '');
@@ -360,7 +360,9 @@ const historicoParaIa = () => {
 };
 /* Etapa 1: painel de teste das IAs (telemetria local). Guarda no aparelho (chave 'tel', fora do backup) os últimos TELMAX registros de resposta:
    k=tipo (chat, ler, corr, cont, teste), p=provedor, m=modelo, t1=ms até o 1º texto (só streaming), tt=ms total, e=tipo do erro, c=1 se cortada,
-   pa=patch ('ok'|'falhou'), ver=autoverificação ('ok'|'erro'|'nao'), cor=correções feitas. Nunca guarda texto do chat, código nem chaves. */
+   pa=patch ('ok'|'falhou'), ver=autoverificação ('ok'|'erro'|'nao'), cor=correções feitas, pn=nível de pensamento da tentativa,
+   mt=teto final de tokens do proxy, pc=caracteres de raciocínio, fr=motivo do fim, pi=1 se o provedor ignorou o parâmetro de pensamento.
+   Nunca guarda texto do chat, código nem chaves. */
 const TELMAX = 300;
 estado.telemetria = carregar('tel', []);
 if (!Array.isArray(estado.telemetria)) estado.telemetria = [];
@@ -397,6 +399,7 @@ function telMark(id, o) {
 /** tipo do erro para o painel de teste: cota, servidor, tempo, vazia, chave, pedido, parado, outro @param {any} e @returns {string} */
 function telErr(e) {
   if (e && e.stopped) return 'parado';
+  if (e && e.vazia) return 'vazia';
   const m = String((e && e.message) || ''),
     s = e && e.status;
   if (/demorou|parou de chegar/i.test(m)) return 'tempo';
@@ -432,12 +435,14 @@ function telSum(list) {
           tt: [],
           paOk: 0,
           paN: 0,
+          pi: 0,
           vOk: 0,
           vN: 0,
           cor: 0
         });
     x.n++;
-    if (r.e) x.err[r.e] = (x.err[r.e] || 0) + 1;
+    if (r.pi) x.pi++;
+    if (r.e) x.err[r.e] = (r.err[r.e] || 0) + 1;
     else {
       if (r.c) x.cut++;
       else x.ok++;

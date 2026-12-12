@@ -1,3 +1,12 @@
+## 1.41.0 — 12/12/2026
+
+### Pensamento das IAs no seu controle + corte por limite pensando
+
+- **Chip Pensamento** (fileira acima da caixa de mensagem e em Ajustes → Como o agente trabalha): **Automático** (padrão, o provedor decide), **Desligado**, **Low**, **Medium** ou **High**. Fica salvo no aparelho e vale para os próximos pedidos de conversa; teste de modelo e resumo automático continuam no automático. O proxy traduz para cada provedor (DeepSeek: `thinking`/`reasoning_effort`, com Medium virando High lá; OpenRouter: `reasoning.effort`; Gemini: nível/orçamento de pensamento; Anthropic/Cohere: orçamento; formato OpenAI: `reasoning_effort`). Modelo que recusa o parâmetro não quebra: o pedido repete sem ele e fica registrado no painel.
+- **Sem mais corte seco por pensar demais**: pensamento e resposta dividem o mesmo limite de tokens. Se a resposta vier vazia depois de pensar (como as mil linhas do DeepSeek), o app tenta de novo na mesma IA com pensamento **Low** e depois **Desligado**, avisando a cada descida, e só então cai para a IA reserva. Raciocínio sozinho não bloqueia mais a reserva, stream cortado no caminho é marcado como interrupção e a mensagem de erro parou de culpar conversa longa.
+- **Painel Teste das IAs** registra nível de pensamento, teto final de tokens, tamanho do pensamento, motivo do fim e parâmetro ignorado, com as últimas respostas listadas.
+- Testes: novo `tests/pensamento.test.mjs` (tradução por provedor, recusa do parâmetro, redução de teto, stream só com pensamento, descida e UI).
+
 ## Próxima versão (em andamento — nada aqui está publicado)
 
 ### Auditoria visual — Onda 4 (movimento) + pastas fechadas e trocar de repositório

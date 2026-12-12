@@ -391,7 +391,7 @@ test('evText: cada formato lê texto, raciocínio e corte', () => {
       type: 'content_block_delta',
       delta: { type: 'text_delta', text: 'x' }
     }),
-    { t: 'x', rt: '', r: false, cut: false }
+    { t: 'x', rt: '', r: false, cut: false, fr: '' }
   );
   assert.equal(
     P.evText('anthropic', { type: 'content_block_delta', delta: { type: 'thinking_delta' } }).r,
@@ -420,14 +420,14 @@ test('evText: cada formato lê texto, raciocínio e corte', () => {
 test('fullText: resposta inteira em cada formato', () => {
   assert.deepEqual(
     P.fullText('openai', { choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }),
-    { t: 'ok', cut: false }
+    { t: 'ok', rt: '', cut: false, fr: 'stop' }
   );
   assert.deepEqual(
     P.fullText('anthropic', {
       content: [{ type: 'thinking' }, { type: 'text', text: 'a' }],
       stop_reason: 'max_tokens'
     }),
-    { t: 'a', cut: true }
+    { t: 'a', rt: '', cut: true, fr: 'max_tokens' }
   );
   assert.equal(P.fullText('cohere', { message: { content: [{ text: 'z' }] } }).t, 'z');
   assert.equal(
@@ -4164,6 +4164,13 @@ test('raciocínio sem <think> de abertura vai para o 💭; resposta vazia explic
   assert.match(run(F, 'vazia("SAFETY")'), /bloqueou a resposta \(motivo: SAFETY\)/);
   assert.match(run(F, 'vazia("MAX_TOKENS")'), /gastou todo o limite raciocinando/);
   assert.match(run(F, 'vazia("")'), /^A IA terminou sem escrever nada\. Tente de novo/);
+  assert.match(run(F, 'vazia("", 50000)'), /gastou todo o limite raciocinando/);
+  assert.match(run(F, 'vazia("", 50000)'), /50 mil caracteres só de pensamento/);
+  assert.doesNotMatch(run(F, 'vazia("")'), /conversa pode estar longa/);
+  assert.match(run(F, 'vazia("interrompido", 10, true)'), /caiu no meio do pensamento/);
+  assert.equal(run(F, 'textoResposta("<think>mil linhas</think>")'), '');
+  assert.equal(run(F, 'textoResposta("<think>pensando")'), '');
+  assert.equal(run(F, 'textoResposta("pensando</think>Resposta")'), 'Resposta');
 });
 
 test('blocos: tolera bloco esquecido aberto, README com código, fechamento colado e resposta cortada', () => {
@@ -6405,7 +6412,7 @@ test('Projeto 2 Parte 5: índice, guias e contratos documentam o estado real da 
   assert.match(changelog, /## 1\.39\.0/);
   assert.match(changelog, /## 1\.40\.0/);
   assert.match(leiame, /Projeto 2 — Central inteligente de APIs[\s\S]*5\. \*\*Documentação e acabamento — concluída\*\*/);
-  assert.match(base, /const VERSAO = '1\.40\.0'/);
+  assert.match(base, /const VERSAO = '1\.41\.0'/);
 });
 
 test('modelos favoritos: ficam no topo do menu, mesmo sem vir na lista do provedor', () => {

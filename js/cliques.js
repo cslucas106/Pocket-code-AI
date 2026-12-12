@@ -9,7 +9,7 @@ import { desenhaChat } from './chat-render.js';
 import { cancelarMissao, missaoToggle } from './missao.js';
 import { equipeToggle } from './equipe-agentes.js';
 import { alternaBloco } from './markdown.js';
-import { escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
+import { escolherPensamento, escolherTamanho, desenhaCabecalho } from './cabecalho-abas.js';
 import { mkRepo, openRepo } from './cards-repo-projeto.js';
 import { chatMenu, limpaTodosChats, newChat, useChat } from './chats-lista.js';
 import { ateToggle } from './ate-terminar.js';
@@ -138,6 +138,7 @@ document.addEventListener('click', async e => {
   else if (a === 'bkimp') importBackup();
   else if (a === 'pwa') pwaAsk(ds.d, b);
   else if (a === 'tam') escolherTamanho();
+  else if (a === 'pens') escolherPensamento();
   else if (a === 'imgger') escolheGerador(desenhaAjustes);
   else if (a === 'skills') abreTodasSkills();
   else if (a === 'skillsel') escolheSkill();
@@ -152,8 +153,7 @@ document.addEventListener('click', async e => {
       saveChat();
       desenhaChat();
     }
-  }
-  else if (a === 'cmds') cmdMenu();
+  } else if (a === 'cmds') cmdMenu();
   else if (a === 'ateprev') previewPR({ number: +ds.n, head: { ref: ds.br } });
   else if (a === 'cmdusar') cmdUsar(ds.i);
   else if (a === 'resauto') {

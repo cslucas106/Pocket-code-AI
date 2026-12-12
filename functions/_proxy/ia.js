@@ -139,8 +139,70 @@ function msgErro(j, status) {
     '';
   return String(t || 'Erro ' + status).slice(0, 500);
 }
+/* Pensamento escolhido pelo usuário no app ('off' | 'low' | 'medium' | 'high'; 'auto'/inválido = não
+   mandar nada, o provedor decide). Cada provedor fala uma língua; aplicaPensamento traduz e devolve
+   true quando o parâmetro entrou no corpo. Se o provedor recusar o parâmetro, streamChat/chatInteiro
+   tentam uma vez sem ele e marcam ignorado no fim (telemetria), em vez de quebrar a conversa. */
+const PENSAMENTO_RECUSA = /thinking|reasoning|effort|budget/i;
+function pensamentoValido(v) {
+  return ['off', 'low', 'medium', 'high'].includes(v) ? v : '';
+}
+function hostDe(p) {
+  try {
+    return new URL(p.u || GEM).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+/* orçamento de pensamento (Anthropic/Cohere): sempre menor que max_tokens, senão o provedor recusa */
+function orcamentoPensamento(nivel, mt) {
+  const base = { low: 2048, medium: 8192, high: 24576 }[nivel] || 0;
+  if (!base) return 0;
+  const teto = mt ? Math.min(base, mt - 1024) : base;
+  return teto >= 1024 ? teto : 0;
+}
+function aplicaPensamento(body, p, model, nivel, mt) {
+  if (!nivel) return false;
+  if (p.f === 'gemini') {
+    body.generationConfig = {
+      thinkingConfig:
+        nivel === 'off'
+          ? { thinkingBudget: 0 }
+          : { thinkingLevel: nivel.toUpperCase(), includeThoughts: true }
+    };
+    return true;
+  }
+  if (p.f === 'anthropic') {
+    if (nivel === 'off') body.thinking = { type: 'disabled' };
+    else {
+      const budget = orcamentoPensamento(nivel, mt);
+      if (!budget) return false;
+      body.thinking = { type: 'enabled', budget_tokens: budget };
+    }
+    return true;
+  }
+  if (p.f === 'cohere') {
+    if (nivel === 'off') body.thinking = { type: 'disabled' };
+    else {
+      const budget = orcamentoPensamento(nivel, mt);
+      if (!budget) return false;
+      body.thinking = { type: 'enabled', token_budget: budget };
+    }
+    return true;
+  }
+  const host = hostDe(p);
+  if (host === 'openrouter.ai') body.reasoning = { effort: nivel === 'off' ? 'none' : nivel };
+  else if (host === 'api.deepseek.com' || /^deepseek/i.test(String(model || ''))) {
+    /* DeepSeek: desligar é thinking disabled; nível é reasoning_effort (medium ele mapeia para high).
+       Nunca os dois parâmetros juntos. */
+    if (nivel === 'off') body.thinking = { type: 'disabled' };
+    else body.reasoning_effort = nivel;
+  } else body.reasoning_effort = nivel === 'off' ? 'none' : nivel;
+  return true;
+}
 // Monta endereço e corpo do pedido de conversa em cada formato. messages = [{role, content, images?}]
-function buildReq(p, model, system, messages, stream, mt) {
+function buildReq(p, model, system, messages, stream, mt, pensamento) {
+  const nivel = pensamentoValido(pensamento);
   const imgs = m => m.images || [];
   const oa = m =>
     imgs(m).length
@@ -156,18 +218,21 @@ function buildReq(p, model, system, messages, stream, mt) {
         }
       : { role: m.role, content: m.content };
   if (p.f === 'gemini') {
+    const body = {
+      systemInstruction: { parts: [{ text: system || '' }] },
+      contents: messages.map(m => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [
+          { text: m.content },
+          ...imgs(m).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))
+        ]
+      }))
+    };
+    const pensou = aplicaPensamento(body, p, model, nivel, mt);
     return {
       url: `${(p.u || GEM).replace(/\/+$/, '')}/models/${encodeURIComponent(model)}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`,
-      body: {
-        systemInstruction: { parts: [{ text: system || '' }] },
-        contents: messages.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [
-            { text: m.content },
-            ...imgs(m).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } }))
-          ]
-        }))
-      }
+      body,
+      pensou
     };
   }
   if (p.f === 'anthropic') {
@@ -192,26 +257,25 @@ function buildReq(p, model, system, messages, stream, mt) {
     };
     if (system) body.system = system;
     if (stream) body.stream = true;
-    return { url: p.u, body };
+    const pensou = aplicaPensamento(body, p, model, nivel, mt);
+    return { url: p.u, body, pensou };
   }
   if (p.f === 'cohere') {
-    return {
-      url: p.u,
-      body: {
-        model,
-        ...(stream ? { stream: true } : {}),
-        messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages.map(oa)]
-      }
-    };
-  }
-  return {
-    url: p.u,
-    body: {
+    const body = {
       model,
-      ...(stream ? { stream: true, max_tokens: mt } : {}),
-      messages: [{ role: 'system', content: system || '' }, ...messages.map(oa)]
-    }
+      ...(stream ? { stream: true } : {}),
+      messages: [...(system ? [{ role: 'system', content: system }] : []), ...messages.map(oa)]
+    };
+    const pensou = aplicaPensamento(body, p, model, nivel, mt);
+    return { url: p.u, body, pensou };
+  }
+  const body = {
+    model,
+    ...(stream ? { stream: true, max_tokens: mt } : {}),
+    messages: [{ role: 'system', content: system || '' }, ...messages.map(oa)]
   };
+  const pensou = aplicaPensamento(body, p, model, nivel, mt);
+  return { url: p.u, body, pensou };
 }
 // Lê um evento do streaming: devolve {t: texto, rt: texto do raciocínio (quando o provedor manda), r: "raciocinando", cut: resposta cortada}
 function evText(f, j) {
@@ -237,13 +301,15 @@ function evText(f, j) {
       t: cd && d.type === 'text_delta' ? d.text || '' : '',
       rt: cd && d.type === 'thinking_delta' ? d.thinking || '' : '',
       r: cd && d.type === 'thinking_delta',
-      cut: j.type === 'message_delta' && d.stop_reason === 'max_tokens'
+      cut: j.type === 'message_delta' && d.stop_reason === 'max_tokens',
+      fr: j.type === 'message_delta' ? d.stop_reason || '' : j.type === 'message_stop' ? 'stop' : ''
     };
   }
   if (f === 'cohere')
     return {
       t: j.type === 'content-delta' ? j.delta?.message?.content?.text || '' : '',
-      cut: j.type === 'message-end' && j.delta?.finish_reason === 'MAX_TOKENS'
+      cut: j.type === 'message-end' && j.delta?.finish_reason === 'MAX_TOKENS',
+      fr: j.type === 'message-end' ? j.delta?.finish_reason || '' : ''
     };
   const c = j.choices?.[0] || {},
     d = c.delta || {};
@@ -256,13 +322,23 @@ function evText(f, j) {
     fr: c.finish_reason || ''
   };
 }
-// Lê a resposta inteira (sem streaming): devolve {t: texto, cut}
+// Lê a resposta inteira (sem streaming): devolve {t: texto, rt: raciocínio, cut, fr: motivo do fim}
 function fullText(f, j) {
   if (f === 'gemini') {
     const c = j.candidates?.[0];
     return {
-      t: c?.content?.parts?.filter(x => !x.thought).map(x => x.text || '').join('') || '',
-      cut: c?.finishReason === 'MAX_TOKENS'
+      t:
+        c?.content?.parts
+          ?.filter(x => !x.thought)
+          .map(x => x.text || '')
+          .join('') || '',
+      rt:
+        c?.content?.parts
+          ?.filter(x => x.thought)
+          .map(x => x.text || '')
+          .join('') || '',
+      cut: c?.finishReason === 'MAX_TOKENS',
+      fr: c?.finishReason || j.promptFeedback?.blockReason || ''
     };
   }
   if (f === 'anthropic')
@@ -271,16 +347,27 @@ function fullText(f, j) {
         .filter(x => x.type === 'text')
         .map(x => x.text || '')
         .join(''),
-      cut: j.stop_reason === 'max_tokens'
+      rt: (j.content || [])
+        .filter(x => x.type === 'thinking')
+        .map(x => x.thinking || '')
+        .join(''),
+      cut: j.stop_reason === 'max_tokens',
+      fr: j.stop_reason || ''
     };
   if (f === 'cohere')
     return {
       t: (j.message?.content || []).map(x => x.text || '').join(''),
-      cut: j.finish_reason === 'MAX_TOKENS'
+      rt: '',
+      cut: j.finish_reason === 'MAX_TOKENS',
+      fr: j.finish_reason || ''
     };
+  const msg = j.choices?.[0]?.message || {},
+    rt = msg.reasoning_content ?? msg.reasoning;
   return {
-    t: j.choices?.[0]?.message?.content || '',
-    cut: j.choices?.[0]?.finish_reason === 'length'
+    t: msg.content || '',
+    rt: typeof rt === 'string' ? rt : '',
+    cut: j.choices?.[0]?.finish_reason === 'length',
+    fr: j.choices?.[0]?.finish_reason || ''
   };
 }
 // Endereço da lista de modelos de cada formato (derivado do endereço de conversa)
@@ -358,7 +445,8 @@ const SILENCIO_MAX = 10 * 60000;
    entra na conta: com 16384 ele gasta tudo pensando e a resposta vem vazia (finish_reason: length). Se o provedor recusar o valor,
    streamChat tenta de novo com o teto que ele informa (mtMenor) ou com a metade, até 4096. */
 const MT_INICIAL = 65536;
-const MT_RECUSA = /max_tokens|max_completion|too large|exceed|afford|credits|context length|maximum context/i;
+const MT_RECUSA =
+  /max_tokens|max_completion|too large|exceed|afford|credits|context length|maximum context/i;
 function mtMenor(em, mt) {
   const m =
     /afford\D{0,10}(\d{3,7})/i.exec(em) ||
@@ -367,19 +455,27 @@ function mtMenor(em, mt) {
   const n = m ? Number(m[1]) : 0;
   return n >= 1024 && n < mt ? n : Math.max(4096, Math.floor(mt / 2));
 }
-async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
+async function streamChat(p, key, model, system, messages, mt = MT_INICIAL, opcoes = {}) {
+  const pensamento = pensamentoValido(opcoes.pensamento);
+  /* ignorado: o provedor já recusou o parâmetro de pensamento; não manda de novo (sem loop) */
+  const nivel = opcoes.ignorado ? '' : pensamento;
   const ac = new AbortController();
-  let idle;
+  let idle,
+    silencio = false;
   // sem limite de tempo para pensar: só cancela se o provedor ficar 10 minutos sem mandar nenhum dado (nem keep-alive)
   const arm = (ms = SILENCIO_MAX) => {
     clearTimeout(idle);
-    idle = setTimeout(() => ac.abort(), ms);
+    idle = setTimeout(() => {
+      silencio = true;
+      ac.abort();
+    }, ms);
   };
-  const TMO = 'O modelo demorou: o provedor ficou 10 minutos sem mandar nenhum dado. Tente de novo.';
+  const TMO =
+    'O modelo demorou: o provedor ficou 10 minutos sem mandar nenhum dado. Tente de novo.';
   arm();
   let r;
   try {
-    const q = buildReq(p, model, system, messages, true, mt);
+    const q = buildReq(p, model, system, messages, true, mt, nivel);
     r = await fetch(q.url, {
       method: 'POST',
       redirect: 'manual',
@@ -399,13 +495,19 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
     } catch {}
     if (Array.isArray(j)) j = j[0] || {};
     const em = msgErro(j, r.status);
+    /* recusa do parâmetro de pensamento: tenta uma vez sem ele, no mesmo teto, e marca ignorado */
+    if (nivel && (r.status === 400 || r.status === 422) && PENSAMENTO_RECUSA.test(em))
+      return streamChat(p, key, model, system, messages, mt, { pensamento, ignorado: true });
     if (
       (p.f === 'openai' || p.f === 'anthropic') &&
       mt > 4096 &&
       (r.status === 400 || r.status === 402) &&
       MT_RECUSA.test(em)
     )
-      return streamChat(p, key, model, system, messages, mtMenor(em, mt));
+      return streamChat(p, key, model, system, messages, mtMenor(em, mt), {
+        pensamento,
+        ignorado: !!opcoes.ignorado
+      });
     return J({ error: em }, r.status);
   }
   const enc = new TextEncoder(),
@@ -417,6 +519,15 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
       await w.write(enc.encode('data: ' + JSON.stringify(o) + '\n\n'));
     } catch {}
   };
+  const fim = (cut, fr) =>
+    out({
+      done: true,
+      cut,
+      ...(fr ? { fr } : {}),
+      mt,
+      pensamento: pensamento || 'auto',
+      ...(opcoes.ignorado ? { ignorado: 1 } : {})
+    });
   /* ping a cada 15 s: mantém a conexão aberta (Cloudflare, operadora, navegador) enquanto o modelo pensa sem mandar nada */
   const ping = setInterval(() => {
     w.write(enc.encode(': ping\n\n')).catch(() => {});
@@ -425,7 +536,9 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
     let buf = '',
       cut = false,
       lastR = 0,
-      fr = '';
+      fr = '',
+      viuFim = false,
+      viuAlgo = false;
     try {
       const rd = r.body.getReader();
       for (;;) {
@@ -439,7 +552,11 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
           buf = buf.slice(i + 1);
           if (!line.startsWith('data:')) continue;
           const d = line.slice(5).trim();
-          if (!d || d === '[DONE]') continue;
+          if (!d) continue;
+          if (d === '[DONE]') {
+            viuFim = true;
+            continue;
+          }
           let j;
           try {
             j = JSON.parse(d);
@@ -448,6 +565,7 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
           }
           if (j.error) throw new Error(j.error.message || JSON.stringify(j.error));
           const e = evText(p.f, j);
+          if (e.t || e.rt || e.r) viuAlgo = true;
           if (e.t) await out({ t: e.t });
           if (e.rt)
             await out({ rt: e.rt }); // texto do raciocínio: o app mostra no bloco "💭 Pensando", fora da resposta
@@ -456,12 +574,22 @@ async function streamChat(p, key, model, system, messages, mt = MT_INICIAL) {
             await out({ r: 1 });
           } // sinal "a IA está raciocinando" (só para o app mostrar; não tem texto)
           if (e.cut) cut = true;
-          if (e.fr) fr = String(e.fr).slice(0, 40); // motivo do fim (STOP, MAX_TOKENS, SAFETY…): o app mostra quando a resposta vem vazia
+          if (e.fr) {
+            fr = String(e.fr).slice(0, 40); // motivo do fim (STOP, MAX_TOKENS, SAFETY…): o app mostra quando a resposta vem vazia
+            viuFim = true;
+          }
         }
       }
-      await out({ done: true, cut, ...(fr ? { fr } : {}) });
+      /* stream que acaba sem motivo de fim nem [DONE] foi cortado no caminho: marca interrupção
+         em vez de fingir término normal (o app decide: texto parcial continua, vazio desce de nível) */
+      if (!viuFim) {
+        cut = true;
+        if (!fr) fr = 'interrompido';
+      }
+      await fim(cut, fr);
     } catch (e) {
-      await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
+      if (viuAlgo && !silencio && e.name !== 'AbortError') await fim(true, 'interrompido');
+      else await out({ error: e.name === 'AbortError' ? TMO : String(e.message || e) });
     } finally {
       clearInterval(ping);
       clearTimeout(idle);
@@ -547,7 +675,8 @@ async function rotaModelos(env, url) {
   if (pr.error) return J({ error: pr.error }, 400);
   const p = pr.p;
   const key = p.a === 'none' ? undefined : env[p.k];
-  if (p.a !== 'none' && !key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+  if (p.a !== 'none' && !key)
+    return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
   const contaCf = provider === 'custom' ? contaCloudflare(p) : null;
   if (contaCf) return J(await modelosCloudflare(contaCf, key, p));
   try {
@@ -595,6 +724,40 @@ async function rotaModelos(env, url) {
   }
 }
 /* POST /api/chat */
+/* resposta inteira (sem streaming): mesma recusa do parâmetro de pensamento do streaming —
+   tenta uma vez sem ele e marca ignorado, em vez de quebrar o teste de modelo */
+async function chatInteiro(p, key, model, system, messages, pensamento, ignorado) {
+  const mt = 4096;
+  const q = buildReq(p, model, system, messages, false, mt, ignorado ? '' : pensamento);
+  const r = await fetch(q.url, {
+    method: 'POST',
+    redirect: 'manual',
+    signal: AbortSignal.timeout(55000),
+    headers: hdrs(p, key),
+    body: JSON.stringify(q.body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const em = msgErro(j, r.status);
+    if (
+      pensamento &&
+      !ignorado &&
+      (r.status === 400 || r.status === 422) &&
+      PENSAMENTO_RECUSA.test(em)
+    )
+      return chatInteiro(p, key, model, system, messages, pensamento, true);
+    return J({ error: em }, r.status);
+  }
+  const x = fullText(p.f, j);
+  return J({
+    text: x.t || '(sem resposta)',
+    cut: x.cut,
+    mt,
+    fr: x.fr || '',
+    pensamento: x.rt || '',
+    ...(ignorado ? { ignorado: 1 } : {})
+  });
+}
 async function rotaChat(request, env) {
   let body;
   try {
@@ -602,27 +765,18 @@ async function rotaChat(request, env) {
   } catch {
     return J({ error: 'Pedido inválido.' }, 400);
   }
-  const { provider, model, system, messages, stream, custom } = body || {};
+  const { provider, model, system, messages, stream, custom, pensamento } = body || {};
   if (!Array.isArray(messages)) return J({ error: 'Pedido inválido: faltam as mensagens.' }, 400);
   const pr = pickProv(provider, custom, env);
   if (pr.error) return J({ error: pr.error }, 400);
   const p = pr.p;
   const key = p.a === 'none' ? undefined : env[p.k];
-  if (p.a !== 'none' && !key) return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
-  if (stream) return streamChat(p, key, model, system, messages);
+  if (p.a !== 'none' && !key)
+    return J({ error: 'Chave não configurada no Cloudflare: ' + p.k }, 400);
+  const nivel = pensamentoValido(pensamento);
+  if (stream) return streamChat(p, key, model, system, messages, MT_INICIAL, { pensamento: nivel });
   try {
-    const q = buildReq(p, model, system, messages, false, 4096);
-    const r = await fetch(q.url, {
-      method: 'POST',
-      redirect: 'manual',
-      signal: AbortSignal.timeout(55000),
-      headers: hdrs(p, key),
-      body: JSON.stringify(q.body)
-    });
-    const j = await r.json();
-    if (!r.ok) return J({ error: msgErro(j, r.status) }, r.status);
-    const x = fullText(p.f, j);
-    return J({ text: x.t || '(sem resposta)', cut: x.cut });
+    return await chatInteiro(p, key, model, system, messages, nivel, false);
   } catch (e) {
     return J(
       {
@@ -785,6 +939,10 @@ export {
   janela,
   infoDe,
   streamChat,
+  chatInteiro,
+  pensamentoValido,
+  aplicaPensamento,
+  orcamentoPensamento,
   rotaModelos,
   rotaChat,
   rotaImagem,

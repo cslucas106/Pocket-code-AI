@@ -18,6 +18,7 @@ js/dialogos.js              janelas próprias no lugar de confirm/prompt/alert (
 js/avisos-sensiveis.js       aviso de arquivos sensíveis (SENS, sensivel, sensiveis, avisoSens, avisoTxt)
 js/sheet.js                 janela de escolha (sheet, closeSh)
 js/tamanhos.js              tamanho dos apps que a IA cria (TAMS, tamAtual, tamTxt; botão 📐)
+js/pensamento.js            nível de pensamento das IAs (NIVEIS_PENSAMENTO, pensamentoAtual, aplicaPensamento, sequenciaDescida); módulo puro, sem rede
 js/senha.js                 login por cookie: janela de senha (askPw), doLogin, loginFlow (migra a senha antiga do localStorage), logout
 js/repos-menu.js            Chat livre e menu de repositórios (setFree, openRepos)
 js/entrega-projeto.js       site publicado (siteUrl, siteLink), card de projeto novo (projCard, HOLD), applyProject
@@ -26,7 +27,7 @@ js/branches.js              novo repositório e branches (newRepo, openBranches,
 js/modelos-ia.js            escolha e teste de provedor/modelo (menu do topo, pickModel com separa/etiquetas/custo, testModel, testAll; tempo da resposta em prefs.ms e ⚡ rápidos)
 js/central-ia.js             seleção inteligente de reservas por sucesso, latência, testes e contexto (candidatosReserva); módulo puro, sem rede
 js/apis-descoberta.js        instruções da Central de APIs (API_DESC_TXT) e validação do contrato de proposta (parseApiProposal); módulo puro, sem rede
-js/cabecalho-abas.js        cabeçalho (desenhaCabecalho), abas (abreAba), botão 📐 Tamanho (desenhaBotaoTamanho, escolherTamanho)
+js/cabecalho-abas.js        cabeçalho (desenhaCabecalho), abas (abreAba), botões Tamanho e Pensamento (desenhaBotaoTamanho/escolherTamanho, desenhaBotaoPensamento/escolherPensamento)
 js/lista-arquivos.js        lista de arquivos da aba Arquivos (desenhaArquivos)
 js/continuar-desfazer.js    continuar resposta (cont), desfazer commit recente (undoCommit)
 js/historico.js             histórico da branch (openHistory), comparação com o diff existente e restauração por novo commit (restaurarCommit)
@@ -40,7 +41,7 @@ js/imagens.js               gerar imagem: Gemini ou Cloudflare (geradorImagem, g
 js/arquivos.js              renomear e apagar arquivos (commitTree, fileMenu, renameFile, removeFiles)
 js/painel-apis.js           aba Ajustes (desenhaAjustes, grupos que abrem, ABERTOS), painel de teste das IAs (telHtml, telSeg, TELERR), últimos erros e espaço usado (errsHtml) e 🔄 Atualizar o app (appReload)
 js/ias-personalizadas.js    IAs personalizadas (FORMATOS_IA, AUTENTICACOES_IA, fixAddr, adicionaIaPersonalizada/addAI2/addAI3, removeIaPersonalizada) e cliques da aba Ajustes
-js/chamada-ia.js            chamada à IA (pedeIaMedindo = medição, pedeIaNaRede = rede, pedeIa = troca de provedor; aiAbort e stopReq servem ao botão ⏹)
+js/chamada-ia.js            chamada à IA (pedeIaMedindo = medição/telemetria, pedeIaNaRede = rede, pedeIa = descida de nível de pensamento em resposta vazia + troca de provedor; aiAbort e stopReq servem ao botão ⏹)
 js/markdown.js              Markdown (formataTrecho, textoParaHtml, markdownParaHtml), card somente de leitura para propostas de API (apiProposalCard), bloco de código comum recolhido (blocoCodigo, alternaBloco, nomeDoBloco) e scrollEnd
 js/chat-render.js           textos de boas-vindas (WELCOME, WELCOME_FREE, FREESYS) e desenho do chat (msgHtml, desenhaChat)
 js/prompts.js               instruções enviadas à IA (inclui API_DESC_TXT no Modo Código), buildSys e cutWarn

@@ -21,6 +21,7 @@ import { desenhaComandos } from './comandos.js';
 import { desenhaFixas } from './skills-tela.js';
 import { sheet } from './sheet.js';
 import { TAMS, tamAtual } from './tamanhos.js';
+import { NIVEIS_PENSAMENTO, nomePensamento, pensamentoAtual } from './pensamento.js';
 import { ctxInfo } from './aviso-contexto.js';
 import { openBranches } from './branches.js';
 import { grow } from './chat-envio.js';
@@ -42,7 +43,8 @@ function desenhaCabecalho() {
   $('#pv-ok').textContent = '';
   /* AV-059: a pílula mostra a versão do modelo sem repetir o provedor da linha de cima
      ("gemini-3.1-flash-lite" cortava justamente a versão); nome completo no título/aria. */
-  const modeloCompleto = model(), provNome = (PROV[prefs.prov] || { n: 'IA' }).n;
+  const modeloCompleto = model(),
+    provNome = (PROV[prefs.prov] || { n: 'IA' }).n;
   $('#pm').textContent = modeloCompleto.replace(new RegExp('^' + prefs.prov + '[-/]', 'i'), '');
   $('#pill').title = provNome + ' · ' + modeloCompleto;
   $('#repoBtn').title = estado.free
@@ -90,12 +92,13 @@ function desenhaCabecalho() {
     document.querySelectorAll('nav button[data-tab="files"]')
   ).forEach(b => (b.style.display = estado.free ? 'none' : ''));
   desenhaFixas();
-  /* no Chat livre os atalhos de código e o Até terminar não valem: ficam o Tamanho, os comandos seus e as skills */
+  /* no Chat livre os atalhos de código e o Até terminar não valem: ficam Pensamento, Tamanho, os comandos seus e as skills */
   $('#chips')
     .querySelectorAll('button')
     .forEach(x => {
       x.style.display =
         estado.free &&
+        x.id !== 'pensb' &&
         x.id !== 'tamb' &&
         x.id !== 'skb' &&
         !x.classList.contains('cmd') &&
@@ -103,9 +106,7 @@ function desenhaCabecalho() {
           ? 'none'
           : '';
     });
-  $('#ta').placeholder = estado.free
-    ? 'Converse com a IA…'
-    : 'Peça uma alteração…';
+  $('#ta').placeholder = estado.free ? 'Converse com a IA…' : 'Peça uma alteração…';
   ctxInfo();
   rMissao();
   rEquipe();
@@ -151,6 +152,7 @@ function abreAba(n) {
 /* AV-004: Até terminar/Missão/Equipe moram na barra #agente-bar (index.html), fora
    da fileira de atalhos de texto — aqui só Tamanho, skills/comandos e textos. */
 $('#chips').innerHTML = juntaHtml(
+  html`<button id="pensb" data-a="pens"></button>`,
   html`<button id="tamb" data-a="tam"></button>`,
   CHIPS.map((c, i) => html`<button data-c="${i}">${c.split('|')[0]}</button>`)
 );
@@ -223,12 +225,52 @@ function escolherTamanho() {
     }
   );
 }
+function desenhaBotaoPensamento() {
+  const z = $('#pensb');
+  if (!z) return;
+  const nivel = pensamentoAtual(prefs);
+  z.innerHTML = html`${ic('raio')} Pensamento: ${nomePensamento(nivel)}`;
+  z.setAttribute(
+    'aria-label',
+    'Pensamento das IAs: ' + nomePensamento(nivel) + '. Toque para trocar'
+  );
+}
+/* botão Pensamento: quanto a IA pensa antes de responder (pensamento.js). Vale para os próximos
+   pedidos de conversa; teste de modelo e resumo automático ficam no automático. */
+function escolherPensamento() {
+  const at = pensamentoAtual(prefs);
+  sheet(
+    'Pensamento das IAs',
+    Object.entries(NIVEIS_PENSAMENTO).map(([k, x]) => ({ t: x.n, s: x.s, sel: k === at, k })),
+    it => {
+      prefs.pensamento = it.k;
+      salvar('pf', prefs);
+      desenhaBotaoPensamento();
+      ganchos.desenhaAjustes();
+      toast(
+        'Pensamento: ' +
+          nomePensamento(it.k) +
+          '. Vale para os próximos pedidos' +
+          (it.k === 'auto' ? ' (o provedor decide).' : '.'),
+        6000
+      );
+    }
+  );
+}
 desenhaBotaoTamanho();
+desenhaBotaoPensamento();
 rAte();
 rMissao();
 rEquipe();
 desenhaComandos();
 
-export { desenhaCabecalho, abreAba, desenhaBotaoTamanho, escolherTamanho };
+export {
+  desenhaCabecalho,
+  abreAba,
+  desenhaBotaoTamanho,
+  escolherTamanho,
+  desenhaBotaoPensamento,
+  escolherPensamento
+};
 /* a base chama desenhaCabecalho por este gancho (ela não pode importar da tela: a tela usa a base ao carregar) */
 ganchos.desenhaCabecalho = desenhaCabecalho;
