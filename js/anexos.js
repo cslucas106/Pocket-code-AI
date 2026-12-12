@@ -6,6 +6,7 @@ import { sheet } from './sheet.js';
 import { desenhaArquivos } from './lista-arquivos.js';
 import { abreAba } from './cabecalho-abas.js';
 import { geraImagem, geradorTxt } from './imagens.js';
+import { ic } from './icones.js';
 estado.imgs = [];
 function desenhaAnexos() {
   const e = $('#prev');
@@ -119,18 +120,40 @@ $('#att').onclick = () =>
   sheet(
     'Anexar ou criar',
     [
-      { t: 'Imagem para a IA ver', s: 'print, foto ou desenho (até 4)', k: 'img' },
+      { grupo: 'Mostrar para a IA' },
+      {
+        t: 'Imagem para a IA ver',
+        s: 'print, foto ou desenho (até 4)',
+        ic: ic('imagem'),
+        k: 'img'
+      },
       ...(estado.free
         ? []
         : [
-            { t: 'Arquivos do repositório', s: 'escolher o que a IA vai ler', k: 'ctx' },
+            {
+              t: 'Arquivos do repositório',
+              s: 'escolher o que a IA vai ler',
+              ic: ic('pasta'),
+              k: 'ctx'
+            }
+          ]),
+      { grupo: estado.free ? 'Criar' : 'Gravar no repositório' },
+      ...(estado.free
+        ? []
+        : [
             {
               t: 'Enviar arquivo para o repositório',
               s: 'foto, ícone ou outro arquivo do celular',
+              ic: ic('salvar'),
               k: 'up'
             }
           ]),
-      { t: 'Gerar imagem', s: 'com ' + geradorTxt() + ' (troque em Ajustes)', k: 'gerar' }
+      {
+        t: 'Gerar imagem',
+        s: 'com ' + geradorTxt() + ' · entra nesta conversa e fica na Galeria da Mídia',
+        ic: ic('paleta'),
+        k: 'gerar'
+      }
     ],
     i => {
       if (i.k === 'img') pickFile('image/*', true, addImgs);

@@ -77,7 +77,7 @@ test('redesign: título de Chats sem "de" vazio e botão Site com nome acessíve
   const h = ler('index.html');
   assert.doesNotMatch(h, /Chats de <b/, 'sem "Chats de"');
   assert.match(h, /<b>Chats<\/b>/, 'título Chats');
-  assert.match(h, /id="siteBtn" aria-label="Abrir o site gerado"/, 'Site com nome acessível');
+  assert.match(h, /id="siteBtn" aria-label="Ver o site gerado"/, 'Site com nome acessível');
   assert.match(h, /theme-color" content="#0b1220"/, 'theme-color da Opção B');
 });
 
@@ -87,14 +87,9 @@ test('redesign: diálogo de senha explica que sem ela o app não abre', () => {
   assert.match(s, /GUIA-COMPLETO\.md/, 'senha aponta o guia');
 });
 
-test('redesign: sem "De volta ao repositório ." com nome vazio', () => {
+test('redesign: sem toast de troca de modo (AV-005)', () => {
   const r = ler('js/repos-menu.js');
-  assert.match(
-    r,
-    /estado\.repo\s*\n\s*\? 'De volta ao repositório '/,
-    'só mostra o nome quando há repo'
-  );
-  assert.match(r, /De volta ao modo Código/, 'volta ao modo Código sem repo');
+  assert.doesNotMatch(r, /De volta ao repositório/, 'sem toast de troca de modo');
 });
 
 test('redesign: "Sem imagens" sem vermelho e voz padrão única', () => {
@@ -138,18 +133,10 @@ test('validacao-ao-vivo: cabeçalho com respiro, atalhos rolam por dentro e toas
   );
   assert.match(c, /\.prev\{[^}]*min-width:0/, 'miniaturas rolam por dentro');
   assert.match(c, /\.bar input\{[^}]*min-width:0/, 'busca da barra cabe na largura');
-  assert.match(
-    c,
-    /#toast\{[^}]*top:calc\(68px \+ env\(safe-area-inset-top\)\)/,
-    'toast no topo, abaixo do cabeçalho (não cobre nav, compositor nem atalhos)'
-  );
-  assert.doesNotMatch(c, /#toast\{[^}]*bottom:calc\(184px/, 'sem o valor fixo de 184px no rodapé');
+  assert.match(c, /#toast\{[^}]*bottom:calc\(76px/, 'AV-005: toast embaixo, acima do menu');
+  assert.doesNotMatch(c, /#toast\{[^}]*top:calc/, 'toast fora do título/cabeçalho');
   const base = ler('js/base.js');
-  assert.match(
-    base,
-    /getBoundingClientRect\(\)\.bottom\) \+ 8/,
-    'toast mede a altura real do cabeçalho em vez de usar valor fixo'
-  );
+  assert.match(base, /querySelector\('nav'\)/, 'toast mede o menu inferior');
 });
 
 test('validacao-ao-vivo: botões principais com a marca e motivo de Missão/Equipe visível', () => {
@@ -173,7 +160,7 @@ test('validacao-ao-vivo: botões principais com a marca e motivo de Missão/Equi
   const c = ler('css/style.css');
   assert.match(
     c,
-    /\.vc\.on\{[^}]*#f97316/,
+    /\.vc\.on\{[^}]*var\(--mode-video\)/,
     'seleção de tipo de vídeo continua laranja (acento do modo)'
   );
   const h = ler('index.html');
@@ -242,11 +229,7 @@ test('lote-pequeno: seletor de modelo visível também no modo Mídia', () => {
     /body\[data-modo=midia\] \.pill\{display:none\}/,
     'pill não é escondido em Mídia'
   );
-  assert.match(
-    c,
-    /body\[data-modo=midia\] \.pill,body\[data-modo=midia\] \.rb\{border-color:var\(--mode-media\)\}/,
-    'pill com a cor do modo Mídia, como no Vídeo'
-  );
+  assert.match(c, /\.pill\{[^}]*border:1px solid var\(--b\)/, 'AV-026: pílula com borda neutra');
 });
 
 test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Ajustes', () => {
@@ -257,8 +240,8 @@ test('lote-pequeno: bolinha de status com texto no cabeçalho e no resumo de Aju
     'pill com linha de provedor e de chave'
   );
   const cb = ler('js/cabecalho-abas.js');
-  assert.match(cb, /SEM CHAVE/, 'sem chave vira texto no cabeçalho');
-  assert.match(cb, /COM CHAVE/, 'com chave vira texto no cabeçalho');
+  assert.match(cb, /Sem chave/, 'sem chave vira texto no cabeçalho');
+  assert.doesNotMatch(cb, /' · COM CHAVE'/, 'AV-003: COM CHAVE não gasta a linha do modelo');
   assert.match(cb, /\(sem chave\)/, 'nome acessível do pill avisa sem chave');
   const c = ler('css/style.css');
   assert.match(
@@ -395,7 +378,7 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   // index.html: botões principais com SVG, sem emoji
   const h = ler('index.html');
   assert.match(h, /aria-label="Trocar o modo"><svg/, 'botão de modo com SVG');
-  assert.match(h, /<svg[^>]*>.*<\/svg> Limpar todos<\/button>/, 'Limpar todos com SVG');
+  assert.doesNotMatch(h, /Limpar todos/, 'AV-017: apagar todos saiu do topo de Chats');
   assert.match(h, /id="pvi"[^>]*><svg/, 'Inspecionar com SVG');
   assert.match(h, /id="edsv"[^>]*><svg/, 'Commit na branch com SVG');
   assert.doesNotMatch(h, /🧑‍💻|🗑 Limpar|🔍 Inspecionar|💾 Commit/, 'sem emoji nos botões do HTML');
@@ -412,7 +395,11 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   assert.ok(ler('js/base.js').includes("'🐛 Revisar bugs"), 'atalho de prompt mantém o emoji');
   const c = ler('css/style.css');
   assert.match(c, /\.btn svg,.mbt svg,.lk svg/, 'tamanho do SVG nos botões');
-  assert.match(c, /\.vgancho svg,.it svg,.vs svg,.hint svg/, 'tamanho do SVG na abertura, na lista de vídeos e nos textos com ícone');
+  assert.match(
+    c,
+    /\.vgancho svg,.it svg,.vs svg,.hint svg/,
+    'tamanho do SVG na abertura, na lista de vídeos e nos textos com ícone'
+  );
   assert.match(c, /\.vlthumb\{[^}]*width:96px/, 'miniatura da capa na lista de vídeos');
   assert.ok(v.includes('class="vlthumb"'), 'lista de vídeos usa a capa como miniatura');
   assert.match(v, /\/\^video-\/\.test\(r\.tag_name\)/, 'aba Vídeos lista só os vídeos');
@@ -436,8 +423,16 @@ test('lote-completo: revisão dos motivos e estados vazios restantes', () => {
     'ações do GitHub Actions com motivo enquanto a IA responde'
   );
   const v = ler('js/video.js');
-  assert.match(v, /desligado: o vídeo não tem fontes nem aviso/, 'Falar as fontes diz por que está desligado');
-  assert.match(v, /<b>Nada aqui ainda<\/b>O vídeo pronto aparece aqui/, 'Vídeos: estado vazio com título');
+  assert.match(
+    v,
+    /desligado: o vídeo não tem fontes nem aviso/,
+    'Falar as fontes diz por que está desligado'
+  );
+  assert.match(
+    v,
+    /<b>Nada aqui ainda<\/b>O vídeo pronto aparece aqui/,
+    'Vídeos: estado vazio com título'
+  );
   assert.match(
     v,
     /<b>Nada aqui ainda<\/b>O storyboard aparece aqui quando for gerado/,
@@ -509,23 +504,10 @@ test('validacao-1390: "Gerar narração" só fica verde com texto', () => {
   assert.match(m, /btn-motivo.*Conecte o GitHub em Ajustes/, 'motivo do GitHub mantido');
 });
 
-test('validacao-1390: troca de modo avisa com um só toast, igual nos 4 modos', () => {
+test('validacao-1390: troca de modo sem toast (AV-005)', () => {
   const m = ler('js/modos.js');
-  assert.match(
-    m,
-    /if \(novo !== antes\) toast\(MODOS\[novo\]\.ic \+ ' Modo ' \+ MODOS\[novo\]\.n, 4000\);/,
-    'um só toast de troca de modo, mesmo texto-padrão e mesma duração (~4s)'
-  );
-  assert.doesNotMatch(
-    m,
-    /novo === 'midia'.*toast|toast.*midia/i,
-    'sem toast só para a Mídia (ou só para um modo): a chamada é única'
-  );
-  assert.match(
-    m,
-    /if \(estado\.busy\) return toast\('Espere a IA terminar antes de trocar de modo\.'\);/,
-    'troca bloqueada enquanto a IA responde continua avisando'
-  );
+  assert.doesNotMatch(m, /toast\(MODOS/, 'sem toast de troca de modo');
+  assert.match(m, /Espere a IA terminar antes de trocar de modo/, 'bloqueio continua avisando');
 });
 
 test('validacao-1390: "Gerar imagem" só fica verde com prompt', () => {
@@ -572,21 +554,33 @@ test('video-flash: gaveta tem Transição ("IA decide" por padrão) e a revisão
   assert.match(v, /· transição: /, 'revisão mostra a transição escolhida');
   const ia = ler('js/video-ia.js');
   assert.match(ia, /transicaoFinal/, 'a escolha da gaveta vale mais que a da IA');
-  assert.match(ia, /"transicao" em TODAS as cenas/, 'o pedido à IA pede uma só transição quando escolhida');
+  assert.match(
+    ia,
+    /"transicao" em TODAS as cenas/,
+    'o pedido à IA pede uma só transição quando escolhida'
+  );
 });
 
 test('midia: voz Fish mostra o Edge de fallback', () => {
   const m = ler('js/midia.js');
   assert.match(m, /Se o Fish Audio falhar/, 'aviso do fallback quando a voz é do Fish');
   assert.match(m, /vozEdgeFallback\(\)/, 'usa o mesmo fallback do Vídeo');
-  assert.match(m, /typeof voz === 'string' && voz\.startsWith\('fish:'\)/, 'o aviso só aparece com voz do Fish');
+  assert.match(
+    m,
+    /typeof voz === 'string' && voz\.startsWith\('fish:'\)/,
+    'o aviso só aparece com voz do Fish'
+  );
 });
 
 test('voz: seletor em dois níveis — provedor primeiro, depois só as vozes dele, com selo F/M', () => {
   const v = ler('js/video.js');
   const m = ler('js/midia.js');
   assert.match(v, /function escolhaVoz/, 'a gaveta usa a escolha em dois níveis');
-  assert.match(v, /escolhaVoz\(o\.vozEscolhida\)/, 'a seção Voz da gaveta chama a escolha em dois níveis');
+  assert.match(
+    v,
+    /escolhaVoz\(o\.vozEscolhida\)/,
+    'a seção Voz da gaveta chama a escolha em dois níveis'
+  );
   assert.match(v, /rotuloVoz\(o\.vozEscolhida\)/, 'o resumo da seção Voz leva o selo F/M');
   assert.match(v, /data-v="vozprov"/, 'botão de provedor e de voltar na gaveta');
   assert.match(v, /V\.maisVoz/, 'o nível do provedor fica no estado do vídeo');

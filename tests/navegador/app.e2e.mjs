@@ -48,7 +48,10 @@ function zipDeTeste(arquivos) {
   eocd.writeUInt32LE(0x06054b50, 0);
   eocd.writeUInt16LE(qtd, 8);
   eocd.writeUInt16LE(qtd, 10);
-  eocd.writeUInt32LE(central.reduce((a, b) => a + b.length, 0), 12);
+  eocd.writeUInt32LE(
+    central.reduce((a, b) => a + b.length, 0),
+    12
+  );
   eocd.writeUInt32LE(deslocamento, 16);
   return Buffer.concat([...partes, ...central, eocd]);
 }
@@ -89,7 +92,9 @@ async function entra() {
   await pg.goto(srv.url);
   await pg.locator('#pwd-i').fill(SENHA);
   await pg.locator('#pwd-f button[type=submit]').click();
-  await texto('#ready', 'Agente pronto');
+  await pg
+    .locator('#ready-wrap')
+    .waitFor({ state: 'hidden' }); /* AV-012: pronto não mostra status */
   /* a tela guiada do primeiro acesso cobre a interface inteira: fecha, como a pessoa faria.
      Sem isso o clique seguinte não chega ao elemento (a guia intercepta o toque) e o teste
      trava no limite de 30 s do Playwright — foi o que derrubou o CI do PR #50. */
@@ -107,7 +112,10 @@ async function entra() {
 /* escolhe o repositório e a branch pelos menus do topo, como a pessoa faria */
 async function escolheRepo(repo = 'eu/app', br = 'main') {
   await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
-  await pg.locator('#sh-l .it', { hasText: repo }).click();
+  await pg
+    .locator('#sh-l .it', { hasText: repo.split('/')[1] || repo })
+    .first()
+    .click();
   await texto('#sh-t', 'Branches de ' + repo);
   await pg.locator('#sh-l .it b', { hasText: new RegExp('^' + br + '$') }).click();
   await texto('#brT', br);
@@ -179,12 +187,16 @@ test('login: senha errada avisa; a certa entra e a sessão fica num cookie que o
   await pg.reload();
   await pg.locator('#pwd-i').fill(SENHA);
   await pg.locator('#pwd-f button[type=submit]').click();
-  await texto('#ready', 'Agente pronto');
+  await pg
+    .locator('#ready-wrap')
+    .waitFor({ state: 'hidden' }); /* AV-012: pronto não mostra status */
   assert.ok(!(await pg.evaluate(() => document.cookie)).includes('pc_session'), 'cookie HttpOnly');
   const ck = (await ctx.cookies()).find(c => c.name === 'pc_session');
   assert.ok(ck && ck.httpOnly && ck.sameSite === 'Strict');
   await pg.reload();
-  await texto('#ready', 'Agente pronto');
+  await pg
+    .locator('#ready-wrap')
+    .waitFor({ state: 'hidden' }); /* AV-012: pronto não mostra status */
   assert.equal(await pg.locator('#pwd-i').count(), 0, 'com a sessão, não pede a senha de novo');
 });
 
@@ -193,14 +205,15 @@ test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivo
   await escolheRepo();
   assert.equal(await pg.locator('#repoT').textContent(), 'app');
   await pg.locator('nav [data-tab=files]').click();
-  await texto('#fl', 'js/app.js');
+  await texto('#fl', 'app.js');
   assert.deepEqual((await pg.locator('#fl .fn').allTextContents()).sort(), [
     'README.md',
-    'index.html',
-    'js/app.js'
+    'app.js',
+    'index.html'
   ]);
   await pg.locator('#fl input[data-p="js/app.js"]').check();
-  await texto('#cx', '1 arquivo(s) marcado(s)');
+  await texto('#cx', '1 marcado(s)');
+  await pg.locator('#cx summary').click();
   await texto('#cx', /janela de 1 milhão tokens/);
   await pg.locator('#q').fill('read');
   assert.deepEqual(await pg.locator('#fl .fn').allTextContents(), ['README.md']);
@@ -293,7 +306,7 @@ test('modo missão: apresenta um plano para aprovação e cancelar não executa 
   await entra();
   await escolheRepo();
   await pg.locator('#missaob').click();
-  await texto('#missaob', 'ligada');
+  await pg.locator('#missaob.on').waitFor();
   const plano = {
     versao: 1,
     objetivo: 'Organizar o painel do aplicativo',
@@ -467,7 +480,7 @@ test('chats: 🗑 Limpar todos apaga todos os chats do repositório e deixa um "
   assert.equal(await itens.count(), 1, 'sobra um chat só');
   assert.match(await itens.first().textContent(), /Chat 1/);
   assert.match(await itens.first().textContent(), /vazio/);
-  assert.match(await itens.first().textContent(), /aberto/);
+  assert.match(await itens.first().textContent(), /Aberto/);
   await pg.locator('nav [data-tab=chat]').click();
   assert.equal(
     await pg.locator('#msgs', { hasText: 'Primeira conversa' }).count(),
@@ -499,7 +512,9 @@ test('comandos: um chip só (⚡ Comandos); a lista fica em ordem alfabética e 
     );
   });
   await pg.reload();
-  await texto('#ready', 'Agente pronto');
+  await pg
+    .locator('#ready-wrap')
+    .waitFor({ state: 'hidden' }); /* AV-012: pronto não mostra status */
   assert.equal(
     await pg.locator('#chips .cmd').count(),
     1,
@@ -563,7 +578,7 @@ test('histórico: compara commits e restaura uma versão antiga sem apagar o his
     antigoSha = alvo.github.commits.get(novoSha).parents[0];
   const abrirHistorico = async () => {
     await pg.locator('#repoT').click(); // o nome do repo evita que o toque abra a lista de branches
-    await pg.locator('#sh-l .it', { hasText: 'eu/app' }).click();
+    await pg.locator('#sh-l .it', { hasText: 'app' }).first().click();
     await texto('#sh-t', 'Branches de eu/app');
     await pg.locator('#sh-l .it', { hasText: 'Histórico de commits' }).click();
     await texto('#sh-t', 'Histórico de main');
@@ -768,8 +783,8 @@ test('jogo Phaser: publica em meus-apps sem gravar no repositório de trabalho',
   assert.ok('jogo-phaser/index.html' in alvo.github.meusApps.arvoreDe('main'));
   assert.deepEqual(Object.keys(alvo.github.arvoreDe('main')).sort(), [
     'README.md',
-    'index.html',
-    'js/app.js'
+    'app.js',
+    'index.html'
   ]);
   assert.ok(
     alvo.github.pedidos.filter(p => p.caminho.startsWith('repos/eu/app') && p.metodo !== 'GET')
@@ -825,7 +840,7 @@ test('aparelhos conectados: pelo celular, encerra o computador, que volta a pedi
   await pgPc.goto(srv.url);
   await pgPc.locator('#pwd-i').fill(SENHA);
   await pgPc.locator('#pwd-f button[type=submit]').click();
-  await pgPc.locator('#ready', { hasText: 'Agente pronto' }).waitFor();
+  await pgPc.locator('#ready-wrap').waitFor({ state: 'hidden' });
   // o celular
   await entra();
   await pg.locator('nav [data-tab=set]').click();
@@ -844,7 +859,9 @@ test('aparelhos conectados: pelo celular, encerra o computador, que volta a pedi
   await pc.close();
   // o celular continua conectado
   await pg.reload();
-  await texto('#ready', 'Agente pronto');
+  await pg
+    .locator('#ready-wrap')
+    .waitFor({ state: 'hidden' }); /* AV-012: pronto não mostra status */
 });
 
 test('modo Vídeo: busca os dados, a conferência barra número inventado e libera depois da correção', async () => {
@@ -890,7 +907,7 @@ test('modo Vídeo: busca os dados, a conferência barra número inventado e libe
   );
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('#vped').fill('Quantos brasileiros existem hoje');
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'Dados (1)');
@@ -928,7 +945,7 @@ test('modo Vídeo: busca os dados, a conferência barra número inventado e libe
   assert.ok(await pg.locator('nav button[data-tab=vfontes]').isVisible());
   assert.ok(!(await pg.locator('nav button[data-tab=files]').isVisible()));
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Código' }).click();
+  await pg.locator('#sh-l .it.modo-codigo').click();
   assert.ok(await pg.locator('nav button[data-tab=files]').isVisible());
   delete alvo.dados;
 });
@@ -980,7 +997,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   );
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('#vped').fill('A Selic hoje');
   /* gaveta: as seções vêm fechadas; a trilha se escolhe pelo ＋ (cartões) e o volume aparece depois */
   assert.equal(await pg.locator('[data-v=op][data-g=musica]').count(), 0, 'seção fechada');
@@ -1119,7 +1136,7 @@ test('Galeria: salva a imagem no GitHub (imagens/<nome>/) e exclui do aparelho e
       })
   );
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('#sh-l .it.modo-midia').click();
   await pg.locator('nav button[data-tab=mgal]').click();
   await pg.locator('#mg .mth').first().click();
   await pg.locator('#sh-l .it', { hasText: 'Salvar no GitHub' }).click();
@@ -1144,7 +1161,7 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   alvo.github.demora = 1;
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('#sh-l .it.modo-midia').click();
   await pg.locator('[data-m=aba][data-x=voz]').click();
   await pg.locator('#mtexto').fill('[animado] Bom dia, pessoal.');
   await pg.locator('[data-m=narra]').click();
@@ -1191,25 +1208,29 @@ test('Mídia > Voz: sem internet no meio da narração o app espera e continua (
   assert.ok(await pg.locator('#vs [data-a=reload]').isVisible());
 });
 
-test('validacao-1390: toast no topo, atalhos com snap, campo sem rolagem, Enviar e narração sem verde vazio', async () => {
+test('validacao-1390: toast embaixo (AV-005), atalhos com snap, campo sem rolagem, Enviar e narração sem verde vazio', async () => {
   alvo.github = criaGitHub({ repo: 'meus-videos', arquivos: { 'README.md': '# vídeos' } });
   await entra();
-  /* achado 5: um só toast de troca de modo, igual nos 4 modos — inclusive Mídia */
+  /* AV-005: trocar de modo não mostra toast; toast real fica embaixo, acima do menu */
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
-  await toast('🎨 Modo Mídia');
+  await pg.locator('#sh-l .it.modo-midia').click();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Código' }).click();
-  await toast('🧑‍💻 Modo Código');
-  /* achado 1: o toast fica abaixo do cabeçalho e não cobre os atalhos */
+  await pg.locator('#sh-l .it.modo-codigo').click();
+  assert.equal(await pg.locator('#toast').isVisible(), false, 'sem toast de troca de modo');
+  await pg.evaluate(() => {
+    const t = document.querySelector('#toast');
+    document.querySelector('#toast-t').textContent = 'Aviso de teste';
+    t.style.display = 'block';
+  });
   const pos = await pg.evaluate(() => {
     const t = document.querySelector('#toast').getBoundingClientRect();
+    const n = document.querySelector('nav').getBoundingClientRect();
     const h = document.querySelector('header').getBoundingClientRect();
-    const c = document.querySelector('#chips').getBoundingClientRect();
-    return { topo: t.top, base: t.bottom, cabecalho: h.bottom, atalhos: c.top };
+    return { topo: t.top, base: t.bottom, menu: n.top, cabecalho: h.bottom };
   });
-  assert.ok(pos.topo >= pos.cabecalho + 4, 'toast abaixo do cabeçalho: ' + JSON.stringify(pos));
-  assert.ok(pos.base <= pos.atalhos, 'toast não cobre os atalhos: ' + JSON.stringify(pos));
+  assert.ok(pos.base <= pos.menu, 'toast acima do menu inferior: ' + JSON.stringify(pos));
+  assert.ok(pos.topo > pos.cabecalho, 'toast fora do título: ' + JSON.stringify(pos));
+  await pg.evaluate(() => (document.querySelector('#toast').style.display = 'none'));
   /* achado 2: a rolagem dos atalhos nunca para no meio de um botão e o último entra inteiro */
   const snap = await pg.evaluate(async () => {
     const c = document.querySelector('#chips');
@@ -1278,7 +1299,7 @@ test('validacao-1390: toast no topo, atalhos com snap, campo sem rolagem, Enviar
   );
   /* achado 4 (Mídia): "Gerar narração" desabilitado sem texto, verde com texto */
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Mídia' }).click();
+  await pg.locator('#sh-l .it.modo-midia').click();
   await pg.locator('[data-m=aba][data-x=voz]').click();
   const narraVazio = await pg.evaluate(() => {
     const b = document.querySelector('[data-m="narra"]');
@@ -1376,7 +1397,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   );
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('#vped').fill('O que é Thelema');
   /* sem storyboard (o padrão): o aprovar vai direto para o vídeo inteiro.
      Datas da Wikipédia: a seção Datas só aparece no roteiro livre; a escolha fica guardada ao voltar para "com dados" */
@@ -1417,7 +1438,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
 test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Cloudflare', async () => {
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('nav button[data-tab=vfontes]').click();
   await pg.locator('[data-vf=nova]').click();
   await pg.locator('#ffN').fill('Prefeitura de Recife · dados abertos');
@@ -1437,8 +1458,8 @@ test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Clo
 test('Chat livre: Phaser é padrão para jogos, mas não é forçado em páginas', async () => {
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
-  await texto('#ready', 'Chat livre pronto');
+  await pg.locator('#sh-l .it.modo-livre').click();
+  await texto('#repoT', 'Chat livre');
   alvo.ia.fila.push('Página pronta.', 'Jogo pronto.');
   await envia('Crie uma página de contato');
   await texto('#msgs', 'Página pronta.');
@@ -1462,8 +1483,8 @@ test('📚 minhas skills: fixar no Chat livre manda a skill inteira; skill nova 
   });
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
-  await texto('#ready', 'Chat livre pronto');
+  await pg.locator('#sh-l .it.modo-livre').click();
+  await texto('#repoT', 'Chat livre');
   await pg.locator('#skb').click();
   await texto('#sh-t', 'Fixar skill neste chat');
   await pg.locator('#sh-l .it', { hasText: 'Jogos' }).click();
@@ -1542,7 +1563,11 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
           url: 'https://exemplo' + n + '.com/cafe',
           source: 'exemplo' + n + '.com',
           thumbnail: { src: 'https://imgs.search.brave.com/t' + n, width: 500, height: 375 },
-          properties: { url: 'https://cdn.exemplo.com/cafe-' + n + '.jpg', width: 1600, height: 1200 }
+          properties: {
+            url: 'https://cdn.exemplo.com/cafe-' + n + '.jpg',
+            width: 1600,
+            height: 1200
+          }
         }))
       });
     }
@@ -1567,7 +1592,11 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
           ]
         }
       });
-    if (/^https:\/\/(upload\.wikimedia\.org|images-assets\.nasa\.gov|imgs\.search\.brave\.com|cdn\.exemplo\.com)\//.test(u))
+    if (
+      /^https:\/\/(upload\.wikimedia\.org|images-assets\.nasa\.gov|imgs\.search\.brave\.com|cdn\.exemplo\.com)\//.test(
+        u
+      )
+    )
       return new Response(new Uint8Array([0xff, 0xd8, 0xff, 1, 2]), {
         headers: { 'Content-Type': 'image/jpeg' }
       });
@@ -1593,7 +1622,7 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
   );
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
   await pg.locator('#vped').fill('Curiosidades do café');
   await pg.locator('[data-v=sec][data-s=imagens]').click();
@@ -1707,7 +1736,7 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
   );
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Vídeo' }).click();
+  await pg.locator('#sh-l .it.modo-video').click();
   await pg.locator('[data-v=op][data-g=livre][data-x="1"]').click();
   await pg.locator('#vped').fill('Sons da chuva');
   await pg.locator('[data-v=sec][data-s=sons]').click();
@@ -1763,8 +1792,8 @@ test('📚 skills: criar pasta nova e adicionar uma skill escrita à mão (vai p
   };
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Chat livre' }).click();
-  await texto('#ready', 'Chat livre pronto');
+  await pg.locator('#sh-l .it.modo-livre').click();
+  await texto('#repoT', 'Chat livre');
   await pg.locator('#skb').click();
   await pg.locator('#sh-l .it', { hasText: 'Criar pasta' }).click();
   await dlg(/Nome da pasta nova/, 'Música Ambiente');
@@ -1879,7 +1908,6 @@ test('backup: exporta os chats, limpa o aparelho e importa o arquivo com as conv
   await texto('#msgs', 'Pronto, criei a página.');
 });
 
-
 test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga só o não protegido', async () => {
   alvo.github = criaGitHub({
     dono: 'cslucas106',
@@ -1890,13 +1918,13 @@ test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga 
   await pg.setViewportSize({ width: 390, height: 844 });
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
-  await texto('#rp', 'cslucas106/meus-videos');
+  await pg.locator('#sh-l .it.modo-repositorios').click();
+  await texto('#rp', 'meus-videos');
   await texto('#rp', 'Protegido');
-  const protegido = pg.locator('.rp-item', { hasText: 'cslucas106/meus-videos' });
+  const protegido = pg.locator('.rp-item', { hasText: 'meus-videos' });
   assert.equal(await protegido.locator('[data-rp=excluir]').count(), 0, 'protegido sem Excluir');
   assert.ok(await protegido.locator('[data-rp=protegido]').isVisible());
-  const velho = pg.locator('.rp-item', { hasText: 'cslucas106/projeto-velho' });
+  const velho = pg.locator('.rp-item', { hasText: 'projeto-velho' });
   assert.ok(await velho.locator('[data-rp=excluir]').isVisible(), 'não protegido pode excluir');
   assert.ok(
     await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -1938,12 +1966,9 @@ test('modo Repositórios: lista com protegidos sem excluir, cria do ZIP e apaga 
   assert.equal(headCriado.parents.length, 1, 'commit de importação tem o commit inicial como pai');
   /* voltar e apagar o não protegido, com o nome completo digitado */
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
-  await texto('#rp', 'cslucas106/projeto-velho');
-  await pg
-    .locator('.rp-item', { hasText: 'cslucas106/projeto-velho' })
-    .locator('[data-rp=excluir]')
-    .click();
+  await pg.locator('#sh-l .it.modo-repositorios').click();
+  await texto('#rp', 'projeto-velho');
+  await pg.locator('.rp-item', { hasText: 'projeto-velho' }).locator('[data-rp=excluir]').click();
   await janela(/Apagar o repositório cslucas106\/projeto-velho/, {
     campo: 'cslucas106/projeto-velho'
   });
@@ -1967,7 +1992,7 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
   await pg.setViewportSize({ width: 390, height: 844 });
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await pg.locator('#sh-l .it.modo-repositorios').click();
   await texto('#rp', 'cslucas106/muse-design');
   const importa = async (nomeZip, nomeDigitado) => {
     await pg.locator('[data-rp=zip]').click();
@@ -1994,7 +2019,10 @@ test('modo Repositórios: ZIP para repositório vazio já existente (caso muse-d
   /* nome inválido de verdade: erro visível na prévia, sem falhar em silêncio */
   await importa('muse-design.zip', 'nome!');
   await texto('#rp', 'Nome inválido');
-  assert.ok(await pg.locator('#rp .warn[role=alert]').isVisible(), 'erro de nome visível na prévia');
+  assert.ok(
+    await pg.locator('#rp .warn[role=alert]').isVisible(),
+    'erro de nome visível na prévia'
+  );
   await pg.locator('[data-rp=cancelar-zip]').click();
   await texto('#rp', 'cslucas106/muse-design');
   /* nome com espaço, como ele digitou ("muse design"): normaliza para muse-design,
@@ -2022,7 +2050,7 @@ test('modo Repositórios: botão Importar ZIP aqui num repositório vazio da lis
   await pg.setViewportSize({ width: 390, height: 844 });
   await entra();
   await pg.locator('#modoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'Repositórios' }).click();
+  await pg.locator('#sh-l .it.modo-repositorios').click();
   await texto('#rp', 'cslucas106/muse-design');
   const cartao = nome => pg.locator('.rp-item', { hasText: nome });
   assert.ok(

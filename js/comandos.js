@@ -40,14 +40,17 @@ function expande(v) {
 const porNome = (a, b) => a.n.localeCompare(b.n, 'pt-BR', { sensitivity: 'base' });
 const ordenados = () => {
   const l = cmds();
-  return [...l.filter(c => c.f === true).sort(porNome), ...l.filter(c => c.f !== true).sort(porNome)];
+  return [
+    ...l.filter(c => c.f === true).sort(porNome),
+    ...l.filter(c => c.f !== true).sort(porNome)
+  ];
 };
 /* um chip só: ⚡ Comandos (ou Criar comando, se ainda não há nenhum). Os comandos ficam dentro da lista. */
 function desenhaComandos() {
   const ch = $('#chips');
   if (!ch) return;
   ch.querySelectorAll('.cmd').forEach(b => b.remove());
-  const ref = document.getElementById('ateb'),
+  const ref = document.getElementById('tamb'),
     frag = document.createElement('div');
   frag.innerHTML = html`<button class="cmd" id="cmdsb" data-a="cmds" aria-label="Meus comandos: usar, favoritar, criar, editar ou apagar">${ic('raio')} ${cmds().length ? 'Comandos' : 'Criar comando'}</button>`;
   const after = ref && ref.nextSibling;

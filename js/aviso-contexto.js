@@ -28,20 +28,23 @@ function ctxInfo() {
     y = lim >= 120000 ? [lt, lt * 3.3] : [lt * 0.6, lt * 1.2],
     k = milTxt;
   e.style.display = 'block';
-  e.style.color = tk > y[1] ? 'var(--r)' : tk > y[0] ? '#f0b429' : 'var(--g2)';
+  e.style.color = tk > y[1] ? 'var(--danger-text)' : tk > y[0] ? 'var(--warning-text)' : 'var(--t)';
   const pesado =
     tk > y[1]
       ? '. Muito pesado: pode estourar a cota.'
       : tk > y[0]
         ? '. Já está pesado: desmarque o que não precisa.'
         : '';
+  /* AV-015: uma linha + barra de uso; detalhe só expandindo (ou quando está pesado) */
+  const pct = Math.min(100, Math.round((tk / Math.max(1, y[1])) * 100));
   e.innerHTML = juntaHtml(
-    html`📏 ${estado.ctx.length} arquivo(s) marcado(s): cerca de ${k(tot)} caracteres (~${k(tk)} tokens)${pesado}`,
+    html`<div class="cx-linha"><span>${estado.ctx.length} marcado(s) · ~${k(tk)} tokens${pesado}</span>`,
+    html`<span class="cx-barra${tk > y[0] ? ' perto' : ''}" role="img" aria-label="Uso do contexto: ${pct}% do limite confortável"><i style="width:${pct}%"></i></span></div>`,
+    html`<details${tk > y[0] ? ' open' : ''}><summary>Detalhes do contexto</summary>`,
+    html`Cerca de ${k(tot)} caracteres. Limite por arquivo em ${(PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model()}: ${k(lim)} caracteres${jan ? ' (janela de ' + k(jan) + ' tokens)' : ' (janela do modelo ainda não informada)'}. Os marcados são enviados de novo a cada mensagem.`,
     cut ? html`<br>${cut} arquivo(s) passam de ${k(lim)} caracteres e serão cortados.` : '',
     unk ? html`<br>${unk} arquivo(s) sem tamanho conhecido (toque em ↻).` : '',
-    html`<br><span style="color:var(--m)">Limite por arquivo em ${(PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model()}: `,
-    html`${k(lim)} caracteres${jan ? ' (janela de ' + k(jan) + ' tokens)' : ' (janela do modelo ainda não informada)'}`,
-    html`. Os marcados são enviados de novo a cada mensagem.</span>`
+    html`</details>`
   );
 }
 

@@ -1,13 +1,18 @@
 /* Janela de escolha (sheet). */
 /* MÓDULO (sem dependências além do base.js). */
 import { $, html, juntaHtml } from './base.js';
-/* Sheet. Cada item: t (título), s (linha de baixo), tg (etiquetas [texto, classe]: ok, ruim, uso), nop (não dá para escolher), k (código), mais (escondido até digitar no filtro). */
+/* Sheet. Cada item: t (título/valor), rotulo (texto mostrado, se diferente de t), s (linha de baixo), ic (ícone SVG), sel (ativo, com selo), cor (classe de acento), perigo, grupo (cabeçalho de seção), tg (etiquetas), nop, k, mais (escondido até filtrar). */
 /* um item da lista (botão) */
 const itemHtml = (i, n) =>
-  juntaHtml(
-    html`<button class="it ${i.nop ? 'off' : ''}" data-n="${n}"${i.nop ? html` aria-disabled="true"` : ''}>`,
-    html`<b>${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</button>`
-  );
+  i.grupo
+    ? html`<div class="it-grupo">${i.grupo}</div>`
+    : juntaHtml(
+        html`<button class="it${i.nop ? ' off' : ''}${i.sel ? ' sel' : ''}${i.perigo ? ' perigo' : ''}${i.cor ? ' modo-' + i.cor : ''}" data-n="${n}"${i.nop ? html` aria-disabled="true"` : ''}${i.sel ? html` aria-current="true"` : ''}>`,
+        i.ic || '',
+        html`<span class="it-tx"><b>${i.rotulo || i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</span>`,
+        i.sel ? html`<span class="selo uso">${i.selo || 'Ativo'}</span>` : '',
+        html`</button>`
+      );
 /* etiquetas de um item: [texto, classe] */
 const etiquetas = i =>
   i.tg && i.tg.length
@@ -16,17 +21,29 @@ const etiquetas = i =>
 function closeSh() {
   $('#sh').classList.remove('on');
 }
-function sheet(title, items, pick, filter) {
+function sheet(title, items, pick, filter, placeholder) {
   $('#sh-t').textContent = title;
   const f = $('#sh-q');
   f.style.display = filter ? '' : 'none';
+  f.placeholder = placeholder || 'Filtrar…';
   f.value = '';
   const draw = () => {
     const q = f.value.toLowerCase();
     // item com mais:true fica fora da lista até a pessoa digitar no filtro (assim o filtro acha qualquer modelo)
+    const casa = i =>
+      !i.grupo &&
+      (!i.mais || q) &&
+      (i.t + ' ' + (i.rotulo || '') + ' ' + (i.s || '')).toLowerCase().includes(q);
     const lista = items
       .map((i, n) => [i, n])
-      .filter(([i]) => (!i.mais || q) && i.t.toLowerCase().includes(q));
+      .filter(([i], idx, todos) => {
+        if (!i.grupo) return casa(i);
+        for (let j = idx + 1; j < todos.length; j++) {
+          if (todos[j][0].grupo) break;
+          if (casa(todos[j][0])) return true;
+        }
+        return false;
+      });
     $('#sh-l').innerHTML = lista.length
       ? html`${lista.map(([i, n]) => itemHtml(i, n))}`
       : html`<div class="em"><b>Nada encontrado</b>Nenhum item com esse filtro.</div>`;
@@ -46,7 +63,7 @@ function sheet(title, items, pick, filter) {
     const b = e.target.closest('.it');
     if (b) {
       const it = items[b.dataset.n];
-      if (it.nop) return;
+      if (!it || it.nop || it.grupo) return;
       closeSh();
       pick(it);
     }
@@ -56,6 +73,33 @@ function sheet(title, items, pick, filter) {
 $('#sh').onclick = e => {
   if (e.target.id === 'sh') closeSh();
 };
+/* AV-007: fechar visível (✕) e arrastando a alça/topo para baixo */
+$('#sh-x').onclick = closeSh;
+(function () {
+  const b = $('#shb');
+  let y0 = null;
+  const comeca = e => {
+    y0 = e.clientY;
+  };
+  const move = e => {
+    if (y0 == null) return;
+    const dy = Math.max(0, e.clientY - y0);
+    b.style.transform = dy ? 'translateY(' + dy + 'px)' : '';
+  };
+  const solta = e => {
+    if (y0 == null) return;
+    const dy = e.clientY - y0;
+    y0 = null;
+    b.style.transform = '';
+    if (dy > 70) closeSh();
+  };
+  for (const el of [$('#sh-alca'), $('.sh-topo')]) {
+    el.addEventListener('pointerdown', comeca);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', solta);
+    el.addEventListener('pointercancel', solta);
+  }
+})();
 /* Sheet de escolha MÚLTIPLA: tocar marca/desmarca (☑/☐); "Marcar todas" vale para o que o filtro mostra; o botão do fim (rotulo(n))
    confirma e chama acao(itens marcados). Itens: os mesmos campos do sheet. */
 function sheetVarios(title, items, rotulo, acao) {
@@ -78,11 +122,11 @@ function sheetVarios(title, items, rotulo, acao) {
         ? v.map(([i, n]) =>
             juntaHtml(
               html`<button class="it shv${sel.has(n) ? ' sel' : ''}" data-n="${n}" role="checkbox" aria-checked="${sel.has(n)}">`,
-              html`<b>${sel.has(n) ? '☑' : '☐'} ${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</button>`
+              html`<span class="it-tx"><b>${sel.has(n) ? '☑' : '☐'} ${i.rotulo || i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}${etiquetas(i)}</span></button>`
             )
           )
         : html`<div class="em"><b>Nada encontrado</b>Nenhum item com esse filtro.</div>`,
-      html`<button class="btn dlg-p shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`,
+      html`<button class="btn gh shv-ok" data-v="ok"${sel.size ? '' : html` disabled`}>${rotulo(sel.size)}</button>`,
       sel.size ? '' : html`<div class="btn-motivo">Marque ao menos um item para continuar.</div>`
     );
   };

@@ -44,7 +44,7 @@ function desenhaFixas() {
   ch.querySelectorAll('.skp, #skb').forEach(b => b.remove());
   const d = document.createElement('div');
   d.innerHTML = juntaHtml(
-    html`<button id="skb" data-a="skillsel" aria-label="Fixar uma skill neste chat">${ic('livro')} Skill${fx.length ? ' · ' + fx.length : ''}</button>`,
+    html`<button id="skb" data-a="skillsel" aria-label="Fixar uma skill neste chat">${ic('livro')} Skills deste chat${fx.length ? ' · ' + fx.length : ''}</button>`,
     fx.map(
       p =>
         html`<button class="skp" data-a="skilltira" data-p="${p}" aria-label="Tirar a skill ${nomeCurto(p)} deste chat">${ic('livro')} ${nomeCurto(p)} ✕</button>`

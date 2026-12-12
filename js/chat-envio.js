@@ -139,7 +139,8 @@ async function send(v0, show, extra) {
     const missaoExec = extra && extra.missaoExec,
       missaoPlanejar = missaoOn() && !(extra && extra.auto) && !missaoExec,
       ate = !!missaoExec || (ateOn() && !(extra && extra.auto) && !missaoPlanejar),
-      i0 = estado.chat.length - 1; /* modos autônomos só entram em mensagens escritas pelo usuário */
+      i0 =
+        estado.chat.length - 1; /* modos autônomos só entram em mensagens escritas pelo usuário */
     let sys =
       (await buildSys(v)) +
       (missaoPlanejar ? MISSAO_PLAN_TXT : '') +
@@ -151,7 +152,12 @@ async function send(v0, show, extra) {
     }
     const hist = historicoParaIa();
     if (im.length) hist[hist.length - 1].images = im.map(({ mime, data }) => ({ mime, data }));
-    if (!(extra && extra.auto) && !estado.free && prefs.equipeAgentes && prefs.equipeAgentes.length) {
+    if (
+      !(extra && extra.auto) &&
+      !estado.free &&
+      prefs.equipeAgentes &&
+      prefs.equipeAgentes.length
+    ) {
       const apoio = await executaEquipe(v, sys, hist, t => toast(t, 60000));
       if (apoio) sys += apoio;
     }
@@ -203,7 +209,13 @@ async function executaMissao(i) {
     return;
   }
   if (m.missaoRepo !== estado.repo || m.missaoBranch !== estado.branch) {
-    toast('Este plano pertence a ' + m.missaoRepo + ' · ' + m.missaoBranch + '. Selecione o mesmo repositório e branch para aprovar.');
+    toast(
+      'Este plano pertence a ' +
+        m.missaoRepo +
+        ' · ' +
+        m.missaoBranch +
+        '. Selecione o mesmo repositório e branch para aprovar.'
+    );
     return;
   }
   m.missaoStatus = 'aprovada';
@@ -213,7 +225,7 @@ async function executaMissao(i) {
   rMissao();
   desenhaChat();
   const etapas = plano.etapas
-    .map((e, n) => (n + 1) + '. ' + e.titulo + ': ' + e.descricao + ' — Conferência: ' + e.criterio)
+    .map((e, n) => n + 1 + '. ' + e.titulo + ': ' + e.descricao + ' — Conferência: ' + e.criterio)
     .join('\n');
   const pedido =
     'Objetivo original: ' + plano.objetivo + '\n\nPlano aprovado pelo usuário:\n' + etapas;
@@ -244,7 +256,7 @@ function pintaEnviar() {
 $('#ta').oninput = grow;
 $('#clr').onclick = async () => {
   if (chatEsperando()) return;
-  if (await pergunta('Limpar o histórico deste chat?', { sim: 'Limpar', perigo: true })) {
+  if (await pergunta('Limpar o histórico deste chat?', { sim: 'Limpar conversa', perigo: true })) {
     estado.chat = [];
     estado.statusCards = {};
     resApagar(estado.chatKey);

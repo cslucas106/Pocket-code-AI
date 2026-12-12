@@ -6,6 +6,8 @@ import { sheet } from './sheet.js';
 import { swChat } from './chat-envio.js';
 import { desenhaCabecalho, abreAba } from './cabecalho-abas.js';
 import { desenhaArquivos } from './lista-arquivos.js';
+import { repoProtegido } from './repos-protegidos.js';
+import { ic } from './icones.js';
 function setFree(on) {
   if (estado.busy) return toast('Espere a IA terminar antes de trocar de modo.');
   if (on === estado.free) return;
@@ -16,14 +18,7 @@ function setFree(on) {
   desenhaArquivos();
   if (!estado.free && servidor.ok && servidor.github && estado.repo) loadTree();
   abreAba('chat');
-  toast(
-    on
-      ? 'Chat livre: conversa com a IA sem GitHub.'
-      : estado.repo
-        ? 'De volta ao repositório ' + estado.repo + '.'
-        : 'De volta ao modo Código.',
-    4000
-  );
+  /* AV-005: sem toast de troca de modo */
 }
 const itemVoltarAoRepo = () =>
   estado.free && estado.repo
@@ -32,7 +27,7 @@ const itemVoltarAoRepo = () =>
 async function openRepos() {
   const pick = r => {
     if (r.back) return ganchos.trocaModo('codigo');
-    if (r.nw) return newRepo();
+    if (r.nw) return ganchos.trocaModo('repositorios');
     if (estado.busy) return toast('Espere a IA terminar antes de trocar de repositório.');
     estado.repo = r.t;
     estado.branch = r.d || 'main';
@@ -54,18 +49,33 @@ async function openRepos() {
   try {
     const a = await ghAll('/user/repos?sort=updated');
     sheet(
-      'Repositórios (ou digite dono/nome e Enter)',
+      'Repositórios',
       [
         ...itemVoltarAoRepo(),
-        { t: '+ Criar novo repositório', s: 'cria no GitHub já com README', nw: 1 },
+        /* AV-028: criar/gerenciar mora na aba Repositórios; aqui é só troca rápida */
+        {
+          t: 'Criar ou gerenciar repositórios',
+          s: 'abre a aba Repositórios (ZIP, novo, excluir)',
+          ic: ic('repositorios'),
+          nw: 1
+        },
         ...a.map(r => ({
           t: r.full_name,
-          s: (r.private ? 'privado · ' : '') + r.default_branch,
+          rotulo: r.name || r.full_name.split('/')[1] || r.full_name,
+          s: [
+            r.private ? 'Privado' : 'Público',
+            repoProtegido(r.full_name, r.id) ? 'protegido' : '',
+            r.default_branch && r.default_branch !== 'main' ? 'branch ' + r.default_branch : ''
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          sel: r.full_name === estado.repo && !estado.free,
           d: r.default_branch
         }))
       ],
       pick,
-      'manual'
+      'manual',
+      'Filtrar ou digitar dono/nome e Enter'
     );
   } catch (e) {
     sheet(

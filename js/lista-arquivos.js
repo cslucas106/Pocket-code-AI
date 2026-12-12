@@ -23,16 +23,39 @@ function desenhaArquivos() {
               estado.treeCut
                 ? html`<div class="em"><b>Repositório muito grande</b>O GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
                 : '',
-              a
-                .slice(0, 400)
-                .map(f =>
-                  juntaHtml(
-                    html`<label class="fi"><input type="checkbox" data-p="${f.path}" aria-label="Enviar ${f.path} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>`,
-                    html`<span class="fn">${f.path}</span><small>${f.size ? Math.max(1, Math.round(f.size / 1024)) + 'k' : ''}</small>`,
-                    html`<button class="mn" data-a="fmenu" data-p="${f.path}" aria-label="Opções de ${f.path}">`,
-                    html`⋯</button></label>`
-                  )
-                ),
+              /* AV-015: agrupado por pasta (recolhível), nome relativo dentro do grupo */
+              (() => {
+                const grupos = new Map();
+                for (const f of a.slice(0, 400)) {
+                  const corte = f.path.lastIndexOf('/'),
+                    pasta = corte < 0 ? '' : f.path.slice(0, corte);
+                  if (!grupos.has(pasta)) grupos.set(pasta, []);
+                  grupos.get(pasta).push(f);
+                }
+                const tam = n =>
+                  !n
+                    ? ''
+                    : n < 1024
+                      ? n + ' B'
+                      : n < 1048576
+                        ? Math.max(1, Math.round(n / 1024)) + ' KB'
+                        : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
+                return [...grupos.entries()].map(([pasta, fs]) => {
+                  const marcados = fs.filter(f => estado.ctx.includes(f.path)).length;
+                  return juntaHtml(
+                    html`<details class="arq-grupo" open><summary>${pasta || 'Raiz do repositório'} <span class="arq-n">${fs.length} ${fs.length === 1 ? 'arquivo' : 'arquivos'}${marcados ? ' · ' + marcados + ' marcado(s)' : ''}</span></summary>`,
+                    fs.map(f =>
+                      juntaHtml(
+                        html`<label class="fi"><input type="checkbox" data-p="${f.path}" aria-label="Enviar ${f.path} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>`,
+                        html`<span class="fn">${pasta ? f.path.slice(pasta.length + 1) : f.path}</span><small>${tam(f.size)}</small>`,
+                        html`<button class="mn" data-a="fmenu" data-p="${f.path}" aria-label="Opções de ${f.path}">`,
+                        html`⋯</button></label>`
+                      )
+                    ),
+                    html`</details>`
+                  );
+                });
+              })(),
               a.length > 400
                 ? html`<div class="em"><b>Mostrando 400 de ${a.length}</b>Refine a busca para ver o resto.</div>`
                 : ''

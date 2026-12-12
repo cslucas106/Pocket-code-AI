@@ -1,5 +1,21 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual, Onda 0 + Onda 1 (consistência e organização)
+
+- **Perigo de verdade ao apagar repositório** (AV-002): o botão final é vermelho e fica **desabilitado de verdade** até digitar o nome completo exato (`exato` em `js/dialogos.js`), com o motivo visível; primário comum de diálogo virou verde da marca.
+- **Toast fora do título** (AV-005): embaixo, acima do menu inferior; trocar de modo não mostra toast; erro de nome do ZIP fica só inline; tocar em qualquer lugar fecha o aviso curto (progresso longo só no ✕).
+- **Olho da prévia com tamanho** (AV-001), **folha com alça/✕/arrastar para fechar** (AV-007) e **folha de Modos igual ao guia** — ícone SVG, mesma descrição, ativo com selo e cor do modo (AV-010).
+- **Cabeçalho** (AV-003/011): repositório sem dono (nome completo no título acessível), em Repositórios só o nome do ativo, provedor discreto sem "COM CHAVE", pílula com borda neutra, botão de modo fixo (camadas) com a cor do modo, selo do contexto muda com o contexto.
+- **Como o agente trabalha fora dos atalhos** (AV-004): Até terminar/Missão/Equipe em barra própria visível, com ⓘ explicando cada um; atalhos de texto ficam na fileira rolável.
+- **Um primário por card** de entrega (AV-006): commit/PR/merge; Ver prévia e Ver mudanças secundárias.
+- **Status só com problema** (AV-012) e contexto como botão com ícone/contagem; nomes com verbo+objeto (AV-033): **Limpar conversa**, **Limpar seleção**, **Apagar todos os chats**, **Ver site**, aba **Conversa**.
+- **Arquivos agrupados por pasta** recolhível (AV-015), nome relativo, tamanho em B/KB/MB, linha inteira marcável (AV-031) e aviso de contexto compacto com barra de uso.
+- **Chats** (AV-017/018): busca por nome e mensagem, título em fonte normal com selos **Aberto/Fixado**, apagar todos no fim da lista em vermelho, menu agrupado em "Este chat" × "Projeto".
+- **Folha de repositórios** (AV-021): nome sem dono, ativo com selo, subtítulo só com visibilidade/protegido/branch fora do padrão, instrução no filtro. **Anexar agrupado** por intenção com ícones (AV-022). **Cartão de repositório compacto** (AV-023): nome sem dono, motivo da proteção só ao tocar no selo, "Não pode excluir" como texto, contagem curta.
+- **Portas principais** (AV-028): criar/gerenciar repositório na aba Repositórios (folha do topo aponta para lá); **Skills deste chat** × **Gerenciar skills**; gerar imagem pelo + diz que fica na Galeria da Mídia.
+- **Cor/tipo/tokens** (AV-026/027/029): dicionário de cor em `docs/design.md`, mono só código/caminho/modelo, apoio mínimo 13 px, hex repetidos viraram tokens e raios consolidados.
+- Testes: novo `tests/onda-0-1.test.mjs`; unitários, `tsc` e e2e atualizados para os comportamentos novos.
+
 ### Modo Repositórios: criar repositório inteiro de um ZIP e apagar repositórios (com protegidos)
 
 - **Nova aba/modo 🗂️ Repositórios** (`js/repositorios.js`, `js/modos.js`, `index.html`, `css/style.css`): ao lado de Código, Chat livre, Vídeo, Mídia e Meus Cinematic, com view própria, menu de baixo próprio, modo lembrado ao reabrir e guia de início atualizado para os 6 modos. Lista os repositórios do usuário (busca por nome, público/privado, descrição, linguagem, tamanho, última atualização, branch padrão) com **Abrir no Código** em cada item e, no topo, **Criar a partir de ZIP** e **Novo repositório vazio** (fluxo `newRepo` existente, que agora devolve o nome criado).

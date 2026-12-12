@@ -57,25 +57,22 @@ function itemHtml(r) {
   const meta = [
     r.private ? 'Privado' : 'Público',
     r.language || '',
-    tamanhoRepo(r.size),
+    Number(r.size) ? tamanhoRepo(r.size) : '',
     r.updated_at ? 'atualizado em ' + dataCurta(r.updated_at) : '',
-    'branch ' + (r.default_branch || 'main')
+    r.default_branch && r.default_branch !== 'main' ? 'branch ' + r.default_branch : ''
   ]
     .filter(Boolean)
     .join(' · ');
   return html`<article class="rp-item${ativo ? ' ativo' : ''}">
     <div class="rp-nome">
-      <b>${r.full_name}</b>${ativo ? html`<span class="rp-selo uso">Ativo</span>` : ''}${
-        protegido ? html`<span class="rp-selo protegido">${ic('cadeado')} Protegido</span>` : ''
+      <b title="${r.full_name}">${r.name || r.full_name.split('/')[1] || r.full_name}</b>${ativo ? html`<span class="rp-selo uso">Ativo</span>` : ''}${
+        protegido
+          ? html`<button class="rp-selo protegido" data-rp="protegido" data-repo="${r.full_name}" aria-label="Por que ${r.full_name} não pode ser excluído pelo app">${ic('cadeado')} Protegido</button>`
+          : ''
       }
     </div>
     ${r.description ? html`<p class="rp-desc">${r.description}</p>` : ''}
     <p class="rp-meta">${meta}</p>
-    ${
-      protegido
-        ? html`<p class="hint">Protegido contra exclusão pelo app: ${protegido.motivo}.</p>`
-        : ''
-    }
     <div class="rp-acoes">
       <button class="btn gh2" data-rp="abrir" data-repo="${r.full_name}" data-branch="${r.default_branch || 'main'}">
         ${ic('console')} Abrir no Código
@@ -89,9 +86,7 @@ function itemHtml(r) {
       }
       ${
         protegido
-          ? html`<button class="btn gh2" data-rp="protegido" data-repo="${r.full_name}" aria-label="Por que ${r.full_name} não pode ser excluído pelo app">
-            ${ic('cadeado')} Não pode excluir
-          </button>`
+          ? html`<span class="rp-naoexcluir">${ic('cadeado')} Não pode excluir pelo app</span>`
           : html`<button class="btn perigo" data-rp="excluir" data-repo="${r.full_name}">
             ${ic('lixo')} Excluir
           </button>`
@@ -125,10 +120,7 @@ function listaHtml() {
       ${f ? 'Nenhum repositório com esse nome.' : 'Nenhum repositório ainda. Crie o primeiro de um ZIP.'}
     </p>`;
   return juntaHtml(
-    html`<p class="hint">
-      ${visiveis.length} de ${(repos || []).length} repositório(s), do mais recente para o mais
-      antigo. Os protegidos não podem ser excluídos pelo app.
-    </p>`,
+    html`<p class="hint">${visiveis.length} ${visiveis.length === 1 ? 'repositório' : 'repositórios'}</p>`,
     visiveis.map(itemHtml)
   );
 }
@@ -374,7 +366,7 @@ async function pedeExclusao(nomeCompleto) {
       ' para sempre?\nIsso apaga código, issues, pull requests e releases, e NÃO tem volta.\nPara confirmar, digite o nome completo: ' +
       nomeCompleto,
     '',
-    { sim: 'Apagar para sempre' }
+    { sim: 'Apagar para sempre', perigo: true, exato: nomeCompleto }
   );
   if (digitado === null) return;
   if (digitado.trim() !== nomeCompleto)
@@ -616,7 +608,7 @@ async function importaZip(retomando) {
       'Nome inválido: use letras, números, hífen, sublinhado ou ponto (até 100 caracteres). Espaços viram hífen sozinhos.';
     imp.fase = 'previa';
     desenhaRepositorios();
-    toast(imp.erro, 8000);
+    /* AV-005: erro do formulário fica só inline, sem toast duplicando */
     const campo = $('#rp-nome');
     if (campo) {
       campo.setAttribute('aria-invalid', 'true');

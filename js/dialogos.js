@@ -1,12 +1,12 @@
 /* Janelas próprias no lugar de confirm(), prompt() e alert() do navegador (que no celular ficam feias, mostram o endereço do site
    e travam a página inteira). Todas devolvem uma Promise, então quem chama usa await (e a função que chama precisa ser async):
      pergunta(texto,{sim,nao,perigo})   → true (tocou no botão principal) ou false (Cancelar, Esc ou toque fora da janela)
-     pedeTexto(texto,padrao,{sim,nao,linhas}) → o texto digitado (pode ser '') ou null se cancelou, igual ao prompt();
+     pedeTexto(texto,padrao,{sim,nao,linhas,perigo,exato}) → o texto digitado (pode ser '') ou null se cancelou, igual ao prompt();
                                           linhas:true = caixa de várias linhas (Enter quebra a linha)
      escolhe(texto,[opções],{nao})      → o índice da opção tocada ou null se cancelou
      avisa(texto)                       → só mostra o texto com um botão OK
      marca(texto,[{t,s?,on?}],{sim,nao,extra}) → os índices marcados (pode ser []) e extra (a caixinha de baixo), ou null se cancelou
-   perigo:true pinta o botão principal de vermelho (apagar, desfazer...). O foco, o fundo inativo e o Esc são cuidados pelo
+   perigo:true pinta o botão principal de vermelho (apagar, desfazer...). exato:'nome' mantém o botão principal desabilitado de verdade até o campo ser exatamente esse texto (AV-002). O foco, o fundo inativo e o Esc são cuidados pelo
    acessibilidade.js, que trata toda janela com a classe .dlg (Esc = botão .dlg-c, o de cancelar). */
 /* MÓDULO (sem dependências além do base.js). */
 import { html, juntaHtml } from './base.js';
@@ -42,13 +42,26 @@ function janela(texto, o) {
         : '',
       bs.map(
         (b, n) =>
-          html`<button class="btn ${n ? 'gh2' : o.perigo ? 'dlg-p' : 'ai'}" type="${n ? 'button' : 'submit'}" data-i="${n}">${b}</button>`
+          html`<button class="btn ${n ? 'gh2' : o.perigo ? 'dlg-p' : 'gh'}" type="${n ? 'button' : 'submit'}" data-i="${n}">${b}</button>`
       ),
+      o.exato
+        ? html`<div class="btn-motivo dlg-motivo">Digite exatamente “${o.exato}” para liberar o botão.</div>`
+        : '',
       html`<button class="btn gh2 dlg-c" type="button">${o.nao || 'Cancelar'}</button></form>`
     );
     const f = /** @type {HTMLFormElement} */ (d.querySelector('form')),
       inp = /** @type {HTMLInputElement} */ (d.querySelector('.dlg-i'));
     if (inp) inp.value = o.padrao == null ? '' : String(o.padrao);
+    /* AV-002: confirmação digitada só libera com o texto exato */
+    const principal = /** @type {HTMLButtonElement|null} */ (
+      d.querySelector('button[type=submit]')
+    );
+    const confereExato = () => {
+      if (!o.exato || !principal) return;
+      principal.disabled = !inp || inp.value !== o.exato;
+    };
+    if (inp && o.exato) inp.addEventListener('input', confereExato);
+    confereExato();
     const fim = i => {
       if (d.dataset.fim) return;
       d.dataset.fim = '1';
@@ -69,6 +82,7 @@ function janela(texto, o) {
     };
     f.onsubmit = e => {
       e.preventDefault();
+      if (o.exato && (!inp || inp.value !== o.exato)) return;
       fim(bs.length ? 0 : null);
     };
     f.onclick = e => {
@@ -106,7 +120,9 @@ async function pedeTexto(texto, padrao, o) {
     linhas: !!o.linhas,
     padrao,
     botoes: [o.sim || 'OK'],
-    nao: o.nao
+    nao: o.nao,
+    perigo: o.perigo,
+    exato: o.exato
   });
   return r.i === 0 ? r.v : null;
 }

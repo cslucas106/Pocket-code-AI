@@ -505,25 +505,34 @@ function toast(m, ms = 3200, tipo = '') {
   const t = $('#toast');
   $('#toast-t').textContent = m;
   t.className = tipo === 'ok' ? 'ok' : tipo === 'erro' ? 'erro' : tipo === 'aviso' ? 'aviso' : '';
-  /* topo, abaixo do cabeçalho: a posição vem da altura real do header (que varia com a
-     safe-area e com o conteúdo), nunca de um valor fixo — o rodapé (nav + compositor +
-     atalhos) muda de altura por modo, e o valor fixo de 184px cobria os atalhos ao trocar
-     de modo (o PR #48 só subiu alguns px e não resolveu). */
-  const cab = document.querySelector('header');
-  t.style.top =
-    (cab && cab.getBoundingClientRect ? Math.round(cab.getBoundingClientRect().bottom) + 8 : 68) +
+  /* AV-005: embaixo, acima do menu inferior — nunca sobre o título nem sobre o campo
+     com erro. A altura do menu vem dele mesmo (safe-area incluída). */
+  const nav = document.querySelector('nav');
+  t.style.top = '';
+  t.style.bottom =
+    (nav && nav.getBoundingClientRect ? Math.round(nav.getBoundingClientRect().height) + 12 : 76) +
     'px';
+  if (t.dataset) t.dataset.longo = ms >= 15000 ? '1' : '';
   t.style.display = 'block';
+  toast.mostradoEm = Date.now();
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.style.display = 'none'), ms);
 }
 /** timer do aviso (some sozinho) */
 toast.t = /** @type {any} */ (0);
+toast.mostradoEm = 0;
 document.addEventListener('click', e => {
   const t = /** @type {HTMLElement} */ (e.target);
-  if (t && t.closest && t.closest('#toast-x')) {
+  const toastEl = $('#toast');
+  if (!toastEl || toastEl.style.display === 'none') return;
+  /* AV-005: tocar em qualquer lugar fecha o aviso curto; aviso longo é progresso
+     (enviando/lendo/apagando) e só fecha no ✕, para não sumir o indicador. */
+  const noX = t && t.closest && t.closest('#toast-x');
+  /* o clique que disparou o aviso não pode fechá-lo no mesmo toque */
+  if (!noX && Date.now() - (toast.mostradoEm || 0) < 350) return;
+  if (noX || !(toastEl.dataset && toastEl.dataset.longo)) {
     clearTimeout(toast.t);
-    $('#toast').style.display = 'none';
+    toastEl.style.display = 'none';
   }
 });
 

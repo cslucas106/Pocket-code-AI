@@ -66,8 +66,8 @@ Não crie novos usos com os nomes antigos.
 
 ## Tipografia
 
-Fonte de sistema, sem webfont. Monoespaçada só para código, repo, branch, modelo e
-números (`--font-mono` / `--mono`).
+Fonte de sistema, sem webfont. Monoespaçada só para código, caminho de arquivo e
+modelo (`--mono`) — folha de escolha, título de chat e status em fonte normal (AV-027).
 
 | Uso | Tamanho / peso / altura de linha |
 |---|---|
@@ -76,7 +76,7 @@ números (`--font-mono` / `--mono`).
 | Corpo / mensagem | 15 px / 400 / 1,5 |
 | Campo, botão, chip | 15 px / 600 para botão, 400 para campo / 1,4 |
 | Rótulo / etiqueta | 13 px / 600 / 1,4 |
-| Metadados / selo / nota | 12 px / 400 / 1,4 — **mínimo absoluto**; nada de 11 / 11,5 px nem meios-pixels |
+| Metadados / selo / nota | 13 px / 400 / 1,4 — **mínimo absoluto** (AV-027); nada menor nem meios-pixels |
 
 Truncamento com `…` sempre com o valor completo acessível (título/`aria-label`).
 
@@ -128,13 +128,11 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   meio de um botão; `scroll-padding: 0 10px` deixa o último botão entrar inteiro.
 - **Selo:** ícone + texto, nunca só bolinha: `✓ pronto`, `⏳ aguardando`, `✕ erro`,
   `! aviso`. Cor nunca é o único indicador de estado.
-- **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`
-  (classes `#toast.ok`, `#toast.erro`, `#toast.aviso`), **no topo, abaixo do
-  cabeçalho**. A posição vem da altura real do `header`, medida em `toast()` com
-  `getBoundingClientRect().bottom + 8` — nunca de um valor fixo: o rodapé (nav +
-  compositor + atalhos) muda de altura por modo, e o valor fixo (`bottom: 184px`
-  do PR #48) cobria os atalhos ao trocar de modo. O CSS tem só um `top` de
-  reserva (`68px + safe-area`, a altura do cabeçalho com os botões de 44 px).
+- **Toast** (`js/base.js`, `toast(m, ms, tipo)`): variantes `ok` / `erro` / `aviso`,
+  **embaixo, acima do menu inferior** (AV-005) — nunca sobre o título nem sobre o
+  campo com erro. A posição vem da altura real do `nav`, medida em `toast()`.
+  Tocar em qualquer lugar fecha o aviso curto; aviso longo é progresso e só fecha
+  no ✕. Trocar de modo não mostra toast, e erro de formulário fica só inline.
 - **Estado vazio** (`.em`): título 17 px semibold + texto 13 px `--muted` + ação
   primária quando houver.
 - **Carregamento:** skeleton com fundo `--surface-2`; nada de tela preta vazia.
@@ -145,8 +143,8 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 - **Interface:** SVG monocromático (`js/icones.js`, `ic('nome')`), mesmo traço do
   nav (24×24, traço 2, `currentColor`). Botão, aba, chip, título de seção e
   controle só com ícone usam `ic()`; o tamanho vem do CSS (20 px, 24 px no botão
-  de modo, 14 px no selo ☁️ da Galeria). Opções de sheet (janela de escolha) são
-  só texto + subtítulo, sem ícone.
+  de modo, 14 px no selo ☁️ da Galeria). Opções de sheet podem ter ícone SVG, grupo (`grupo`), ativo com selo (`sel`) e
+  perigo em vermelho; a folha tem alça, ✕ visível e fecha arrastando para baixo (AV-007).
 - **Glifos de texto:** `✓` `✕` `✖` `▶` `⏳` `↻` `⏹` `⚠` `⬆` `⬇` continuam como
   texto (são os selos do guia: `✓ pronto`, `⏳ aguardando`, `✕ erro`, `! aviso`).
 - **Emoji fica só em conteúdo:** texto da IA e do usuário, nomes de opções
@@ -226,3 +224,27 @@ neutro antes de haver texto).
 
 Fluxos, permissões, cotas, segurança, prévia isolada, ordem dos scripts, nomes,
 seletores e eventos. Não há tema claro nesta etapa; o app continua escuro.
+
+
+## Dicionário de cor, nomes e portas (Onda 0+1 da auditoria visual, 2026-12-12)
+
+- **Uma cor de ação primária:** `--brand` (verde). Índigo (`--accent`) é apoio/IA,
+  nunca o primário genérico de diálogo nem "Ver prévia" (secundária). Perigo é
+  sempre vermelho (`--danger-*`); link é sempre `--link`; ativo usa selo/fundo
+  `--brand-soft`; sucesso usa `--success`; protegido usa `--warning` com ícone e
+  texto; cor de modo é acento fino (barrinha do cabeçalho, botão de modo, borda
+  esquerda na folha de modos), nunca borda de pílula nem gradiente.
+- **Um primário por card** de entrega: commit/PR/merge recomendado; prévia e
+  mudanças são secundárias lado a lado.
+- **Tokens:** valores repetidos fora do `:root` viraram token (`--on-solid`,
+  `--overlay*`, `--border-input`, `--accent-border`, `--danger-soft/border`,
+  `--warning-soft/border`, `--brand-border`, `--raio-full`); raios consolidados
+  em 8/12/16/`--raio-full`.
+- **Glossário de nomes:** aba principal é **Conversa**; destrutivo/ambíguo leva
+  verbo + objeto — **Limpar conversa**, **Limpar seleção**, **Apagar todos os
+  chats**, **Ver site**. "Gerar" é para imagem/narração/vídeo; "Criar" para
+  repositório/chat/comando.
+- **Portas principais:** criar/gerenciar repositório mora na aba **Repositórios**
+  (a folha do topo é só troca rápida e aponta para lá); fixar skill no chat é o
+  chip **Skills deste chat**, gerenciar é **Gerenciar skills** em Ajustes; gerar
+  imagem pelo **+** entra na conversa e fica na Galeria da Mídia.

@@ -42,7 +42,7 @@ try {
   await pg.goto(srv.url);
   await pg.locator('#pwd-i').fill(SENHA);
   await pg.locator('#pwd-f button[type=submit]').click();
-  await pg.locator('#ready', { hasText: 'Agente pronto' }).waitFor();
+  await pg.locator('#ready-wrap').waitFor({ state: 'hidden' });
   /* a tela guiada do primeiro acesso cobre a interface inteira: fecha, como a pessoa faria.
      Sem isso o clique seguinte não chega ao elemento (a guia intercepta o toque). */
   const fecharGuia = pg.locator('#guia-fechar');
@@ -56,7 +56,7 @@ try {
     await pg.locator('#guia').waitFor({ state: 'hidden', timeout: 5000 });
   }
   await pg.locator('#repoBtn').click();
-  await pg.locator('#sh-l .it', { hasText: 'voce/meu-jogo' }).click();
+  await pg.locator('#sh-l .it', { hasText: 'meu-jogo' }).click();
   await pg.locator('#sh-l .it b', { hasText: /^main$/ }).click();
   await pg.locator('nav [data-tab=files]').click();
   await pg.locator('#fl input[data-p="jogo.js"]').check();
@@ -87,7 +87,7 @@ try {
   /* modo 🔁 Até terminar: chip ligado, rodada com a lista de tarefas e o card final do PR.
      A IA falsa entrega o placar na rodada 1 e conclui na rodada 2, sem arquivos. */
   await pg.locator('#ateb').click();
-  await pg.locator('#ateb', { hasText: 'ligado' }).waitFor();
+  await pg.locator('#ateb.on').waitFor();
   /* o chip fica cortado na borda direita da fileira (que rola e tem scroll-snap: rolar só o bastante
      volta ao ponto anterior). Rola até a borda esquerda dele ficar na borda da fileira, que é um ponto de snap. */
   await pg.evaluate(() => {

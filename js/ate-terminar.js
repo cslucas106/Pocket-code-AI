@@ -433,10 +433,12 @@ function ateBtns(m, i) {
     : 'PR #' + p.n;
   const padrao = juntaHtml(
     html`<div>${link} · <code>${p.br}</code></div>`,
-    html`<button class="btn ai" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>${ic('olho')} Ver prévia</button>`,
+    html`<button class="btn gh2" data-a="ateprev" data-n="${p.n}" data-br="${p.br}"${d}>${ic('olho')} Ver prévia</button>`,
     html`<button class="btn gh" data-a="mergepr" data-n="${p.n}"${d}>Aceitar (merge) e apagar branch</button>`,
     html`<button class="btn gh2" data-a="closepr" data-n="${p.n}"${d}>✖ Fechar sem aceitar</button>`,
-    estado.busy ? html`<div class="btn-motivo">A IA está respondendo. Aguarde para ver a prévia, aceitar ou fechar.</div>` : '',
+    estado.busy
+      ? html`<div class="btn-motivo">A IA está respondendo. Aguarde para ver a prévia, aceitar ou fechar.</div>`
+      : '',
     actBtn(p.br, p.ps)
   );
   return html`<div class="st" id="s-${k}">${estado.statusCards[k] || padrao}</div>`;
@@ -446,7 +448,7 @@ function rAte() {
   const b = document.getElementById('ateb');
   if (!b) return;
   const on = prefs.ate === true;
-  b.innerHTML = html`${ic('atualizar')} Até terminar${on ? ': ligado' : ''}`;
+  b.innerHTML = html`${ic('atualizar')} Até terminar`;
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
 }

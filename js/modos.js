@@ -10,27 +10,43 @@ import { desenhaGaleria, desenhaMidia } from './midia.js';
 import { repoVideos } from './video-github.js';
 import { desenhaCinematic } from './cinematic.js';
 import { desenhaRepositorios } from './repositorios.js';
+import { ic } from './icones.js';
 
 const MODOS = {
-  codigo: { ic: '🧑‍💻', n: 'Código', s: 'agente de código no repositório escolhido', aba: 'chat' },
-  livre: { ic: '💬', n: 'Chat livre', s: 'conversa com a IA, sem GitHub', aba: 'chat' },
+  codigo: {
+    ic: 'console',
+    n: 'Código',
+    s: 'Trabalhe num repositório do GitHub: peça mudanças, revise, faça commit e PR.',
+    aba: 'chat'
+  },
+  livre: {
+    ic: 'chat',
+    n: 'Chat livre',
+    s: 'Converse sem repositório e crie páginas e jogos na prévia.',
+    aba: 'chat'
+  },
   video: {
-    ic: '🎬',
+    ic: 'video',
     n: 'Vídeo',
-    s: 'vídeos com dados públicos, gerados no GitHub Actions',
+    s: 'Monte vídeos curtos com dados, roteiro, imagens e narração.',
     aba: 'video'
   },
-  midia: { ic: '🎨', n: 'Mídia', s: 'imagens e narrações', aba: 'midia' },
+  midia: {
+    ic: 'imagem',
+    n: 'Mídia',
+    s: 'Gere imagens e narrações e veja tudo na Galeria.',
+    aba: 'midia'
+  },
   cinematic: {
-    ic: '🎞️',
+    ic: 'filme',
     n: 'Meus Cinematic',
-    s: 'direção visual elaborada com IA',
+    s: 'Vídeos com direção visual elaborada com IA.',
     aba: 'cinematic'
   },
   repositorios: {
-    ic: '🗂️',
+    ic: 'repositorios',
     n: 'Repositórios',
-    s: 'criar de um ZIP, abrir e apagar repositórios',
+    s: 'Crie um repositório inteiro de um ZIP, abra um no Código ou apague os que não usa mais.',
     aba: 'repositorios'
   }
 };
@@ -50,7 +66,6 @@ function aplica() {
   document.body.dataset.modo = modo;
   const m = MODOS[modo];
   const b = $('#modoBtn');
-  b.textContent = m.ic;
   b.setAttribute('aria-label', 'Trocar o modo. Agora: ' + m.n);
   cabecalhoModo();
 }
@@ -62,7 +77,8 @@ function cabecalhoModo() {
   if (!ehCriacao()) return;
   if (modo === 'repositorios') {
     $('#repoT').textContent = 'Repositórios';
-    $('#brT').textContent = estado.repo ? 'ativo: ' + estado.repo : 'nenhum ativo';
+    $('#brT').textContent = estado.repo ? 'ativo: ' + estado.repo.split('/')[1] : 'nenhum ativo';
+    $('#repoBtn').title = estado.repo ? 'Repositório ativo: ' + estado.repo : '';
     $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: Repositórios');
     const c = [servidor.ok, servidor.locked, servidor.github].join();
     if (c !== config) {
@@ -94,7 +110,10 @@ function cabecalhoModo() {
   $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: ' + MODOS[modo].n);
   repoVideos()
     .then(r => {
-      if (ehCriacao()) $('#brT').textContent = r || 'sem repositório';
+      if (ehCriacao()) {
+        $('#brT').textContent = r ? r.split('/')[1] || r : 'sem repositório';
+        $('#repoBtn').title = r || '';
+      }
     })
     .catch(() => {});
 }
@@ -111,17 +130,18 @@ function trocaModo(/** @type {string} */ novo) {
   aplica();
   if (novo === 'codigo' || novo === 'livre') ganchos.desenhaCabecalho();
   abreAba(MODOS[modo].aba);
-  /* um só aviso de troca de modo, igual em todos os modos (antes, nenhum modo avisava:
-     a validação ao vivo esperava o toast e o da Mídia não aparecia) */
-  if (novo !== antes) toast(MODOS[novo].ic + ' Modo ' + MODOS[novo].n, 4000);
+  /* AV-005: trocar de modo não precisa de toast — o cabeçalho e a tela já mostram. */
 }
 
 function abreModos() {
   sheet(
-    'Modo',
+    'Modos',
     Object.entries(MODOS).map(([k, m]) => ({
-      t: m.ic + ' ' + m.n + (k === modo ? ' · ativo' : ''),
+      t: m.n,
       s: m.s,
+      ic: ic(m.ic),
+      sel: k === modo,
+      cor: k,
       k
     })),
     (/** @type {any} */ it) => trocaModo(it.k)

@@ -41,14 +41,8 @@ async function verificaDependenciasPublicacao(files) {
       semHtml: true,
       parcial: !!estado.treeCut
     };
-  const referencias = [
-      ...refsDe(html.code, html.path),
-      ...refsAssetsDe(completa.files, html.path)
-    ],
-    existentes = new Set([
-      ...completa.files.map(f => f.path),
-      ...estado.tree.map(f => f.path)
-    ]);
+  const referencias = [...refsDe(html.code, html.path), ...refsAssetsDe(completa.files, html.path)],
+    existentes = new Set([...completa.files.map(f => f.path), ...estado.tree.map(f => f.path)]);
   return {
     html: html.path,
     faltantes: arquivosAusentes(referencias, existentes),
@@ -81,9 +75,12 @@ async function phaserNoSite(files, k, op = {}) {
   const avisoDependencias = dependencias.semHtml
     ? 'Não consegui localizar o HTML principal para conferir as dependências.'
     : dependencias.faltantes.length
-      ? 'Não localizei: ' + dependencias.faltantes.slice(0, 8).join(', ') +
+      ? 'Não localizei: ' +
+        dependencias.faltantes.slice(0, 8).join(', ') +
         (dependencias.faltantes.length > 8 ? ' e outros arquivos' : '') +
-        (dependencias.parcial ? '. A lista da branch está incompleta; confirme esses caminhos no GitHub.' : '.')
+        (dependencias.parcial
+          ? '. A lista da branch está incompleta; confirme esses caminhos no GitHub.'
+          : '.')
       : 'As referências estáticas locais foram localizadas no projeto.';
   if (op.pr) dica = 'Aceite o PR e teste pelo site (GitHub Pages).';
   else {
@@ -140,7 +137,7 @@ function projCard(files, mi, h) {
 /* botões do card de projeto (vários arquivos); h = texto no lugar dos botões enquanto a resposta chega */
 function botoesProjeto(key, files, h) {
   const previa = files.some(f => /\.(html?|css|m?js)$/i.test(f.path))
-    ? html`<button class="btn ai" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
+    ? html`<button class="btn gh2" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
     : '';
   return juntaHtml(
     previa,
@@ -190,77 +187,77 @@ async function applyProject(k, mode, auto) {
           : html`<span style="color:var(--g2)">Jogo publicado em meus-apps:</span> <a href="${publicado.url}" target="_blank" rel="noopener">${publicado.pasta}/</a><div class="hint">${publicado.arquivos} arquivos enviados para ${publicado.repo}. O Pocket-code-AI não foi alterado.</div>`
       );
     } else {
-    mostraStatusCard(k, 'Lendo branch…');
-    const ref = await (
-      await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
-    ).json();
-    const base = await (await gh(`/repos/${estado.repo}/git/commits/${ref.object.sha}`)).json();
-    mostraStatusCard(k, 'Montando commit…');
-    const tr = await (
-      await gh(`/repos/${estado.repo}/git/trees`, {
-        method: 'POST',
-        body: JSON.stringify({
-          base_tree: base.tree.sha,
-          tree: files.map(f => ({ path: f.path, mode: '100644', type: 'blob', content: f.code }))
-        })
-      })
-    ).json();
-    const cm = await (
-      await gh(`/repos/${estado.repo}/git/commits`, {
-        method: 'POST',
-        body: JSON.stringify({ message: msg, tree: tr.sha, parents: [ref.object.sha] })
-      })
-    ).json();
-    const paths = files.map(f => f.path),
-      nd = newAppDir(paths);
-    if (mode === 'pr') {
-      const target =
-        'ai/' + paths[0].split('/')[0].replace(/[^\w.-]/g, '-') + '-' + Date.now().toString(36);
-      await gh(`/repos/${estado.repo}/git/refs`, {
-        method: 'POST',
-        body: JSON.stringify({ ref: 'refs/heads/' + target, sha: cm.sha })
-      });
-      const pr = await (
-        await gh(`/repos/${estado.repo}/pulls`, {
+      mostraStatusCard(k, 'Lendo branch…');
+      const ref = await (
+        await gh(`/repos/${estado.repo}/git/ref/heads/${encodeURI(estado.branch)}`)
+      ).json();
+      const base = await (await gh(`/repos/${estado.repo}/git/commits/${ref.object.sha}`)).json();
+      mostraStatusCard(k, 'Montando commit…');
+      const tr = await (
+        await gh(`/repos/${estado.repo}/git/trees`, {
           method: 'POST',
           body: JSON.stringify({
-            title: msg,
-            head: target,
-            base: estado.branch,
-            body: 'Gerado pelo PocketCode AI.'
+            base_tree: base.tree.sha,
+            tree: files.map(f => ({ path: f.path, mode: '100644', type: 'blob', content: f.code }))
           })
         })
       ).json();
-      mostraStatusCard(
-        k,
-        juntaHtml(
-          html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
-          html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
-          html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
-          html`✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
-        )
-      );
-      phaserNoSite(files, k, { pr: true }).catch(e => logErr('Phaser', e));
-    } else {
-      await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ sha: cm.sha })
+      const cm = await (
+        await gh(`/repos/${estado.repo}/git/commits`, {
+          method: 'POST',
+          body: JSON.stringify({ message: msg, tree: tr.sha, parents: [ref.object.sha] })
+        })
+      ).json();
+      const paths = files.map(f => f.path),
+        nd = newAppDir(paths);
+      if (mode === 'pr') {
+        const target =
+          'ai/' + paths[0].split('/')[0].replace(/[^\w.-]/g, '-') + '-' + Date.now().toString(36);
+        await gh(`/repos/${estado.repo}/git/refs`, {
+          method: 'POST',
+          body: JSON.stringify({ ref: 'refs/heads/' + target, sha: cm.sha })
+        });
+        const pr = await (
+          await gh(`/repos/${estado.repo}/pulls`, {
+            method: 'POST',
+            body: JSON.stringify({
+              title: msg,
+              head: target,
+              base: estado.branch,
+              body: 'Gerado pelo PocketCode AI.'
+            })
+          })
+        ).json();
+        mostraStatusCard(
+          k,
+          juntaHtml(
+            html`<span style="color:var(--g2)">PR criado:</span> <a href="${pr.html_url}" target="_blank" rel="noopener">`,
+            html`#${pr.number} ${pr.title}</a><button class="btn gh" data-a="mergepr" data-n="${pr.number}">`,
+            html`Aceitar (merge) e apagar branch</button><button class="btn gh2" data-a="closepr" data-n="${pr.number}">`,
+            html`✖ Fechar sem aceitar</button>${actBtn(target, paths)}`
+          )
+        );
+        phaserNoSite(files, k, { pr: true }).catch(e => logErr('Phaser', e));
+      } else {
+        await gh(`/repos/${estado.repo}/git/refs/heads/${encodeURI(estado.branch)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ sha: cm.sha })
+        });
+        mostraStatusCard(
+          k,
+          juntaHtml(
+            html`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>`,
+            html`${estado.branch}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`,
+            html`<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${estado.branch}">`,
+            html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
+          )
+        );
+        phaserNoSite(files, k, { auto: !!auto }).catch(e => logErr('Phaser', e));
+      }
+      paths.forEach(p => {
+        if (!estado.tree.some(t => t.path === p)) estado.tree.push({ path: p, type: 'blob' });
       });
-      mostraStatusCard(
-        k,
-        juntaHtml(
-          html`<span style="color:var(--g2)">${paths.length} arquivos enviados em</span> <code>`,
-          html`${estado.branch}</code>${siteLink(paths)}<div class="hint">O site atualiza em cerca de 1 minuto.</div>`,
-          html`<button class="btn gh2" data-a="undo" data-sha="${cm.sha}" data-br="${estado.branch}">`,
-          html`↩ Desfazer este commit</button>${homeBtn(nd)}${pwaBtn(nd)}`
-        )
-      );
-      phaserNoSite(files, k, { auto: !!auto }).catch(e => logErr('Phaser', e));
-    }
-    paths.forEach(p => {
-      if (!estado.tree.some(t => t.path === p)) estado.tree.push({ path: p, type: 'blob' });
-    });
-    desenhaArquivos();
+      desenhaArquivos();
     }
   } catch (e) {
     mostraStatusCard(k, html`<span style="color:var(--r)">${e.message}</span>`);
@@ -268,4 +265,14 @@ async function applyProject(k, mode, auto) {
   btns.forEach(b => (b.disabled = false));
 }
 
-export { verificaDependenciasPublicacao, phaserNoSite, pagesBase, siteUrl, siteLink, HOLD, ATEHOLD, projCard, applyProject };
+export {
+  verificaDependenciasPublicacao,
+  phaserNoSite,
+  pagesBase,
+  siteUrl,
+  siteLink,
+  HOLD,
+  ATEHOLD,
+  projCard,
+  applyProject
+};

@@ -154,7 +154,9 @@ function blocoCodigo(info, code, nb, chave, hold) {
     longo
       ? html`<button class="cbmais" data-a="cbtog" data-w="${chave}" data-l="${linhas}" aria-expanded="${aberto}">${aberto ? 'Recolher ▲' : 'Mostrar tudo (' + linhas + ' linhas) ▼'}</button>`
       : '',
-    pv ? html`<button class="cbprev" data-a="cprev" data-n="${nb}">${ic('olho')} Abrir prévia</button>` : '',
+    pv
+      ? html`<button class="cbprev" data-a="cprev" data-n="${nb}">${ic('olho')} Abrir prévia</button>`
+      : '',
     html`</div>`
   );
 }
@@ -177,7 +179,8 @@ function apiProposalCard(raw) {
   if (!p) return null;
   const lista = (xs, vazio) =>
     xs.length ? html`<ul>${xs.map(x => html`<li>${x}</li>`)}</ul>` : html`<p>${vazio}</p>`;
-  const opcoes = p.opcoes.map(op => html`
+  const opcoes = p.opcoes.map(
+    op => html`
     <section class="hint">
       <b>${op.nome}</b>
       <p>${op.documentacaoStatus === 'verificada' ? 'Documentação verificada no contexto' : 'Documentação ainda não verificada'}</p>
@@ -187,7 +190,8 @@ function apiProposalCard(raw) {
       <p><b>Custos:</b> ${op.custos}</p>
       <p><b>Limites:</b> ${op.limites}</p>
       <p><b>Dados:</b> ${op.dados}</p>
-    </section>`);
+    </section>`
+  );
   return html`
     <div class="card api-card">
       <div class="cp">🔎 Proposta de API · revisão necessária</div>
@@ -270,7 +274,9 @@ function markdownParaHtml(t, mi) {
     }
     const somentePlano = Number.isInteger(mi) && estado.chat[mi]?.missaoPlano;
     if (somentePlano && /^(file:|patch:|repo:|skill-nova:|projeto$)/i.test(info)) {
-      out.push(html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`);
+      out.push(
+        html`<div class="hint">A fase de planejamento não aceita alterações. Revise o plano e aprove-o antes de executar.</div>`
+      );
       continue;
     }
     if (/^skill-nova:/i.test(info)) {
@@ -335,7 +341,7 @@ function markdownParaHtml(t, mi) {
         pv = ls.slice(0, 14).join('\n') + (ls.length > 14 ? '\n…' : '');
       /* botões do card: 👁 só para HTML/CSS/JS; hold = resposta ainda chegando (true: ⏳; texto: no lugar dos botões) */
       const botaoPrevia = /\.(html?|css|m?js)$/i.test(path)
-        ? html`<button class="btn ai" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
+        ? html`<button class="btn gh2" data-a="prev" data-k="${key}">${ic('olho')} Ver prévia</button>`
         : '';
       const botoes =
         hold ||

@@ -275,8 +275,11 @@ function desenhaAjustes() {
       ),
       (() => {
         const sugestao = candidatosReserva({
-          provedores: PROV, disponiveis: servidor.ai, atual: prefs.prov,
-          prefs, telemetria: estado.telemetria
+          provedores: PROV,
+          disponiveis: servidor.ai,
+          atual: prefs.prov,
+          prefs,
+          telemetria: estado.telemetria
         })[0];
         return sugestao
           ? html`<div class="hint">🧠 Reserva recomendada: <b>${sugestao.nome}</b> · <code>${sugestao.modelo}</code>. Base: ${sugestao.base}${sugestao.n ? ' · ' + sugestao.sucesso + '% de sucesso em ' + sugestao.n + ' resposta(s)' : ''}${sugestao.primeiroTexto != null ? ' · primeiro texto em ' + telSeg(sugestao.primeiroTexto) : ''}.</div>`
@@ -327,7 +330,7 @@ function desenhaAjustes() {
       ),
       html`<button class="aj-row aj-ir" data-a="tam"><span class="aj-tt"><b>Tamanho dos apps</b>`,
       html`<small>${tam} · ${TAMS[tamAtual()].s}</small></span>${CHEV}</button>`,
-      html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>${ic('livro')} Skills</b>`,
+      html`<button class="aj-row aj-ir" data-a="skills"><span class="aj-tt"><b>${ic('livro')} Gerenciar skills</b>`,
       html`<small>${estado.free || !estado.repo ? 'minhas skills (valem em todos os modos)' : skillsDaArvore().length + ' neste repositório + minhas skills · a IA lê quando o pedido tem a ver'}</small></span>${CHEV}</button>`,
       html`<button class="aj-row aj-ir" data-a="imgger"><span class="aj-tt"><b>Gerador de imagens</b>`,
       html`<small>${geradorTxt()}</small></span>${CHEV}</button>`
@@ -416,7 +419,12 @@ function desenhaAjustes() {
           html`.github/workflows/pocketcode.yml</code>; repositório público não gasta minutos, o privado tem cota mensal grátis.</div>`
         )
       ),
-      sub('usocf', '☁️ Uso da Cloudflare (neurons hoje)', servidor.uso ? 'ver' : 'precisa de 2 segredos', usoHtml(!!servidor.uso)),
+      sub(
+        'usocf',
+        '☁️ Uso da Cloudflare (neurons hoje)',
+        servidor.uso ? 'ver' : 'precisa de 2 segredos',
+        usoHtml(!!servidor.uso)
+      ),
       servidor.session
         ? juntaHtml(
             sub(

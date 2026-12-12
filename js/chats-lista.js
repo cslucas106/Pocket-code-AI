@@ -82,34 +82,40 @@ function desenhaListaChats() {
   if (q.trim()) {
     const achados = ordenaChats(estado.listaChats.list).flatMap(c => {
       const r = buscaNoChat(chatLer(chaveChat(donoDosChats(), c.id)) || [], q);
-      return r ? [{ c, r }] : [];
+      if (r) return [{ c, r }];
+      return semAcento(c.name).includes(semAcento(q.trim()))
+        ? [{ c, r: { n: 0, antes: 'Nome do chat', achou: '', depois: '' } }]
+        : [];
     });
     el.innerHTML = achados.length
       ? html`${achados.map(
           ({ c, r }) =>
-            html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b> <small>· ${r.n} mensagem(ns)</small><br><small>${r.antes}<mark>${r.achou}</mark>${r.depois}</small></button></div>`
+            html`<div class="fi chat-item"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b> <small>${r.n ? '· ' + r.n + ' mensagem(ns)' : ''}</small><br><small>${r.antes}<mark>${r.achou}</mark>${r.depois}</small></button></div>`
         )}`
-      : html`<div class="em"><b>Sem resultados</b>Nenhuma mensagem com “${q.trim()}” nos chats daqui.</div>`;
+      : html`<div class="em"><b>Sem resultados</b>Nenhum chat ou mensagem com “${q.trim()}” por aqui.</div>`;
     return;
   }
-  el.innerHTML = html`${ordenaChats(estado.listaChats.list).map(c => {
-    const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
-        x => x.role !== 'err' && x.role !== 'info'
-      ),
-      u = m.filter(x => x.role === 'user' && !x.auto).pop(),
-      pv = u
-        ? String(u.show || u.content)
-            .replace(/\s+/g, ' ')
-            .slice(0, 60)
-        : 'vazio',
-      gasto = gastoCurto(gastoDe(chaveChat(donoDosChats(), c.id)));
-    return juntaHtml(
-      html`<div class="fi"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b>`,
-      html`${c.pin ? html` <small style="color:var(--g2)">· fixado</small>` : ''}${c.id === estado.listaChats.cur ? html` <small style="color:var(--g2)">· aberto</small>` : ''}<br>`,
-      html`<small>${pv} · ${m.length} msg${gasto ? ' · ' + gasto : ''}</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
-      html`⋯</button></div>`
-    );
-  })}`;
+  el.innerHTML = juntaHtml(
+    html`${ordenaChats(estado.listaChats.list).map(c => {
+      const m = (chatLer(chaveChat(donoDosChats(), c.id)) || []).filter(
+          x => x.role !== 'err' && x.role !== 'info'
+        ),
+        u = m.filter(x => x.role === 'user' && !x.auto).pop(),
+        pv = u
+          ? String(u.show || u.content)
+              .replace(/\s+/g, ' ')
+              .slice(0, 60)
+          : 'vazio',
+        gasto = gastoCurto(gastoDe(chaveChat(donoDosChats(), c.id)));
+      return juntaHtml(
+        html`<div class="fi chat-item"><button class="fn" data-a="openchat" data-id="${c.id}"><b>${c.name}</b>`,
+        html`${c.pin ? html` <span class="selo">Fixado</span>` : ''}${c.id === estado.listaChats.cur ? html` <span class="selo uso">Aberto</span>` : ''}<br>`,
+        html`<small>${pv} · ${m.length} msg${gasto ? ' · ' + gasto : ''}</small></button><button class="mn" data-a="chatmenu" data-id="${c.id}" aria-label="Opções do chat ${c.name}">`,
+        html`⋯</button></div>`
+      );
+    })}`,
+    html`<div class="chats-fim"><button class="btn perigo-outline" data-a="clearchats" aria-label="Apagar todos os chats e deixar um Chat 1 vazio">Apagar todos os chats</button></div>`
+  );
 }
 function useChat(id) {
   if (chatEsperando()) return;
@@ -192,13 +198,15 @@ function chatMenu(id) {
   sheet(
     c.name,
     [
+      { grupo: 'Este chat' },
       {
         t: c.pin ? 'Desafixar' : 'Fixar no topo',
         s: c.pin ? 'volta para a ordem normal da lista' : 'fica sempre no topo da lista',
         k: 'pin'
       },
       { t: 'Renomear', s: 'muda o nome deste chat', k: 'ren' },
-      { t: 'Apagar este chat', s: 'apaga só as mensagens dele', k: 'del' },
+      { t: 'Apagar este chat', s: 'apaga só as mensagens dele', k: 'del', perigo: true },
+      { grupo: 'Projeto' },
       {
         t: '' + (gastoCurto(gastoDe(chaveChat(donoDosChats(), id))) || 'Gasto: nada ainda'),
         s: gastoTxt(gastoDe(chaveChat(donoDosChats(), id))),
@@ -237,7 +245,10 @@ function chatMenu(id) {
         desenhaChat();
       } else {
         if (estado.listaChats.list.length < 2)
-          return toast('Precisa existir pelo menos um chat. Use Limpar para esvaziar este.', 6000);
+          return toast(
+            'Precisa existir pelo menos um chat. Use Limpar conversa para esvaziar este.',
+            6000
+          );
         if (estado.busy && id === estado.listaChats.cur)
           return toast('Espere a IA terminar antes de apagar este chat.');
         if (

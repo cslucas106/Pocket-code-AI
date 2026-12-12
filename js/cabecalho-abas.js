@@ -14,9 +14,9 @@ import {
   toast
 } from './base.js';
 import { ic } from './icones.js';
-import { rAte } from './ate-terminar.js';
-import { rMissao } from './missao.js';
-import { rEquipe } from './equipe-agentes.js';
+import { ateToggle, rAte } from './ate-terminar.js';
+import { missaoToggle, rMissao } from './missao.js';
+import { equipeToggle, rEquipe } from './equipe-agentes.js';
 import { desenhaComandos } from './comandos.js';
 import { desenhaFixas } from './skills-tela.js';
 import { sheet } from './sheet.js';
@@ -37,9 +37,17 @@ function desenhaCabecalho() {
   /* bolinha com texto ao lado (não só a cor): sem chave, a linha do provedor vira o aviso;
      com chave, o "COM CHAVE" some em tela estreita para o nome do modelo não sumir (CSS #pv-ok). */
   const temChave = !!servidor.ai[prefs.prov];
-  $('#pv').textContent = temChave ? (PROV[prefs.prov] || { n: 'IA' }).n.toUpperCase() : 'SEM CHAVE';
-  $('#pv-ok').textContent = temChave ? ' · COM CHAVE' : '';
+  /* AV-003: provedor discreto, sem caixa alta nem "COM CHAVE" gastando a linha do modelo */
+  $('#pv').textContent = temChave ? (PROV[prefs.prov] || { n: 'IA' }).n : 'Sem chave';
+  $('#pv-ok').textContent = '';
   $('#pm').textContent = model();
+  $('#pill').title = (PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model();
+  $('#repoBtn').title = estado.free
+    ? 'Chat livre, sem GitHub'
+    : (estado.repo || 'Nenhum repositório') + (estado.branch ? ' · ' + estado.branch : '');
+  /* AV-011: o selo do contexto muda com o contexto (código × conversa) */
+  const selo = document.querySelector('#repoBtn .ic');
+  if (selo) selo.innerHTML = estado.free ? ic('chat') : '&lt;&gt;';
   $('#pill').setAttribute(
     'aria-label',
     'Trocar a IA e o modelo. Agora: ' +
@@ -59,17 +67,21 @@ function desenhaCabecalho() {
   );
   $('#pdot').className = 'dot' + (temChave ? ' ok' : '');
   const n = estado.ctx.length;
-  $('#cn').textContent = estado.free ? '' : '• ' + n + ' arq. no contexto';
-  $('#ready').textContent =
+  /* AV-012: contexto é botão com ícone e contagem; status só quando há algo a dizer */
+  $('#cn').innerHTML = estado.free
+    ? ''
+    : html`${ic('pasta')} ${n ? n + (n === 1 ? ' arquivo' : ' arquivos') + ' no contexto' : 'Sem arquivos no contexto'}`;
+  $('#cn').style.display = estado.free ? 'none' : '';
+  const problema =
     servidor.ok === false
       ? 'Proxy offline'
-      : estado.free
-        ? servidor.ai[prefs.prov]
-          ? 'Chat livre pronto'
-          : 'Configure em Ajustes'
-        : servidor.ai[prefs.prov] && servidor.github
-          ? 'Agente pronto'
-          : 'Configure em Ajustes';
+      : servidor.ai[prefs.prov] && (estado.free || servidor.github)
+        ? ''
+        : 'Configure em Ajustes';
+  $('#ready').textContent = problema;
+  $('#ready-wrap').hidden = !problema;
+  $('#ready-dot').className = 'dot' + (servidor.ok === false ? ' no' : ' av');
+  $('#agente-bar').hidden = estado.free;
   /* no Chat livre não há arquivos, atalhos de código nem plano */
   /** @type {NodeListOf<HTMLButtonElement>} */ (
     document.querySelectorAll('nav button[data-tab="files"]')
@@ -102,9 +114,9 @@ function desenhaCabecalho() {
     cm.textContent = estado.free
       ? ''
       : !estado.repo || !estado.branch
-        ? '🎯 Missão e 🤝 Equipe de agentes precisam de um repositório e uma branch do GitHub.'
+        ? 'Missão e Equipe de agentes precisam de um repositório e uma branch do GitHub.'
         : !servidor.github
-          ? '🤝 Equipe de agentes precisa do GitHub conectado (veja Ajustes).'
+          ? 'Equipe de agentes precisa do GitHub conectado (veja Ajustes).'
           : '';
   ganchos.cabecalhoModo();
 }
@@ -133,10 +145,48 @@ function abreAba(n) {
 /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('nav button')).forEach(
   b => (b.onclick = () => abreAba(b.dataset.tab))
 );
+/* AV-004: Até terminar/Missão/Equipe moram na barra #agente-bar (index.html), fora
+   da fileira de atalhos de texto — aqui só Tamanho, skills/comandos e textos. */
 $('#chips').innerHTML = juntaHtml(
-  html`<button id="tamb" data-a="tam"></button><button id="ateb" data-a="ate" aria-pressed="false"></button><button id="missaob" data-a="missao" aria-pressed="false"></button><button id="equipeb" data-a="equipe" aria-pressed="false"></button>`,
+  html`<button id="tamb" data-a="tam"></button>`,
   CHIPS.map((c, i) => html`<button data-c="${i}">${c.split('|')[0]}</button>`)
 );
+/* AV-004: explicação curta de cada jeito de trabalhar, com o ativo marcado */
+$('#agente-info').onclick = () => {
+  const semRepo = !estado.repo || !estado.branch;
+  sheet(
+    'Como o agente trabalha',
+    [
+      {
+        t: 'Até terminar',
+        s: 'A IA trabalha em rodadas, faz commit sozinha numa branch de trabalho e abre um Pull Request no fim.',
+        ic: ic('atualizar'),
+        sel: !!prefs.ate,
+        k: 'ate'
+      },
+      {
+        t: 'Missão',
+        s: 'A IA prepara um plano primeiro e só executa depois que você aprova.',
+        ic: ic('alvo'),
+        sel: !!prefs.missao,
+        k: 'missao'
+      },
+      {
+        t: 'Equipe de agentes',
+        s: 'Especialistas que você escolhe analisam o pedido separadamente antes da resposta.',
+        ic: ic('equipe'),
+        sel: !!(prefs.equipeAgentes && prefs.equipeAgentes.length),
+        k: 'equipe'
+      },
+      ...(semRepo ? [{ t: 'Precisa de repositório e branch do GitHub para ligar.', nop: 1 }] : [])
+    ],
+    it => {
+      if (it.k === 'ate') ateToggle();
+      else if (it.k === 'missao') missaoToggle();
+      else if (it.k === 'equipe') equipeToggle();
+    }
+  );
+};
 $('#chips').onclick = e => {
   const b = e.target.closest('[data-c]');
   if (!b) return;
@@ -154,7 +204,7 @@ function escolherTamanho() {
   const at = tamAtual();
   sheet(
     'Tamanho dos apps que a IA cria',
-    Object.entries(TAMS).map(([k, x]) => ({ t: (k === at ? '✓ ' : '') + x.n, s: x.s, k })),
+    Object.entries(TAMS).map(([k, x]) => ({ t: x.n, s: x.s, sel: k === at, k })),
     it => {
       prefs.tam = it.k;
       salvar('pf', prefs);
