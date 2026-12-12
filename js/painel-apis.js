@@ -9,6 +9,7 @@ import {
   ganchos,
   html,
   juntaHtml,
+  logErr,
   offMsg,
   prefs,
   PROV,
@@ -200,7 +201,8 @@ const lig = on => (on ? 'ligada' : 'desligada');
    Nome e modelo ocupam a linha toda (modelo numa linha só, com … e o nome completo no title); os botões ficam numa linha própria embaixo,
    para um modelo de nome enorme (ex.: nvidia/nemotron-3-ultra-550b-a55b) não ser espremido letra por letra. */
 function provCard(k, p) {
-  const tem = !!servidor.ai[k],
+  const bloqueado = !!servidor.locked,
+    tem = !!servidor.ai[k],
     ativo = k === prefs.prov,
     mod = prefs.models[k] || p.m;
   const acoes = [];
@@ -209,12 +211,14 @@ function provCard(k, p) {
   if (tem) acoes.push(html`<button class="aj-lk"${acao('models')} data-p="${k}">Modelos</button>`);
   if (tem && !ativo)
     acoes.push(html`<button class="aj-lk aj-pri"${acao('use')} data-p="${k}">Usar</button>`);
-  if (!tem && !p.c)
+  if (!tem && !p.c && !bloqueado)
     acoes.push(html`<a class="aj-lk" href="${p.u}" target="_blank" rel="noopener">Como ligar</a>`);
   if (p.c)
     acoes.push(html`<button class="aj-lk aj-ruim" data-x="delai" data-p="${k}">Remover</button>`);
   const extra = [];
-  if (!tem)
+  if (bloqueado && !tem)
+    extra.push(html`Entre com a senha do app para ver e usar as chaves já configuradas.`);
+  else if (!tem)
     extra.push(
       p.c
         ? html`Falta o segredo <code>${p.e}</code> no Cloudflare.`
@@ -242,6 +246,21 @@ function provCard(k, p) {
 }
 
 function desenhaAjustes() {
+  try {
+    desenhaAjustesMiolo();
+  } catch (e) {
+    /* Ajustes nunca pode ficar em branco: se algo salvo no aparelho quebrar o desenho,
+       mostra o caminho de volta (entrar com a senha / atualizar) em vez de tela vazia. */
+    logErr('desenhar Ajustes', e);
+    $('#st').innerHTML = juntaHtml(
+      html`<div class="aj-top"><h2>Ajustes <small class="aj-ver">${versaoTxt()}</small></h2></div>`,
+      html`<div class="aj-card"><div class="aj-row"><span class="aj-tt"><b>Conexão</b><small>${servidor.locked ? 'Entre com a senha do app para voltar a usar as chaves já configuradas.' : 'Algo salvo neste aparelho atrapalhou esta tela. Atualizar o app costuma resolver; seus chats continuam.'}</small></span>`,
+      html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button></div>`,
+      html`<button class="aj-row aj-ir" data-a="reload"><span class="aj-tt"><b>Atualizar app</b><small>carrega a versão nova; os chats continuam</small></span>${CHEV}</button></div>`
+    );
+  }
+}
+function desenhaAjustesMiolo() {
   const off = servidor.ok === false || servidor.locked,
     ia = PROV[prefs.prov],
     iaOk = !!servidor.ai[prefs.prov];
@@ -267,14 +286,14 @@ function desenhaAjustes() {
   const resumo = juntaHtml(
     html`<div class="aj-card">
 <div class="aj-row">${ponto(conOk)}<span class="aj-tt"><b>`,
-    html`Conexão</b><small>${conTxt}</small></span>${!servidor.session && !off ? html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button>` : ''}</div>`,
+    html`Conexão</b><small>${conTxt}</small></span>${!servidor.session && servidor.ok !== false ? html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button>` : ''}</div>`,
     html`${segr ? html`<div class="hint" style="color:var(--warning)">${segr}</div>` : ''}
 <div class="aj-row">`,
-    html`${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Conectado' : 'Falta conectar: adicione o segredo GITHUB_TOKEN no Cloudflare'}</small>`,
+    html`${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Conectado' : servidor.locked ? 'Entre com a senha do app para ver a conexão' : 'Falta conectar: adicione o segredo GITHUB_TOKEN no Cloudflare'}</small>`,
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
     html`${tokExp()}
 <div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>`,
-    html`<small>${ia ? ia.n + (iaOk ? (ia.c && ia.a === 'none' ? ' · sem autenticação' : ' · com chave') : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
+    html`<small>${ia ? ia.n + (iaOk ? (ia.c && ia.a === 'none' ? ' · sem autenticação' : ' · com chave') : servidor.locked ? ' · entre com a senha do app' : ' · sem chave') : 'nenhuma'}</small>${ia ? html`<code class="aj-mod" title="${modAtivo}">${modAtivo}</code>` : ''}</span>`,
     html`</div></div>`
   );
 
@@ -288,7 +307,9 @@ function desenhaAjustes() {
     'ias',
     ic('raio'),
     'IAs e modelos',
-    `${prontas} de ${lista.length} prontas · central ${lig(prefs.auto !== false)}`,
+    servidor.locked
+      ? 'entre com a senha do app para ver as chaves'
+      : `${prontas} de ${lista.length} prontas · central ${lig(prefs.auto !== false)}`,
     juntaHtml(
       lista.map(([k, p]) => provCard(k, p)),
       chave(

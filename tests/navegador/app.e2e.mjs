@@ -213,6 +213,28 @@ test('login: senha errada avisa; a certa entra e a sessão fica num cookie que o
   assert.equal(await pg.locator('#pwd-i').count(), 0, 'com a sessão, não pede a senha de novo');
 });
 
+test('bloqueado: senha errada pede de novo; Ajustes tem Entrar e não diz "sem chave"', async () => {
+  await pg.goto(srv.url);
+  await pg.locator('#pwd-i').fill('errada');
+  await pg.locator('#pwd-f button[type=submit]').click();
+  await toast('Senha incorreta.');
+  /* a janela volta sozinha: uma tentativa errada não prende o app fora */
+  await pg.locator('#pwd-i').waitFor();
+  /* atrás da janela, os Ajustes já estão desenhados com o caminho de entrada */
+  const ajustes = await pg.evaluate(() => document.querySelector('#st')?.textContent || '');
+  assert.match(ajustes, /App bloqueado/);
+  assert.doesNotMatch(ajustes, /Falta conectar: adicione o segredo GITHUB_TOKEN/);
+  assert.equal(
+    await pg.evaluate(() => !!document.querySelector('#st button[data-a="pw"]')),
+    true,
+    'botão Entrar visível nos Ajustes mesmo bloqueado'
+  );
+  assert.equal(await pg.locator('#pv').textContent(), 'Bloqueado');
+  await pg.locator('#pwd-i').fill(SENHA);
+  await pg.locator('#pwd-f button[type=submit]').click();
+  await pg.locator('#ready-wrap').waitFor({ state: 'hidden' });
+});
+
 test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivos, com o limite do modelo', async () => {
   await entra();
   await escolheRepo();

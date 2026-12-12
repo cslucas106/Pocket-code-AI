@@ -73,7 +73,9 @@ async function doLogin(v) {
     return { ok: false, st: 0, msg: 'Sem conexão com o servidor.' };
   }
 }
-/* migra a senha antiga (se houver) e, se preciso, pede a senha na janela. Devolve true se entrou. */
+/* migra a senha antiga (se houver) e, se preciso, pede a senha na janela. Devolve true se entrou.
+   Senha errada ou erro passageiro NÃO desiste: pede de novo. Antes, uma tentativa que falhasse
+   fechava a janela para sempre (askedPw travava) e o app ficava "sem chave", sem caminho para entrar. */
 async function loginFlow() {
   const old = carregar('pw', '');
   if (old) {
@@ -83,16 +85,15 @@ async function loginFlow() {
         localStorage.removeItem('pw');
       } catch {} /* a senha nunca mais fica guardada */
     if (r.ok) return true;
-    if (r.st !== 401) {
-      toast(r.msg || 'Não deu para entrar.', 6000);
-      return false;
-    }
+    if (r.st !== 401) toast(r.msg || 'Não deu para entrar.', 6000);
   }
-  const v = await askPw();
-  if (!v) return false;
-  const r = await doLogin(v);
-  if (!r.ok) toast(r.msg || 'Não deu para entrar.', 6000);
-  return r.ok;
+  for (;;) {
+    const v = await askPw();
+    if (!v) return false;
+    const r = await doLogin(v);
+    if (r.ok) return true;
+    toast(r.msg || 'Não deu para entrar.', 6000);
+  }
 }
 /* encerra a sessão deste aparelho (apaga o cookie no servidor) */
 async function logout() {

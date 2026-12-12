@@ -38,8 +38,13 @@ function desenhaCabecalho() {
   /* bolinha com texto ao lado (não só a cor): sem chave, a linha do provedor vira o aviso;
      com chave, o "COM CHAVE" some em tela estreita para o nome do modelo não sumir (CSS #pv-ok). */
   const temChave = !!servidor.ai[prefs.prov];
-  /* AV-003: provedor discreto, sem caixa alta nem "COM CHAVE" gastando a linha do modelo */
-  $('#pv').textContent = temChave ? (PROV[prefs.prov] || { n: 'IA' }).n : 'Sem chave';
+  /* AV-003: provedor discreto, sem caixa alta nem "COM CHAVE" gastando a linha do modelo.
+     Bloqueado sem sessão não é "sem chave": as chaves continuam no Cloudflare, falta entrar. */
+  $('#pv').textContent = temChave
+    ? (PROV[prefs.prov] || { n: 'IA' }).n
+    : servidor.locked
+      ? 'Bloqueado'
+      : 'Sem chave';
   $('#pv-ok').textContent = '';
   /* AV-059: a pílula mostra a versão do modelo sem repetir o provedor da linha de cima
      ("gemini-3.1-flash-lite" cortava justamente a versão); nome completo no título/aria. */
@@ -59,7 +64,7 @@ function desenhaCabecalho() {
       (PROV[prefs.prov] || { n: 'IA' }).n +
       ', ' +
       model() +
-      (temChave ? '' : ' (sem chave)')
+      (temChave ? '' : servidor.locked ? ' (entre com a senha do app)' : ' (sem chave)')
   );
   $('#repoBtn').setAttribute(
     'aria-label',
@@ -80,9 +85,11 @@ function desenhaCabecalho() {
   const problema =
     servidor.ok === false
       ? 'Proxy offline'
-      : servidor.ai[prefs.prov] && (estado.free || servidor.github)
-        ? ''
-        : 'Configure em Ajustes';
+      : servidor.locked
+        ? 'Entre com a senha do app'
+        : servidor.ai[prefs.prov] && (estado.free || servidor.github)
+          ? ''
+          : 'Configure em Ajustes';
   $('#ready').textContent = problema;
   $('#ready-wrap').hidden = !problema;
   $('#ready-dot').className = 'dot' + (servidor.ok === false ? ' no' : ' av');

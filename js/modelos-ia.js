@@ -32,7 +32,11 @@ $('#pill').onclick = () =>
     [
       ...Object.entries(PROV).map(([k, p]) => ({
         t: p.n,
-        s: servidor.ai[k] ? prefs.models[k] || p.m : 'sem chave no Cloudflare',
+        s: servidor.ai[k]
+          ? prefs.models[k] || p.m
+          : servidor.locked
+            ? 'entre com a senha do app'
+            : 'sem chave no Cloudflare',
         k,
         nop: !servidor.ai[k],
         tg: k === prefs.prov ? [['em uso', 'uso']] : []

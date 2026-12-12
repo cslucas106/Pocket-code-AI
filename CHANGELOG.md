@@ -1,3 +1,12 @@
+## 1.41.1 — 12/12/2026
+
+### Sem sessão, o app pede a senha de novo (não fica "sem chave" nem em branco)
+
+- **Pedido de senha não desiste**: senha errada ou erro passageiro na entrada pede a senha outra vez, em vez de fechar a janela e deixar o app preso mostrando "sem chave no Cloudflare" e "sem GitHub" (as chaves continuavam no Cloudflare; faltava só entrar).
+- **Ajustes gerais honestos no bloqueio**: botão **Entrar** visível na linha Conexão, GitHub e IAs dizem "entre com a senha do app" em vez de afirmar falta de chave, e a tela nunca fica em branco — se algo salvo no aparelho quebrar o desenho, aparece o caminho de volta (Entrar / Atualizar app).
+- **Cabeçalho e folha de provedores**: bloqueado mostra **Bloqueado** / "Entre com a senha do app", não "Sem chave" / "Configure em Ajustes".
+- Testes: novo `tests/bloqueado.test.mjs` e caso no navegador (senha errada pede de novo; Ajustes com Entrar e sem "sem chave" enganoso).
+
 ## 1.41.0 — 12/12/2026
 
 ### Pensamento das IAs no seu controle + corte por limite pensando
