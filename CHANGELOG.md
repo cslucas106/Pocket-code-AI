@@ -1,5 +1,18 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual, passada 2 — Pacote A + Pacote B (Vídeo, Mídia, Cinematic)
+
+- **Revisão do roteiro redesenhada** (AV-042/043): topo fixo com resumo e estado de aprovação (**✓ Pronto para gerar** / **⚠ N problema(s) impedem aprovar**), problemas primeiro com **ver onde** para a cena/dado e **Corrigir com a IA** ali, cenas compactas expansíveis com a narração visível, **Dados**/**Texto para postar**/**Ajustes deste vídeo** recolhidos e motivo colado no **Aprovar**.
+- **Dados em linguagem humana** (AV-044): dado sem rótulo não aparece como “c1” (fica em **Dados internos** recolhido), selo vira **⚠ sem fonte — confira ou remova**, **calculado dos outros dados** e números marcados **confere com os dados** / **sem dado que confira**.
+- **Erro não apaga o tema** (AV-047): tela de erro com **Tentar de novo** e **Trocar de modelo e tentar** mantendo tema e ajustes, **Recomeçar do zero** nomeado e com confirmação; cartão de erro velho sai ao voltar; tema do Cinematic também preservado.
+- **Cinematic descarta de verdade** (AV-050): **Descartar roteiro** em perigo com confirmação dizendo o que some, **Limpar tema** nomeado e texto honesto (“rascunho guardado neste aparelho até você descartar ou renderizar”).
+- **Valores que se explicam** (AV-046): **Modelo: A IA escolhe** (era “Livre escolha”), **Direção do roteiro: Padrão do app**, com a consequência ao abrir a seção.
+- **Voz por extenso** (AV-053/062): **Fish · Júlia** / **Microsoft · Antonio** no lugar do selo F/M, jargão de infraestrutura fora da Mídia e **Voz padrão** dos Ajustes com o mesmo seletor em dois níveis do Criar/Mídia.
+- **Ícones** (AV-057): **Fontes** vira livro e **Criar** do Cinematic vira claquete.
+- **Lista sem erro cru** (AV-060): Vídeos e Cinematic mostram causa em linguagem de uso com **Tentar de novo** (e **Abrir Ajustes do vídeo**), erro bruto só como detalhe pequeno.
+- **Textos curtos** (AV-065/068): vazios da Mídia sem repetir a ação visível; kit com **Capa/Texto para postar** (nome do arquivo como detalhe) e **Abrir no GitHub (Release)**.
+- Testes: novo `tests/pacote-a-b.test.mjs`; unitários e e2e atualizados para os textos novos.
+
 ### Auditoria visual, Onda 0 + Onda 1 (consistência e organização)
 
 - **Perigo de verdade ao apagar repositório** (AV-002): o botão final é vermelho e fica **desabilitado de verdade** até digitar o nome completo exato (`exato` em `js/dialogos.js`), com o motivo visível; primário comum de diálogo virou verde da marca.

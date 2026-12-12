@@ -87,7 +87,7 @@ function telaImagem() {
       ? html`<div class="sec"><img class="mimg" src="${ultima.url}" alt="${M.prompt || 'Imagem gerada'}"><button class="btn gh2" data-m="baixa" data-id="${ultima.id}">⬇️ Baixar</button></div>`
       : ocupado
         ? ''
-        : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.<button class="btn gh2" data-m="galeria">${ic('imagem')} Abrir a Galeria</button></div>`,
+        : html`<div class="em"><b>Nenhuma imagem gerada ainda</b>A imagem aparece aqui e fica guardada na Galeria.</div>`,
     servidor.image || servidor.imageGemini
       ? ''
       : html`<div class="btn-motivo">Falta configurar um gerador de imagens no Cloudflare (veja Ajustes gerais).</div>`
@@ -98,7 +98,7 @@ function telaVoz() {
   const v = M.voz;
   const voz = v.voz || prefs.vVoz || VOZ_PADRAO;
   /* Voz em dois níveis, igual à gaveta do Vídeo: primeiro o provedor (Fish Audio ou Microsoft),
-     depois só as vozes dele. O selo F ou M acompanha a voz escolhida. M.voz.prov guarda o nível
+     depois só as vozes dele. O provedor acompanha a voz escolhida ("Fish · Júlia"). M.voz.prov guarda o nível
      e M.voz.aberto guarda se o seletor está aberto: recolhido, fica só a voz escolhida e o ＋.
      Escolher uma voz recolhe o menu; reabrir volta ao nível dos provedores. */
   const aberto = !!v.aberto,
@@ -129,10 +129,10 @@ function telaVoz() {
   return juntaHtml(
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
 <div class="hint mcont" id="mcontador" aria-live="polite"></div>
-<div class="hint">Vozes do Fish Audio e do Microsoft Edge, geradas no GitHub Actions do repositório dos vídeos.</div>
+<div class="hint">Vozes do Fish Audio e do Microsoft Edge. A narração é gerada no seu repositório de vídeos e leva 1–2 minutos.</div>
 <div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
 <label>Voz</label>${blocoVoz}${typeof voz === 'string' && voz.startsWith('fish:')
-  ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Edge).</div>`
+  ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Microsoft).</div>`
   : ''}</div>`,
     v.fase === 'gerando'
       ? html`<div class="sec"><b>⚙️ ${v.msg || 'Gerando…'}</b>${v.run ? html` <a class="lk" href="${v.run.url}" target="_blank" rel="noopener noreferrer">Ver no GitHub</a>` : ''}</div>${
@@ -159,7 +159,7 @@ function telaVoz() {
         }</div><button class="btn gh2 perigo" data-m="apagaVoz">${ic('lixo')} Excluir esta narração</button></div>`
       : '',
     !mp3 && !v.fase
-      ? html`<div class="em"><b>Nenhuma narração pronta</b>Escreva o texto acima e toque em Gerar narração.</div>`
+      ? html`<div class="em"><b>Nenhuma narração pronta</b>A narração pronta aparece aqui e fica guardada na Galeria.</div>`
       : ''
   );
 }

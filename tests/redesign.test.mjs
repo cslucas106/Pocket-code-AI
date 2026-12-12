@@ -188,7 +188,7 @@ test('validacao-ao-vivo: títulos de seção e estados vazios com ação', () =>
   const m = ler('js/midia.js');
   assert.match(m, /data-g="criarImg"/, 'Galeria: ação Criar uma imagem');
   assert.match(m, /data-g="criarVoz"/, 'Galeria: ação Criar narração');
-  assert.match(m, /data-m="galeria"/, 'Mídia: ação Abrir a Galeria');
+  assert.doesNotMatch(m, /Abrir a Galeria/, 'Mídia: vazio não repete a ação visível (AV-065)');
   assert.match(m, /Nenhuma narração pronta/, 'Mídia: voz sem narração tem estado vazio');
 });
 
@@ -581,12 +581,12 @@ test('voz: seletor em dois níveis — provedor primeiro, depois só as vozes de
     /escolhaVoz\(o\.vozEscolhida\)/,
     'a seção Voz da gaveta chama a escolha em dois níveis'
   );
-  assert.match(v, /rotuloVoz\(o\.vozEscolhida\)/, 'o resumo da seção Voz leva o selo F/M');
+  assert.match(v, /rotuloVoz\(o\.vozEscolhida\)/, 'o resumo da seção Voz leva o provedor por extenso');
   assert.match(v, /data-v="vozprov"/, 'botão de provedor e de voltar na gaveta');
   assert.match(v, /V\.maisVoz/, 'o nível do provedor fica no estado do vídeo');
   assert.match(m, /M\.voz\.prov/, 'o nível do provedor fica no estado da voz do Mídia');
   assert.match(m, /data-m="vozprov"/, 'botão de provedor e de voltar no Mídia');
-  assert.match(m, /rotuloVoz\(x\.v\)/, 'as vozes do Mídia levam o selo F/M');
+  assert.match(m, /rotuloVoz\(x\.v\)/, 'as vozes do Mídia levam o provedor por extenso');
   assert.match(m, /PROVEDORES_VOZ/, 'o Mídia usa os provedores do Vídeo');
   assert.doesNotMatch(m, /VOZES_TELA\.map/, 'o Mídia não lista mais as vozes misturadas');
   assert.match(

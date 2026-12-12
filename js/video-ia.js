@@ -144,7 +144,7 @@ const SYS_PLANO = () =>
 
 /* Modelos prontos: uma estrutura de vídeo que a IA segue (vale no vídeo com dados e no roteiro livre) */
 const MODELOS = [
-  { id: '', nome: 'Livre escolha', emoji: '✨' },
+  { id: '', nome: 'A IA escolhe', emoji: '✨' },
   {
     id: 'top5',
     nome: 'Top 5',

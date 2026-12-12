@@ -79,6 +79,11 @@ const texto = (sel, t, ms) =>
     .first()
     .waitFor({ timeout: ms || 8000 });
 const toast = t => pg.locator('#toast-t', { hasText: t }).waitFor({ timeout: 8000 });
+/* revisão (AV-042): cenas compactas expansíveis — abrir para ver foto/som, como a pessoa faria */
+const abreCenas = () =>
+  pg.evaluate(() =>
+    document.querySelectorAll('#vv details').forEach(d => (d.open = true))
+  );
 /* janela própria do app (pergunta/pedeTexto): espera aparecer, confere o texto e toca no botão principal (ou cancela) */
 async function janela(t, { cancelar = false, campo } = {}) {
   const d = pg.locator('.dlg').last();
@@ -911,15 +916,18 @@ test('modo Vídeo: busca os dados, a conferência barra número inventado e libe
   await pg.locator('#vped').fill('Quantos brasileiros existem hoje');
   await pg.locator('[data-v=montar]').click();
   await texto('#vv', 'Dados (1)');
+  await abreCenas();
   assert.deepEqual(buscadas, [URL_POP], 'o proxy buscou só o endereço do plano');
   await texto('#vv .vs.ok', 'conferido na fonte');
-  await texto('#vv .vs.mal', '250 milhões · fora da tabela');
+  await texto('#vv .vs.mal', '250 milhões · sem dado que confira');
   assert.ok(
     await pg.locator('[data-v=aprovar]').isDisabled(),
     'aprovar travado com número inventado'
   );
   await pg.locator('[data-v=corrigir]').click();
-  await texto('#vv .vs.ok', '213 milhões · na tabela');
+  await texto('#vv', 'Pronto para gerar');
+  await abreCenas();
+  await texto('#vv .vs.ok', '213 milhões · confere com os dados');
   assert.ok(
     await pg.locator('[data-v=aprovar]').isEnabled(),
     'aprovar liberado depois da correção'
@@ -1015,6 +1023,8 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('[data-v=sec][data-s=storyboard]').click();
   await pg.locator('[data-v=op][data-g=storyboard][data-x="1"]').click();
   await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'Roteiro (');
+  await abreCenas();
   await texto('#vv', 'trilha Calma');
   await texto('#vv details.vanim summary', 'Código da animação');
   await texto('[data-v=aprovar]', 'ver o storyboard');
@@ -1029,7 +1039,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
     c => c.metodo === 'POST' && /git\/commits$/.test(c.caminho)
   ).length;
   await pg.locator('[data-v=sbAprova]').click();
-  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   assert.equal(alvo.github.execucoes[1].inputs.modo, undefined, 'o vídeo inteiro');
   assert.equal(alvo.github.execucoes[1].inputs.pedido, alvo.github.execucoes[0].inputs.pedido);
   assert.equal(
@@ -1066,7 +1076,7 @@ test('modo Vídeo: aprovar grava o pedido num commit, dispara o Actions e mostra
   await pg.locator('[data-v=trocaVoz]').click();
   await pg.locator('#sh-l .it', { hasText: 'Francisca' }).click();
   await pg.waitForFunction(() => document.querySelectorAll('[data-v=apagaRel]').length === 1);
-  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   assert.equal(alvo.github.releases.length, 2);
   /* o Actions de verdade grava o LEIAME.md com uma linha por versão; aqui escrevemos à mão */
   const pasta = 'videos/' + item;
@@ -1411,6 +1421,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   await texto('#vv', 'Que tal um roteiro livre?', 15000);
   await pg.locator('[data-v=livreAgora]').click();
   await texto('#vv', 'Roteiro livre:', 15000);
+  await abreCenas();
   assert.deepEqual(lidas, [WIKI], 'o app leu o artigo da Wikipédia');
   await texto('#vv .vs.ok', 'conferido na Wikipédia');
   await texto('#vv .vev', 'Crowley escreve O Livro da Lei');
@@ -1421,7 +1432,7 @@ test('roteiro livre: tema sem dados oferece o roteiro livre; anos conferidos na 
   assert.ok((await pg.locator('#vv .vev').first().innerText()).includes('1904'));
   assert.ok(!(await pg.locator('#vv').innerText()).includes('1.904'));
   await pg.locator('[data-v=aprovar]').click();
-  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   const arq = Object.keys(alvo.github.arvoreDe('main')).find(k =>
     /^videos\/o-que-e-thelema-.*\/pedido\.json$/.test(k)
   );
@@ -1629,6 +1640,8 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
   await pg.locator('[data-v=mais][data-g=imagens]').click();
   await pg.locator('.vcard[data-g=imagens][data-x=fotos]').click();
   await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'Roteiro (', 15000);
+  await abreCenas();
   await texto('#vv', 'Sem foto para "coffe beens"', 15000);
   /* a busca abre no Brave (principal) com o termo da IA (errado); sem resultado, cai para o fallback e avisa */
   await pg.locator('[data-v=fotoAbre]').first().click();
@@ -1682,7 +1695,7 @@ test('📷 fotos da cena: Brave principal com Safe Search, fallback, troca de fo
     ['coffee beans', 'off'] /* reabrir depois de arrastar a folha para fechar */
   ]);
   await pg.locator('[data-v=aprovar]').click();
-  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   const arvore = alvo.github.arvoreDe('main');
   const nome = Object.keys(arvore).find(k => /^videos\/cafe-.*\/pedido\.json$/.test(k));
   const pasta = nome.replace(/\/pedido\.json$/, '');
@@ -1746,6 +1759,8 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
   await pg.locator('#vsvol').fill('70');
   await texto('[data-v=sec][data-s=sons]', '70%');
   await pg.locator('[data-v=montar]').click();
+  await texto('#vv', 'som em 1 cena(s)', 15000);
+  await abreCenas();
   await texto('#vv .vsom', 'Rain on roof', 15000);
   assert.match(JSON.stringify(alvo.ia.pedidos[0].systemInstruction), /SOM DE AMBIENTE/);
   /* a cena 2 não tinha som: dá para pôr um */
@@ -1756,9 +1771,9 @@ test('🔊 sons de ambiente: a IA marca a cena, o app acha no Freesound, dá par
   await pg.locator('[data-v=somEscolhe]').first().click();
   await texto('#vv', 'Ocean waves');
   assert.deepEqual(buscas, ['heavy rain', 'ocean waves']);
-  await texto('#vv', '2 som(ns) de ambiente');
+  await texto('#vv', 'som em 2 cena(s)');
   await pg.locator('[data-v=aprovar]').click();
-  await texto('#vv', 'Abrir o Release no GitHub', 20000);
+  await texto('#vv', 'Abrir no GitHub (Release)', 20000);
   const arvore = alvo.github.arvoreDe('main');
   const nome = Object.keys(arvore).find(k => /^videos\/chuva-.*\/pedido\.json$/.test(k));
   const pasta = nome.replace(/\/pedido\.json$/, '');

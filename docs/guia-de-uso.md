@@ -137,7 +137,7 @@ Entre pelo **botão de modos → 🎬 Vídeo**. O repositório `meus-videos` pre
 
 | Seção | Padrão | Observações |
 |---|---|---|
-| Modelo | ✨ Livre escolha | Top 5, Antes e depois, Você sabia?, Linha do tempo. |
+| Modelo | ✨ A IA escolhe | Top 5, Antes e depois, Você sabia?, Linha do tempo. |
 | Formato / Duração | Vertical 9:16 / ~60 s | A duração final sai do tempo da narração. |
 | Voz | Antonio | Vozes neurais grátis do Microsoft Edge. |
 | Trilha | Sem trilha | 7 estilos gerados na hora. Com trilha, aparece **Volume da trilha** e **▶ Testar com a voz**. |
@@ -155,7 +155,7 @@ Entre pelo **botão de modos → 🎬 Vídeo**. O repositório `meus-videos` pre
 
 ### 5.2 Revisar o roteiro
 
-- **📊 Dados**: cada número tem fonte, link, data e um selo: ✓ *conferido na fonte*, *conta com a tabela* ou ⚠ *não achei na fonte*.
+- **📊 Dados**: cada número tem fonte, link, data e um selo: ✓ *conferido na fonte*, *calculado dos outros dados* ou ⚠ *sem fonte — confira ou remova*.
 - **🎞️ Roteiro**: cada cena mostra a narração e os números dela marcados *na tabela* ou *fora da tabela*.
 - **Fotos**: **🔎 Trocar foto** abre a busca dentro da cena. Corrija o termo (em inglês costuma achar mais), escolha a fonte e toque numa foto.
 - **Sons**: **▶** ouve, **🔎 Trocar som** busca outro, **✖ Sem som** remove.

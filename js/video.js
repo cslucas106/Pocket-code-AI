@@ -160,14 +160,14 @@ const vozEdgeFallback = () =>
 /** Provedor de uma voz: "fish" quando o valor começa com "fish:", senão "edge" (Microsoft). */
 const provedorDe = (/** @type {any} */ valor) =>
   typeof valor === 'string' && valor.startsWith('fish:') ? 'fish' : 'edge';
-/** Selo do provedor: F (Fish Audio) ou M (Microsoft). */
-const seloVoz = (/** @type {any} */ valor) => (provedorDe(valor) === 'fish' ? 'F' : 'M');
-/** Nome da voz com o selo do provedor: "F Júlia", "M Antonio". */
-const rotuloVoz = (/** @type {any} */ valor) => seloVoz(valor) + ' ' + (NOMES_VOZ[valor] || valor);
+/** Provedor da voz por extenso (AV-053: "F"/"M" pareciam gênero e ninguém explicava). */
+const seloVoz = (/** @type {any} */ valor) => (provedorDe(valor) === 'fish' ? 'Fish' : 'Microsoft');
+/** Nome da voz com o provedor: "Fish · Júlia", "Microsoft · Antonio". */
+const rotuloVoz = (/** @type {any} */ valor) => seloVoz(valor) + ' · ' + (NOMES_VOZ[valor] || valor);
 /** Provedores do seletor de voz, na ordem em que aparecem: Fish Audio primeiro, Microsoft depois. */
 const PROVEDORES_VOZ = [
-  { id: 'fish', t: 'F Fish Audio' },
-  { id: 'edge', t: 'M Microsoft' }
+  { id: 'fish', t: 'Fish Audio' },
+  { id: 'edge', t: 'Microsoft' }
 ];
 /** Vozes de um provedor, na ordem atual da lista (Fish primeiro na lista geral; Edge com o padrão primeiro). */
 const vozesDoProvedor = (/** @type {string} */ prov) =>
@@ -395,7 +395,7 @@ function escolha(
   );
 }
 /** Voz em dois níveis: primeiro o provedor (Fish Audio ou Microsoft), depois só as vozes dele.
-    O selo F ou M acompanha a voz escolhida. Não muda o disparo: Fish continua com provedorVoz
+    O provedor acompanha a voz escolhida ("Fish · Júlia"). Não muda o disparo: Fish continua com provedorVoz
     fish + vozFish e Edge de fallback; Microsoft continua só com a voz do Edge.
     V.maisVoz = provedor aberto ('fish' | 'edge'), ou null no nível dos provedores. */
 function escolhaVoz(atual) {
@@ -442,7 +442,7 @@ const nomeTransicao = (/** @type {any} */ t) =>
 const nomeLegenda = (/** @type {any} */ l) =>
   l === false ? 'Sem legenda' : (LEGENDAS_TELA.find(x => x.v === l) || LEGENDAS_TELA[0]).t;
 const nomeEstilo = (/** @type {string} */ p) =>
-  p ? '📚 ' + String(p.split('/').pop()).replace(/\.md$/, '') : '🎬 Padrão';
+  p ? '📚 ' + String(p.split('/').pop()).replace(/\.md$/, '') : '🎬 Padrão do app';
 /** O que vai no fim do vídeo, em poucas palavras (título da seção Final do vídeo) */
 function resumoFinal(/** @type {any} */ o) {
   const l = [];
@@ -518,11 +518,18 @@ function telaPedido() {
       'modelo',
       'Modelo',
       modelo.emoji + ' ' + modelo.nome,
-      escolha(
-        'modelo',
-        MODELOS.map(m => ({ v: m.id, t: m.emoji + ' ' + m.nome })),
-        o.modelo,
-        'modelo'
+      juntaHtml(
+        html`<div class="hint">A estrutura que o roteiro segue. “A IA escolhe” deixa a IA decidir pelo assunto.</div>`,
+        escolha(
+          'modelo',
+          MODELOS.map(m => ({
+            v: m.id,
+            t: m.emoji + ' ' + m.nome,
+            s: m.id ? '' : 'a IA escolhe a estrutura que combina com o assunto'
+          })),
+          o.modelo,
+          'modelo'
+        )
       )
     ),
     secao(
@@ -689,7 +696,7 @@ function telaPedido() {
           'post',
           o.post,
           'Post e hashtags',
-          'a IA escreve o texto para postar nas redes (vem no Kit para postar e no post.txt)'
+          'a IA escreve o texto para postar nas redes (vem no Kit para postar)'
         ),
         semFinal
           ? html`<div class="hint">Sem fontes e sem aviso, o vídeo termina na última cena. Os créditos das fotos continuam na própria cena.</div>`
@@ -736,12 +743,12 @@ function estiloHtml() {
   const o = opcoes(),
     l = listaGuardada().filter(s => s.area === 'videos');
   const itens = [
-    { v: '', t: '🎬 Padrão', s: '' },
+    { v: '', t: '🎬 Padrão do app', s: 'o jeito padrão do app de escrever o roteiro (gancho, ritmo e cortes)' },
     ...l.map(s => ({ v: s.path, t: '📚 ' + s.nome, s: s.descricao || '' }))
   ];
   return secao(
     'direcao',
-    'Direção',
+    'Direção do roteiro',
     nomeEstilo(o.estilo),
     juntaHtml(
       escolha('estilo', itens, o.estilo, 'direção'),
@@ -788,21 +795,31 @@ function telaBuscando() {
 <button class="btn gh2" data-v="cancelaMontar">Cancelar</button>`;
 }
 
+/* AV-044: rótulo humano do dado. Id interno ("c1") ou rótulo igual ao id não é nome:
+   vira "Valor sem nome" e o dado cai no grupo recolhido de internos da revisão. */
+const rotuloDado = (/** @type {any} */ d) => {
+  const r = String((d && d.rotulo) || '').trim();
+  return r && r !== d.id && !/^[a-z]\d+$/i.test(r) ? r : '';
+};
 function linhaDado(/** @type {any} */ d) {
+  const nome = rotuloDado(d) || 'Valor sem nome';
   // sem conferência: só o valor, sem selo nem linha de fonte (não há o que conferir, e "não achei na fonte" seria falso)
   if (V.pedido && V.pedido.semConferencia === true)
-    return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div></div>`;
+    return html`<div class="vd"><div class="vdr"><span>${nome}</span><b>${valorTxt(d)}</b></div></div>`;
   const st = d.manual ? 'manual' : d.calculo != null ? 'conta' : V.ok && V.ok[d.id] ? 'ok' : 'mal';
   const selo =
     st === 'manual'
       ? html`<span class="vs conta">${ic('editar')} informado por você</span> <button class="lk vmini" data-v="tiraManual" data-id="${d.id}">remover</button>`
       : st === 'conta'
-        ? html`<span class="vs conta" title="${d.calculo}">conta com a tabela</span>`
+        ? html`<span class="vs conta" title="${d.calculo}">calculado dos outros dados</span>`
         : st === 'ok'
           ? html`<span class="vs ok">✓ conferido ${/wikipedia\.org/.test(d.url || '') ? 'na Wikipédia' : 'na fonte'}</span>`
-          : html`<span class="vs mal">⚠ não achei na fonte</span>`;
-  return html`<div class="vd"><div class="vdr"><span>${d.rotulo || d.id}</span><b>${valorTxt(d)}</b></div>
-<div class="vdf">${d.url ? html`<a href="${urlBonita(d.url)}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>` : d.fonte || ''} · ${d.data || 'sem data'} ${selo}</div></div>`;
+          : html`<span class="vs mal">⚠ sem fonte — confira ou remova</span>`;
+  const fonteHtml = d.url
+    ? html`<a href="${urlBonita(d.url)}" target="_blank" rel="noopener noreferrer">${d.fonte || 'fonte'}</a>`
+    : d.fonte || '';
+  return html`<div class="vd"><div class="vdr"><span>${nome}</span><b>${valorTxt(d)}</b></div>
+<div class="vdf">${fonteHtml}${fonteHtml ? ' · ' : ''}${d.data || 'sem data'} ${selo}</div></div>`;
 }
 
 /* o que aparece na tela além da narração: os eventos da linha do tempo e os itens da lista */
@@ -1102,8 +1119,8 @@ function marcasNumeros(/** @type {string} */ txt, /** @type {any[]} */ dados) {
   if (!nums.length) return '';
   return html`<div class="vns">${nums.map(n =>
     bateComTabela(n, dados)
-      ? html`<span class="vs ok">${n.texto} · na tabela</span>`
-      : html`<span class="vs mal">${n.texto} · ${n.limite ? 'não confere' : 'fora da tabela'}</span>`
+      ? html`<span class="vs ok">${n.texto} · confere com os dados</span>`
+      : html`<span class="vs mal">${n.texto} · ${n.limite ? 'não confere com os dados' : 'sem dado que confira'}</span>`
   )}</div>`;
 }
 
@@ -1142,42 +1159,63 @@ function telaGanchos(/** @type {any} */ p, /** @type {any[]} */ dados) {
       );
       return html`<button class="vgancho${on ? ' on' : ''}" data-v="gancho" data-i="${i}" aria-pressed="${on}"><b>${on ? html`${ic('check')} ` : ''}${x.titulo || 'Abertura ' + (i + 1)}</b>${
         x.subtitulo ? html`<small>${x.subtitulo}</small>` : ''
-      }<span>${ic('chat')} ${x.narracao}</span>${fora ? html`<span class="vs mal">tem número fora da tabela</span>` : ''}</button>`;
+      }<span>${ic('chat')} ${x.narracao}</span>${fora ? html`<span class="vs mal">tem número sem dado que confira</span>` : ''}</button>`;
     }
   )}</div>`;
 }
 
+/* AV-042/043: revisão como revisão, não como relatório — resumo e estado de aprovação no topo,
+   problemas primeiro (com link para a cena/dado), cenas compactas expansíveis e o resto recolhido. */
 function telaRevisao() {
   const p = V.pedido || { dados: [], cenas: [] };
   const dados = (p.dados || []).filter((/** @type {any} */ d) => d && typeof d.valor === 'number');
+  const cenas = p.cenas || [];
+  const erros = V.erros || [];
   const pendente = (V.faltando || []).length && !V.faltaOk;
-  const pode = !(V.erros || []).length && !pendente;
+  const pode = !erros.length && !pendente;
+  const o = opcoes();
+  const fotos = cenas.filter((/** @type {any} */ c) => c.foto || c.minhaFoto).length;
+  const sons = cenas.filter((/** @type {any} */ c) => c.som).length;
+  const semFonte = dados.filter(
+    (/** @type {any} */ d) => !d.manual && d.calculo == null && !(V.ok && V.ok[d.id])
+  ).length;
+  const estado = pode
+    ? html`<span class="vs ok">✓ Pronto para gerar</span>`
+    : erros.length
+      ? html`<span class="vs mal">⚠ ${erros.length} problema(s) impedem aprovar</span>`
+      : html`<span class="vs mal">⚠ Resolva o aviso “Não achei” para aprovar</span>`;
+  const resumo = [
+    `${cenas.length} cenas`,
+    `~${V.o.duracao}s`,
+    V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16',
+    dados.length ? `${dados.length} dados` : '',
+    fotos ? `foto em ${fotos} cena(s)` : '',
+    sons ? `som em ${sons} cena(s)` : ''
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  /* problema com cena/dado citado vira link para o lugar (AV-043) */
+  const alvoProblema = (/** @type {string} */ e) => {
+    const m = /cena (\d+)/i.exec(e);
+    if (m && cenas[Number(m[1]) - 1]) return 'vcena-' + (Number(m[1]) - 1);
+    return /dado|tabela|fonte/i.test(e) ? 'vdados' : '';
+  };
+  const dadosNomeados = dados.filter(d => rotuloDado(d));
+  const dadosInternos = dados.filter(d => !rotuloDado(d));
+  const metadados = `voz ${rotuloVoz(o.vozEscolhida)} · trilha ${MUSICA_NOME[o.musica]}${o.musica !== 'nenhuma' ? ' ' + o.musicaVolume + '%' : ''} · legenda ${nomeLegenda(o.legenda)
+    .replace(/^\S+\s/, '')
+    .toLowerCase()}${o.fundos ? ' · ' + cenas.filter((/** @type {any} */ c) => c.fundo).length + ' imagens de fundo' : ''} · tema ${o.tema === 'ia' ? nomeTema(p.tema || 'escuro') + ' (a IA escolheu)' : nomeTema(o.tema)} · efeitos: ${o.efeitos === 'ia' ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)' : nomeEfeitos(o.efeitos)} · transição: ${o.transicao === 'ia' ? 'a IA escolhe' : nomeTransicao(o.transicao)}${o.estilo ? ' · direção ' + nomeEstilo(o.estilo) : ''} · fim: ${resumoFinal(o)}`;
   return juntaHtml(
-    html`<div class="sec"><h3>${p.titulo || 'Roteiro'}</h3>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${opcoes().avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}<div class="hint">${V.o.formato === 'horizontal' ? 'Horizontal 16:9' : 'Vertical 9:16'} · ~${V.o.duracao}s · voz ${NOMES_VOZ[opcoes().vozEscolhida] || opcoes().vozEscolhida} · trilha ${MUSICA_NOME[opcoes().musica]}${opcoes().musica !== 'nenhuma' ? ' ' + opcoes().musicaVolume + '%' : ''} · legenda ${nomeLegenda(
-      opcoes().legenda
-    )
-      .replace(/^\S+\s/, '')
-      .toLowerCase()}${
-      opcoes().fundos
-        ? ' · ' +
-          (p.cenas || []).filter((/** @type {any} */ c) => c.fundo).length +
-          ' imagens de fundo'
-        : opcoes().imagens === 'fotos'
-          ? ' · ' + (p.cenas || []).filter((/** @type {any} */ c) => c.foto).length + ' fotos'
-          : ''
-    } · tema ${opcoes().tema === 'ia' ? nomeTema(p.tema || 'escuro') + ' (a IA escolheu)' : nomeTema(opcoes().tema)} · efeitos: ${
-      opcoes().efeitos === 'ia'
-        ? nomeEfeitos(p.efeitos && p.efeitos !== true ? p.efeitos : 'completo') + ' (a IA escolheu)'
-        : nomeEfeitos(opcoes().efeitos)
-    } · transição: ${
-      opcoes().transicao === 'ia' ? 'a IA escolhe' : nomeTransicao(opcoes().transicao)
-    }${opcoes().estilo ? ' · direção ' + nomeEstilo(opcoes().estilo) : ''} · fim: ${resumoFinal(opcoes())}${
-      opcoes().sons === 'ia'
-        ? ' · ' +
-          (p.cenas || []).filter((/** @type {any} */ c) => c.som).length +
-          ' som(ns) de ambiente'
-        : ''
-    }</div></div>`,
+    html`<div class="sec vrev-topo"><h3>${p.titulo || 'Roteiro'}</h3><div class="vrev-estado">${estado}</div><div class="hint">${resumo}</div>${p.livre ? html`<div class="vs conta">${p.semConferencia ? html`${ic('foguete')} Sem conferência` : html`${ic('editar')} Roteiro livre`}${o.avisoIA ? ': o fim do vídeo avisa que o texto foi escrito com IA' : ' (sem aviso de IA no fim)'}</div>` : ''}</div>`,
+    erros.length
+      ? html`<div class="warn vmal"><b>A conferência achou ${erros.length} problema(s):</b><ul>${erros.map(
+          (/** @type {string} */ e) => {
+            const alvo = alvoProblema(e);
+            return html`<li>${e}${alvo ? html` <button class="lk vmini" data-v="irPara" data-alvo="${alvo}">ver onde</button>` : ''}</li>`;
+          }
+        )}</ul></div>
+<button class="btn ai" data-v="corrigir">${ic('ferramenta')} Corrigir com a IA</button>`
+      : '',
     pendente
       ? html`<div class="warn"><b>Não achei nas fontes:</b><ul>${V.faltando.map(
           (/** @type {any} */ f, /** @type {number} */ i) =>
@@ -1187,32 +1225,26 @@ function telaRevisao() {
       : '',
     V.form ? formManual() : '',
     telaGanchos(p, dados),
-    html`<div class="sec"><h3>${ic('grafico')} Dados (${dados.length})</h3>${dados.length ? dados.map(linhaDado) : html`<p class="hint">Nenhum dado.</p>`}
-<button class="lk" data-v="manual" data-i="-1">${ic('mais')} Adicionar um dado meu</button></div>`,
-    html`<div class="sec"><h3>${ic('filme')} Roteiro (${(p.cenas || []).length} cenas)</h3>${(
-      p.cenas || []
-    ).map(
-      (
-        /** @type {any} */ c,
-        /** @type {number} */ i
-      ) => html`<div class="vcena"><div class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</div>
-${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(c, i)}${somDaCena(c, i)}<div>🗣️ ${c.narracao || ''}</div>${marcasNumeros(c.narracao || '', dados)}${
-        c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''
-      }${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div>`
+    html`<div class="sec"><h3>${ic('filme')} Roteiro (${cenas.length} cenas)</h3><p class="hint">Toque numa cena para ver foto, som e detalhes.</p>${cenas.map(
+      (/** @type {any} */ c, /** @type {number} */ i) => {
+        const aberta =
+          (V.busca && V.busca.i === i) ||
+          (V.buscaSom && V.buscaSom.i === i) ||
+          !!c.minhaFoto ||
+          (V.cenasAbertas || []).includes(i);
+        const mal = numerosDoTexto(c.narracao || '').some(n => !bateComTabela(n, dados));
+        return html`<details class="vcena" id="vcena-${i}"${aberta ? ' open' : ''}><summary><span class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</span><span class="vcena-narr">🗣️ ${c.narracao || ''}</span><span>${c.foto || c.minhaFoto ? html`<span class="vs conta">com foto</span>` : ''}${c.som ? html`<span class="vs conta">com som</span>` : ''}${mal ? html`<span class="vs mal">número sem dado que confira</span>` : ''}</span></summary><div class="vcena-corpo">${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(c, i)}${somDaCena(c, i)}${marcasNumeros(c.narracao || '', dados)}${c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''}${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div></details>`;
+      }
     )}</div>`,
+    html`<details class="sec vdet" id="vdados"${semFonte || dadosInternos.length || dados.some(d => d.manual) ? ' open' : ''}><summary>${ic('grafico')} Dados (${dados.length})${semFonte ? ` · ${semFonte} sem fonte` : ''}</summary><div class="vdet-corpo">${dadosNomeados.length ? dadosNomeados.map(linhaDado) : dados.length ? '' : html`<p class="hint">Nenhum dado.</p>`}${dadosInternos.length ? html`<details class="vdet-in"><summary>Dados internos (${dadosInternos.length})</summary>${dadosInternos.map(linhaDado)}</details>` : ''}
+<button class="lk" data-v="manual" data-i="-1">${ic('mais')} Adicionar um dado meu</button></div></details>`,
     p.post
-      ? html`<div class="sec"><h3>${ic('anuncio')} Texto para postar</h3><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">Vai junto do vídeo no Release (post.txt), com as fontes, e a capa (capa.jpg).</div></div>`
+      ? html`<details class="sec vdet"><summary>${ic('anuncio')} Texto para postar</summary><div class="vdet-corpo"><div>${p.post.texto}</div>${marcasNumeros(p.post.texto, dados)}<div class="hint">${(p.post.hashtags || []).join(' ')}</div><div class="hint">O texto e a capa para postar vão junto do vídeo, com as fontes. <small>arquivos post.txt e capa.jpg</small></div></div></details>`
       : '',
-    (V.erros || []).length
-      ? html`<div class="warn vmal"><b>A conferência achou ${V.erros.length} problema(s):</b><ul>${V.erros.map((/** @type {string} */ e) => html`<li>${e}</li>`)}</ul></div>
-<button class="btn ai" data-v="corrigir">${ic('ferramenta')} Corrigir com a IA</button>`
-      : '',
-    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${opcoes().storyboard ? html`${ic('check')} Aprovar e ver o storyboard` : html`${ic('check')} Aprovar e gerar o vídeo`}</button>
+    html`<details class="sec vdet"><summary>${ic('ajustes')} Ajustes deste vídeo</summary><div class="vdet-corpo hint">${metadados}</div></details>`,
+    html`<button class="btn gh" data-v="aprovar"${pode ? '' : ' disabled'}>${o.storyboard ? html`${ic('check')} Aprovar e ver o storyboard` : html`${ic('check')} Aprovar e gerar o vídeo`}</button>${pode ? html`<div class="btn-motivo">Pronto para gerar.</div>` : html`<div class="btn-motivo">${pendente ? 'Resolva o aviso “Não achei” (no topo) para liberar.' : `Corrija os ${erros.length} problema(s) (no topo) para liberar.`}</div>`}
 <button class="btn gh2" data-v="mudar">${ic('editar')} Pedir uma mudança à IA</button>
-<button class="btn gh2" data-v="recomecar">Recomeçar</button>`,
-    pode
-      ? ''
-      : html`<div class="btn-motivo">${pendente ? 'Resolva o aviso "Não achei" para liberar.' : 'Corrija os problemas para liberar.'}</div>`
+<button class="btn gh2" data-v="recomecar">Recomeçar</button>`
   );
 }
 
@@ -1308,17 +1340,17 @@ function kitPostar(/** @type {any} */ r) {
       ? html`<textarea class="vpost" id="vpost" readonly rows="7" aria-label="Texto para postar">${texto}</textarea><button class="btn gh2" data-v="copiaPost">${ic('copiar')} Copiar texto do post</button>`
       : ped
         ? post
-          ? html`<p class="hint">O texto está no post.txt, logo abaixo.</p>`
+          ? html`<p class="hint">O texto para postar está logo abaixo.</p>`
           : ''
         : html`<p class="hint">Carregando o texto do post…</p>`,
     html`<div class="varqs">${[
-      [capa, '🖼️ capa.jpg'],
-      [post, '📝 post.txt']
+      [capa, '🖼️ Capa para postar', 'capa.jpg'],
+      [post, '📝 Texto para postar', 'post.txt']
     ]
       .filter(([x]) => x)
       .map(
-        ([x, t]) =>
-          html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span></a>`
+        ([x, t, arq]) =>
+          html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${arq}</small></a>`
       )}</div></div>`
   );
 }
@@ -1352,7 +1384,7 @@ function telaPronto() {
     html`<div class="varqs">${arqs.map(
       ([x, t]) =>
         html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
-    )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir o Release no GitHub</a></div>`,
+    )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub (Release)</a></div>`,
     kitPostar(r),
     v && semAudio && itemDoRelease(r.tag_name)
       ? juntaHtml(
@@ -1408,7 +1440,15 @@ function telaErro() {
       ? html`<a class="btn gh2" href="${V.run.url}" target="_blank" rel="noopener noreferrer">Ver o que aconteceu no GitHub</a>`
       : '',
     V.pedido ? html`<button class="btn ai" data-v="voltaRevisao">↩ Voltar ao roteiro</button>` : '',
-    html`<button class="btn gh2" data-v="recomecar">Recomeçar</button>`
+    /* AV-047: erro nunca apaga a entrada — tentar de novo e voltar mantêm tema e ajustes */
+    V.o && V.o.pedido && !V.run
+      ? juntaHtml(
+          html`<button class="btn gh" data-v="tentarDeNovo">${ic('atualizar')} Tentar de novo</button>`,
+          html`<button class="btn gh2" data-v="trocarModelo">Trocar de modelo e tentar</button>`,
+          html`<p class="hint">Seu tema e os ajustes ficam como estão: “${V.o.pedido}”</p>`
+        )
+      : '',
+    html`<button class="btn gh2" data-v="recomecar">Recomeçar do zero</button>`
   );
 }
 
@@ -1468,6 +1508,7 @@ async function montar(/** @type {any[]} */ anteriores = [], nota = '') {
   log = [];
   const antigo = { ...V };
   V.semDados = false;
+  V.msg = '';
   V.fase = 'buscando';
   guarda();
   desenhaVideo();
@@ -1886,7 +1927,7 @@ async function seguir() {
         ? 'A geração foi cancelada.'
         : 'O GitHub Actions falhou (' +
           fim.run.conclusion +
-          '). Se foi na conferência dos números, o roteiro tem número fora da tabela.';
+          '). Se foi na conferência dos números, o roteiro tem número sem dado que confira.';
     return;
   }
   V.msg = 'Buscando os arquivos…';
@@ -2040,6 +2081,19 @@ async function testaTrilha() {
 }
 
 async function cliqueVideo(/** @type {Event} */ e) {
+  /* cena aberta na mão continua aberta no redesenho (escolher foto/som redesenha a revisão) */
+  const sum = /** @type {HTMLElement|null} */ (
+    /** @type {HTMLElement} */ (e.target).closest('details.vcena > summary')
+  );
+  if (sum) {
+    const det = /** @type {HTMLDetailsElement} */ (sum.parentElement);
+    const i = Number(String(det.id).replace('vcena-', ''));
+    const abertas = new Set(V.cenasAbertas || []);
+    if (det.open) abertas.delete(i);
+    else abertas.add(i);
+    V.cenasAbertas = [...abertas];
+    guarda();
+  }
   const b = /** @type {HTMLElement|null} */ (
     /** @type {HTMLElement} */ (e.target).closest('[data-v]')
   );
@@ -2127,7 +2181,25 @@ async function cliqueVideo(/** @type {Event} */ e) {
     await loadCfg();
     return desenhaVideo();
   }
-  if (a === 'montar') return montar();
+  if (a === 'montar' || a === 'tentarDeNovo') return montar();
+  if (a === 'trocarModelo') {
+    /* volta ao pedido com tema e ajustes; o cartão de erro sai da tela (AV-047) */
+    V.fase = 'pedido';
+    V.msg = '';
+    V.semDados = false;
+    guarda();
+    desenhaVideo();
+    toast('Tema mantido. Troque o modelo de IA em Ajustes e toque em escrever o roteiro.', 7000);
+    return;
+  }
+  if (a === 'irPara') {
+    const alvo = document.getElementById(String(b.dataset.alvo || ''));
+    if (alvo) {
+      if (alvo.tagName === 'DETAILS') /** @type {HTMLDetailsElement} */ (alvo).open = true;
+      alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    return;
+  }
   if (a === 'livreAgora') {
     V.o.livre = true;
     V.semDados = false;
@@ -2165,6 +2237,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
       c = ((V.pedido && V.pedido.cenas) || [])[i];
     if (!c) return;
     paraSom();
+    V.cenasAbertas = [...new Set([...(V.cenasAbertas || []), i])];
     V.buscaSom = { i, termo: c.somBusca || '', lista: null };
     desenhaVideo();
     if (V.buscaSom.termo) return buscaSomDaCena();
@@ -2258,6 +2331,7 @@ async function cliqueVideo(/** @type {Event} */ e) {
         { Brave: 'brave', 'Wikimedia Commons': 'commons', Pixabay: 'pixabay', NASA: 'nasa' }[
           c.foto.fonte
         ];
+    V.cenasAbertas = [...new Set([...(V.cenasAbertas || []), i])];
     V.busca = {
       i,
       termo: c.fotoBusca || '',
@@ -2533,8 +2607,13 @@ async function cliqueVideo(/** @type {Event} */ e) {
   if (a === 'novo' || a === 'recomecar') {
     if (
       a === 'recomecar' &&
-      V.pedido &&
-      !(await pergunta('Apagar este roteiro e começar outro?', { sim: 'Recomeçar', nao: 'Voltar' }))
+      (V.pedido || (V.o && V.o.pedido)) &&
+      !(await pergunta(
+        V.pedido
+          ? 'Apagar este roteiro e o tema e começar do zero?'
+          : 'Apagar o tema digitado e começar do zero?',
+        { sim: 'Recomeçar do zero', nao: 'Voltar', perigo: 1 }
+      ))
     )
       return;
     /* storyboard que não virou vídeo: apaga o Release dele e a pasta do pedido (se nenhum vídeo usa) */
@@ -2605,6 +2684,8 @@ async function desenhaListaVideos() {
       : html`<div class="em"><b>Nenhum vídeo ainda</b>Crie o primeiro na aba Criar.<button class="btn gh" data-vc="criar">${ic('video')} Criar um vídeo</button></div>`;
     el.onclick = async (/** @type {Event} */ e) => {
       const alvo = /** @type {HTMLElement} */ (e.target);
+      if (alvo.closest('[data-vc="ajustes"]')) return abreVideoAba('vset');
+      if (alvo.closest('[data-vc="recarrega"]')) return desenhaListaVideos();
       if (alvo.closest('[data-vc]')) return abreVideoAba('video');
       const del = /** @type {HTMLButtonElement|null} */ (alvo.closest('[data-vdel]'));
       if (del) {
@@ -2618,7 +2699,15 @@ async function desenhaListaVideos() {
       abreVideoAba('video');
     };
   } catch (e) {
-    el.innerHTML = html`<div class="warn">${String((e && e.message) || e)}</div>`;
+    /* AV-060: erro em linguagem de uso, com saída — nada de "GitHub: Not Found" cru */
+    const bruto = String((e && e.message) || e);
+    const naoAchou = /not found|404/i.test(bruto);
+    el.innerHTML = html`<div class="em"><b>${naoAchou ? 'Não achei o repositório dos vídeos' : 'Não consegui carregar os vídeos'}</b>${naoAchou ? 'Ele pode ainda não existir, ou o nome nos Ajustes do vídeo está diferente. Confira o repositório (dono/nome) e tente de novo.' : 'Confira a conexão e tente de novo.'}<button class="btn gh" data-vc="recarrega">${ic('atualizar')} Tentar de novo</button><button class="btn gh2" data-vc="ajustes">${ic('ajustes')} Abrir Ajustes do vídeo</button><div class="hint">${bruto}</div></div>`;
+    el.onclick = (/** @type {Event} */ ev) => {
+      const alvo = /** @type {HTMLElement} */ (ev.target);
+      if (alvo.closest('[data-vc="ajustes"]')) return abreVideoAba('vset');
+      if (alvo.closest('[data-vc="recarrega"]')) return desenhaListaVideos();
+    };
   }
 }
 
@@ -2724,6 +2813,9 @@ async function cliqueFontes(/** @type {Event} */ e) {
 }
 
 /* ---------- Ajustes do vídeo e da mídia ---------- */
+/* AV-062: voz padrão com o mesmo seletor em dois níveis do Criar/Mídia (provedor → vozes) */
+let ajustesVozAberto = false;
+let ajustesVozProv = /** @type {string|null} */ (null);
 async function desenhaAjustesVideo() {
   const r = (await repoVideos().catch(() => '')) || '';
   const vel = prefs.vVel || '+0%';
@@ -2733,10 +2825,26 @@ async function desenhaAjustesVideo() {
 <input type="text" id="vrepo" aria-label="Repositório dos vídeos (dono/nome)" value="${prefs.vRepo || r}" placeholder="dono/meus-videos" autocapitalize="off" autocomplete="off" spellcheck="false">
 <div class="vcs"><button class="lk" data-vs="salvaRepo">Salvar</button><button class="lk" data-vs="confere">Conferir</button></div>
 <div class="hint" id="vrepoSt">Público: o GitHub Actions é grátis e sem limite. Nenhuma chave fica lá.</div></div>
-<div class="sec"><h3>${ic('mic')} Voz padrão</h3><div class="vcs">${VOZES_TELA.map(
-      x =>
-        html`<button class="vc${(prefs.vVoz || VOZ_PADRAO) === x.v ? ' on' : ''}" data-vs="voz" data-x="${x.v}" aria-pressed="${(prefs.vVoz || VOZ_PADRAO) === x.v}">${rotuloVoz(x.v)}</button>`
-    )}</div>
+<div class="sec"><h3>${ic('mic')} Voz padrão</h3>${(() => {
+      const atual = prefs.vVoz || VOZ_PADRAO;
+      return juntaHtml(
+        html`<div class="vcs vesc"><button class="vc on" data-vs="voz" data-x="${atual}" aria-pressed="true">${rotuloVoz(atual)}</button><button class="vc vmais${ajustesVozAberto ? ' on' : ''}" data-vs="vozmais" aria-expanded="${ajustesVozAberto}" aria-label="${(ajustesVozAberto ? 'Fechar as opções de ' : 'Mais opções de ') + 'voz'}">${ajustesVozAberto ? '✕' : '＋'}</button></div>`,
+        !ajustesVozAberto
+          ? ''
+          : !ajustesVozProv
+            ? html`<div class="vopc">${PROVEDORES_VOZ.map(
+                pr =>
+                  html`<button class="vc vcard" data-vs="vozprov" data-x="${pr.id}" aria-pressed="false"><b>${pr.t}</b><small>${vozesDoProvedor(pr.id).length} vozes${provedorDe(atual) === pr.id ? ' · atual: ' + rotuloVoz(atual) : ''}</small></button>`
+              )}</div>`
+            : juntaHtml(
+                html`<div class="vcs">${vozesDoProvedor(ajustesVozProv).map(
+                  x =>
+                    html`<button class="vc${atual === x.v ? ' on' : ''}" data-vs="voz" data-x="${x.v}" aria-pressed="${atual === x.v}">${rotuloVoz(x.v)}</button>`
+                )}</div>`,
+                html`<button class="lk" data-vs="vozprov" data-x="">← Provedores</button>`
+              )
+      );
+    })()}
 <label>Velocidade da fala</label><div class="vcs">${['-10%', '+0%', '+10%', '+20%'].map(
       x =>
         html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
@@ -2763,7 +2871,20 @@ async function cliqueAjustesVideo(/** @type {Event} */ e) {
     repoAviso = c.ok ? '' : c.msg;
     return;
   }
+  if (a === 'vozmais') {
+    ajustesVozAberto = !ajustesVozAberto;
+    ajustesVozProv = null;
+    return desenhaAjustesVideo();
+  }
+  if (a === 'vozprov') {
+    ajustesVozProv = String(b.dataset.x || '') || null;
+    return desenhaAjustesVideo();
+  }
   if (a === 'voz' || a === 'vel') {
+    if (a === 'voz') {
+      ajustesVozAberto = false;
+      ajustesVozProv = null;
+    }
     prefs[a === 'voz' ? 'vVoz' : 'vVel'] = b.dataset.x;
     if (a === 'voz') V.o.voz = b.dataset.x;
     salvar('pf', prefs);
@@ -2897,5 +3018,6 @@ export {
   desenhaAjustesVideo,
   NOMES_VOZ,
   linhaDado,
+  rotuloDado,
   _video
 };

@@ -6,6 +6,7 @@ const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
 if (!Array.isArray(items)) items = [];
 let selected = null, busy = false, screen = 'create', clockTimer = null;
+let promptAtual = '', videosErro = '';
 const watching = new Set();
 
 const SYS = [
@@ -154,12 +155,13 @@ function drawCreate() {
   ['Motion graphics', 'Movimento de câmera', 'Tipografia cinética', 'Remotion'].forEach(x => tags.append(node('span', '', x)));
   hero.append(tags); root.append(hero);
   const form = node('section', 'cin-panel'), label = node('label', '', 'O que vamos criar?'), prompt = node('textarea');
-  prompt.id = 'cin-prompt'; prompt.rows = 4;
+  prompt.id = 'cin-prompt'; prompt.rows = 4; prompt.value = promptAtual;
+  prompt.addEventListener('input', () => { promptAtual = prompt.value; });
   prompt.placeholder = 'Ex.: Um vídeo cinematográfico sobre a exploração espacial, com sensação de descoberta e escala.';
   label.htmlFor = 'cin-prompt'; form.append(label, prompt);
   const actions = node('div', 'cin-actions'), plan = button('Criar roteiro com IA', 'cin-primary', createPlan);
-  plan.disabled = busy; actions.append(plan, button('Limpar', 'cin-secondary', () => { prompt.value = ''; }));
-  form.append(actions, node('p', 'cin-hint', 'A IA prepara as cenas; o Remotion renderiza o vídeo. O roteiro fica aqui apenas até você iniciar a renderização.'));
+  plan.disabled = busy; actions.append(plan, button('Limpar tema', 'cin-secondary', () => { prompt.value = ''; promptAtual = ''; prompt.focus(); }));
+  form.append(actions, node('p', 'cin-hint', 'A IA prepara as cenas; o Remotion renderiza o vídeo. O roteiro fica guardado neste aparelho até você descartar ou renderizar.'));
   root.append(form);
   const drafts = items.filter(x => x.status === 'draft');
   const p = drafts[0];
@@ -174,7 +176,11 @@ function drawCreate() {
       scenes.append(card);
     });
     panel.append(scenes);
-    panel.append(button('Renderizar vídeo', 'cin-primary', () => renderProject(p.id)));
+    panel.append(node('p', 'cin-hint', 'Rascunho guardado neste aparelho até você descartar ou renderizar.'));
+    const acts = node('div', 'cin-actions');
+    acts.append(button('Renderizar vídeo', 'cin-primary', () => renderProject(p.id)),
+      button('Descartar roteiro', 'cin-danger', () => discardDraft(p.id)));
+    panel.append(acts);
     root.append(panel);
   }
 }
@@ -216,7 +222,7 @@ function drawPlayer() {
   meta.append(node('span', '', 'Criado em ' + new Date(p.createdAt).toLocaleString('pt-BR')));
   if (p.completedAt) meta.append(node('span', '', 'Concluído em ' + new Date(p.completedAt).toLocaleString('pt-BR')));
   if (p.releaseUrl) {
-    const a = node('a', 'cin-release', 'Abrir Release privado'); a.href = p.releaseUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
+    const a = node('a', 'cin-release', 'Abrir no GitHub (Release privado)'); a.href = p.releaseUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
   }
   panel.append(meta, button('Voltar aos vídeos', 'cin-secondary', showVideos));
   root.append(panel);
@@ -229,7 +235,14 @@ function drawVideos() {
   head.append(group, node('span', 'cin-count', String(items.filter(x => x.status === 'ready').length)));
   panel.append(head);
   const ready = items.filter(x => x.status === 'ready').sort((a,b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
-  if (!ready.length) panel.append(node('p', 'cin-empty', 'Os vídeos concluídos aparecerão aqui.'));
+  if (videosErro) {
+    const box = node('div', 'cin-erro');
+    box.append(node('b', '', 'Não consegui atualizar os vídeos'),
+      node('p', 'cin-hint', 'Confira a conexão e tente de novo. Os vídeos já guardados neste aparelho continuam aqui.'),
+      button('Tentar de novo', 'cin-secondary', () => { videosErro = ''; drawVideos(); refreshStatus(); }));
+    panel.append(box);
+  }
+  if (!ready.length && !videosErro) panel.append(node('p', 'cin-empty', 'Os vídeos concluídos aparecerão aqui.'));
   ready.forEach(p => {
     const card = node('article', 'cin-library-item'), open = button('', 'cin-video-open', () => showPlayer(p));
     const poster = node('div', 'cin-poster');
@@ -257,6 +270,7 @@ function draw() {
 async function createPlan() {
   if (busy) return;
   const prompt = $('#cin-prompt') && $('#cin-prompt').value.trim();
+  if (prompt) promptAtual = prompt;
   if (!prompt || prompt.length < 12) return toast('Descreva melhor o vídeo (pelo menos 12 caracteres).');
   if (!servidor.ok || !servidor.ai[prefs.prov]) return toast('Configure uma IA em Ajustes antes de criar o roteiro.');
   busy = true; drawCreate();
@@ -270,6 +284,14 @@ async function createPlan() {
     toast('Roteiro criado. Confira as cenas antes de renderizar.', 5000, 'ok');
   } catch (e) { toast(e.message || 'Falha ao criar roteiro.', 7000, 'erro'); }
   finally { busy = false; drawCreate(); }
+}
+async function discardDraft(id) {
+  const p = items.find(x => x.id === id);
+  if (!p || busy) return;
+  if (!(await pergunta('Descartar o roteiro "' + p.title + '"? As cenas somem deste aparelho e nenhum vídeo é gerado. O tema continua no campo para tentar de novo.', { sim: 'Descartar roteiro', nao: 'Voltar', perigo: 1 }))) return;
+  items = items.filter(x => x.id !== id);
+  if (selected === id) selected = null;
+  save(); drawCreate(); toast('Roteiro descartado.', 5000, 'ok');
 }
 async function renderProject(projectId) {
   const p = items.find(x => x.id === projectId);
@@ -366,6 +388,7 @@ async function refreshStatus(openScreen) {
         item.steps = (jobs.jobs || []).flatMap(j => (j.steps || []).map(s => ({ name: s.name, status: s.status, conclusion: s.conclusion, startedAt: s.started_at ? Date.parse(s.started_at) : null, completedAt: s.completed_at ? Date.parse(s.completed_at) : null })));
       }
     }
+    videosErro = '';
     save();
     const running = items.find(x => x.status === 'rendering' || x.status === 'publishing');
     if (running) {
@@ -375,7 +398,11 @@ async function refreshStatus(openScreen) {
       const p = current(); if (p && p.status === 'ready') showPlayer(p);
     }
     if (screen === 'cinematic-videos') drawVideos();
-  } catch (e) { toast('Não consegui atualizar os vídeos: ' + (e.message || e), 7000, 'erro'); }
+  } catch (e) {
+    videosErro = String((e && e.message) || e);
+    if (screen === 'cinematic-videos') drawVideos();
+    else toast('Não consegui atualizar os vídeos. Confira a conexão e tente de novo.', 7000, 'erro');
+  }
 }
 async function deleteProject(id) {
   const p = items.find(x => x.id === id);

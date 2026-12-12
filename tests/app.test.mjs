@@ -4475,7 +4475,7 @@ test('vídeo: revisão sem conferência mostra só o valor, sem selo nem fonte (
     assert.match(ok, /2024/);
     vmApp('_video.set({pedido:{dados:[], cenas:[]}, ok:{}})', F);
     const mal = run(F, 'linhaDado(_dado)');
-    assert.match(mal, /⚠ não achei na fonte/);
+    assert.match(mal, /⚠ sem fonte — confira ou remova/);
   } finally {
     vmApp('_video.set(_vsalvo)', F);
   }
@@ -5014,17 +5014,17 @@ test('vídeo: menu Voz lista o Fish primeiro e as Edge depois, todas com nome (V
   assert.equal(run(F, 'NOMES_VOZ["fish:"]'), 'Padrão do Fish');
 });
 
-test('vídeo: selo F/M na voz e provedores do seletor em dois níveis', () => {
+test('vídeo: provedor por extenso na voz (AV-053) e provedores do seletor em dois níveis', () => {
   assert.equal(run(F, 'provedorDe("fish:eb81775a43bc469dafda02de59d13cb7")'), 'fish');
   assert.equal(run(F, 'provedorDe("fish:")'), 'fish');
   assert.equal(run(F, 'provedorDe("pt-BR-AntonioNeural")'), 'edge');
   assert.equal(run(F, 'provedorDe(undefined)'), 'edge');
-  assert.equal(run(F, 'seloVoz("fish:")'), 'F');
-  assert.equal(run(F, 'seloVoz("pt-BR-AntonioNeural")'), 'M');
-  assert.equal(run(F, 'rotuloVoz("fish:eb81775a43bc469dafda02de59d13cb7")'), 'F Júlia');
-  assert.equal(run(F, 'rotuloVoz("pt-BR-AntonioNeural")'), 'M Antonio');
-  assert.equal(run(F, 'rotuloVoz("fish:")'), 'F Padrão do Fish');
-  assert.equal(run(F, 'rotuloVoz(VOZ_PADRAO)'), 'M Antonio', 'a voz por omissão é M (Antonio)');
+  assert.equal(run(F, 'seloVoz("fish:")'), 'Fish');
+  assert.equal(run(F, 'seloVoz("pt-BR-AntonioNeural")'), 'Microsoft');
+  assert.equal(run(F, 'rotuloVoz("fish:eb81775a43bc469dafda02de59d13cb7")'), 'Fish · Júlia');
+  assert.equal(run(F, 'rotuloVoz("pt-BR-AntonioNeural")'), 'Microsoft · Antonio');
+  assert.equal(run(F, 'rotuloVoz("fish:")'), 'Fish · Padrão do Fish');
+  assert.equal(run(F, 'rotuloVoz(VOZ_PADRAO)'), 'Microsoft · Antonio', 'a voz por omissão é Microsoft (Antonio)');
   assert.deepEqual(run(F, 'PROVEDORES_VOZ.map(p => p.id)'), ['fish', 'edge']);
   assert.equal(run(F, 'vozesDoProvedor("fish").length'), 7, '7 vozes Fish, na ordem atual');
   assert.deepEqual(
@@ -5046,23 +5046,23 @@ test('vídeo: escolhaVoz em dois níveis — provedores primeiro, depois só as 
   try {
     vmApp('_video.set({o:{}, fase:"pedido", mais:"voz"})', F);
     const nivel1 = run(F, 'escolhaVoz("pt-BR-AntonioNeural")');
-    assert.match(nivel1, /F Fish Audio/, 'primeiro nível mostra o provedor Fish');
-    assert.match(nivel1, /M Microsoft/, 'primeiro nível mostra o provedor Microsoft');
+    assert.match(nivel1, /Fish Audio/, 'primeiro nível mostra o provedor Fish');
+    assert.match(nivel1, /Microsoft/, 'primeiro nível mostra o provedor Microsoft');
     assert.match(nivel1, /7 vozes/, 'o cartão do Fish diz quantas vozes tem');
-    assert.match(nivel1, /M Antonio/, 'a voz atual leva o selo M');
+    assert.match(nivel1, /Microsoft · Antonio/, 'a voz atual leva o provedor por extenso');
     assert.doesNotMatch(nivel1, /Júlia/, 'nenhuma voz no primeiro nível');
     assert.doesNotMatch(nivel1, /Francisca/, 'nenhuma voz no primeiro nível');
     vmApp('_video.set({..._video.get(), maisVoz:"fish"})', F);
     const nivel2 = run(F, 'escolhaVoz("pt-BR-AntonioNeural")');
-    assert.match(nivel2, /F Júlia/, 'segundo nível mostra as vozes do Fish com selo');
-    assert.match(nivel2, /F Curiosidades/, 'segundo nível mostra as vozes do Fish com selo');
+    assert.match(nivel2, /Fish · Júlia/, 'segundo nível mostra as vozes do Fish com provedor');
+    assert.match(nivel2, /Fish · Curiosidades/, 'segundo nível mostra as vozes do Fish com provedor');
     assert.match(nivel2, /Provedores/, 'botão de voltar aos provedores');
     assert.doesNotMatch(nivel2, /Francisca/, 'nenhuma voz do Edge no nível do Fish');
     assert.doesNotMatch(nivel2, /Thalita/, 'nenhuma voz do Edge no nível do Fish');
     vmApp('_video.set({..._video.get(), maisVoz:"edge"})', F);
     const nivel2e = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
-    assert.match(nivel2e, /M Antonio/, 'nível da Microsoft mostra as vozes do Edge com selo');
-    assert.match(nivel2e, /M Francisca/, 'nível da Microsoft mostra as vozes do Edge com selo');
+    assert.match(nivel2e, /Microsoft · Antonio/, 'nível da Microsoft mostra as vozes do Edge com provedor');
+    assert.match(nivel2e, /Microsoft · Francisca/, 'nível da Microsoft mostra as vozes do Edge com provedor');
     assert.doesNotMatch(nivel2e, /Curiosidades/, 'nenhuma voz do Fish no nível da Microsoft');
     assert.doesNotMatch(nivel2e, /Adam/, 'nenhuma voz do Fish no nível da Microsoft');
   } finally {
@@ -5077,11 +5077,11 @@ test('vídeo: escolher a voz recolhe o menu — fica só o chip da voz escolhida
   try {
     vmApp('_video.set({o:{voz:"fish:eb81775a43bc469dafda02de59d13cb7"}, fase:"pedido", mais:"voz", maisVoz:"fish"})', F);
     const aberto = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
-    assert.match(aberto, /F Júlia/, 'menu aberto no Fish mostra a Júlia');
+    assert.match(aberto, /Fish · Júlia/, 'menu aberto no Fish mostra a Júlia');
     assert.match(aberto, /Provedores/, 'menu aberto mostra o botão de voltar');
     vmApp('_video.set({..._video.get(), mais:null, maisVoz:null})', F);
     const recolhido = run(F, 'escolhaVoz("fish:eb81775a43bc469dafda02de59d13cb7")');
-    assert.match(recolhido, /F Júlia/, 'recolhido mostra só a voz escolhida, com o selo');
+    assert.match(recolhido, /Fish · Júlia/, 'recolhido mostra só a voz escolhida, com o provedor');
     assert.doesNotMatch(recolhido, /Provedores/, 'recolhido não mostra o botão de voltar');
     assert.doesNotMatch(recolhido, /data-v="vozprov"/, 'recolhido não mostra o cartão de provedor');
     assert.doesNotMatch(recolhido, /Curiosidades/, 'recolhido não mostra as outras vozes');
@@ -5097,12 +5097,12 @@ test('mídia: escolher a voz recolhe o seletor — fica só o chip da voz escolh
   try {
     vmApp('_midia.set({voz:"pt-BR-AntonioNeural", aberto:true, prov:"fish"})', F);
     const aberto = run(F, '_midia.telaVoz()');
-    assert.match(aberto, /F Júlia/, 'aberto no Fish mostra as vozes dele');
+    assert.match(aberto, /Fish · Júlia/, 'aberto no Fish mostra as vozes dele');
     assert.match(aberto, /Provedores/, 'aberto mostra o botão de voltar');
     // depois do clique na voz: voz trocada, prov zerado e menu fechado
     vmApp('_midia.set({voz:"fish:eb81775a43bc469dafda02de59d13cb7", aberto:false, prov:null})', F);
     const recolhido = run(F, '_midia.telaVoz()');
-    assert.match(recolhido, /F Júlia/, 'recolhido mostra só a voz escolhida, com o selo');
+    assert.match(recolhido, /Fish · Júlia/, 'recolhido mostra só a voz escolhida, com o provedor');
     assert.doesNotMatch(recolhido, /Provedores/, 'recolhido não mostra o botão de voltar');
     assert.doesNotMatch(recolhido, /data-m="vozprov"/, 'recolhido não mostra o cartão de provedor');
     assert.doesNotMatch(recolhido, /Curiosidades/, 'recolhido não mostra as outras vozes');
@@ -5110,9 +5110,9 @@ test('mídia: escolher a voz recolhe o seletor — fica só o chip da voz escolh
     // reabrir volta ao nível dos provedores, com o provedor da voz corrente marcado como atual
     vmApp('_midia.set({voz:"fish:eb81775a43bc469dafda02de59d13cb7", aberto:true, prov:null})', F);
     const nivel1 = run(F, '_midia.telaVoz()');
-    assert.match(nivel1, /F Fish Audio/, 'reaberto mostra o provedor Fish');
-    assert.match(nivel1, /M Microsoft/, 'reaberto mostra o provedor Microsoft');
-    assert.match(nivel1, /atual: F Júlia/, 'o provedor da voz corrente leva a voz atual');
+    assert.match(nivel1, /Fish Audio/, 'reaberto mostra o provedor Fish');
+    assert.match(nivel1, /Microsoft/, 'reaberto mostra o provedor Microsoft');
+    assert.match(nivel1, /atual: Fish · Júlia/, 'o provedor da voz corrente leva a voz atual');
     assert.doesNotMatch(nivel1, /Curiosidades/, 'nenhuma voz no primeiro nível');
     assert.doesNotMatch(nivel1, /Francisca/, 'nenhuma voz no primeiro nível');
   } finally {
