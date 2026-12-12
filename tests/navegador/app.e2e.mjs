@@ -128,6 +128,11 @@ async function escolheRepo(repo = 'eu/app', br = 'main') {
   /* AV-037: escolher o repositório não abre a folha de branches sozinha */
   await texto('#brT', br);
 }
+/* pastas de Arquivos vêm fechadas (pedido do Lucas): abre a pasta como a pessoa faria */
+async function abrePasta(pasta) {
+  const d = pg.locator(`.arq-grupo[data-pasta-grupo="${pasta}"]`);
+  if (!(await d.evaluate(el => el.open))) await d.locator('summary').click();
+}
 async function envia(msg) {
   await pg.locator('#ta').fill(msg);
   await pg.locator('#snd').click();
@@ -213,7 +218,9 @@ test('menus: escolhe repositório e branch; a aba Arquivos lista e marca arquivo
   await escolheRepo();
   assert.equal(await pg.locator('#repoT').textContent(), 'app');
   await pg.locator('nav [data-tab=files]').click();
-  await texto('#fl', 'app.js');
+  await texto('#fl', 'js');
+  await abrePasta('js');
+  await abrePasta('');
   assert.deepEqual((await pg.locator('#fl .fn').allTextContents()).sort(), [
     'README.md',
     'app.js',
@@ -231,6 +238,7 @@ test('chat: a resposta chega aos poucos, vira card de arquivo, leva o arquivo ma
   await entra();
   await escolheRepo();
   await pg.locator('nav [data-tab=files]').click();
+  await abrePasta('js');
   await pg.locator('#fl input[data-p="js/app.js"]').check();
   await pg.locator('nav [data-tab=chat]').click();
   alvo.ia.espera = 120;
@@ -1845,6 +1853,7 @@ test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar
   await pg.locator('nav [data-tab=files]').click();
 
   // Editar manualmente não precisa chamar a IA e grava o conteúdo na branch.
+  await abrePasta('');
   await pg.locator('[data-a=fmenu][data-p="README.md"]').click();
   await pg.locator('#sh-l .it', { hasText: 'Editar na mão' }).click();
   await pg.locator('#edw.on').waitFor();
@@ -1858,6 +1867,7 @@ test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar
   await pg.locator('#edw.on').waitFor({ state: 'hidden' });
 
   // Renomear/mover é um commit de árvore: o arquivo antigo some e o novo mantém o conteúdo.
+  await abrePasta('js');
   await pg.locator('[data-a=fmenu][data-p="js/app.js"]').click();
   await pg.locator('#sh-l .it', { hasText: 'Renomear / mover' }).click();
   await janela(/Novo nome ou caminho/, { campo: 'src/app.js' });
@@ -1866,6 +1876,7 @@ test('arquivos: editor manual salva por commit, renomear move o arquivo e apagar
   assert.equal(alvo.github.arvoreDe('main')['src/app.js'], 'let pontos = 0;');
 
   // Cancelar a confirmação não altera o repositório; confirmar cria a exclusão recuperável no Git.
+  await abrePasta('src');
   await pg.locator('[data-a=fmenu][data-p="src/app.js"]').click();
   await pg.locator('#sh-l .it', { hasText: 'Apagar este arquivo' }).click();
   await janela(/Apagar src\/app.js da branch main/, { cancelar: true });

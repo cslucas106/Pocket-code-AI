@@ -748,3 +748,29 @@ input[type=checkbox]{accent-color:var(--brand);color-scheme:dark}
 }
 body[data-modo=repositorios] nav{display:none}
 .btn.perigo-outline:disabled{color:var(--muted);border-color:var(--border);background:var(--disabled)}
+/* Onda 4 (AV-030) + pedidos do Lucas (2026-12-12): movimento curto e consistente.
+   Folha sobe da origem, diálogo entra com leve escala, toast sobe de baixo e a
+   troca de aba/modo só esmaece — 160–220 ms, sem atrasar o uso. O bloco global
+   de prefers-reduced-motion (acima) desliga tudo isso. */
+@keyframes folha-entra{from{transform:translateY(28px);opacity:.4}}
+@keyframes fundo-entra{from{opacity:0}}
+@keyframes dialogo-entra{from{transform:scale(.97) translateY(6px);opacity:0}}
+@keyframes toast-entra{from{transform:translate(-50%,10px);opacity:0}}
+@keyframes vista-entra{from{opacity:.35}}
+#sh.on{animation:fundo-entra .18s ease-out}
+#sh.on #shb{animation:folha-entra .22s cubic-bezier(.32,.72,.24,1)}
+.dlg{animation:fundo-entra .16s ease-out}
+.dlg form{animation:dialogo-entra .18s cubic-bezier(.32,.72,.24,1)}
+#toast.mostra{animation:toast-entra .2s cubic-bezier(.32,.72,.24,1)}
+.view.on{animation:vista-entra .16s ease-out}
+/* botão curto de trocar de repositório, ao lado do nome (só no modo Código) */
+.trb{flex:none;width:44px;min-height:44px;border:1px solid var(--border);border-radius:var(--raio-m);background:var(--bg);color:var(--modo-texto);display:grid;place-items:center}
+.trb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body:not([data-modo=codigo]) .trb{display:none}
+/* pastas de Arquivos fechadas primeiro: a seta mostra o estado e gira ao abrir */
+.arq-seta{flex:none;display:inline-block;width:12px;color:var(--muted);font-weight:700;transition:transform .16s ease-out}
+.arq-grupo[open]>summary .arq-seta{transform:rotate(90deg)}
+/* com o botão de trocar, o cabeçalho em 390 px não pode truncar nome nem modelo:
+   os chevrons (decorativos, o botão inteiro já é o alvo) somem em tela estreita */
+@media (max-width:560px){header{gap:6px}.rb,.pill{padding:6px 8px;gap:6px}header .chev{display:none}}
+@media (max-width:560px){body[data-modo=codigo] .rb{flex:1.05}body[data-modo=codigo] .pill{flex:1}}

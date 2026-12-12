@@ -14,6 +14,11 @@ const tipoArquivo = caminho => {
     return 'binário';
   return '';
 };
+/* Pedido do Lucas (2026-12-12): pastas vêm FECHADAS primeiro; ele abre a que
+   quiser. O que ele abrir/fechar vale na sessão (por repositório+branch+pasta)
+   e sobrevive ao redesenho da lista; buscar mostra os resultados abertos. */
+const pastasAbertas = new Set();
+const chavePasta = pasta => (estado.repo || '') + '@' + (estado.branch || '') + ':' + pasta;
 function desenhaArquivos() {
   const q = $('#q').value.toLowerCase(),
     a = estado.tree.filter(f => f.path.toLowerCase().includes(q));
@@ -56,8 +61,9 @@ function desenhaArquivos() {
                 return [...grupos.entries()].map(([pasta, fs]) => {
                   const marcados = fs.filter(f => estado.ctx.includes(f.path)).length;
                   const todosMarcados = fs.length > 0 && marcados === fs.length;
+                  const aberta = !!q || pastasAbertas.has(chavePasta(pasta));
                   return juntaHtml(
-                    html`<details class="arq-grupo" open><summary>${pasta || 'Raiz do repositório'} <span class="arq-n">${fs.length} ${fs.length === 1 ? 'arquivo' : 'arquivos'}${marcados ? ' · ' + marcados + ' marcado(s)' : ''}</span><button class="lk arq-pasta" data-massa="pasta" data-pasta="${pasta}" aria-label="${todosMarcados ? 'Desmarcar' : 'Marcar'} os arquivos de ${pasta || 'raiz do repositório'}">${todosMarcados ? 'Desmarcar pasta' : 'Marcar pasta'}</button></summary>`,
+                    html`<details class="arq-grupo" data-pasta-grupo="${pasta}"${aberta ? ' open' : ''}><summary><span class="arq-seta" aria-hidden="true">›</span>${pasta || 'Raiz do repositório'} <span class="arq-n">${fs.length} ${fs.length === 1 ? 'arquivo' : 'arquivos'}${marcados ? ' · ' + marcados + ' marcado(s)' : ''}</span><button class="lk arq-pasta" data-massa="pasta" data-pasta="${pasta}" aria-label="${todosMarcados ? 'Desmarcar' : 'Marcar'} os arquivos de ${pasta || 'raiz do repositório'}">${todosMarcados ? 'Desmarcar pasta' : 'Marcar pasta'}</button></summary>`,
                     fs.map(f => {
                       const tipo = tipoArquivo(f.path);
                       return juntaHtml(
@@ -116,6 +122,20 @@ $('#fl').onclick = e => {
       '.'
   );
 };
+/* abrir/fechar pasta fica guardado na sessão; durante a busca os grupos vêm
+   abertos para mostrar o resultado, sem gravar isso como escolha dele */
+$('#fl').addEventListener(
+  'toggle',
+  e => {
+    const d = /** @type {HTMLDetailsElement} */ (e.target);
+    if (!d.classList || !d.classList.contains('arq-grupo')) return;
+    if ($('#q').value) return;
+    const chave = chavePasta(d.dataset.pastaGrupo || '');
+    if (d.open) pastasAbertas.add(chave);
+    else pastasAbertas.delete(chave);
+  },
+  true
+);
 $('#fl').onchange = e => {
   const p = e.target.dataset.p;
   if (!p) return;

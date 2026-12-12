@@ -23,6 +23,9 @@ import { TELERR, desenhaAjustes } from './painel-apis.js';
 $('#repoBtn').onclick = e => {
   e.target.closest('em') ? openBranches() : openRepos();
 };
+/* Pedido do Lucas (2026-12-12): botão curto ao lado do nome, só de trocar de
+   repositório — abre a escolha direto, sem passar pelas opções/branches. */
+$('#trocaRepoBtn').onclick = () => openRepos();
 $('#pill').onclick = () =>
   sheet(
     'Provedor e modelo de IA',

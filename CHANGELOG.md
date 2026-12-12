@@ -1,5 +1,12 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual — Onda 4 (movimento) + pastas fechadas e trocar de repositório
+
+- **Movimento curto e consistente** (AV-030): a folha sobe da origem, o diálogo entra com leve escala, o aviso (toast) sobe de baixo e a troca de aba/modo só esmaece — 160–220 ms, sempre desligado com movimento reduzido do sistema. Nada anima à toa nem atrasa o uso.
+- **Pastas fechadas primeiro** (pedido do Lucas): na aba **Arquivos**, os grupos por pasta vêm recolhidos e ele abre a que quiser; o que abrir/fechar vale na sessão e sobrevive ao redesenho da lista. Buscar mostra os resultados abertos, e **Marcar todos/os da busca** e **Marcar pasta** continuam iguais.
+- **Trocar de repositório fácil** (pedido do Lucas): botão curto ⇄ ao lado do nome do repositório no modo Código, só de trocar — abre a escolha de repositório direto (com busca e data). Tocar no nome/branch continua abrindo as opções atuais; em tela estreita os chevrons decorativos somem para nome e modelo não truncarem.
+- Testes: novo `tests/onda-4.test.mjs` (pastas fechadas/busca, botão de trocar, movimento e movimento reduzido).
+
 ### Auditoria visual — Onda 3 (identidade unificada)
 
 - **Um app só, seis acentos**: cada modo pinta cabeçalho, aba ativa do menu inferior e ícone na folha de modos/guia com o seu acento (`--modo`/`--modo-texto`); a ação primária continua verde da marca em todos os modos, e a aba ativa também ganha peso, não só cor.

@@ -95,8 +95,12 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
   `0 8px 24px rgba(0,0,0,.45)`; nível 2, toast, `0 12px 32px rgba(0,0,0,.55)`.
 - **Desktop:** coluna de **880 px** a partir de 900 px de largura (AV-040), folhas
   centralizadas com no máximo 720 px; o fundo `--bg` fica nas laterais.
-- **Movimento:** transições de 150 ms só em cor, fundo e borda.
-  `prefers-reduced-motion: reduce` desliga **todas** as animações e transições.
+- **Movimento (AV-030):** curto e da origem — folha sobe em 220 ms, diálogo
+  entra com leve escala em 180 ms, toast sobe de baixo em 200 ms, troca de
+  aba/modo só esmaece em 160 ms e a seta de pasta gira ao abrir/fechar.
+  Transições de cor/fundo/borda em 150 ms. Nada decorativo nem que atrase o
+  uso; `prefers-reduced-motion: reduce` desliga **todas** as animações e
+  transições.
 
 ## Componentes
 

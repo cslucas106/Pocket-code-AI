@@ -528,6 +528,12 @@ function toast(m, ms = 3200, tipo = '', acao = null) {
     'px';
   if (t.dataset) t.dataset.longo = ms >= 15000 ? '1' : '';
   t.style.display = 'block';
+  /* AV-030: entrada deslizando de baixo; reinicia a animação a cada aviso novo */
+  if (t.classList) {
+    t.classList.remove('mostra');
+    void t.offsetWidth;
+    t.classList.add('mostra');
+  }
   toast.mostradoEm = Date.now();
   clearTimeout(toast.t);
   toast.t = setTimeout(() => (t.style.display = 'none'), ms);

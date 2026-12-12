@@ -24,7 +24,7 @@ test('AV-008/009: senha limpa sem Cancelar e guia que entra no modo', () => {
   assert.match(senha, /Digite a senha do app para entrar/, 'texto curto');
   const guia = ler('js/guia-inicio.js');
   assert.match(guia, /servidor\.locked/, 'guia só depois de entrar');
-  assert.match(guia, /trocaModo\(modo\.getAttribute\('data-guia-modo'\)\)/, 'tocar entra no modo');
+  assert.match(guia, /ganchos\.trocaModo\(destino\)/, 'tocar entra no modo');
   assert.match(ler('index.html'), /id="guia-fechar">Agora não</);
 });
 
