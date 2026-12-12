@@ -1,10 +1,30 @@
 /* Ícones da interface: SVG monocromático, mesmo traço do nav (24×24, traço 2, currentColor).
-   Regra (docs/design.md): botão, aba, chip e título usam ic(); emoji só fica em conteúdo
-   (texto da IA/usuário, nome de opção, toast, hint) e os glifos de texto ✓ ✕ ▶ ⏳ ↻ ⚠.
+   Regra (docs/design.md, AV-041): botão, aba, chip, título e valor de ajuste usam ic();
+   emoji só fica em conteúdo/expressão (texto da IA/usuário, toast de comemoração, atalhos
+   de prompt) e os glifos de estado ✓ ✕ ▶ ↻ ⚠. Escala fechada: 16 px selo, 20 px controle,
+   24 px nav/botão de modo (o tamanho vem do CSS, nunca do desenho).
    Os caminhos são do próprio app (nunca vêm de texto da IA, do GitHub ou do usuário). */
 import { bruto } from './base.js';
 /** @type {Record<string, string>} */
 const ICONES = {
+  claquete:
+    '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  baixar: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  camera:
+    '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  musica: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  semSom: '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/>',
+  legenda:
+    '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h2M13 11h2"/>',
+  lua: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>',
+  trofeu:
+    '<path d="M8 21h8M12 17v4"/><path d="M7 4h10v6a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a2 2 0 0 0 0 4h3M17 6h3a2 2 0 0 1 0 4h-3"/>',
+  calendario:
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  jornal:
+    '<path d="M4 22h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0V9"/><path d="M18 14h-8M15 18h-5M10 6h8v4h-8z"/>',
+  folha: '<path d="M11 20A7 7 0 0 1 4 13c0-5 4-9 16-9 0 12-4 16-9 16Z"/><path d="M4 21c4-6 8-10 12-12"/>',
+  reproduzir: '<path d="m6 4 14 8-14 8z"/>',
   lixo: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>',
   imagem:
     '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',

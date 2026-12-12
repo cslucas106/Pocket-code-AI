@@ -95,7 +95,7 @@ test('redesign: sem toast de troca de modo (AV-005)', () => {
 test('redesign: "Sem imagens" sem vermelho e voz padrão única', () => {
   const v = ler('js/video.js');
   assert.doesNotMatch(v, /🚫 Sem imagens/, 'sem 🚫 em Sem imagens');
-  assert.match(v, /🖼️ Sem imagens/, 'Sem imagens neutra');
+  assert.match(v, /ic: 'imagem', t: 'Sem imagens'/, 'Sem imagens neutra, com ícone de linha (AV-041)');
   assert.match(v, /VOZ_PADRAO/, 'VOZ_PADRAO exportada');
   const m = ler('js/midia.js');
   assert.match(m, /VOZ_PADRAO/, 'Mídia usa a mesma voz padrão do Vídeo');
@@ -357,11 +357,16 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
   assert.match(ic, /stroke="currentColor" stroke-width="2"/, 'mesmo traço do nav');
   assert.match(ic, /bruto\(/, 'ícone passa como HtmlSeguro (não é escapado em html``)');
   // todo ícone usado existe; nenhum definido sem uso
-  const defs = new Set([...ic.matchAll(/^  ([a-z]+):/gm)].map(m => m[1]));
+  const defs = new Set([...ic.matchAll(/^  ([a-zA-Z]+):/gm)].map(m => m[1]));
   assert.ok(defs.size >= 20, 'biblioteca com os ícones usados');
   const usados = new Set();
-  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js')))
-    for (const m of ler('js/' + f).matchAll(/ic\('([a-z]+)'\)/g)) usados.add(m[1]);
+  for (const f of fs.readdirSync(path.join(RAIZ, 'js')).filter(f => f.endsWith('.js'))) {
+    for (const m of ler('js/' + f).matchAll(/ic\('([a-zA-Z]+)'\)/g)) usados.add(m[1]);
+    /* AV-041: opção de ajuste declara o ícone no campo ic: e a escolha renderiza com ic(i.ic) */
+    for (const m of ler('js/' + f).matchAll(/\bic: '([a-zA-Z]+)'/g)) usados.add(m[1]);
+    for (const m of ler('js/' + f).matchAll(/ICON[EA]_[A-Z]+ = \{([^}]+)\}/g))
+      for (const v of m[1].matchAll(/'([a-zA-Z]+)'/g)) usados.add(v[1]);
+  }
   for (const u of usados) assert.ok(defs.has(u), 'ícone usado existe: ' + u);
   for (const d of defs) assert.ok(usados.has(d), 'ícone definido é usado: ' + d);
   // nenhum emoji pictórico em rótulo de botão ou título (só glifos de texto: ✓ ✕ ▶ ⏳ ↻ ⚠)
@@ -388,10 +393,10 @@ test('lote-completo: ícones de interface unificados em SVG (js/icones.js)', () 
     linhas.some(l => /t: 'Renomear \/ mover'/.test(l)),
     'opção de sheet sem emoji'
   );
-  // o que fica com emoji, de propósito e documentado: nome de opção e atalho de prompt
+  // AV-041: opção de ajuste usa ícone de linha + nome; emoji fica só em conteúdo/expressão
   const v = ler('js/video.js');
-  assert.ok(v.includes("t: '🌊 Calma'"), 'nome da trilha mantém o emoji (é o nome da opção)');
-  assert.ok(v.includes("t: '🤖 IA decide'"), 'nome do efeito mantém o emoji');
+  assert.ok(v.includes("ic: 'musica', t: 'Calma'"), 'trilha com ícone de linha, sem emoji');
+  assert.ok(v.includes("ic: 'raio', t: 'IA decide'"), 'IA decide com ícone de linha, sem emoji');
   assert.ok(ler('js/base.js').includes("'🐛 Revisar bugs"), 'atalho de prompt mantém o emoji');
   const c = ler('css/style.css');
   assert.match(c, /\.btn svg,.mbt svg,.lk svg/, 'tamanho do SVG nos botões');
@@ -544,7 +549,7 @@ test('video-flash: gaveta tem Transição ("IA decide" por padrão) e a revisão
   const v = ler('js/video.js');
   assert.match(v, /TRANSICOES_TELA/, 'lista de transições da gaveta');
   assert.match(v, /secao\(\s*'transicao',\s*'Transição',/, 'menu Transição na gaveta');
-  assert.match(v, /{ v: 'ia', t: '🤖 IA decide'/, 'IA decide é a primeira (padrão)');
+  assert.match(v, /{ v: 'ia', ic: 'raio', t: 'IA decide'/, 'IA decide é a primeira (padrão)');
   assert.match(v, /nomeTransicao\(o\.transicao\)/, 'resumo do menu mostra a escolha');
   assert.match(
     v,

@@ -95,7 +95,7 @@ Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages)
 
 ## Modos
 
-O botão quadrado no começo do cabeçalho troca o modo: **🧑‍💻 Código** (o agente no repositório), **💬 Chat livre** (o mesmo de antes, sem GitHub), **🎬 Vídeo** e **🎨 Mídia**. O `body` ganha `data-modo` e o CSS mostra só os botões do menu de baixo daquele modo (`nav button[data-m]`). No Vídeo e na Mídia, tocar no botão grande do cabeçalho também abre os modos (e mostra o repositório dos vídeos).
+O botão quadrado no começo do cabeçalho troca o modo: **🧑‍💻 Código** (o agente no repositório), **💬 Chat livre** (o mesmo de antes, sem GitHub), **Vídeo** (vídeos curtos com dados conferidos e narração), **Mídia**, **Meus Cinematic** (direção cinematográfica com IA, sem conferência de dados) e **Repositórios**. O `body` ganha `data-modo` e o CSS mostra só os botões do menu de baixo daquele modo (`nav button[data-m]`). No Vídeo e na Mídia, tocar no botão grande do cabeçalho também abre os modos (e mostra o repositório dos vídeos).
 
 ## 🎬 Vídeo
 
@@ -120,6 +120,15 @@ O repositório dos vídeos é `<sua conta>/meus-videos` (troque em **Ajustes** d
 - **Imagem**: o mesmo gerador do chat (Cloudflare FLUX ou Gemini; **Trocar**). A imagem fica guardada no aparelho (as 30 mais novas).
 - **Voz**: até 3000 letras viram `narracao.mp3` + `legendas.srt` pelo workflow **Gerar narração** do repositório dos vídeos. A escolha de voz é a mesma do vídeo (Fish Audio ou Edge, `VOZES_TELA`) e o pedido tipo `voz` leva os mesmos campos `provedorVoz`/`vozFish`.
 - **Galeria**: filtro **Tudo/Imagens/Narrações** com contagem e **Selecionar vários** para apagar em lote (AV-056/064); imagens do aparelho (toque numa para **⬇️ Baixar**, **☁️ Salvar no GitHub** em `imagens/<nome>/` do repositório dos vídeos, ou **🗑 Excluir**, do aparelho e, se ela estiver no GitHub, também de lá; ☁️ marca as já salvas), a lista **Só no GitHub** (imagens salvas que não estão mais no aparelho, com 🗑) e as narrações do GitHub, cada uma com 🗑.
+
+
+## Meus Cinematic
+
+> **Identidade (Pacote D, AV-051/052/069):** mesmo sistema visual dos outros modos — tokens, botões e superfícies comuns, violeta só como acento do modo, sem hero de apresentação. A diferença prática para o modo Vídeo é dita no topo do Criar e na folha de modos. Tipo de cena em português (Abertura/Afirmação/Fato/Fechamento).
+
+1. **Criar**: título compacto e campo do tema na primeira tela; com rascunho guardado, a revisão do roteiro vem primeiro (**Renderizar vídeo** / **Descartar roteiro**) e o formulário vira **Criar outro roteiro**, avisando que substitui o rascunho. A IA dos Ajustes gerais escreve as cenas e o movimento de câmera; a renderização acontece no repositório `meus-cinematic`.
+2. **Vídeos cinematográficos**: biblioteca com pôster, **Selecionar vários** para apagar em lote, player com **Baixar vídeo MP4** e **Abrir no GitHub (Release privado)**.
+3. **Ajustes**: a aba **Ajustes** de vídeo/mídia aparece também aqui (AV-058), com a seção **Meus Cinematic** e atalho para os Ajustes gerais. **Fontes** mostra cartões compactos (nome + o que cobre), com domínio/licença/exemplos em **Detalhes da fonte** (AV-061).
 
 
 ## 🔍 Inspetor visual da prévia (Etapa 3)

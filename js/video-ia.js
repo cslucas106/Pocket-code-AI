@@ -144,29 +144,25 @@ const SYS_PLANO = () =>
 
 /* Modelos prontos: uma estrutura de vídeo que a IA segue (vale no vídeo com dados e no roteiro livre) */
 const MODELOS = [
-  { id: '', nome: 'A IA escolhe', emoji: '✨' },
+  { id: '', nome: 'A IA escolhe' },
   {
     id: 'top5',
     nome: 'Top 5',
-    emoji: '🏆',
     dica: 'MODELO TOP 5: abertura com a pergunta "quais são os 5…?"; mostre do 5º ao 1º, com suspense (o 1º por último). Com números da tabela use uma cena ranking (5 dados); sem números, uma cena lista com os 5 itens (o 1º lugar por último). Termine com uma conclusão curta.'
   },
   {
     id: 'antesDepois',
     nome: 'Antes e depois',
-    emoji: '↔️',
     dica: 'MODELO ANTES E DEPOIS: mostre como era e como ficou. Com números, o centro do vídeo é uma cena comparacao (antes x depois, o mesmo indicador em dois momentos) e uma cena com a variação calculada; sem números, use lista ou linhaTempo para o antes e o depois. Termine dizendo o que mudou.'
   },
   {
     id: 'voceSabia',
     nome: 'Você sabia?',
-    emoji: '💡',
     dica: 'MODELO VOCÊ SABIA?: abertura "Você sabia…?"; depois 3 a 5 curiosidades curtas e surpreendentes, uma por cena (texto, numero ou lista), cada uma começando a narração com "E…" ou "Mais:" para dar ritmo. Termine convidando a comentar.'
   },
   {
     id: 'linhaTempo',
     nome: 'Linha do tempo',
-    emoji: '🗓️',
     dica: 'MODELO LINHA DO TEMPO: conte a história em ordem cronológica. O centro do vídeo é uma ou duas cenas linhaTempo (4 a 6 eventos cada), com os anos como dados de unidade "ano" tirados das respostas. Termine com o que isso significa hoje.'
   }
 ];
@@ -176,35 +172,30 @@ const TEMAS_VIDEO = [
   {
     id: 'escuro',
     nome: 'Escuro',
-    emoji: '🌙',
     estilo: 'cinematic, dramatic dark lighting, deep shadows, orange highlights'
   },
   {
     id: 'neon',
     nome: 'Neon',
-    emoji: '⚡',
     estilo: 'neon synthwave style, purple and cyan glow, night, futuristic'
   },
   {
     id: 'jornal',
     nome: 'Jornal',
-    emoji: '📰',
     estilo: 'vintage editorial photo, warm paper tones, soft natural light, film grain'
   },
   {
     id: 'natureza',
     nome: 'Natureza',
-    emoji: '🌿',
     estilo: 'soft natural daylight, lush green tones, documentary photography'
   },
   {
     id: 'pop',
     nome: 'Pop',
-    emoji: '🍭',
     estilo: 'bold colorful pop art, flat vivid shapes, yellow and pink palette'
   }
 ];
-/* "🤖 IA decide": a IA escolhe o tema e o estilo dos efeitos pelo assunto (e pelo estilo de direção, se houver) */
+/* "IA decide": a IA escolhe o tema e o estilo dos efeitos pelo assunto (e pelo estilo de direção, se houver) */
 const TEMA_TXT = TEMAS_VIDEO.map(t => t.id).join(', ');
 const TEMAS_DICA =
   'escuro (cinematográfico, mistério, economia), neon (tecnologia, futuro, games), jornal (notícia, história, política), natureza (meio ambiente, comida, saúde, animais) ou pop (curiosidades leves, divertido)';

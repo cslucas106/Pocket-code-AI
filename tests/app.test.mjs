@@ -861,7 +861,7 @@ const HTML_A_MAO = {
   'prompts.js': 1, // texto para a IA
   'pwa-apps.js': 6, // linhas que entram no index.html do app gerado
   'tamanhos.js': 1, // texto para a IA
-  'icones.js': 37 // caminhos SVG fixos da interface (nunca vêm de texto da IA, do GitHub ou do usuário)
+  'icones.js': 49 // caminhos SVG fixos da interface (nunca vêm de texto da IA, do GitHub ou do usuário)
 };
 const ESC_PERMITIDO = { 'base.js': 1, 'markdown.js': 1 };
 test('HTML só com html``: nenhum arquivo monta HTML à mão nem usa esc() fora dos casos conhecidos', () => {

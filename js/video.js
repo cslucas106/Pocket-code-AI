@@ -107,40 +107,40 @@ const VOZ_PADRAO = 'pt-BR-AntonioNeural';
 const VOZES_TELA = [
   {
     v: 'fish:',
-    t: '🎙️ Padrão do Fish',
+    t: 'Padrão do Fish',
     s: 'a voz padrão do Fish Audio, sem escolher uma voz específica'
   },
   {
     v: 'fish:0ba1afd27db44eb2b4cb27fd331b93aa',
-    t: '🎙️ Narrador de Histórias e Ciências',
+    t: 'Narrador de Histórias e Ciências',
     s: 'calma e clara, para vídeos informativos'
   },
   {
     v: 'fish:84c748173dc14017a29c99ff7feb4d32',
-    t: '🎙️ Adam — narração calma',
+    t: 'Adam — narração calma',
     s: 'calma e profissional, para narração e storytelling'
   },
   {
     v: 'fish:7344de0f70a84483975a5163f2a21837',
-    t: '🎙️ Curiosidades',
+    t: 'Curiosidades',
     s: 'clara e profissional, para conteúdo educativo'
   },
   {
     v: 'fish:1144e96e33694aae97cee8860f367897',
-    t: '🎙️ Narrador Profissional',
+    t: 'Narrador Profissional',
     s: 'calma e profissional, para narração educativa'
   },
   {
     v: 'fish:56055dafca844129890b00ec763b60a0',
-    t: '🎙️ Voz Profissional Clara',
+    t: 'Voz Profissional Clara',
     s: 'clara e profissional, voz feminina'
   },
   {
     v: 'fish:eb81775a43bc469dafda02de59d13cb7',
-    t: '🎙️ Júlia',
+    t: 'Júlia',
     s: 'jovem, suave e calma, para narração'
   },
-  ...VOZES.map(v => ({ v, t: '🎙️ ' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
+  ...VOZES.map(v => ({ v, t: '' + (NOMES_VOZ[v] || v) })).sort((a, b) =>
     a.v === VOZ_PADRAO ? -1 : b.v === VOZ_PADRAO ? 1 : 0
   )
 ];
@@ -201,51 +201,53 @@ const TIPO_NOME = {
   ranking: 'Ranking',
   comparacao: 'Comparação',
   mapa: 'Mapa',
-  animacao: '🧪 Animação',
+  animacao: 'Animação',
   icones: 'Bonequinhos (%)',
   linhaTempo: 'Linha do tempo',
   lista: 'Lista'
 };
 /* Opções da gaveta (o primeiro de cada lista é o padrão) */
 const MUSICAS_TELA = [
-  { v: 'nenhuma', t: '🔇 Sem trilha' },
-  { v: 'calma', t: '🌊 Calma', s: 'acordes suaves, devagar' },
-  { v: 'animada', t: '🎉 Animada', s: 'arpejo e batida leve' },
-  { v: 'lofi', t: '☕ Lo-fi', s: 'batida arrastada e chiado de vinil' },
-  { v: 'epica', t: '🏔️ Épica', s: 'acordes cheios e tambores graves' },
-  { v: 'suspense', t: '🕵️ Suspense', s: 'tom menor e pulso de coração' },
-  { v: 'alegre', t: '🌞 Alegre', s: 'saltitante, com palmas' },
-  { v: 'eletronica', t: '🎛️ Eletrônica', s: 'bumbo em todo tempo' }
+  { v: 'nenhuma', ic: 'semSom', t: 'Sem trilha' },
+  { v: 'calma', ic: 'musica', t: 'Calma', s: 'acordes suaves, devagar' },
+  { v: 'animada', ic: 'musica', t: 'Animada', s: 'arpejo e batida leve' },
+  { v: 'lofi', ic: 'musica', t: 'Lo-fi', s: 'batida arrastada e chiado de vinil' },
+  { v: 'epica', ic: 'musica', t: 'Épica', s: 'acordes cheios e tambores graves' },
+  { v: 'suspense', ic: 'musica', t: 'Suspense', s: 'tom menor e pulso de coração' },
+  { v: 'alegre', ic: 'musica', t: 'Alegre', s: 'saltitante, com palmas' },
+  { v: 'eletronica', ic: 'musica', t: 'Eletrônica', s: 'bumbo em todo tempo' }
 ];
-const MUSICA_NOME = Object.fromEntries(MUSICAS_TELA.map(m => [m.v, m.t.replace(/^\S+\s/, '')]));
+const MUSICA_NOME = Object.fromEntries(MUSICAS_TELA.map(m => [m.v, m.t]));
 const LEGENDAS_TELA = [
-  { v: 'animada', t: '✨ Animada', s: '2 a 4 palavras por vez; a palavra falada acende' },
-  { v: 'simples', t: '📺 Simples', s: 'uma linha numa faixa escura, como na TV' },
-  { v: 'grande', t: '🔠 Grande', s: 'uma palavra por vez, bem grande' },
-  { v: 'caixa', t: '🗨️ Caixa', s: 'palavras numa caixa; a falada muda de cor' }
+  { v: 'animada', ic: 'legenda', t: 'Animada', s: '2 a 4 palavras por vez; a palavra falada acende' },
+  { v: 'simples', ic: 'legenda', t: 'Simples', s: 'uma linha numa faixa escura, como na TV' },
+  { v: 'grande', ic: 'legenda', t: 'Grande', s: 'uma palavra por vez, bem grande' },
+  { v: 'caixa', ic: 'legenda', t: 'Caixa', s: 'palavras numa caixa; a falada muda de cor' }
 ];
 const EFEITOS_TELA = [
-  { v: 'ia', t: '🤖 IA decide', s: 'a IA escolhe o estilo que combina com o assunto' },
+  { v: 'ia', ic: 'raio', t: 'IA decide', s: 'a IA escolhe o estilo que combina com o assunto' },
   {
     v: 'completo',
-    t: '🔊 Completo',
+    ic: 'som',
+    t: 'Completo',
     s: 'whoosh nas trocas, pops nas listas e contagem nos números'
   },
-  { v: 'suave', t: '🍃 Suave', s: 'os mesmos, mais baixos e sem a contagem' },
-  { v: 'transicoes', t: '↔️ Só transições', s: 'só nas trocas de cena' },
-  { v: 'arcade', t: '🕹️ Arcade', s: 'bipes de videogame' }
+  { v: 'suave', ic: 'som', t: 'Suave', s: 'os mesmos, mais baixos e sem a contagem' },
+  { v: 'transicoes', ic: 'trocar', t: 'Só transições', s: 'só nas trocas de cena' },
+  { v: 'arcade', ic: 'raio', t: 'Arcade', s: 'bipes de videogame' }
 ];
 /* Transição entre as cenas (o primeiro é o padrão: a IA varia por cena) */
 const TRANSICOES_TELA = [
-  { v: 'ia', t: '🤖 IA decide', s: 'a IA varia a transição de cada cena pelo assunto' },
+  { v: 'ia', ic: 'raio', t: 'IA decide', s: 'a IA varia a transição de cada cena pelo assunto' },
   {
     v: 'corte',
-    t: '✂️ Corte',
+    ic: 'trocar',
+    t: 'Corte',
     s: 'troca seca, sem flash nem efeito: a cena seguinte entra de uma vez'
   },
-  { v: 'zoom', t: '🔍 Zoom', s: 'a cena entra crescendo, para revelar um número' },
-  { v: 'deslizar', t: '➡️ Deslizar', s: 'a cena entra deslizando de lado, para o próximo assunto' },
-  { v: 'subir', t: '⬆️ Subir', s: 'a cena entra subindo, para a conclusão' }
+  { v: 'zoom', ic: 'busca', t: 'Zoom', s: 'a cena entra crescendo, para revelar um número' },
+  { v: 'deslizar', ic: 'trocar', t: 'Deslizar', s: 'a cena entra deslizando de lado, para o próximo assunto' },
+  { v: 'subir', ic: 'trocar', t: 'Subir', s: 'a cena entra subindo, para a conclusão' }
 ];
 const VOLUME_PADRAO = 50;
 const RESPOSTAS_GUARDA = 450000; // caracteres das respostas guardados no aparelho
@@ -373,11 +375,11 @@ function secao(
 }
 /** Cartão de opção (com a explicação embaixo) */
 const cartao = (/** @type {string} */ g, /** @type {any} */ i) =>
-  html`<button class="vc vcard" data-v="op" data-g="${g}" data-x="${String(i.v)}" aria-pressed="false"><b>${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}</button>`;
+  html`<button class="vc vcard" data-v="op" data-g="${g}" data-x="${String(i.v)}" aria-pressed="false"><b>${i.ic ? ic(i.ic) : ''} ${i.t}</b>${i.s ? html`<small>${i.s}</small>` : ''}</button>`;
 /** Escolha com ＋: a opção atual e, aberto, as outras em cartões. itens = [{v, t, s?}] (o primeiro é o padrão). */
 function escolha(
   /** @type {string} */ g,
-  /** @type {{v:any, t:string, s?:string}[]} */ itens,
+  /** @type {{v:any, t:string, s?:string, ic?:string}[]} */ itens,
   /** @type {any} */ atual,
   /** @type {string} */ rotulo
 ) {
@@ -385,7 +387,7 @@ function escolha(
     aberto = V.mais === g,
     outras = itens.filter(i => i !== cur);
   return juntaHtml(
-    html`<div class="vcs vesc">${chip(g, cur.v, cur.t, true)}`,
+    html`<div class="vcs vesc">${chip(g, cur.v, cur.ic ? html`${ic(cur.ic)} ${cur.t}` : cur.t, true)}`,
     outras.length
       ? html`<button class="vc vmais${aberto ? ' on' : ''}" data-v="mais" data-g="${g}" aria-expanded="${aberto}" aria-label="${(aberto ? 'Fechar as opções de ' : 'Mais opções de ') + rotulo}">${aberto ? '✕ Fechar opções' : '＋ Mais opções'}</button>`
       : '',
@@ -432,9 +434,10 @@ const chave = (
 ) =>
   html`<button class="vtg" data-v="tg" data-g="${g}" role="switch" aria-checked="${on}"${desligado ? html` disabled` : ''}><span><b>${t}</b><small>${sub}</small></span><span class="vtg-s" aria-hidden="true"></span></button>`;
 const nomeTema = (/** @type {string} */ id) =>
-  id === 'ia'
-    ? '🤖 IA decide'
-    : (t => t.emoji + ' ' + t.nome)(TEMAS_VIDEO.find(t => t.id === id) || TEMAS_VIDEO[0]);
+  id === 'ia' ? 'IA decide' : (TEMAS_VIDEO.find(t => t.id === id) || TEMAS_VIDEO[0]).nome;
+/* Ícone de cada tema/modelo na escolha (AV-041); o emoji antigo saiu da interface. */
+const ICONE_TEMA = { ia: 'raio', escuro: 'lua', neon: 'raio', jornal: 'jornal', natureza: 'folha', pop: 'paleta' };
+const ICONE_MODELO = { '': 'raio', top5: 'trofeu', antesDepois: 'trocar', voceSabia: 'anuncio', linhaTempo: 'calendario' };
 const nomeEfeitos = (/** @type {any} */ e) =>
   e === false ? 'Sem efeitos' : (EFEITOS_TELA.find(x => x.v === e) || EFEITOS_TELA[0]).t;
 const nomeTransicao = (/** @type {any} */ t) =>
@@ -442,7 +445,7 @@ const nomeTransicao = (/** @type {any} */ t) =>
 const nomeLegenda = (/** @type {any} */ l) =>
   l === false ? 'Sem legenda' : (LEGENDAS_TELA.find(x => x.v === l) || LEGENDAS_TELA[0]).t;
 const nomeEstilo = (/** @type {string} */ p) =>
-  p ? '📚 ' + String(p.split('/').pop()).replace(/\.md$/, '') : '🎬 Padrão do app';
+  p ? String(p.split('/').pop()).replace(/\.md$/, '') : 'Padrão do app';
 /** O que vai no fim do vídeo, em poucas palavras (título da seção Final do vídeo) */
 function resumoFinal(/** @type {any} */ o) {
   const l = [];
@@ -453,14 +456,12 @@ function resumoFinal(/** @type {any} */ o) {
 }
 
 
-/** Tira o emoji do começo de um rótulo (resumo do acabamento sem emoji competindo). */
-const semEmoji = (/** @type {string} */ t) => String(t || '').replace(/^\S+\s/, '');
 /** AV-045: resumo do acabamento recolhido — os padrões atuais numa linha, para não precisar abrir. */
 function resumoAcabamento(/** @type {any} */ o, /** @type {any} */ modelo) {
   const partes = [
     modelo.nome,
     'trilha ' + MUSICA_NOME[o.musica].toLowerCase(),
-    'legenda ' + semEmoji(nomeLegenda(o.legenda)).toLowerCase()
+    'legenda ' + nomeLegenda(o.legenda).toLowerCase()
   ];
   return partes.join(' · ');
 }
@@ -563,10 +564,11 @@ function telaPedido() {
     .join(', ');
   const modelo = MODELOS.find(m => m.id === o.modelo) || MODELOS[0],
     imagens = [
-      { v: 'nenhuma', t: '🖼️ Sem imagens' },
+      { v: 'nenhuma', ic: 'imagem', t: 'Sem imagens' },
       {
         v: 'fotos',
-        t: '📷 Fotos reais',
+        ic: 'camera',
+        t: 'Fotos reais',
         s:
           (servidor.brave ? 'Brave (principal), ' : '') +
           'Wikimedia Commons' +
@@ -577,7 +579,8 @@ function telaPedido() {
         ? [
             {
               v: 'flux',
-              t: '🎨 Geradas (FLUX)',
+              ic: 'paleta',
+              t: 'Geradas (FLUX)',
               s: 'imagens criadas pela IA de imagem, no estilo do tema'
             }
           ]
@@ -586,21 +589,23 @@ function telaPedido() {
     temas = [
       {
         v: 'ia',
-        t: '🤖 IA decide',
+        ic: 'raio',
+        t: 'IA decide',
         s: 'a IA escolhe o visual que combina com o assunto (e com o estilo de direção)'
       },
-      ...TEMAS_VIDEO.map(t => ({ v: t.id, t: t.emoji + ' ' + t.nome }))
+      ...TEMAS_VIDEO.map(t => ({ v: t.id, ic: ICONE_TEMA[t.id] || 'paleta', t: t.nome }))
     ],
     semFinal = !o.mostrarFontes && !(o.livre && o.avisoIA);
   return juntaHtml(
     html`<div id="vaviso">${avisoRepo()}</div>`,
     html`<div class="sec"><h3>${ic('video')} Que vídeo você quer?</h3>
+<p class="hint">Vídeo com dados conferidos e narração. Para direção cinematográfica, use o modo Meus Cinematic.</p>
 <label>Tipo de vídeo</label><div class="vcs">${chip('livre', 0, html`${ic('grafico')} Com dados públicos`, !o.livre)}${chip('livre', 1, html`${ic('editar')} Roteiro livre`, o.livre && !o.semConf)}${chip('semconf', 1, html`${ic('foguete')} Sem conferência`, o.livre && o.semConf)}</div>
 <textarea id="vped" rows="3" aria-label="Descreva o vídeo" placeholder="${o.livre ? 'Ex.: 5 curiosidades sobre o café' : 'Ex.: a população das capitais do Nordeste no Censo 2022'}">${o.pedido}</textarea>`,
     o.semConf
-      ? html`<div class="hint">🚀 Sem conferência: a IA escreve livre, sem buscar fontes. Confira você mesmo o que o vídeo afirma.</div>`
+      ? html`<div class="hint">Sem conferência: a IA escreve livre, sem buscar fontes. Confira você mesmo o que o vídeo afirma.</div>`
       : o.livre
-        ? html`<div class="hint">✍️ Roteiro livre: curiosidades, dicas e histórias, sem buscar estatísticas${o.wiki ? '; anos conferidos na Wikipédia' : ''}.</div>`
+        ? html`<div class="hint">Roteiro livre: curiosidades, dicas e histórias, sem buscar estatísticas${o.wiki ? '; anos conferidos na Wikipédia' : ''}.</div>`
         : '',
     html`<div class="vsecs"><div class="vgrupo">Essencial</div>`,
     secao(
@@ -623,14 +628,15 @@ function telaPedido() {
     secao(
       'modelo',
       'Modelo',
-      modelo.emoji + ' ' + modelo.nome,
+      modelo.nome,
       juntaHtml(
         html`<div class="hint">A estrutura que o roteiro segue. “A IA escolhe” deixa a IA decidir pelo assunto.</div>`,
         escolha(
           'modelo',
           MODELOS.map(m => ({
             v: m.id,
-            t: m.emoji + ' ' + m.nome,
+            ic: ICONE_MODELO[m.id] || 'raio',
+            t: m.nome,
             s: m.id ? '' : 'a IA escolhe a estrutura que combina com o assunto'
           })),
           o.modelo,
@@ -675,7 +681,7 @@ function telaPedido() {
       (imagens.find(i => i.v === o.imagens) || imagens[0]).t,
       juntaHtml(
         escolha('imagens', imagens, o.imagens, 'imagens'),
-        html`<div class="hint">🖼️ Quer usar suas próprias imagens? Em qualquer opção acima, depois que o roteiro sair, cada cena tem o botão <b>Usar minha imagem</b> (até ${MINHAS_MAX} por vídeo). A sua vale mais que a foto ou a imagem gerada da mesma cena.</div>`
+        html`<div class="hint">Quer usar suas próprias imagens? Em qualquer opção acima, depois que o roteiro sair, cada cena tem o botão <b>Usar minha imagem</b> (até ${MINHAS_MAX} por vídeo). A sua vale mais que a foto ou a imagem gerada da mesma cena.</div>`
       )
     ),
     secao('tema', 'Tema visual', nomeTema(o.tema), escolha('tema', temas, o.tema, 'tema visual')),
@@ -702,15 +708,16 @@ function telaPedido() {
     secao(
       'sons',
       'Sons de ambiente',
-      o.sons === 'ia' ? '🤖 IA escolhe · ' + o.sonsVolume + '%' : 'Sem sons',
+      o.sons === 'ia' ? 'IA escolhe · ' + o.sonsVolume + '%' : 'Sem sons',
       juntaHtml(
         escolha(
           'sons',
           [
-            { v: 'nenhum', t: '🔇 Sem sons', s: 'só a voz, a trilha e os efeitos' },
+            { v: 'nenhum', ic: 'semSom', t: 'Sem sons', s: 'só a voz, a trilha e os efeitos' },
             {
               v: 'ia',
-              t: '🤖 IA escolhe',
+              ic: 'raio',
+              t: 'IA escolhe',
               s: 'em até 3 cenas que falam de algo com som (chuva, mar, multidão…), a IA escolhe um som de ambiente do Freesound; toca baixinho por baixo da voz. Você ouve e troca na revisão.'
             }
           ],
@@ -732,7 +739,7 @@ function telaPedido() {
         : secao(
             'datas',
             'Datas',
-            o.wiki ? '📖 Wikipédia' : 'Sem datas exatas',
+            o.wiki ? 'Wikipédia' : 'Sem datas exatas',
             escolha(
               'wiki',
               [
@@ -743,7 +750,8 @@ function telaPedido() {
                 },
                 {
                   v: 1,
-                  t: '📖 Conferir na Wikipédia',
+                  ic: 'livro',
+                  t: 'Conferir na Wikipédia',
                   s: 'os anos só entram se estiverem nos artigos da Wikipédia que o app lê'
                 }
               ],
@@ -796,23 +804,23 @@ function telaPedido() {
     secao(
       'animacoes',
       'Cenas animadas pela IA',
-      o.animacoes ? '🧪 Pode criar' : 'Só cenas do app',
+      o.animacoes ? 'Pode criar' : 'Só cenas do app',
       juntaHtml(
         html`<div class="vcs">${chip('animacoes', 0, 'Só cenas do app', !o.animacoes)}${chip('animacoes', 1, html`${ic('teste')} Pode criar`, o.animacoes)}</div>`,
         o.animacoes ? html`<div id="vremotion">${remotionHtml()}</div>` : '',
         o.animacoes
-          ? html`<div class="hint">🧪 Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>`
+          ? html`<div class="hint">Experimental: em até 2 cenas a IA escreve o código de uma animação nova (um copo enchendo, moedas empilhando…). O código passa por regras de segurança e por um teste antes do vídeo; se falhar, a cena vira um texto com o título. Confira no storyboard.</div>`
           : html`<div class="hint">Só as cenas que o app já sabe desenhar: título, número, gráficos, ranking, comparação, mapa, bonequinhos, linha do tempo, lista e texto.</div>`
       )
     ),
     secao(
       'storyboard',
       'Antes do vídeo',
-      o.storyboard ? '🎞️ Com storyboard' : 'Sem storyboard',
+      o.storyboard ? 'Com storyboard' : 'Sem storyboard',
       juntaHtml(
         html`<div class="vcs">${chip('storyboard', 0, 'Gerar sem storyboard', !o.storyboard)}${chip('storyboard', 1, html`${ic('filme')} Gerar com storyboard`, o.storyboard)}</div>`,
         o.storyboard
-          ? html`<div class="hint">🎞️ Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>`
+          ? html`<div class="hint">Depois de aprovar o roteiro, o GitHub tira em 1 a 2 minutos uma foto de cada cena e grava a narração. Você confere e só então gera o vídeo inteiro.</div>`
           : ''
       )
     ),
@@ -833,8 +841,8 @@ function estiloHtml() {
   const o = opcoes(),
     l = listaGuardada().filter(s => s.area === 'videos');
   const itens = [
-    { v: '', t: '🎬 Padrão do app', s: 'o jeito padrão do app de escrever o roteiro (gancho, ritmo e cortes)' },
-    ...l.map(s => ({ v: s.path, t: '📚 ' + s.nome, s: s.descricao || '' }))
+    { v: '', ic: 'claquete', t: 'Padrão do app', s: 'o jeito padrão do app de escrever o roteiro (gancho, ritmo e cortes)' },
+    ...l.map(s => ({ v: s.path, ic: 'livro', t: s.nome, s: s.descricao || '' }))
   ];
   return secao(
     'direcao',
@@ -844,7 +852,7 @@ function estiloHtml() {
       escolha('estilo', itens, o.estilo, 'direção'),
       l.length
         ? html`<div class="hint">As skills de direção mudam o jeito de escrever (gancho, ritmo, cortes); o tema muda o visual.</div>`
-        : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (📚 Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`,
+        : html`<div class="hint">Estilos ficam na pasta videos/ das suas skills (Skill, no Chat livre ou no Código): ex. documentário, TikTok.</div>`,
       botoesSkill('videos')
     )
   );
@@ -859,15 +867,15 @@ function remotionHtml() {
   const o = opcoes(),
     l = listaGuardada().filter(s => s.area === 'remotion');
   const itens = [
-    { v: '', t: '🎞️ Sem skill', s: 'a IA usa só as regras do app para as animações' },
-    ...l.map(s => ({ v: s.path, t: '📚 ' + s.nome, s: s.descricao || '' }))
+    { v: '', ic: 'filme', t: 'Sem skill', s: 'a IA usa só as regras do app para as animações' },
+    ...l.map(s => ({ v: s.path, ic: 'livro', t: s.nome, s: s.descricao || '' }))
   ];
   return juntaHtml(
-    html`<div class="hint">🎞️ <b>Skill do Remotion</b>: um manual seu que a IA segue ao escrever o código das animações (tempo, mola, composição). Fica na pasta remotion/ das suas skills.</div>`,
+    html`<div class="hint"><b>Skill do Remotion</b>: um manual seu que a IA segue ao escrever o código das animações (tempo, mola, composição). Fica na pasta remotion/ das suas skills.</div>`,
     escolha('remotion', itens, o.remotion, 'skill do Remotion'),
     l.length
       ? ''
-      : html`<div class="hint">Nenhuma skill do Remotion ainda: toque em ➕ Nova skill.</div>`,
+      : html`<div class="hint">Nenhuma skill do Remotion ainda: toque em Nova skill.</div>`,
     botoesSkill('remotion')
   );
 }
@@ -928,12 +936,12 @@ function detalheCena(/** @type {any} */ c, /** @type {any[]} */ dados) {
         html`<li><b>${x && porId[x.dado] ? valorTxt(porId[x.dado]) : '?'}</b> ${(x && x.texto) || ''}${marcasNumeros((x && x.texto) || '', dados)}</li>`
     )}</ol>`;
   if (c.tipo === 'animacao')
-    return html`<details class="vanim"><summary>🧪 Código da animação (${String(c.codigo || '').length} letras)</summary><pre>${String(c.codigo || '')}</pre></details>`;
+    return html`<details class="vanim"><summary>Código da animação (${String(c.codigo || '').length} letras)</summary><pre>${String(c.codigo || '')}</pre></details>`;
   if (c.tipo === 'mapa') {
     const ds = (c.dados || []).map((/** @type {string} */ id) => porId[id]).filter(Boolean);
     const uf = ds.length && ds.every(d => d.mun != null) ? ufDoMunicipio(ds[0].mun) : '';
     if (uf)
-      return html`<div class="hint">🗺️ Mapa dos municípios de ${uf} (contorno das malhas do IBGE)</div>`;
+      return html`<div class="hint">Mapa dos municípios de ${uf} (contorno das malhas do IBGE)</div>`;
   }
   if (c.tipo === 'lista' && Array.isArray(c.itens))
     return html`<ol class="vev">${c.itens.map(
@@ -1005,9 +1013,9 @@ function fotoDaCena(/** @type {any} */ c, /** @type {number} */ i) {
   const f = c.foto;
   return juntaHtml(
     f
-      ? html`<div class="vfoto"><img src="${f.miniatura || f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">📷 <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a>${f.licenca && !/^confira a licença na fonte$/i.test(f.licenca) ? ' · ' + f.licenca : ''} · ${f.fonte || 'Wikimedia Commons'}</div></div>`
+      ? html`<div class="vfoto"><img src="${f.miniatura || f.url}" alt="${f.titulo || 'Foto da cena'}" loading="lazy"><div class="hint">${ic('camera')} <a href="${f.pagina}" target="_blank" rel="noopener noreferrer">${f.autor}</a>${f.licenca && !/^confira a licença na fonte$/i.test(f.licenca) ? ' · ' + f.licenca : ''} · ${f.fonte || 'Wikimedia Commons'}</div></div>`
       : c.fotoBusca
-        ? html`<div class="hint">📷 Sem foto para "${c.fotoBusca}".</div>`
+        ? html`<div class="hint">Sem foto para "${c.fotoBusca}".</div>`
         : '',
     aberta
       ? buscaFotoHtml(i)
@@ -1150,7 +1158,7 @@ function somDaCena(/** @type {any} */ c, /** @type {number} */ i) {
     s
       ? html`<div class="vsom"><button class="vc vsom-p" data-v="somOuve" data-u="${s.url}" aria-label="Ouvir o som ${s.titulo || ''}">▶</button><div class="hint">${ic('som')} <a href="${s.pagina}" target="_blank" rel="noopener noreferrer">${s.titulo || 'som'}</a> · ${s.autor} · ${s.licenca} · Freesound${s.duracao ? ' · ' + segTxt(s.duracao) : ''}</div></div>`
       : c.somBusca
-        ? html`<div class="hint">🔊 Sem som para "${c.somBusca}".</div>`
+        ? html`<div class="hint">Sem som para "${c.somBusca}".</div>`
         : '',
     aberta
       ? buscaSomHtml(i)
@@ -1332,7 +1340,7 @@ function telaRevisao() {
           !!c.minhaFoto ||
           (V.cenasAbertas || []).includes(i);
         const mal = numerosDoTexto(c.narracao || '').some(n => !bateComTabela(n, dados));
-        return html`<details class="vcena" id="vcena-${i}"${aberta ? ' open' : ''}><summary><span class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</span><span class="vcena-narr">🗣️ ${c.narracao || ''}</span><span>${c.foto || c.minhaFoto ? html`<span class="vs conta">com foto</span>` : ''}${c.som ? html`<span class="vs conta">com som</span>` : ''}${mal ? html`<span class="vs mal">número sem dado que confira</span>` : ''}</span></summary><div class="vcena-corpo">${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(c, i)}${somDaCena(c, i)}${marcasNumeros(c.narracao || '', dados)}${c.fundo ? html`<div class="hint">🖼️ ${c.fundo}</div>` : ''}${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div></details>`;
+        return html`<details class="vcena" id="vcena-${i}"${aberta ? ' open' : ''}><summary><span class="vct">${i + 1} · ${TIPO_NOME[c.tipo] || c.tipo}${c.titulo ? ': ' + c.titulo : ''}${c.texto ? ': ' + c.texto : ''}</span><span class="vcena-narr">${ic('mic')} ${c.narracao || ''}</span><span>${c.foto || c.minhaFoto ? html`<span class="vs conta">com foto</span>` : ''}${c.som ? html`<span class="vs conta">com som</span>` : ''}${mal ? html`<span class="vs mal">número sem dado que confira</span>` : ''}</span></summary><div class="vcena-corpo">${detalheCena(c, dados)}${c.minhaFoto ? '' : fotoDaCena(c, i)}${minhaFotoDaCena(c, i)}${somDaCena(c, i)}${marcasNumeros(c.narracao || '', dados)}${c.fundo ? html`<div class="hint">${ic('imagem')} ${c.fundo}</div>` : ''}${c.transicao ? html`<div class="hint">↪ ${c.transicao}</div>` : ''}</div></details>`;
       }
     )}</div>`,
     html`<details class="sec vdet" id="vdados"${semFonte || dadosInternos.length || dados.some(d => d.manual) ? ' open' : ''}><summary>${ic('grafico')} Dados (${dados.length})${semFonte ? ` · ${semFonte} sem fonte` : ''}</summary><div class="vdet-corpo">${dadosNomeados.length ? dadosNomeados.map(linhaDado) : dados.length ? '' : html`<p class="hint">Nenhum dado.</p>`}${dadosInternos.length ? html`<details class="vdet-in"><summary>Dados internos (${dadosInternos.length})</summary>${dadosInternos.map(linhaDado)}</details>` : ''}
@@ -1455,13 +1463,13 @@ function kitPostar(/** @type {any} */ r) {
           : ''
         : html`<p class="hint">Carregando o texto do post…</p>`,
     html`<div class="varqs">${[
-      [capa, '🖼️ Capa para postar', 'capa.jpg'],
-      [post, '📝 Texto para postar', 'post.txt']
+      [capa, 'imagem', 'Capa para postar', 'capa.jpg'],
+      [post, 'arquivo', 'Texto para postar', 'post.txt']
     ]
       .filter(([x]) => x)
       .map(
-        ([x, t, arq]) =>
-          html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${arq}</small></a>`
+        ([x, icone, t, arq]) =>
+          html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${ic(icone)} ${t}</span><small>${arq}</small></a>`
       )}</div></div>`
   );
 }
@@ -1474,13 +1482,13 @@ function telaPronto() {
     /* trocar só a narração precisa do vídeo sem áudio do Release original (vídeos muito antigos não têm) */
     semAudio = arquivo(r, 'video-sem-audio.mp4');
   const arqs = [
-    ['video.mp4', '🎬 Vídeo com narração'],
-    ['video-sem-audio.mp4', '🔇 Vídeo sem áudio'],
-    ['narracao.mp3', '🎙️ Narração do narrador (MP3)'],
-    ['trilha.mp3', '🎵 Só a trilha (MP3)'],
-    ['legendas.srt', '💬 Legendas (.srt)']
+    ['video.mp4', 'video', 'Vídeo com narração'],
+    ['video-sem-audio.mp4', 'semSom', 'Vídeo sem áudio'],
+    ['narracao.mp3', 'mic', 'Narração do narrador (MP3)'],
+    ['trilha.mp3', 'musica', 'Só a trilha (MP3)'],
+    ['legendas.srt', 'legenda', 'Legendas (.srt)']
   ]
-    .map(([n, t]) => [arquivo(r, n), t])
+    .map(([n, icone, t]) => [arquivo(r, n), icone, t])
     .filter(([x]) => x);
   const podeTrocaNarracao = v && semAudio && itemDoRelease(r.tag_name),
     podeOutraVoz = V.pedido && v;
@@ -1499,11 +1507,11 @@ function telaPronto() {
       ? juntaHtml(
           html`<details class="sec vdet"><summary>${ic('pasta')} Arquivos para baixar (${arqs.length})</summary><div class="vdet-corpo">`,
           v && a
-            ? html`<div class="vnarr"><b>🎙️ Narração separada</b><audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio><a class="btn gh2" href="${a.browser_download_url}" target="_blank" rel="noopener noreferrer" download>⬇️ Baixar narração (MP3, ${Math.max(1, Math.round(a.size / 1024))} KB)</a></div>`
+            ? html`<div class="vnarr"><b>${ic('mic')} Narração separada</b><audio class="vplay" controls preload="metadata" src="${a.browser_download_url}"></audio><a class="btn gh2" href="${a.browser_download_url}" target="_blank" rel="noopener noreferrer" download>${ic('baixar')} Baixar narração (MP3, ${Math.max(1, Math.round(a.size / 1024))} KB)</a></div>`
             : '',
           html`<div class="varqs">${arqs.map(
-            ([x, t]) =>
-              html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
+            ([x, icone, t]) =>
+              html`<a class="vbx" href="${x.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${ic(icone)} ${t}</span><small>${Math.max(1, Math.round(x.size / 1024))} KB</small></a>`
           )}</div><a class="lk" href="${r.html_url}" target="_blank" rel="noopener noreferrer">Abrir no GitHub (Release)</a></div></details>`
         )
       : '',
@@ -2966,14 +2974,15 @@ ${campo('ffE', 'Exemplo de endereço que devolve dados (https)', 'https://…', 
 <div class="vcs"><button class="lk" data-vf="copiaHosts" data-x="${[...(servidor.dadosHosts || []), ...faltam].join(', ')}">${ic('copiar')} Copiar o valor</button></div></div>`
       : '',
     extras.map(
-      f => html`<div class="sec"><div class="vdr"><h3>${f.nome}</h3><span><button class="lk" data-vf="edita" data-id="${f.id}">${ic('editar')}</button><button class="vdel" data-vf="apaga" data-id="${f.id}" aria-label="Apagar a fonte ${f.nome}">${ic('lixo')}</button></span></div><div>${f.oque}</div>
-<div class="hint">${f.host} · ${hostLiberado(f.host) ? html`<span class="vs ok">✓ liberada no Cloudflare</span>` : html`<span class="vs mal">⚠ falta DADOS_HOSTS</span>`}</div>${
-        f.exemplos.length ? html`<div class="hint"><code>${f.exemplos[0][1]}</code></div>` : ''
-      }</div>`
+      f => html`<div class="sec"><div class="vdr"><h3>${ic('livro')} ${f.nome}</h3><span><button class="lk" data-vf="edita" data-id="${f.id}" aria-label="Editar a fonte ${f.nome}">${ic('editar')}</button><button class="vdel" data-vf="apaga" data-id="${f.id}" aria-label="Apagar a fonte ${f.nome}">${ic('lixo')}</button></span></div><div>${f.oque}</div>
+<div class="hint">${hostLiberado(f.host) ? html`<span class="vs ok">✓ liberada</span>` : html`<span class="vs mal">⚠ falta liberar o domínio</span>`}</div>
+<details><summary>Detalhes da fonte</summary><div class="hint">Domínio: <code>${f.host}</code></div>${
+        f.exemplos.length ? html`<div class="hint">Exemplo: <code>${f.exemplos[0][1]}</code></div>` : ''
+      }</details></div>`
     ),
     FONTES.map(
-      f => html`<div class="sec"><h3>${f.nome}</h3><div>${f.oque}</div><div class="hint">${f.host} · ${f.licenca}</div>
-<details><summary>Exemplos</summary>${f.exemplos.map(([o, u]) => html`<div class="hint"><b>${o}</b><br><code>${u}</code></div>`)}${f.dicas ? html`<div class="hint">${f.dicas}</div>` : ''}</details></div>`
+      f => html`<div class="sec"><h3>${ic('livro')} ${f.nome}</h3><div>${f.oque}</div>
+<details><summary>Detalhes da fonte</summary><div class="hint">Domínio: <code>${f.host}</code> · Licença: ${f.licenca}</div>${f.exemplos.map(([o, u]) => html`<div class="hint"><b>${o}</b><br><code>${u}</code></div>`)}${f.dicas ? html`<div class="hint">${f.dicas}</div>` : ''}</details></div>`
     )
   );
   $('#vf').onclick = cliqueFontes;
@@ -3071,6 +3080,8 @@ async function desenhaAjustesVideo() {
       x =>
         html`<button class="vc${vel === x ? ' on' : ''}" data-vs="vel" data-x="${x}" aria-pressed="${vel === x}">${x === '+0%' ? 'Normal' : x}</button>`
     )}</div></div>
+<div class="sec"><h3>${ic('claquete')} Meus Cinematic</h3>
+<div class="hint">A direção cinematográfica usa a IA escolhida nos Ajustes gerais e renderiza no seu repositório <code>meus-cinematic</code>. O rascunho do roteiro fica guardado neste aparelho até você descartar ou renderizar, na tela de criar do modo.</div></div>
 <button class="btn gh2" data-vs="gerais">${ic('ajustes')} Ajustes gerais do app (IAs, senha, GitHub)</button>`;
 }
 async function cliqueAjustesVideo(/** @type {Event} */ e) {
@@ -3089,7 +3100,7 @@ async function cliqueAjustesVideo(/** @type {Event} */ e) {
     }
     $('#vrepoSt').textContent = 'Conferindo…';
     const c = await confereRepo().catch(err => ({ ok: false, msg: String(err.message || err) }));
-    $('#vrepoSt').textContent = (c.ok ? '✅ ' : '⚠️ ') + c.msg;
+    $('#vrepoSt').textContent = (c.ok ? '✓ ' : '⚠ ') + c.msg;
     repoAviso = c.ok ? '' : c.msg;
     return;
   }
@@ -3198,7 +3209,7 @@ $('#vv').addEventListener('input', (/** @type {Event} */ e) => {
     const t = $('#vsvolT'),
       r = document.querySelector('[data-s="sons"] .vsec-r');
     if (t) t.textContent = V.o.sonsVolume + '%';
-    if (r) r.textContent = '🤖 IA escolhe · ' + V.o.sonsVolume + '%';
+    if (r) r.textContent = 'IA escolhe · ' + V.o.sonsVolume + '%';
     if (somTocando) somTocando.a.volume = volumeSom();
     guarda();
   } else if (alvo.id === 'vvol') {

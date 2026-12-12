@@ -139,7 +139,7 @@ function telaVoz() {
     html`<div class="sec"><textarea id="mtexto" rows="6" maxlength="${TEXTO_MAX}" aria-label="Texto para narrar" placeholder="Cole ou escreva o texto que vai virar narração">${v.texto || ''}</textarea>
 <div class="hint mcont" id="mcontador" aria-live="polite"></div>
 <div class="hint">Vozes do Fish Audio e do Microsoft Edge. A narração é gerada no seu repositório de vídeos e leva 1–2 minutos.</div>
-<div class="hint">🎭 Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
+<div class="hint">Essas vozes não têm emoção nem tom: indicações como [raivoso] ou [sussurrando] são tiradas antes de narrar. Para dar ênfase, use pontuação: vírgulas, reticências, "!" e "?".</div>
 <label>Voz</label>${blocoVoz}${typeof voz === 'string' && voz.startsWith('fish:')
   ? html`<div class="hint">Se o Fish Audio falhar, a narração sai com ${NOMES_VOZ[vozEdgeFallback()] || vozEdgeFallback()} (Microsoft).</div>`
   : ''}</div>`,
@@ -161,9 +161,9 @@ function telaVoz() {
       : '',
     mp3
       ? html`<div class="sec"><h3>${ic('check')} Narração pronta</h3><audio class="vplay" controls preload="metadata" src="${mp3.browser_download_url}"></audio>
-<div class="varqs"><a class="vbx" href="${mp3.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>🎙️ narracao.mp3</span></a>${
+<div class="varqs"><a class="vbx" href="${mp3.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${ic('mic')} narracao.mp3</span></a>${
           srt
-            ? html`<a class="vbx" href="${srt.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>💬 legendas.srt</span></a>`
+            ? html`<a class="vbx" href="${srt.browser_download_url}" target="_blank" rel="noopener noreferrer" download><span>${ic('legenda')} legendas.srt</span></a>`
             : ''
         }</div><button class="btn gh2 perigo" data-m="apagaVoz">${ic('lixo')} Excluir esta narração</button></div>`
       : '',
@@ -464,7 +464,7 @@ async function desenhaGaleria() {
             ? html`<div class="mgrade">${imgs.map((g, i) => {
                 const marcado = galMarcados.has('img:' + g.id);
                 return html`<button class="mth${marcado ? ' marcado' : ''}" data-gi="${i}"${galSelecionando ? html` role="checkbox" aria-checked="${marcado}" aria-label="Marcar a imagem ${g.p} para excluir"` : html` aria-label="Opções da imagem: ${g.p}"`}><img src="${'data:' + g.mime + ';base64,' + g.data}" alt="">${g.gh ? html`<span class="mgok" aria-hidden="true">${ic('nuvem')}</span>` : ''}${galSelecionando ? html`<span class="sel-check mth-check" aria-hidden="true">${marcado ? '✓' : ''}</span>` : ''}</button>`;
-              })}</div><p class="hint">${galSelecionando ? 'Toque nas imagens para marcar. Imagem salva no GitHub sai dos dois lugares.' : 'Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; ☁️ = já está no GitHub.'}</p>`
+              })}</div><p class="hint">${galSelecionando ? 'Toque nas imagens para marcar. Imagem salva no GitHub sai dos dois lugares.' : 'Toque numa imagem para baixar, salvar no GitHub ou excluir. O aparelho guarda as 30 mais novas; a nuvem = já está no GitHub.'}</p>`
             : html`<div class="em"><b>Nenhuma imagem ainda</b>As imagens que você gerar aparecem aqui.<button class="btn gh" data-g="criarImg">${ic('paleta')} Criar uma imagem</button></div>`,
           noGh.length
             ? juntaHtml(

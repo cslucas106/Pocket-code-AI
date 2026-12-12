@@ -1,5 +1,16 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual, passada 2 — Pacote D (Cinematic e identidade)
+
+- **Cinematic no sistema comum** (AV-051/052): sem hero de apresentação nem CSS paralelo minificado — mesmos tokens, raios, botões e superfícies do resto do app, com o violeta só como acento do modo (`--mode-cinematic`, barrinha do cabeçalho e selos), primário verde da marca e título compacto; com rascunho, a revisão do roteiro vem primeiro e o formulário vira **Criar outro roteiro**. Tipo de cena em português (**Abertura/Afirmação/Fato/Fechamento**) e textos sem jargão de bastidor.
+- **Iconografia consistente** (AV-041): um sistema só de ícones de linha (`js/icones.js`, traço 2, `currentColor`), escala fechada 16/20/24 px; valores de ajuste do Vídeo (trilha, legenda, efeitos, transição, imagens, tema, modelo, direção), arquivos do resultado/kit, narração e Cinematic trocam emoji de interface por ícone + nome. Emoji fica só em conteúdo/expressão (texto da IA/usuário, toast, atalho de prompt).
+- **Ícone do app com fonte** (AV-041): `icon.svg` versionado (desenho atual vetorizado: chevrons verdes e ponto índigo sobre o fundo do tema), no manifest e como favicon; `node ferramentas/gerar-icones.mjs` regenera `icon-192.png`, `icon-512.png` e `icon-maskable-512.png` sem dependências. Os PNGs antigos continuam no histórico para voltar.
+- **Ajustes alcançável do Cinematic** (AV-058): a aba **Ajustes** de vídeo/mídia aparece também no Cinematic e ganhou a seção **Meus Cinematic**, com atalho para os Ajustes gerais.
+- **Pílula do modelo legível** (AV-059): mostra a versão sem repetir o provedor da linha de cima (ex.: **3.1-flash-lite**), nome completo no título e no rótulo acessível.
+- **Fontes compactas** (AV-061): cartão com nome + o que cobre; domínio, licença, exemplos e dicas recolhidos em **Detalhes da fonte**.
+- **Dois vídeos, diferença dita** (AV-069): folha de modos, guia e topo de cada Criar dizem a diferença prática — Vídeo com dados conferidos e narração × Cinematic com direção cinematográfica.
+- Testes: novo `tests/pacote-d.test.mjs`; testes antigos de emoji em opção atualizados para ícone de linha.
+
 ### Auditoria visual, passada 2 — Pacote C (criar, esperar e resultado do vídeo)
 
 - **Criar vídeo em camadas** (AV-045): tipo, tema e o **Essencial** (Formato, Duração, Voz) visíveis; o resto mora no **Acabamento** recolhido, com o resumo dos padrões atuais na cara (“A IA escolhe · trilha sem trilha · legenda animada”) e **Ajustar** para abrir — nenhum ajuste sumiu nem mudou de padrão. O botão de gerar fica **fixo embaixo**, alcançável sem rolar tudo, com o motivo colado quando está desabilitado.

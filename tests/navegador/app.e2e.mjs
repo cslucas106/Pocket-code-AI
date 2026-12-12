@@ -1465,7 +1465,7 @@ test('Fontes: cadastrar uma fonte nova avisa que falta liberar o domínio no Clo
   await pg.locator('#ffE').fill('https://dados.recife.pe.gov.br/api/3/action/package_list');
   await pg.locator('[data-vf=salva]').click();
   await texto('#vf', 'Falta liberar no Cloudflare');
-  await texto('#vf .vs.mal', 'falta DADOS_HOSTS');
+  await texto('#vf .vs.mal', 'falta liberar o domínio');
   assert.match(await pg.locator('#vf .warn code').last().innerText(), /dados\.recife\.pe\.gov\.br/);
   /* apagar */
   await pg.locator('#vf [data-vf=apaga]').click();

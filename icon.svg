@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PocketCode AI">
+  <!-- Fonte vetorial do ícone do app (AV-041). Desenho atual vetorizado fielmente:
+       fundo azul-noite do tema, chevrons de código na marca verde e ponto índigo da IA.
+       Gerar os PNGs: node ferramentas/gerar-icones.mjs (ver docs/design.md). -->
+  <rect width="512" height="512" rx="112" fill="#0b1220"/>
+  <path d="M205 150 L105 256 L205 362" fill="none" stroke="#10b981" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M307 150 L407 256 L307 362" fill="none" stroke="#10b981" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="34" fill="#6366f1"/>
+</svg>

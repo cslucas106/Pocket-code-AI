@@ -40,8 +40,11 @@ function desenhaCabecalho() {
   /* AV-003: provedor discreto, sem caixa alta nem "COM CHAVE" gastando a linha do modelo */
   $('#pv').textContent = temChave ? (PROV[prefs.prov] || { n: 'IA' }).n : 'Sem chave';
   $('#pv-ok').textContent = '';
-  $('#pm').textContent = model();
-  $('#pill').title = (PROV[prefs.prov] || { n: 'IA' }).n + ' · ' + model();
+  /* AV-059: a pílula mostra a versão do modelo sem repetir o provedor da linha de cima
+     ("gemini-3.1-flash-lite" cortava justamente a versão); nome completo no título/aria. */
+  const modeloCompleto = model(), provNome = (PROV[prefs.prov] || { n: 'IA' }).n;
+  $('#pm').textContent = modeloCompleto.replace(new RegExp('^' + prefs.prov + '[-/]', 'i'), '');
+  $('#pill').title = provNome + ' · ' + modeloCompleto;
   $('#repoBtn').title = estado.free
     ? 'Chat livre, sem GitHub'
     : (estado.repo || 'Nenhum repositório') + (estado.branch ? ' · ' + estado.branch : '');

@@ -59,6 +59,8 @@ e a prévia isolada com fundo branco.
 | Chat livre | `--mode-chat` | `#a5b4fc` |
 | Vídeo | `--mode-video` | `#f97316` (texto laranja claro `#fdba74`, 11,10:1) |
 | Mídia | `--mode-media` | `#67e8f9` (12,92:1 como texto) |
+| Meus Cinematic | `--mode-cinematic` | `#c4b5fd` (violeta só como acento do modo) |
+| Repositórios | `--mode-repos` | `#f0b429` |
 
 **Aliases legados:** `--c`, `--b`, `--t`, `--m`, `--g`, `--g2`, `--i`, `--r` continuam
 existindo e apontam para os tokens novos, para o CSS e o JS antigos não quebrarem.
@@ -162,16 +164,35 @@ Truncamento com `…` sempre com o valor completo acessível (título/`aria-labe
 ## Ícones
 
 - **Interface:** SVG monocromático (`js/icones.js`, `ic('nome')`), mesmo traço do
-  nav (24×24, traço 2, `currentColor`). Botão, aba, chip, título de seção e
-  controle só com ícone usam `ic()`; o tamanho vem do CSS (20 px, 24 px no botão
-  de modo, 14 px no selo ☁️ da Galeria). Opções de sheet podem ter ícone SVG, grupo (`grupo`), ativo com selo (`sel`) e
-  perigo em vermelho; a folha tem alça, ✕ visível e fecha arrastando para baixo (AV-007).
-- **Glifos de texto:** `✓` `✕` `✖` `▶` `⏳` `↻` `⏹` `⚠` `⬆` `⬇` continuam como
-  texto (são os selos do guia: `✓ pronto`, `⏳ aguardando`, `✕ erro`, `! aviso`).
-- **Emoji fica só em conteúdo:** texto da IA e do usuário, nomes de opções
-  (tema, música, legenda e efeito do Vídeo, e os atalhos de prompt `CHIPS`),
-  nomes de skills, toasts e hints. O emoji faz parte do nome da opção — trocar
-  por SVG mudaria o nome que a IA e os resumos usam.
+  nav (24×24, traço 2, `currentColor`). Botão, aba, chip, título de seção, controle
+  só com ícone **e valor de ajuste** usam `ic()` — opção de ajuste declara o ícone
+  no campo `ic:` e a escolha renderiza ícone + nome (AV-041). **Escala fechada:**
+  16 px selo, 20 px controle/botão/chip, 24 px nav e botão de modo; o tamanho vem
+  do CSS, nunca do desenho. Opções de sheet podem ter ícone SVG, grupo (`grupo`),
+  ativo com selo (`sel`) e perigo em vermelho; a folha tem alça, ✕ visível e fecha
+  arrastando para baixo (AV-007).
+- **Glifos de texto:** `✓` `✕` `✖` `▶` `↻` `⏹` `⚠` continuam como texto (são os
+  selos de estado: `✓ pronto`, `✕ erro`, `⚠ aviso`). Cor nunca é o único indicador.
+- **Emoji fica só em conteúdo/expressão:** texto da IA e do usuário, atalhos de
+  prompt (`CHIPS`), nomes de skills e toast de comemoração. Valor de ajuste,
+  arquivo para baixar, etapa e modo não usam emoji — é ícone de linha + nome.
+- **Ícone do app:** fonte vetorial versionada em `icon.svg` (chevrons de código na
+  marca verde e ponto índigo da IA sobre o fundo do tema, desenho atual vetorizado).
+  `node ferramentas/gerar-icones.mjs` regenera `icon-192.png`, `icon-512.png` e
+  `icon-maskable-512.png` a partir dela, sem dependências; o manifest lista o SVG
+  e os PNGs, e o favicon é o SVG. Para voltar ao ícone anterior, restaure os PNGs
+  de um commit antigo (eles continuam no histórico).
+
+## Cinematic e identidade (Pacote D, 2026-12-12)
+
+Direção adotada: **um app só**. O Meus Cinematic usa os mesmos tokens, tipografia,
+raios, botões, folhas e navegação dos outros modos; o violeta (`--mode-cinematic`)
+é só o acento do modo, como o laranja do Vídeo e o ciano da Mídia. Nada de hero
+de marketing, gradiente próprio ou CSS paralelo minificado — é ferramenta de
+trabalho no celular: título compacto, criação na primeira tela e, com rascunho,
+a revisão primeiro. A diferença prática entre os dois vídeos é dita na folha de
+modos e no topo de cada Criar (dados conferidos × direção cinematográfica), e os
+Ajustes de vídeo/mídia são alcançáveis também do Cinematic, com seção do modo.
 
 ## Correções visuais entregues com o Redesign
 

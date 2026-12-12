@@ -1,6 +1,10 @@
-import { $, carregar, salvar, gh, servidor, prefs, toast } from './base.js';
+/* Meus Cinematic: direção cinematográfica com IA (roteiro em cenas → renderização no
+   repositório meus-cinematic → biblioteca). Mesmo sistema visual do resto do app
+   (AV-051): tokens e componentes comuns, violeta só como acento do modo. */
+import { $, carregar, salvar, gh, html, servidor, prefs, toast } from './base.js';
 import { pedeIa } from './chamada-ia.js';
 import { pergunta } from './dialogos.js';
+import { ic } from './icones.js';
 
 const KEY = 'cinematic:projects', ENGINE = 'cslucas106/meus-cinematic';
 let items = carregar(KEY, []);
@@ -58,6 +62,15 @@ function button(label, cls, fn) {
   if (fn) b.addEventListener('click', fn);
   return b;
 }
+/* Botão com ícone de linha da família comum (AV-041); o rótulo continua em texto. */
+function buttonIc(icone, label, cls, fn) {
+  const b = button('', cls, fn);
+  b.innerHTML = html`${ic(icone)}<span></span>`;
+  b.lastElementChild.textContent = label;
+  return b;
+}
+/* Tipo de cena em português na tela (AV-069); o valor guardado continua o do motor. */
+const TIPO_CENA = { opening: 'Abertura', statement: 'Afirmação', fact: 'Fato', closing: 'Fechamento' };
 function ghJson(path, init) {
   return gh(path, init).then(async r => {
     const j = await r.json().catch(() => ({}));
@@ -140,61 +153,63 @@ function renderPlayer(parent, p) {
     if (!wrap.querySelector('.cin-player-error')) wrap.append(msg);
   });
   wrap.append(video);
-  const download = node('a', 'cin-release', 'Baixar vídeo MP4');
+  const download = node('a', 'cin-release');
+  download.innerHTML = html`${ic('baixar')}<span>Baixar vídeo MP4</span>`;
   download.href = assetStreamUrl(p.assetId, filename, true);
   download.download = filename;
   download.setAttribute('type', 'video/mp4');
-  const info = node('p', 'cin-hint', 'Vídeo privado carregado pelo proxy autenticado do app; o token GitHub não chega ao navegador.');
+  const info = node('p', 'cin-hint', 'Vídeo privado, carregado pelo app com a sua sessão.');
   parent.append(wrap, download, info);
 }
 function drawCreate() {
   const root = $('#cinematic-content'); if (!root) return;
   root.replaceChildren();
-  const hero = node('section', 'cin-hero');
-  hero.append(node('div', 'cin-kicker', 'DIREÇÃO AUDIOVISUAL COM IA'), node('h1', 'cin-title', 'Meus Cinematic'),
-    node('p', '', 'Descreva a história. A IA organiza as cenas e o motor Remotion transforma o plano em movimento, ritmo e atmosfera.'));
-  const tags = node('div', 'cin-tags');
-  ['Motion graphics', 'Movimento de câmera', 'Tipografia cinética', 'Remotion'].forEach(x => tags.append(node('span', '', x)));
-  hero.append(tags); root.append(hero);
-  const form = node('section', 'cin-panel'), label = node('label', '', 'O que vamos criar?'), prompt = node('textarea');
-  prompt.id = 'cin-prompt'; prompt.rows = 4; prompt.value = promptAtual;
-  prompt.addEventListener('input', () => { promptAtual = prompt.value; });
-  prompt.placeholder = 'Ex.: Um vídeo cinematográfico sobre a exploração espacial, com sensação de descoberta e escala.';
-  label.htmlFor = 'cin-prompt'; form.append(label, prompt);
-  const actions = node('div', 'cin-actions'), plan = button('Criar roteiro com IA', 'cin-primary', createPlan);
-  plan.disabled = busy; actions.append(plan, button('Limpar tema', 'cin-secondary', () => { prompt.value = ''; promptAtual = ''; prompt.focus(); }));
-  form.append(actions, node('p', 'cin-hint', 'A IA prepara as cenas; o Remotion renderiza o vídeo. O roteiro fica guardado neste aparelho até você descartar ou renderizar.'));
-  root.append(form);
+  /* AV-052/069: sem hero de apresentação. Título compacto e a diferença prática
+     para o modo Vídeo numa linha; com rascunho, a revisão vem primeiro. */
+  const topo = node('div', 'cin-topo');
+  const h1 = node('h1');
+  h1.innerHTML = html`${ic('claquete')}<span>Criar vídeo cinematográfico</span>`;
+  topo.append(h1, node('p', '', 'Direção cinematográfica: a IA escreve as cenas e o movimento de câmera. Para vídeo com dados conferidos e narração, use o modo Vídeo.'));
+  root.append(topo);
   const drafts = items.filter(x => x.status === 'draft');
   const p = drafts[0];
   if (p) {
     const panel = node('section', 'cin-panel cin-selected'), head = node('div', 'cin-panel-head'), title = node('div');
-    title.append(node('span', 'cin-kicker', 'ROTEIRO PARA REVISÃO'), node('h2', '', p.title));
+    title.append(node('span', 'cin-kicker', 'Roteiro para revisão'), node('h2', '', p.title));
     head.append(title, node('span', 'cin-count', statusText(p))); panel.append(head, node('p', '', p.description));
     const scenes = node('div', 'cin-scenes');
     p.scenes.forEach((s, i) => {
       const card = node('article', 'cin-scene');
-      card.append(node('span', '', String(i + 1).padStart(2, '0') + ' · ' + s.type), node('b', '', s.headline), node('small', '', s.body));
+      card.append(node('span', '', String(i + 1).padStart(2, '0') + ' · ' + (TIPO_CENA[s.type] || s.type) + ' · ' + s.duration + ' s'), node('b', '', s.headline), node('small', '', s.body));
       scenes.append(card);
     });
     panel.append(scenes);
     panel.append(node('p', 'cin-hint', 'Rascunho guardado neste aparelho até você descartar ou renderizar.'));
     const acts = node('div', 'cin-actions');
-    acts.append(button('Renderizar vídeo', 'cin-primary', () => renderProject(p.id)),
-      button('Descartar roteiro', 'cin-danger', () => discardDraft(p.id)));
+    acts.append(buttonIc('claquete', 'Renderizar vídeo', 'cin-primary', () => renderProject(p.id)),
+      buttonIc('lixo', 'Descartar roteiro', 'cin-danger', () => discardDraft(p.id)));
     panel.append(acts);
     root.append(panel);
   }
+  const form = node('section', 'cin-panel'), label = node('label', '', p ? 'Criar outro roteiro' : 'O que vamos criar?'), prompt = node('textarea');
+  prompt.id = 'cin-prompt'; prompt.rows = 4; prompt.value = promptAtual;
+  prompt.addEventListener('input', () => { promptAtual = prompt.value; });
+  prompt.placeholder = 'Ex.: Um vídeo cinematográfico sobre a exploração espacial, com sensação de descoberta e escala.';
+  label.htmlFor = 'cin-prompt'; form.append(label, prompt);
+  const actions = node('div', 'cin-actions'), plan = buttonIc('editar', 'Criar roteiro', 'cin-primary', createPlan);
+  plan.disabled = busy; actions.append(plan, button('Limpar tema', 'cin-secondary', () => { prompt.value = ''; promptAtual = ''; prompt.focus(); }));
+  form.append(actions, node('p', 'cin-hint', p ? 'Criar outro roteiro substitui o rascunho acima.' : 'A IA prepara as cenas; a renderização acontece no seu repositório do Cinematic. O roteiro fica guardado neste aparelho até você descartar ou renderizar.'));
+  root.append(form);
 }
 function drawProcess() {
   const root = $('#cinematic-process-content'); if (!root) return;
   root.replaceChildren();
   const p = current(), panel = node('section', 'cin-panel');
   if (!p) { panel.append(node('p', 'cin-empty', 'Nenhum processo selecionado.')); root.append(panel); return; }
-  panel.append(node('span', 'cin-kicker', 'PROCESSAMENTO'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
+  panel.append(node('span', 'cin-kicker', 'Renderizando'), node('h2', '', p.title), node('p', 'cin-status', statusText(p) + (p.error ? ' · ' + p.error : '')));
   const elapsed = node('div', 'cin-elapsed'); elapsed.append(node('span', '', 'Tempo decorrido'), node('strong', 'cin-total-time', formatDuration(Date.now() - (p.startedAt || p.createdAt || Date.now())))); panel.append(elapsed);
   if (p.runUrl) {
-    const a = node('a', 'cin-release', 'Abrir execução no GitHub Actions'); a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
+    const a = node('a', 'cin-release'); a.innerHTML = html`${ic('expandir')}<span>Abrir a execução no GitHub</span>`; a.href = p.runUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; panel.append(a);
   }
   const list = node('ol', 'cin-steps');
   (p.steps || []).map((s, i) => ({ s, i })).filter(({ s }) => !/^(Set up|Post |Complete|Run actions\/)/.test(s.name || '') && s.conclusion !== 'skipped').forEach(({ s, i }) => {
@@ -206,8 +221,8 @@ function drawProcess() {
   if (!list.children.length) list.append(node('li', 'cin-step active', p.status === 'rendering' ? 'Aguardando o GitHub iniciar as etapas…' : 'Nenhuma etapa registrada ainda.'));
   panel.append(list);
   const actions = node('div', 'cin-actions');
-  actions.append(button('Atualizar processo', 'cin-secondary', () => refreshStatus(true)));
-  if (p.status === 'error') actions.append(button('Voltar à criação', 'cin-primary', showCreate));
+  actions.append(buttonIc('atualizar', 'Atualizar processo', 'cin-secondary', () => refreshStatus(true)));
+  if (p.status === 'error') actions.append(buttonIc('claquete', 'Voltar à criação', 'cin-primary', showCreate));
   panel.append(actions);
   root.append(panel);
   startClock();
@@ -217,23 +232,23 @@ function drawPlayer() {
   root.replaceChildren();
   const p = current(), panel = node('section', 'cin-panel');
   if (!p) { panel.append(node('p', 'cin-empty', 'Vídeo não encontrado.')); root.append(panel); return; }
-  panel.append(node('span', 'cin-kicker', 'VÍDEO CONCLUÍDO'), node('h1', 'cin-player-title', p.title));
+  panel.append(node('span', 'cin-kicker', 'Vídeo pronto'), node('h1', 'cin-player-title', p.title));
   if (p.description) panel.append(node('p', '', p.description));
   renderPlayer(panel, p);
   const meta = node('div', 'cin-meta');
   meta.append(node('span', '', 'Criado em ' + new Date(p.createdAt).toLocaleString('pt-BR')));
   if (p.completedAt) meta.append(node('span', '', 'Concluído em ' + new Date(p.completedAt).toLocaleString('pt-BR')));
   if (p.releaseUrl) {
-    const a = node('a', 'cin-release', 'Abrir no GitHub (Release privado)'); a.href = p.releaseUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
+    const a = node('a', 'cin-release'); a.innerHTML = html`${ic('expandir')}<span>Abrir no GitHub (Release privado)</span>`; a.href = p.releaseUrl; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a);
   }
-  panel.append(meta, button('Voltar aos vídeos', 'cin-secondary', showVideos));
+  panel.append(meta, buttonIc('filme', 'Voltar aos vídeos', 'cin-secondary', showVideos));
   root.append(panel);
 }
 function drawVideos() {
   const root = $('#cinematic-videos-content'); if (!root) return;
   root.replaceChildren();
   const panel = node('section', 'cin-panel'), head = node('div', 'cin-panel-head'), group = node('div');
-  group.append(node('span', 'cin-kicker', 'ARQUIVO PESSOAL'), node('h1', '', 'Meus vídeos'));
+  group.append(node('span', 'cin-kicker', 'Biblioteca'), node('h2', '', 'Vídeos cinematográficos'));
   head.append(group, node('span', 'cin-count', String(items.filter(x => x.status === 'ready').length)));
   panel.append(head);
   const readyCount = items.filter(x => x.status === 'ready').length;
@@ -280,20 +295,26 @@ function drawVideos() {
       const img = node('img', '', '');
       img.src = assetStreamUrl(p.thumbnailId, 'thumbnail.jpg'); img.alt = 'Miniatura de ' + p.title; img.loading = 'lazy'; poster.append(img);
     } else {
-      poster.append(node('span', 'cin-poster-mark', '▶'));
+      const marca = node('span', 'cin-poster-mark'); marca.innerHTML = html`${ic('reproduzir')}`; poster.append(marca);
       poster.append(node('b', '', p.title));
     }
     const info = node('div', 'cin-library-info');
     info.append(node('b', '', p.title), node('small', '', new Date(p.createdAt).toLocaleString('pt-BR')));
     open.append(poster, info);
     card.append(open);
-    if (!cinSelecionando) card.append(button('Excluir vídeo', 'cin-delete', () => deleteProject(p.id)));
+    if (!cinSelecionando) {
+      const excluir = button('', 'cin-delete', () => deleteProject(p.id));
+      excluir.innerHTML = html`${ic('lixo')}`;
+      excluir.setAttribute('aria-label', 'Excluir o vídeo ' + p.title);
+      excluir.title = 'Excluir vídeo';
+      card.append(excluir);
+    }
     panel.append(card);
   });
   if (cinSelecionando && ready.length) {
     const barra = node('div', 'cin-sel-barra');
     barra.append(node('span', '', cinMarcados.size + ' marcado(s)'));
-    const excluir = button('Excluir ' + (cinMarcados.size || '') + ' vídeo(s)', 'cin-danger', deleteMarcados);
+    const excluir = buttonIc('lixo', 'Excluir ' + (cinMarcados.size || '') + ' vídeo(s)', 'cin-danger', deleteMarcados);
     excluir.disabled = !cinMarcados.size;
     barra.append(excluir);
     panel.append(barra);

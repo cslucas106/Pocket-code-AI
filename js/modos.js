@@ -1,4 +1,4 @@
-/* Modos do app: 🧑‍💻 Código (repositório), 💬 Chat livre, 🎬 Vídeo, 🎨 Mídia, 🎞️ Cinematic e 🗂️ Repositórios.
+/* Modos do app: Código (repositório), Chat livre, Vídeo, Mídia, Meus Cinematic e Repositórios.
    O botão quadrado no começo do cabeçalho troca o modo. Cada modo tem o próprio menu de baixo (nav button[data-m])
    e o body ganha data-modo, que o CSS usa para mostrar só os botões do modo. */
 import { $, carregar, estado, ganchos, html, prefs, salvar, servidor, toast } from './base.js';
@@ -28,7 +28,7 @@ const MODOS = {
   video: {
     ic: 'video',
     n: 'Vídeo',
-    s: 'Monte vídeos curtos com dados, roteiro, imagens e narração.',
+    s: 'Vídeos curtos com dados conferidos, roteiro, imagens e narração.',
     aba: 'video'
   },
   midia: {
@@ -38,9 +38,9 @@ const MODOS = {
     aba: 'midia'
   },
   cinematic: {
-    ic: 'filme',
+    ic: 'claquete',
     n: 'Meus Cinematic',
-    s: 'Vídeos com direção visual elaborada com IA.',
+    s: 'Direção cinematográfica com IA: cenas e movimento de câmera, sem conferência de dados.',
     aba: 'cinematic'
   },
   repositorios: {
@@ -89,7 +89,7 @@ function cabecalhoModo() {
   }
   if (modo === 'cinematic') {
     $('#repoT').textContent = 'Meus Cinematic';
-    $('#brT').textContent = 'motor Remotion';
+    $('#brT').textContent = 'direção com IA';
     $('#repoBtn').setAttribute('aria-label', 'Trocar o modo. Agora: Meus Cinematic');
     return;
   }
