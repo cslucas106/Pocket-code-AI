@@ -105,7 +105,7 @@ function desenhaCabecalho() {
     });
   $('#ta').placeholder = estado.free
     ? 'Converse com a IA…'
-    : 'Peça uma alteração, novo arquivo ou revisão';
+    : 'Peça uma alteração…';
   ctxInfo();
   rMissao();
   rEquipe();

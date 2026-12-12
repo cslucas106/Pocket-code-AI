@@ -40,7 +40,7 @@ async function checkLoop(sys) {
     const st = {
       role: 'info',
       content:
-        '🔎 Autoverificação: rodando o app numa prévia escondida…' +
+        'Autoverificação: rodando o app numa prévia escondida…' +
         (k ? ' (depois da correção ' + k + ' de ' + CHKMAX + ')' : '')
     };
     estado.chat.push(st);
@@ -60,7 +60,7 @@ async function checkLoop(sys) {
     } catch (e) {
       if (e.stopped) throw e;
       telMark(tid0, { ver: 'nao', cor: k });
-      st.content = 'ℹ️ Autoverificação não rodou: ' + e.message;
+      st.content = 'Autoverificação não rodou: ' + e.message;
       desenhaChat();
       return;
     }
@@ -68,7 +68,7 @@ async function checkLoop(sys) {
     const nt = set.notes.length ? ' Não verificado: ' + set.notes.join('; ') + '.' : '';
     if (!set.files) {
       telMark(tid0, { ver: 'nao', cor: k });
-      st.content = 'ℹ️ Autoverificação não rodou: ' + set.notes.join('; ').replace(/\.$/, '') + '.';
+      st.content = 'Autoverificação não rodou: ' + set.notes.join('; ').replace(/\.$/, '') + '.';
       desenhaChat();
       return;
     }

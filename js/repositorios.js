@@ -38,7 +38,10 @@ import {
 let repos = null,
   carregando = false,
   erroLista = '',
-  filtro = '';
+  filtro = '',
+  /* AV-024: filtro rápido e ordenação da lista */
+  filtroTipo = 'todos',
+  ordemRepos = 'atualizacao';
 /* importação em andamento (null = mostrando a lista). Fases: previa → enviando → erro (repo já criado) */
 let imp = null;
 
@@ -84,6 +87,7 @@ function itemHtml(r) {
           </button>`
           : ''
       }
+      <a class="btn gh2 rp-github" href="https://github.com/${r.full_name}" target="_blank" rel="noopener noreferrer">${ic('expandir')} GitHub</a>
       ${
         protegido
           ? html`<span class="rp-naoexcluir">${ic('cadeado')} Não pode excluir pelo app</span>`
@@ -107,17 +111,28 @@ function listaHtml() {
       html`<button class="btn gh2" data-rp="recarregar">${ic('atualizar')} Tentar de novo</button>`
     );
   const f = filtro.trim().toLowerCase(),
-    visiveis = (repos || []).filter(
-      r =>
-        !f ||
-        r.full_name.toLowerCase().includes(f) ||
-        String(r.description || '')
-          .toLowerCase()
-          .includes(f)
-    );
+    visiveis = (repos || [])
+      .filter(
+        r =>
+          (!f ||
+            r.full_name.toLowerCase().includes(f) ||
+            String(r.description || '')
+              .toLowerCase()
+              .includes(f)) &&
+          (filtroTipo === 'todos' ||
+            (filtroTipo === 'privados' && r.private) ||
+            (filtroTipo === 'publicos' && !r.private) ||
+            (filtroTipo === 'protegidos' && repoProtegido(r.full_name, r.id)))
+      )
+      .slice()
+      .sort((a, b) =>
+        ordemRepos === 'nome'
+          ? a.full_name.localeCompare(b.full_name)
+          : String(b.updated_at || '').localeCompare(String(a.updated_at || ''))
+      );
   if (!visiveis.length)
     return html`<p class="hint">
-      ${f ? 'Nenhum repositório com esse nome.' : 'Nenhum repositório ainda. Crie o primeiro de um ZIP.'}
+      ${f || filtroTipo !== 'todos' ? 'Nenhum repositório com esse filtro.' : 'Nenhum repositório ainda. Crie o primeiro de um ZIP.'}
     </p>`;
   return juntaHtml(
     html`<p class="hint">${visiveis.length} ${visiveis.length === 1 ? 'repositório' : 'repositórios'}</p>`,
@@ -144,6 +159,23 @@ function telaListaHtml() {
         /><button class="lk" data-rp="recarregar" aria-label="Recarregar a lista" title="Recarregar a lista">
           ↻
         </button>
+      </div>
+      <div class="rp-filtros" role="group" aria-label="Filtrar repositórios">
+        ${[
+          ['todos', 'Todos'],
+          ['privados', 'Privados'],
+          ['publicos', 'Públicos'],
+          ['protegidos', 'Protegidos']
+        ].map(
+          ([k, rotulo]) =>
+            html`<button class="chip-filtro${filtroTipo === k ? ' on' : ''}" data-rp-filtro="${k}" aria-pressed="${filtroTipo === k}">${rotulo}</button>`
+        )}
+        <label class="rp-ordem">Ordenar
+          <select id="rp-ordem" aria-label="Ordenar repositórios">
+            <option value="atualizacao"${ordemRepos === 'atualizacao' ? html` selected` : ''}>Atualização</option>
+            <option value="nome"${ordemRepos === 'nome' ? html` selected` : ''}>Nome</option>
+          </select>
+        </label>
       </div>
     </div>`,
     html`<div id="rp-lista">${listaHtml()}</div>`
@@ -180,7 +212,7 @@ function telaPreviaHtml() {
       ${
         alvo
           ? html`<p class="hint">Destino fixo: o ZIP vai para dentro de <b>${alvo}</b>, que está vazio.</p>`
-          : html`<p class="hint">Espaços no nome viram hífen automaticamente: “muse design” vira “muse-design”.</p>`
+          : html`<p class="hint">Espaços no nome viram hífen automaticamente.</p>`
       }
       ${
         alvo
@@ -197,6 +229,8 @@ function telaPreviaHtml() {
               </select>
             </label>`
       }
+      <details class="rp-detalhes rp-opcoes">
+        <summary>O que fica de fora e opções de limpeza${plano.excluidos.length ? ' (' + plano.excluidos.length + ')' : ''}</summary>
       ${
         imp.raizDetectada
           ? html`<label class="rp-check"
@@ -226,8 +260,9 @@ function telaPreviaHtml() {
       ${
         plano.excluidos.length
           ? html`<p class="hint">Ficam fora: ${resumoExcluidos(plano).join(' · ')}.</p>`
-          : ''
+          : html`<p class="hint">Nada fica de fora com as opções atuais.</p>`
       }
+      </details>
       <details class="rp-detalhes">
         <summary>Arquivos que vão entrar (${plano.arquivos.length})</summary>
         <div class="rp-arquivos">
@@ -241,12 +276,14 @@ function telaPreviaHtml() {
         </div>
       </details>
       ${imp.erro ? html`<p class="warn" role="alert">${imp.erro}</p>` : ''}
+      <div class="rp-confirmar">
       <button class="btn gh" data-rp="confirmar-zip">${ic('foguete')} ${
         alvo
           ? 'Importar ' + plano.arquivos.length + ' arquivo(s) para ' + alvo.split('/')[1]
           : 'Criar repositório com ' + plano.arquivos.length + ' arquivo(s)'
       }</button>
       <button class="btn gh2" data-rp="cancelar-zip">Cancelar</button>
+      </div>
     </div>`
   );
 }
@@ -470,8 +507,7 @@ function lePrevia() {
     node = $('#rp-node'),
     sens = $('#rp-sens');
   if (nome && !imp.alvoRepo) {
-    /* espaços viram hífen, igual ao newRepo: "muse design" chega como "muse-design"
-       na validação e na checagem de repositório existente */
+    /* espaços viram hífen, igual ao newRepo, antes da validação e da checagem de existente */
     imp.nome = normalizaNomeRepo(nome.value);
     if (nome.value !== imp.nome) nome.value = imp.nome;
   }
@@ -603,7 +639,7 @@ async function importaZip(retomando) {
   imp.erro = '';
   if (!nomeRepoValido(imp.nome)) {
     /* erro bem visível na prévia (perto do botão, com role=alert), toast e foco no campo:
-       nunca falha silenciosa — foi assim que "muse design" com espaço travou sem explicação */
+       nunca falha silenciosa — foi assim que um nome com espaço travou sem explicação */
     imp.erro =
       'Nome inválido: use letras, números, hífen, sublinhado ou ponto (até 100 caracteres). Espaços viram hífen sozinhos.';
     imp.fase = 'previa';
@@ -779,6 +815,12 @@ async function apagaCriado() {
 const raizEl = $('#rp');
 if (raizEl) {
   raizEl.addEventListener('click', async e => {
+    const bf = e.target.closest('[data-rp-filtro]');
+    if (bf) {
+      filtroTipo = bf.dataset.rpFiltro;
+      desenhaRepositorios();
+      return;
+    }
     const b = e.target.closest('[data-rp]');
     if (!b) return;
     const a = b.dataset.rp;
@@ -828,6 +870,11 @@ if (raizEl) {
     }
   });
   raizEl.addEventListener('change', e => {
+    if (e.target.id === 'rp-ordem') {
+      ordemRepos = e.target.value;
+      desenhaRepositorios();
+      return;
+    }
     if (!imp || imp.fase !== 'previa') return;
     if (e.target.id === 'rp-nome') {
       lePrevia(); /* normaliza espaços para hífen e mostra o nome já normalizado */

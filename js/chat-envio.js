@@ -6,6 +6,7 @@ import {
   chaveIndiceChats,
   donoDosChats,
   estado,
+  ganchos,
   historicoParaIa,
   html,
   indiceChats,
@@ -254,27 +255,51 @@ function pintaEnviar() {
   b.classList.toggle('vazio', !$('#ta').value.trim());
 }
 $('#ta').oninput = grow;
-$('#clr').onclick = async () => {
-  if (chatEsperando()) return;
-  if (await pergunta('Limpar o histórico deste chat?', { sim: 'Limpar conversa', perigo: true })) {
-    estado.chat = [];
-    estado.statusCards = {};
-    resApagar(estado.chatKey);
-    apagaGasto(estado.chatKey);
-    chatGravar(estado.chatKey, estado.chat);
-    desenhaChat();
-  }
+$('#clr').onclick = () => {
+  if (chatEsperando() || estado.busy) return;
+  if (!estado.chat.length) return toast('A conversa já está vazia.');
+  /* AV-034: limpar sem confirmação, com Desfazer no aviso por alguns segundos.
+     Resumo e gasto só somem quando o prazo do desfazer passa sem uso. */
+  const antes = estado.chat,
+    chave = estado.chatKey;
+  estado.chat = [];
+  estado.statusCards = {};
+  chatGravar(chave, estado.chat);
+  desenhaChat();
+  let desfez = false;
+  toast('Conversa limpa.', 8000, '', {
+    rotulo: 'Desfazer',
+    fn: () => {
+      desfez = true;
+      if (estado.chatKey !== chave) return;
+      estado.chat = antes;
+      chatGravar(chave, estado.chat);
+      desenhaChat();
+      toast('Conversa restaurada.');
+    }
+  });
+  setTimeout(() => {
+    if (!desfez && estado.chatKey === chave && !estado.chat.length) {
+      resApagar(chave);
+      apagaGasto(chave);
+    }
+  }, 8500);
 };
 /* ao trocar de repositório, carrega a conversa daquele projeto */
 function swChat() {
   estado.listaChats = indiceChats(donoDosChats());
   const k = chaveChat(donoDosChats(), estado.listaChats.cur);
-  if (k === estado.chatKey) return;
-  estado.chatKey = k;
-  estado.chat = chatLer(estado.chatKey) || [];
-  estado.statusCards = {};
-  estado.live = '';
+  if (k !== estado.chatKey) {
+    estado.chatKey = k;
+    estado.chat = chatLer(estado.chatKey) || [];
+    estado.statusCards = {};
+    estado.live = '';
+  }
+  /* AV-035: redesenha mesmo com a mesma chave (repositório/branch podem ter mudado)
+     e atualiza a aba Chats se ela estiver aberta — nada de "Sem repositório" velho. */
   desenhaChat();
+  const vc = document.querySelector('#v-chats');
+  if (vc && vc.classList.contains('on')) ganchos.desenhaListaChats();
 }
 /* botão de enviar vira ⏹ (parar) enquanto o chat trabalha; o motivo fica visível abaixo do
    compositor (padrão .btn-motivo): enquanto a IA responde não dá para enviar outra mensagem */

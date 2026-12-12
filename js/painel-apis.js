@@ -135,6 +135,7 @@ function telHtml() {
    Grupos e linhas que abrem são <details>; quais estão abertos fica em ABERTOS, porque desenhaAjustes redesenha a aba inteira muitas vezes
    (troca de provedor, token, chats…) e sem isso tudo fecharia a cada toque. */
 const ABERTOS = new Set();
+let buscaAjustes = '';
 $('#st').addEventListener(
   'toggle',
   e => {
@@ -246,7 +247,7 @@ function desenhaAjustes() {
     html`Conexão</b><small>${conTxt}</small></span>${!servidor.session && !off ? html`<button class="aj-lk aj-pri" data-a="pw">Entrar</button>` : ''}</div>`,
     html`${segr ? html`<div class="hint" style="color:#f0b429">${segr}</div>` : ''}
 <div class="aj-row">`,
-    html`${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? html`Token <code>GITHUB_TOKEN</code> configurado` : html`Falta o segredo <code>GITHUB_TOKEN</code> no Cloudflare`}</small>`,
+    html`${ponto(!!servidor.github)}<span class="aj-tt"><b>GitHub</b><small>${servidor.github ? 'Conectado' : 'Falta conectar: adicione o segredo GITHUB_TOKEN no Cloudflare'}</small>`,
     html`</span>${servidor.github ? html`<button class="aj-lk" data-a="testgh">Testar</button>` : ''}</div>`,
     html`${tokExp()}
 <div class="aj-row">${ponto(iaOk)}<span class="aj-tt"><b>IA ativa</b>`,
@@ -262,7 +263,7 @@ function desenhaAjustes() {
     .join(', ');
   const gIas = grupo(
     'ias',
-    '🤖',
+    ic('raio'),
     'IAs e modelos',
     `${prontas} de ${lista.length} prontas · central ${lig(prefs.auto !== false)}`,
     juntaHtml(
@@ -282,8 +283,8 @@ function desenhaAjustes() {
           telemetria: estado.telemetria
         })[0];
         return sugestao
-          ? html`<div class="hint">🧠 Reserva recomendada: <b>${sugestao.nome}</b> · <code>${sugestao.modelo}</code>. Base: ${sugestao.base}${sugestao.n ? ' · ' + sugestao.sucesso + '% de sucesso em ' + sugestao.n + ' resposta(s)' : ''}${sugestao.primeiroTexto != null ? ' · primeiro texto em ' + telSeg(sugestao.primeiroTexto) : ''}.</div>`
-          : html`<div class="hint">🧠 Ainda não há outra IA com chave e modelo disponível para servir de reserva.</div>`;
+          ? html`<div class="hint">Reserva recomendada: <b>${sugestao.nome}</b> · <code>${sugestao.modelo}</code>. Base: ${sugestao.base}${sugestao.n ? ' · ' + sugestao.sucesso + '% de sucesso em ' + sugestao.n + ' resposta(s)' : ''}${sugestao.primeiroTexto != null ? ' · primeiro texto em ' + telSeg(sugestao.primeiroTexto) : ''}.</div>`
+          : html`<div class="hint">Ainda não há outra IA com chave e modelo disponível para servir de reserva.</div>`;
       })(),
       html`<div class="aj-bts"><button class="btn gh2" data-x="addai">${ic('mais')} Adicionar outra IA</button>`,
       iaOk
@@ -300,7 +301,7 @@ function desenhaAjustes() {
   const tam = TAMS[tamAtual()].n;
   const gAg = grupo(
     'agente',
-    '⚙️',
+    ic('ajustes'),
     'Como o agente trabalha',
     `Leitura ${lig(prefs.ler !== false)} · autoverificação ${lig(prefs.chk !== false)} · ${tam}`,
     juntaHtml(
@@ -313,7 +314,7 @@ function desenhaAjustes() {
       chave(
         'skauto',
         !!prefs.skAuto,
-        '📚 Enviar skills sem perguntar',
+        'Enviar skills sem perguntar',
         'Quando a IA pede para ler uma skill, o app pergunta quais enviar. Ligado, envia todas direto.'
       ),
       chave(
@@ -337,25 +338,35 @@ function desenhaAjustes() {
     )
   );
 
+  const porDono = new Map();
+  if (chatPronto)
+    for (const k of cacheChats.keys()) {
+      const dono = k.replace(/^chat:/, '').split('#')[0];
+      porDono.set(dono, (porDono.get(dono) || 0) + 1);
+    }
+  const detalheChats = [...porDono.entries()]
+    .map(([dono, n]) => (dono === '_livre' ? 'Chat livre' : dono.split('/')[1] || dono) + ': ' + n)
+    .join(' · ');
   const nch = chatPronto ? cacheChats.size : '…',
     nchTxt = nch === '…' ? '…' : nch === 1 ? '1 chat' : nch + ' chats',
     prot =
       CHATPER === 'sim'
         ? 'ativa'
         : CHATPER === 'nao'
-          ? 'comum'
+          ? 'padrão'
           : CHATPER === 'sem'
             ? 'não há'
             : '…';
   const gDados = grupo(
     'dados',
-    '💾',
+    ic('salvar'),
     'Dados e backup',
-    `${nchTxt} · proteção ${prot}`,
+    `${nchTxt} · proteção: ${prot}`,
     juntaHtml(
       html`<div class="aj-stats"><div><b>${nch}</b><small>Chats no aparelho</small></div><div>`,
       html`<b style="color:${CHATPER === 'sim' ? 'var(--g2)' : CHATPER === 'nao' ? '#f0b429' : 'inherit'}">`,
       html`${prot}</b><small>Proteção</small></div></div>`,
+      detalheChats ? html`<div class="hint">Chats por lugar: ${detalheChats}.</div>` : '',
       html`<div class="hint">Os chats ficam <b>só neste aparelho</b> (${!chatPronto ? 'carregando…' : CHATLS ? html`<b style="color:#f0b429">no localStorage, porque o IndexedDB não abriu neste navegador (modo privado?): limite de ~5 MB</b>` : 'no IndexedDB do navegador, sem o limite de 5 MB'}). `,
       html`Limpar os dados do navegador apaga tudo: faça backup.${chatPronto ? chatProtHtml() : ''}</div>`,
       html`<div class="aj-bts"><button class="btn gh" data-a="bkexp">⬇️ Exportar backup</button>`,
@@ -366,12 +377,11 @@ function desenhaAjustes() {
 
   const gCon = grupo(
     'conectores',
-    '🔌',
+    ic('nuvem'),
     'Central de APIs',
     servidor.conectores
-      ? 'KV CONNECTORS configurado' +
-          (servidor.limiteAtomico ? ' · limite atômico ativo' : ' · limite por KV (melhor esforço)')
-      : 'precisa configurar KV CONNECTORS',
+      ? 'Ligada' + (servidor.limiteAtomico ? ' · limite de uso exato' : ' · limite de uso aproximado')
+      : 'Falta ligar (segredo KV CONNECTORS no Cloudflare)',
     juntaHtml(
       html`<div class="hint">Aprove conectores por projeto, escolha operações e decida se o uso será privado ou público. Projetos publicados usam um token de visitante por projeto, gerado na aprovação. Nesta versão, Open-Meteo é a primeira integração disponível; conectores com segredos e escrita continuam bloqueados no gateway público.</div>`,
       html`<button class="btn gh2" data-a="conectores" style="width:100%">Gerenciar aprovações</button>`
@@ -380,7 +390,7 @@ function desenhaAjustes() {
 
   const gAv = grupo(
     'avancado',
-    '🛠',
+    ic('ferramenta'),
     'Avançado',
     'GitHub Actions, teste das IAs, erros' + (ERRS.length ? ' (' + ERRS.length + ')' : ''),
     juntaHtml(
@@ -403,7 +413,7 @@ function desenhaAjustes() {
         : '',
       sub(
         'tel',
-        '📊 Teste das IAs',
+        'Teste das IAs',
         estado.telemetria.length ? estado.telemetria.length + ' registro(s)' : 'sem registros',
         telHtml()
       ),
@@ -421,7 +431,7 @@ function desenhaAjustes() {
       ),
       sub(
         'usocf',
-        '☁️ Uso da Cloudflare (neurons hoje)',
+        'Uso da Cloudflare (neurons hoje)',
         servidor.uso ? 'ver' : 'precisa de 2 segredos',
         usoHtml(!!servidor.uso)
       ),
@@ -429,7 +439,7 @@ function desenhaAjustes() {
         ? juntaHtml(
             sub(
               'sessoes',
-              '🔐 Aparelhos conectados',
+              'Aparelhos conectados',
               servidor.sessoes ? 'ver e encerrar' : 'precisa do KV LOCK',
               sessoesHtml(!!servidor.sessoes)
             ),
@@ -439,17 +449,44 @@ function desenhaAjustes() {
     )
   );
 
+  /* AV-019: guia e atualizar saem do topo e viram itens no fim da lista */
   $('#st').innerHTML = juntaHtml(
-    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2><span><button class="aj-lk" data-a="guia">Ver guia de início</button><button class="aj-lk" data-a="reload" aria-label="Atualizar o app (carrega a versão nova; `,
-    html`os chats continuam)">`,
-    html`↻ Atualizar app</button></span></div>`,
+    html`<div class="aj-top"><h2>Ajustes <small class="aj-ver" title="Versão do app (o que mudou: CHANGELOG.md)">${versaoTxt()}</small></h2></div>`,
+    html`<div class="aj-busca"><input type="search" id="aj-q" aria-label="Buscar nos Ajustes" placeholder="Buscar nos Ajustes…" value="${buscaAjustes}"></div>`,
     resumo,
     gIas,
     gCon,
     gAg,
     gDados,
-    gAv
+    gAv,
+    html`<div class="aj-card aj-fim"><button class="aj-row aj-ir" data-a="guia"><span class="aj-tt"><b>Ver guia de início</b><small>os 6 modos explicados</small></span>${CHEV}</button>`,
+    html`<button class="aj-row aj-ir" data-a="reload"><span class="aj-tt"><b>Atualizar app</b><small>carrega a versão nova; os chats continuam</small></span>${CHEV}</button></div>`,
+    html`<p class="hint aj-sem" hidden>Nenhum ajuste com esse nome.</p>`
   );
+  const campoBusca = /** @type {HTMLInputElement} */ ($('#aj-q'));
+  const aplicaBusca = () => {
+    buscaAjustes = campoBusca.value;
+    const q = buscaAjustes
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    let algum = false;
+    document.querySelectorAll('#st .aj-card, #st .aj-g').forEach(el => {
+      const txt = (el.textContent || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      const casa = !q || txt.includes(q);
+      /** @type {HTMLElement} */ (el).hidden = !casa;
+      if (casa) algum = true;
+      if (q && casa && el.tagName === 'DETAILS') /** @type {HTMLDetailsElement} */ (el).open = true;
+    });
+    const sem = document.querySelector('#st .aj-sem');
+    if (sem) /** @type {HTMLElement} */ (sem).hidden = algum;
+  };
+  campoBusca.oninput = aplicaBusca;
+  if (buscaAjustes) aplicaBusca();
   desenhaCabecalho();
 }
 

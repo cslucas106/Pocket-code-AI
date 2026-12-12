@@ -31,11 +31,11 @@
     <div class="chips" id="chips" aria-label="Atalhos de texto"></div>
     <div class="btn-motivo" id="chips-motivo"></div>
     <div class="prev" id="prev"></div>
-    <div class="comp"><button class="att" id="att" aria-label="Anexar ou gerar imagem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="ta" rows="1" aria-label="Mensagem para a IA" placeholder="Peça uma alteração, novo arquivo ou revisão"></textarea><button class="att mic" id="mic" hidden aria-label="Ditar por voz" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="send vazio" id="snd" aria-label="Enviar">&#10148;</button></div>
+    <div class="comp"><button class="att" id="att" aria-label="Anexar ou gerar imagem"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><textarea id="ta" rows="1" aria-label="Mensagem para a IA" placeholder="Peça uma alteração…"></textarea><button class="att mic" id="mic" hidden aria-label="Ditar por voz" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="send vazio" id="snd" aria-label="Enviar">&#10148;</button></div>
     <div class="btn-motivo" id="snd-motivo"></div>
   </section>
   <section class="view" id="v-chats">
-    <div class="bar"><span><b>Chats</b> <span id="cr"></span></span><span class="s"><button class="lk" data-a="newchat">+ Novo chat</button></span></div>
+    <div class="bar"><span><b>Chats</b> <span id="cr"></span></span><span class="s"><button class="lk" id="newchat-b" data-a="newchat">+ Novo chat</button></span></div><div class="btn-motivo" id="chats-motivo"></div>
     <div class="bar"><input type="search" id="cq" aria-label="Buscar chats por nome ou mensagem" placeholder="Buscar por nome ou mensagem…"></div>
     <div class="scroll" id="cl"></div>
   </section>
@@ -83,18 +83,18 @@
     <h2 id="guia-t">Bem-vindo ao PocketCode AI</h2>
     <p class="hint">Um agente de código, chat e vídeos no celular. São 6 modos — troque no botão do topo:</p>
     <div class="guia-modos">
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg><div><b>Código</b><span>Trabalhe num repositório do GitHub: peça mudanças, revise, faça commit e PR.</span></div></div>
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><b>Chat livre</b><span>Converse sem repositório e crie páginas e jogos na prévia.</span></div></div>
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3z"/></svg><div><b>Vídeo</b><span>Vídeos curtos com dados conferidos, roteiro, imagens e narração.</span></div></div>
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><div><b>Mídia</b><span>Gere imagens e narrações e veja tudo na Galeria.</span></div></div>
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><div><b>Meus Cinematic</b><span>Direção cinematográfica com IA: cenas e movimento de câmera, sem conferência de dados.</span></div></div>
-      <div class="guia-modo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><div><b>Repositórios</b><span>Crie um repositório inteiro de um ZIP, abra um no Código ou apague os que não usa mais.</span></div></div>
+      <button type="button" class="guia-modo" data-guia-modo="livre"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><div><b>Chat livre</b><span>Converse sem repositório e crie páginas e jogos na prévia.</span></div></button>
+      <button type="button" class="guia-modo" data-guia-modo="codigo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg><div><b>Código</b><span>Trabalhe num repositório do GitHub: peça mudanças, revise, faça commit e PR.</span></div></button>
+      <button type="button" class="guia-modo" data-guia-modo="video"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="15" height="14" rx="2"/><path d="M17 10l5-3v10l-5-3z"/></svg><div><b>Vídeo</b><span>Vídeos curtos com dados conferidos, roteiro, imagens e narração.</span></div></button>
+      <button type="button" class="guia-modo" data-guia-modo="midia"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><div><b>Mídia</b><span>Gere imagens e narrações e veja tudo na Galeria.</span></div></button>
+      <button type="button" class="guia-modo" data-guia-modo="cinematic"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg><div><b>Meus Cinematic</b><span>Direção cinematográfica com IA: cenas e movimento de câmera, sem conferência de dados.</span></div></button>
+      <button type="button" class="guia-modo" data-guia-modo="repositorios"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><div><b>Repositórios</b><span>Crie um repositório inteiro de um ZIP, abra um no Código ou apague os que não usa mais.</span></div></button>
     </div>
-    <p class="hint">Para começar, escolha um repositório no topo e uma IA em Ajustes. Dá para ver este guia de novo em Ajustes.</p>
-    <button class="btn gh" id="guia-fechar">Começar a usar</button>
+    <p class="hint">Toque num modo para entrar nele. Dá para ver este guia de novo em Ajustes.</p>
+    <button class="btn gh2" id="guia-fechar">Agora não</button>
   </div>
 </div>
-<div id="toast" role="status" aria-live="polite"><span id="toast-t"></span><button id="toast-x" aria-label="Fechar aviso">✕</button></div>
+<div id="toast" role="status" aria-live="polite"><span id="toast-t"></span><button id="toast-acao" aria-label="Desfazer" hidden></button><button id="toast-x" aria-label="Fechar aviso">✕</button></div>
 <!-- Todos os arquivos são módulos (import/export): cada um importa o que usa. iniciar.js (que liga o app) é o último.
      Arquivo novo: tag script com type="module", antes do iniciar.js (veja ARQUITETURA.md, "Módulos"). -->
 <script type="module" src="js/base.js"></script>

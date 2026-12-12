@@ -1,5 +1,19 @@
 ## Próxima versão (em andamento — nada aqui está publicado)
 
+### Auditoria visual — Pacote E (Onda 2 da passada 1 + dados reais AV-035–040)
+
+- **Ordem dos modos**: **Chat livre primeiro, Código em segundo** na folha de modos e no guia inicial (demais na mesma ordem relativa). A abertura do app não mudou: sem modo salvo continua abrindo no Código, e o último modo usado continua valendo.
+- **Estado sempre fresco** (AV-035): as boas-vindas citam o repositório e a branch atuais em vez de mandar escolher de novo; trocar de chat/repositório redesenha a conversa e a lista de Chats; **Dados e backup** mostra os chats por lugar (Chat livre e cada repositório). Repositório vazio não mostra tamanho inventado.
+- **Senha e guia** (AV-008/009): login curto, sem **Cancelar** sem destino e sem o guia atrás — o detalhe técnico mora recolhido em **Não sei a senha**; o guia só aparece depois de entrar, cada modo é um botão que entra nele (com a cor do modo) e o fechamento virou **Agora não**.
+- **Conversa** (AV-013/014/032/034): placeholder curto (**Peça uma alteração…**), código longo com fade na borda indicando que rola, autoverificação sem emoji, conversa vazia com o próximo passo conforme o estado e **Limpar conversa** sem confirmação, com **Desfazer** no aviso por 8 s (apagar todos os chats continua pedindo confirmação).
+- **Arquivos** (AV-016/036): **Marcar todos/os da busca**, **Marcar pasta** por pasta, selo de tipo em imagem/áudio/vídeo/binário e rolagem/caixas no tema escuro.
+- **Ações destrutivas e branches** (AV-037): escolher repositório não abre mais a folha de branches sozinha; a folha agrupa branch ativa, histórico/revisão e **Cuidado** (desfazer commit e apagar branches em perigo); **Novo chat** e **Apagar todos os chats** desabilitados com motivo quando não fazem sentido.
+- **Seletor de repositórios** (AV-038): data de atualização em cada item.
+- **Ajustes** (AV-019/020/039): busca nos Ajustes, grupos com ícone de linha, guia/atualizar no fim da lista, modelo sem faixa cinza e resumo em linguagem de uso (estado primeiro; nome do segredo só quando falta ligar).
+- **Repositórios e ZIP** (AV-024/025): filtros **Todos/Privados/Públicos/Protegidos**, ordenar por atualização ou nome, link **GitHub** em cada cartão, prévia do ZIP com opções recolhidas e confirmar fixo embaixo; sem menu inferior de aba única.
+- **Desktop** (AV-040): coluna útil mais larga e folhas centralizadas sem esticar de ponta a ponta.
+- Testes: novo `tests/pacote-e.test.mjs`; e2e atualizado (escolher repositório não abre branches; histórico pela branch no topo).
+
 ### Auditoria visual, passada 2 — Pacote D (Cinematic e identidade)
 
 - **Cinematic no sistema comum** (AV-051/052): sem hero de apresentação nem CSS paralelo minificado — mesmos tokens, raios, botões e superfícies do resto do app, com o violeta só como acento do modo (`--mode-cinematic`, barrinha do cabeçalho e selos), primário verde da marca e título compacto; com rascunho, a revisão do roteiro vem primeiro e o formulário vira **Criar outro roteiro**. Tipo de cena em português (**Abertura/Afirmação/Fato/Fechamento**) e textos sem jargão de bastidor.

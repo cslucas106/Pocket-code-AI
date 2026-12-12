@@ -70,7 +70,7 @@ test('redesign: toque mínimo de 44px e toast com variantes', () => {
   assert.match(c, /\.btn-motivo\{/, 'motivo de botão desabilitado');
   assert.match(c, /\.vgrupo\{/, 'grupo de seções do Vídeo');
   const base = ler('js/base.js');
-  assert.match(base, /function toast\(m, ms = 3200, tipo = ''\)/, 'toast aceita o tipo');
+  assert.match(base, /function toast\(m, ms = 3200, tipo = '', acao = null\)/, 'toast aceita tipo e ação (AV-034)');
 });
 
 test('redesign: título de Chats sem "de" vazio e botão Site com nome acessível', () => {
@@ -311,7 +311,7 @@ test('lote-completo: tela guiada do primeiro acesso', () => {
   );
   for (const modo of ['Código', 'Chat livre', 'Vídeo', 'Mídia'])
     assert.ok(h.includes('<b>' + modo + '</b>'), 'guia explica o modo ' + modo);
-  assert.match(h, /id="guia-fechar">Começar a usar<\/button>/, 'botão para fechar o guia');
+  assert.match(h, /id="guia-fechar">Agora não<\/button>/, 'guia fecha sem fingir que escolhe modo (AV-009)');
   assert.match(
     h,
     /<script type="module" src="js\/guia-inicio\.js"><\/script>/,
@@ -329,7 +329,7 @@ test('lote-completo: tela guiada do primeiro acesso', () => {
   const i = ler('js/iniciar.js');
   assert.match(i, /mostraGuiaSePreciso\(\)/, 'boot chama o guia depois da senha');
   const p = ler('js/painel-apis.js');
-  assert.match(p, /data-a="guia">Ver guia de início/, 'dá para reabrir em Ajustes');
+  assert.match(p, /data-a="guia"><span class="aj-tt"><b>Ver guia de início/, 'dá para reabrir em Ajustes');
   const c = ler('css/style.css');
   assert.match(c, /#guia\{[^}]*z-index:35/, 'guia abaixo da senha (z-index 40)');
   assert.match(

@@ -679,3 +679,67 @@ audio.vplay{width:100%;background:var(--surface-2,var(--c));border:1px solid var
 .teste-barra i{display:block;height:100%;background:var(--brand);transition:width .4s ease}
 #sh-l .it{flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.vgira,.vespera-barra.indet i,.mesqueleto{animation:none}.vespera-barra i,.teste-barra i{transition:none}}
+
+/* ===== Pacote E: Onda 2 da passada 1 + AV-035 a AV-040 ===== */
+/* AV-036: rolagem e controles nativos no tema escuro */
+*{scrollbar-color:var(--border-strong) var(--bg);scrollbar-width:thin}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:var(--raio-full);border:2px solid var(--bg)}
+input[type=checkbox]{accent-color:var(--brand);color-scheme:dark}
+/* AV-014: código rolável com fade na borda (indica que rola) */
+.cb pre,.card pre{-webkit-mask-image:linear-gradient(to right,#000 92%,transparent);mask-image:linear-gradient(to right,#000 92%,transparent)}
+.cb pre.rec{-webkit-mask-image:linear-gradient(#000 65%,transparent);mask-image:linear-gradient(#000 65%,transparent)}
+/* AV-008/009: login limpo e guia clicável com a cor de cada modo */
+.pwd-ajuda{font-size:13px;color:var(--m)}
+.pwd-ajuda summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--link)}
+.guia-modo{width:100%;text-align:left;color:inherit;cursor:pointer}
+.guia-modo[data-guia-modo=livre]{border-left:3px solid var(--mode-chat)}
+.guia-modo[data-guia-modo=livre] svg{stroke:var(--mode-chat)}
+.guia-modo[data-guia-modo=codigo]{border-left:3px solid var(--mode-code)}
+.guia-modo[data-guia-modo=video]{border-left:3px solid var(--mode-video)}
+.guia-modo[data-guia-modo=video] svg{stroke:var(--mode-video)}
+.guia-modo[data-guia-modo=midia]{border-left:3px solid var(--mode-media)}
+.guia-modo[data-guia-modo=midia] svg{stroke:var(--mode-media)}
+.guia-modo[data-guia-modo=cinematic]{border-left:3px solid var(--mode-cinematic)}
+.guia-modo[data-guia-modo=cinematic] svg{stroke:var(--mode-cinematic)}
+.guia-modo[data-guia-modo=repositorios]{border-left:3px solid var(--mode-repos)}
+.guia-modo[data-guia-modo=repositorios] svg{stroke:var(--mode-repos)}
+/* AV-016/036: marcar em bloco e selo de binário */
+.arq-massa{display:flex;gap:8px;flex-wrap:wrap;padding:8px 4px}
+.arq-massa .lk svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.arq-pasta{margin-left:auto;flex:none}
+.arq-tipo{font-family:inherit;font-size:13px}
+.arq-grupo>summary{flex-wrap:wrap}
+/* AV-019/020/039: busca nos Ajustes, ícone de linha, modelo sem faixa cinza */
+.aj-busca{margin:0 2px 12px}
+.aj-ic svg{width:20px;height:20px;fill:none;stroke:var(--accent-text);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.aj-mod{background:none;padding:0}
+.aj-fim .aj-row{width:100%;text-align:left}
+.aj-sem{padding:12px 4px}
+/* AV-024/025: filtros, ordenar, GitHub e confirmar fixo na prévia do ZIP */
+.rp-filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.chip-filtro{min-height:44px;border:1px solid var(--b);border-radius:var(--raio-full);padding:8px 14px;color:var(--m);font-size:14px;background:var(--c)}
+.chip-filtro.on{border-color:var(--brand-border);background:var(--brand-soft);color:var(--g2);font-weight:700}
+.rp-ordem{display:inline-flex;align-items:center;gap:8px;color:var(--m);font-size:14px;margin-left:auto}
+.rp-ordem select{min-height:44px;background:var(--bg);border:1px solid var(--b);border-radius:var(--raio-s);color:var(--t);padding:8px}
+.rp-acoes{flex-wrap:wrap}
+.rp-acoes .rp-github{flex:0 1 auto;text-decoration:none}
+.rp-confirmar{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom));margin-top:12px;border-top:1px solid var(--b)}
+.rp-opcoes>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+/* AV-032/034: vazio útil e ação no toast */
+.em-conversa{margin:12px 4px}
+.chats-um{padding:12px 4px 0}
+#toast-acao{color:var(--success);font-weight:700;min-height:44px;padding:0 10px;margin-left:8px}
+#toast-acao[hidden]{display:none}
+.lk:disabled{color:var(--muted);border-color:var(--border);background:var(--disabled)}
+/* AV-040: desktop sem coluna perdida nem folha de ponta a ponta;
+   Repositórios (tela única) sem menu inferior gasto */
+@media (min-width:900px){
+  #app{max-width:880px}
+  #sh{align-items:flex-end;justify-content:center}
+  #shb{max-width:720px;border-left:1px solid var(--b);border-right:1px solid var(--b)}
+  .guia-modos{grid-template-columns:1fr 1fr}
+}
+body[data-modo=repositorios] nav{display:none}
+.btn.perigo-outline:disabled{color:var(--muted);border-color:var(--border);background:var(--disabled)}

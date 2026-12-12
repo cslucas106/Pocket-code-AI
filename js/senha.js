@@ -20,13 +20,17 @@ function askPw() {
     d.setAttribute('role', 'dialog');
     d.setAttribute('aria-modal', 'true');
     d.setAttribute('aria-labelledby', 'pwd-t');
+    /* AV-008: tela própria e limpa — texto curto, detalhe técnico recolhido e sem
+       Cancelar (sem senha não há para onde ir). */
     d.innerHTML = juntaHtml(
-      html`<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>Sem ela, o app não abre. É a mesma do segredo APP_PASSWORD no Cloudflare; `,
-      html`Ela não fica guardada neste aparelho: depois de entrar, o app mantém só uma sessão protegida. Se você não souber qual é, veja o passo de Configuração no GUIA-COMPLETO.md.</small>`,
+      html`<form id="pwd-f"><b id="pwd-t">Senha do app</b><small>Digite a senha do app para entrar. `,
+      html`Sem ela, o app não abre — e ela não fica guardada neste aparelho.</small>`,
       html`<input type="password" id="pwd-i" autocomplete="current-password" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Senha do app">`,
-      html`<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn gh" type="submit">`,
-      html`Entrar</button><button class="btn gh2" type="button" id="pwd-c">Cancelar</button>`,
-      html`</form>`
+      html`<p class="warn" id="pwd-erro" role="alert" hidden>Digite a senha para entrar.</p>`,
+      html`<label class="pwd-s"><input type="checkbox" id="pwd-v"> Mostrar a senha</label><button class="btn gh" type="submit">Entrar</button>`,
+      html`<details class="pwd-ajuda"><summary>Não sei a senha</summary><small>É a mesma do segredo `,
+      html`<code>APP_PASSWORD</code> no Cloudflare. Se você não souber qual é, veja o passo de `,
+      html`Configuração no GUIA-COMPLETO.md.</small></details></form>`
     );
     document.body.appendChild(d);
     const i = /** @type {HTMLInputElement} */ (d.querySelector('#pwd-i')),
@@ -37,13 +41,16 @@ function askPw() {
     /** @type {HTMLInputElement} */ (d.querySelector('#pwd-v')).onchange = e => {
       i.type = /** @type {HTMLInputElement} */ (e.target).checked ? 'text' : 'password';
     };
-    /** @type {HTMLButtonElement} */ (d.querySelector('#pwd-c')).onclick = () => end(null);
     /** @type {HTMLFormElement} */ (d.querySelector('#pwd-f')).onsubmit = e => {
       e.preventDefault();
-      end(i.value.trim() || null);
-    };
-    d.onclick = e => {
-      if (e.target === d) end(null);
+      const v = i.value.trim();
+      if (!v) {
+        const erro = /** @type {HTMLElement} */ (d.querySelector('#pwd-erro'));
+        if (erro) erro.hidden = false;
+        i.focus();
+        return;
+      }
+      end(v);
     };
     setTimeout(() => i.focus(), 50);
   });

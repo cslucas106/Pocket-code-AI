@@ -64,11 +64,28 @@ async function openBranches() {
     sheet(
       'Branches de ' + estado.repo,
       [
+        { grupo: 'Branch ativa: ' + estado.branch },
+        ...a.map(b => ({
+          t: b.name,
+          s: b.name === estado.branch ? 'ativa agora' : 'tocar para usar esta',
+          sel: b.name === estado.branch
+        })),
+        { grupo: 'Histórico e revisão' },
         { t: 'Histórico de commits', s: 'comparar versões e restaurar uma antiga', hist: 1 },
         { t: 'Pull requests abertos', s: 'ver prévia, aceitar ou fechar', pr: 1 },
-        { t: '↩ Desfazer último commit', s: 'da branch ativa, sem apagar o histórico', un: 1 },
-        { t: 'Apagar branches…', s: 'escolha uma ou várias que você não usa mais', del: 1 },
-        ...a.map(b => ({ t: b.name, s: b.name === estado.branch ? 'ativa' : '' }))
+        { grupo: 'Cuidado' },
+        {
+          t: 'Desfazer último commit',
+          s: 'da branch ativa, sem apagar o histórico',
+          un: 1,
+          perigo: true
+        },
+        {
+          t: 'Apagar branches…',
+          s: 'escolha uma ou várias que você não usa mais',
+          del: 1,
+          perigo: true
+        }
       ],
       b => {
         if (b.hist) return openHistory();

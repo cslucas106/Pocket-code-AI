@@ -3347,7 +3347,7 @@ test('aviso rápido (toast) tem ✕ para fechar, com nome para leitor de tela', 
   const h = ler('index.html');
   assert.match(
     h,
-    /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/
+    /<div id="toast"[^>]*><span id="toast-t"><\/span><button id="toast-acao" aria-label="Desfazer" hidden><\/button><button id="toast-x" aria-label="Fechar aviso">✕<\/button><\/div>/
   );
   assert.match(ler('js/base.js'), /closest\('#toast-x'\)/);
 });

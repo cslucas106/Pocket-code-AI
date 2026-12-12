@@ -1,7 +1,7 @@
 /* Chat livre e menu de repositórios (setFree, openRepos). */
 /* O Chat livre tem o próprio modo (botão de modos): o menu de repositórios só lista repositórios */
 import { servidor, salvar, estado, exitFree, ganchos, gh, ghAll, loadTree, toast } from './base.js';
-import { newRepo, openBranches } from './branches.js';
+import { newRepo } from './branches.js';
 import { sheet } from './sheet.js';
 import { swChat } from './chat-envio.js';
 import { desenhaCabecalho, abreAba } from './cabecalho-abas.js';
@@ -35,15 +35,16 @@ async function openRepos() {
     salvar('branch', estado.branch);
     estado.ctx = [];
     salvar('ctx', estado.ctx);
+    /* AV-037: escolher o repositório não abre a folha de branches sozinha;
+       branch se troca tocando no nome dela no topo. */
     if (estado.free) {
       ganchos.trocaModo('codigo');
-      return openBranches();
+      return;
     }
     exitFree();
     swChat();
     desenhaCabecalho();
     loadTree();
-    openBranches();
   };
   sheet('Repositórios', [...itemVoltarAoRepo(), { t: 'Carregando…', nop: 1 }], pick);
   try {
@@ -65,7 +66,11 @@ async function openRepos() {
           s: [
             r.private ? 'Privado' : 'Público',
             repoProtegido(r.full_name, r.id) ? 'protegido' : '',
-            r.default_branch && r.default_branch !== 'main' ? 'branch ' + r.default_branch : ''
+            r.default_branch && r.default_branch !== 'main' ? 'branch ' + r.default_branch : '',
+            /* AV-038: data de atualização, igual ao cartão da aba Repositórios */
+            r.updated_at
+              ? 'atualizado em ' + new Date(r.updated_at).toLocaleDateString('pt-BR')
+              : ''
           ]
             .filter(Boolean)
             .join(' · '),

@@ -9,6 +9,7 @@ import {
   html,
   indiceChats,
   juntaHtml,
+  ganchos,
   salvar,
   toast
 } from './base.js';
@@ -70,6 +71,13 @@ function desenhaListaChats() {
     : estado.repo
       ? estado.repo.split('/')[1] || estado.repo
       : '';
+  /* AV-037: sem repositório, Novo chat desabilitado com o motivo visível */
+  const semRepo = !estado.free && !estado.repo,
+    nb = $('#newchat-b'),
+    motivo = $('#chats-motivo');
+  if (nb) nb.disabled = semRepo;
+  if (motivo)
+    motivo.textContent = semRepo ? 'Escolha um repositório no topo para criar chats aqui.' : '';
   if (!estado.free && !estado.repo) {
     el.innerHTML = html`<div class="em"><b>Sem repositório</b>Escolha um repositório no topo para ver os chats.</div>`;
     return;
@@ -114,7 +122,16 @@ function desenhaListaChats() {
         html`⋯</button></div>`
       );
     })}`,
-    html`<div class="chats-fim"><button class="btn perigo-outline" data-a="clearchats" aria-label="Apagar todos os chats e deixar um Chat 1 vazio">Apagar todos os chats</button></div>`
+    estado.listaChats.list.length === 1
+      ? html`<p class="hint chats-um">Só este chat por aqui. Toque em + Novo chat para começar outro.</p>`
+      : '',
+    (() => {
+      /* AV-037: sem nada para apagar, o destrutivo fica desabilitado com o motivo */
+      const nada = estado.listaChats.list.every(
+        c => !(chatLer(chaveChat(donoDosChats(), c.id)) || []).length
+      );
+      return html`<div class="chats-fim"><button class="btn perigo-outline" data-a="clearchats" aria-label="Apagar todos os chats e deixar um Chat 1 vazio"${nada ? html` disabled` : ''}>Apagar todos os chats</button>${nada ? html`<div class="btn-motivo">Nada para apagar: os chats estão vazios.</div>` : ''}</div>`;
+    })()
   );
 }
 function useChat(id) {
@@ -282,3 +299,4 @@ function chatMenu(id) {
 $('#cq').oninput = () => desenhaListaChats();
 
 export { buscaNoChat, ordenaChats, desenhaListaChats, useChat, newChat, limpaTodosChats, chatMenu };
+ganchos.desenhaListaChats = desenhaListaChats;

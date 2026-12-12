@@ -1,8 +1,19 @@
 /* Lista de arquivos da aba Arquivos (desenhaArquivos). */
 /* Arquivos */
-import { $, estado, ganchos, html, juntaHtml, loadTree, salvar } from './base.js';
+import { $, estado, ganchos, html, juntaHtml, loadTree, salvar, toast } from './base.js';
+import { ic } from './icones.js';
 import { desenhaCabecalho } from './cabecalho-abas.js';
 import { siteSheet } from './pagina-inicial.js';
+/* AV-036: binário não parece texto na lista */
+const tipoArquivo = caminho => {
+  const ext = (String(caminho).split('.').pop() || '').toLowerCase();
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'ico', 'avif'].includes(ext)) return 'imagem';
+  if (['mp3', 'wav', 'ogg', 'm4a', 'flac'].includes(ext)) return 'áudio';
+  if (['mp4', 'webm', 'mov'].includes(ext)) return 'vídeo';
+  if (['zip', 'pdf', 'woff', 'woff2', 'ttf', 'otf', 'exe', 'bin', 'wasm'].includes(ext))
+    return 'binário';
+  return '';
+};
 function desenhaArquivos() {
   const q = $('#q').value.toLowerCase(),
     a = estado.tree.filter(f => f.path.toLowerCase().includes(q));
@@ -20,6 +31,8 @@ function desenhaArquivos() {
         : !a.length
           ? html`<div class="em"><b>Sem resultados</b>Nenhum arquivo com “${$('#q').value}”.</div>`
           : juntaHtml(
+              /* AV-016: marcar em bloco o que a busca mostra (ou a lista toda) */
+              html`<div class="arq-massa"><button class="lk" data-massa="visiveis">${ic('check')} Marcar ${q ? 'os da busca' : 'todos'} (${Math.min(a.length, 400)})</button><button class="lk" data-massa="nenhum">Desmarcar ${q ? 'os da busca' : 'todos'}</button></div>`,
               estado.treeCut
                 ? html`<div class="em"><b>Repositório muito grande</b>O GitHub mandou a lista incompleta (${estado.tree.length} arquivos). Os que faltam não aparecem aqui, mas a IA ainda pode ler pastas e arquivos fora dela.</div>`
                 : '',
@@ -42,16 +55,18 @@ function desenhaArquivos() {
                         : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
                 return [...grupos.entries()].map(([pasta, fs]) => {
                   const marcados = fs.filter(f => estado.ctx.includes(f.path)).length;
+                  const todosMarcados = fs.length > 0 && marcados === fs.length;
                   return juntaHtml(
-                    html`<details class="arq-grupo" open><summary>${pasta || 'Raiz do repositório'} <span class="arq-n">${fs.length} ${fs.length === 1 ? 'arquivo' : 'arquivos'}${marcados ? ' · ' + marcados + ' marcado(s)' : ''}</span></summary>`,
-                    fs.map(f =>
-                      juntaHtml(
+                    html`<details class="arq-grupo" open><summary>${pasta || 'Raiz do repositório'} <span class="arq-n">${fs.length} ${fs.length === 1 ? 'arquivo' : 'arquivos'}${marcados ? ' · ' + marcados + ' marcado(s)' : ''}</span><button class="lk arq-pasta" data-massa="pasta" data-pasta="${pasta}" aria-label="${todosMarcados ? 'Desmarcar' : 'Marcar'} os arquivos de ${pasta || 'raiz do repositório'}">${todosMarcados ? 'Desmarcar pasta' : 'Marcar pasta'}</button></summary>`,
+                    fs.map(f => {
+                      const tipo = tipoArquivo(f.path);
+                      return juntaHtml(
                         html`<label class="fi"><input type="checkbox" data-p="${f.path}" aria-label="Enviar ${f.path} à IA" ${estado.ctx.includes(f.path) ? 'checked' : ''}>`,
-                        html`<span class="fn">${pasta ? f.path.slice(pasta.length + 1) : f.path}</span><small>${tam(f.size)}</small>`,
+                        html`<span class="fn">${pasta ? f.path.slice(pasta.length + 1) : f.path}${tipo ? html` <span class="selo arq-tipo">${tipo}</span>` : ''}</span><small>${tam(f.size)}</small>`,
                         html`<button class="mn" data-a="fmenu" data-p="${f.path}" aria-label="Opções de ${f.path}">`,
                         html`⋯</button></label>`
-                      )
-                    ),
+                      );
+                    }),
                     html`</details>`
                   );
                 });
@@ -69,6 +84,37 @@ $('#clrSel').onclick = () => {
   estado.ctx = [];
   salvar('ctx', estado.ctx);
   desenhaArquivos();
+};
+/* AV-016: marcar/desmarcar em bloco (visíveis da busca ou pasta inteira) */
+$('#fl').onclick = e => {
+  const b = e.target.closest('[data-massa]');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const q = $('#q').value.toLowerCase(),
+    visiveis = estado.tree.filter(f => f.path.toLowerCase().includes(q)).slice(0, 400);
+  let alvos = visiveis;
+  if (b.dataset.massa === 'pasta')
+    alvos = visiveis.filter(f => {
+      const corte = f.path.lastIndexOf('/');
+      return (corte < 0 ? '' : f.path.slice(0, corte)) === b.dataset.pasta;
+    });
+  const caminhos = alvos.map(f => f.path),
+    desmarcar =
+      b.dataset.massa === 'nenhum' ||
+      (b.dataset.massa === 'pasta' && caminhos.length > 0 && caminhos.every(c => estado.ctx.includes(c)));
+  estado.ctx = desmarcar
+    ? estado.ctx.filter(x => !caminhos.includes(x))
+    : [...new Set([...estado.ctx, ...caminhos])];
+  salvar('ctx', estado.ctx);
+  desenhaArquivos();
+  toast(
+    (desmarcar ? 'Desmarcados ' : 'Marcados ') +
+      caminhos.length +
+      ' arquivo(s). No contexto: ' +
+      estado.ctx.length +
+      '.'
+  );
 };
 $('#fl').onchange = e => {
   const p = e.target.dataset.p;

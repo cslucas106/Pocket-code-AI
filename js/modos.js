@@ -1,4 +1,5 @@
-/* Modos do app: Código (repositório), Chat livre, Vídeo, Mídia, Meus Cinematic e Repositórios.
+/* Modos do app, na ordem da folha de modos e do guia: Chat livre, Código (repositório), Vídeo, Mídia,
+   Meus Cinematic e Repositórios. A ordem da lista não muda a abertura: sem modo salvo, abre no Código.
    O botão quadrado no começo do cabeçalho troca o modo. Cada modo tem o próprio menu de baixo (nav button[data-m])
    e o body ganha data-modo, que o CSS usa para mostrar só os botões do modo. */
 import { $, carregar, estado, ganchos, html, prefs, salvar, servidor, toast } from './base.js';
@@ -13,16 +14,16 @@ import { desenhaRepositorios } from './repositorios.js';
 import { ic } from './icones.js';
 
 const MODOS = {
-  codigo: {
-    ic: 'console',
-    n: 'Código',
-    s: 'Trabalhe num repositório do GitHub: peça mudanças, revise, faça commit e PR.',
-    aba: 'chat'
-  },
   livre: {
     ic: 'chat',
     n: 'Chat livre',
     s: 'Converse sem repositório e crie páginas e jogos na prévia.',
+    aba: 'chat'
+  },
+  codigo: {
+    ic: 'console',
+    n: 'Código',
+    s: 'Trabalhe num repositório do GitHub: peça mudanças, revise, faça commit e PR.',
     aba: 'chat'
   },
   video: {

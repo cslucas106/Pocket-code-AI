@@ -19,6 +19,7 @@ const estado = /** @type {Estado} */ ({});
 const ganchos = {
   desenhaCabecalho() {},
   desenhaArquivos() {},
+  desenhaListaChats() {},
   desenhaAjustes() {},
   async loginFlow() {
     return false;
@@ -500,10 +501,23 @@ const milTxt = n =>
       ? (Math.round(n / 100) / 10).toLocaleString('pt-BR') + ' mil'
       : String(n);
 /* aviso rápido no topo (#toast): some sozinho depois de ms, ou no ✕ (#toast-x) */
-/** aviso rápido no topo, abaixo do cabeçalho @param {string} m @param {number} [ms] @param {string} [tipo] 'ok' | 'erro' | 'aviso' */
-function toast(m, ms = 3200, tipo = '') {
+/** aviso rápido no topo, abaixo do cabeçalho @param {string} m @param {number} [ms] @param {string} [tipo] 'ok' | 'erro' | 'aviso' @param {{rotulo:string,fn:()=>void}|null} [acao] ação opcional (Desfazer) */
+function toast(m, ms = 3200, tipo = '', acao = null) {
   const t = $('#toast');
   $('#toast-t').textContent = m;
+  /* AV-034: ação opcional no aviso (ex.: Desfazer ao limpar a conversa) */
+  const ba = $('#toast-acao');
+  if (ba) {
+    ba.hidden = !acao;
+    ba.textContent = acao ? acao.rotulo : '';
+    ba.onclick = acao
+      ? () => {
+          clearTimeout(toast.t);
+          t.style.display = 'none';
+          acao.fn();
+        }
+      : null;
+  }
   t.className = tipo === 'ok' ? 'ok' : tipo === 'erro' ? 'erro' : tipo === 'aviso' ? 'aviso' : '';
   /* AV-005: embaixo, acima do menu inferior — nunca sobre o título nem sobre o campo
      com erro. A altura do menu vem dele mesmo (safe-area incluída). */
@@ -527,6 +541,7 @@ document.addEventListener('click', e => {
   if (!toastEl || toastEl.style.display === 'none') return;
   /* AV-005: tocar em qualquer lugar fecha o aviso curto; aviso longo é progresso
      (enviando/lendo/apagando) e só fecha no ✕, para não sumir o indicador. */
+  if (t && t.closest && t.closest('#toast-acao')) return; /* o botão de ação cuida de si */
   const noX = t && t.closest && t.closest('#toast-x');
   /* o clique que disparou o aviso não pode fechá-lo no mesmo toque */
   if (!noX && Date.now() - (toast.mostradoEm || 0) < 350) return;
@@ -667,6 +682,7 @@ async function loadCfg() {
   }
   ganchos.desenhaCabecalho();
   ganchos.desenhaAjustes();
+  if (servidor.ok && !servidor.locked && ganchos.guiaSePreciso) ganchos.guiaSePreciso();
   if (servidor.ok) ganchos.ctxSync();
   if (servidor.ok && servidor.github && estado.repo && !estado.free) loadTree();
 }

@@ -26,7 +26,7 @@ Manual de operação para quem usa o app no celular. Ele explica, passo a passo,
 
 | Área | Onde fica | Para que serve |
 |---|---|---|
-| **Botão de modos** | primeiro botão do cabeçalho (ícone 🧑‍💻, 💬, 🎬 ou 🎨) | Troca entre Código, Chat livre, Vídeo e Mídia. |
+| **Botão de modos** | primeiro botão do cabeçalho (ícone 🧑‍💻, 💬, 🎬 ou 🎨) | Troca entre Chat livre, Código, Vídeo, Mídia, Meus Cinematic e Repositórios (nessa ordem na folha e no guia). |
 | **Repositório e branch** | botão grande do cabeçalho | No modo Código: toque no nome para trocar de repositório; toque na branch para trocar de branch, ver Pull Requests, desfazer commit ou apagar branches. |
 | **IA e modelo** | botão à direita do cabeçalho | Escolhe o provedor (Gemini, Groq, OpenRouter, outras) e o modelo. A bolinha verde indica que há chave configurada. |
 | **Menu de baixo** | rodapé | Muda com o modo. Código: Agente, Chats, Arquivos, Ajustes. Vídeo: Criar, Vídeos, Fontes, Ajustes. Mídia: Criar, Galeria, Ajustes. |

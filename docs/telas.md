@@ -2,6 +2,8 @@
 
 Chat livre, imagens, repositórios e branches, aba Arquivos, site (GitHub Pages), IA e modelos e a aba Ajustes.
 
+Ordem dos modos na folha e no guia inicial: **Chat livre, Código, Vídeo, Mídia, Meus Cinematic, Repositórios** (`MODOS`, modos.js). A abertura não segue a ordem: sem modo salvo o app abre no Código, e o último modo usado é lembrado.
+
 ## Chat livre (sem GitHub)
 - Entre pelo botão de modos (primeiro do cabeçalho) → **💬 Chat livre** (`trocaModo('livre')`, modos.js, que chama `setFree`). Funciona sem `GITHUB_TOKEN`. O app lembra o modo ao reabrir. Para sair: troque o modo para **🧑‍💻 Código**, ou toque no topo e escolha um repositório (o menu de repositórios não tem mais o item do Chat livre; escolher um repositório estando no livre volta ao modo Código pelo `ganchos.trocaModo`).
 - No modo livre o topo mostra **💬 Chat livre** e **sem GitHub**; a aba **Arquivos** e os atalhos ficam escondidos (da fileira de botões só aparece o **📐 Tamanho**). A IA recebe um prompt de assistente comum (`FREESYS`) e não gera cards de commit/PR: um bloco ```` ```file: ```` aparece como código comum com **Copiar**. O clipe vai direto para imagem para a IA ver.

@@ -57,7 +57,7 @@ try {
   }
   await pg.locator('#repoBtn').click();
   await pg.locator('#sh-l .it', { hasText: 'meu-jogo' }).click();
-  await pg.locator('#sh-l .it b', { hasText: /^main$/ }).click();
+  /* AV-037: escolher o repositório não abre a folha de branches */
   await pg.locator('nav [data-tab=files]').click();
   await pg.locator('#fl input[data-p="jogo.js"]').check();
   await pg.screenshot({ path: path.join(DEST, 'arquivos.png') });

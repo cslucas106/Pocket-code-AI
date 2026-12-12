@@ -9,6 +9,15 @@ import { markdownParaHtml, pensou, scrollEnd } from './markdown.js';
 import { desenhaFixas } from './skills-tela.js';
 const WELCOME =
   'Olá! Sou o **PocketCode AI**. Escolha um **repositório** no topo, marque arquivos na aba **Arquivos** e peça a mudança: eu gero o código com botões de **Commit** ou **Pull Request**.';
+/* AV-035: com repositório já escolhido, a boas-vindas não manda escolher de novo */
+const welcomeAtual = () =>
+  estado.repo
+    ? 'Olá! Sou o **PocketCode AI**, no repositório **' +
+      (estado.repo.split('/')[1] || estado.repo) +
+      '**' +
+      (estado.branch ? ' (branch **' + estado.branch + '**)' : '') +
+      '. Marque arquivos na aba **Arquivos** e peça a mudança: eu gero o código com botões de **Commit** ou **Pull Request**.'
+    : WELCOME;
 const WELCOME_FREE =
   'Olá! Este é o **Chat livre**: converse comigo sem GitHub. Para mexer num repositório, escolha um no topo.';
 const FREESYS = [
@@ -85,7 +94,10 @@ function desenhaChat() {
   ultimaRespostaIa = lastA;
   $('#msgs').innerHTML = juntaHtml(
     html`<div class="who">PocketCode AI${(estado.free || estado.repo) && estado.listaChats.list.length > 1 ? ' · ' + chatName() : ''}</div>`,
-    html`<div class="msg">${markdownParaHtml(estado.free ? WELCOME_FREE : WELCOME, 'w')}</div>`,
+    html`<div class="msg">${markdownParaHtml(estado.free ? WELCOME_FREE : welcomeAtual(), 'w')}</div>`,
+    estado.chat.length
+      ? ''
+      : html`<div class="em em-conversa"><b>${estado.free ? 'Comece a conversa' : estado.repo ? 'Peça a primeira mudança' : 'Escolha um repositório no topo'}</b>${estado.free ? 'Escreva abaixo ou toque num atalho.' : estado.repo ? 'Marque arquivos em Arquivos se quiser dar contexto, ou só descreva o que quer.' : 'Depois é só descrever a mudança que você quer.'}</div>`,
     estado.chat.map(
       (m, i) =>
         html`<div class="msg ${m.role === 'user' ? 'user' : m.role === 'err' ? 'err' : ''}">${msgHtml(m, i, lastA)}</div>`
